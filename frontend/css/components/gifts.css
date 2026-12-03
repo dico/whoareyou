@@ -209,6 +209,24 @@
   flex-shrink: 0;
 }
 
+/* Narrow screens: name on its own line, date · honoree · count underneath
+   (side by side the fixed-width meta squeezed the name until it overlapped). */
+@media (max-width: 640px) {
+  .gift-event-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-md);
+    row-gap: 2px;
+  }
+  .gift-event-card > .detail-header-icon {
+    grid-row: span 2;
+  }
+  .gift-event-card-meta {
+    display: block;
+    grid-column: 2;
+  }
+}
+
 /* ── Gift groups (per recipient) ── */
 .gift-group {
   margin-bottom: var(--space-2xl);
