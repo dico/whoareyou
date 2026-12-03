@@ -14,6 +14,7 @@ import { createSession, hashToken, generateAccessToken, revokeSession } from '..
 import { sendEmail } from '../services/email.js';
 import { isTrustedIp, hasTrustedIpConfig, getClientIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
+import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
 import {
   generateRegistrationOptions, verifyRegistrationResponse,
   generateAuthenticationOptions, verifyAuthenticationResponse,
@@ -220,7 +221,13 @@ router.post('/login', async (req, res, next) => {
     }
 
     if (!user.totp_enabled && !trusted && hasIpConfig) {
-      // External login without 2FA set up — require setup
+      // External login without an authenticator app: send a one-time code by
+      // email (utils/email-login-code.js). Only if that's impossible (no
+      // email address or no SMTP) do we fall back to "set up 2FA first".
+      if (await canUseEmailCode(user)) {
+        const { challengeToken, emailHint } = await startEmailCodeLogin(user);
+        return res.json({ requires_email_code: true, challengeToken, email_hint: emailHint });
+      }
       const challengeToken = jwt.sign(
         { userId: user.id, purpose: '2fa_setup_required' },
         config.jwt.secret,
@@ -282,14 +289,25 @@ router.post('/refresh', async (req, res, next) => {
       throw new AppError('User not found or inactive', 401);
     }
 
-    // If session was created from trusted IP, verify IP is still trusted
+    // A session created on the trusted network (no 2FA, 365-day lifetime)
+    // keeps working when the device leaves home — the login itself was
+    // proven by password + being on the home network. It is downgraded to an
+    // ordinary session: no longer "trusted", and at most the normal lifetime
+    // (30 days) left from now.
     if (session.is_trusted_ip) {
       const clientIp = getClientIp(req);
       const stillTrusted = await isTrustedIp(clientIp, user.id);
       if (!stillTrusted) {
-        // IP changed to untrusted — revoke session, require re-login
-        await db('sessions').where({ id: session.id }).update({ is_active: false });
-        throw new AppError('Session restricted to trusted network', 401);
+        const cap = new Date();
+        cap.setDate(cap.getDate() + config.session.refreshExpiresInDays);
+        const expiresAt = new Date(session.expires_at) < cap ? new Date(session.expires_at) : cap;
+        await db('sessions').where({ id: session.id }).update({ is_trusted_ip: false, expires_at: expiresAt });
+        logAuditFromReq(req, {
+          action: 'session.left_trusted_network',
+          userId: user.id,
+          tenantId: user.tenant_id,
+          details: { session: session.uuid, expires_at: expiresAt.toISOString() },
+        });
       }
     }
 
@@ -372,6 +390,57 @@ router.post('/2fa/verify', async (req, res, next) => {
         last_name: user.last_name, role: user.role, is_system_admin: !!user.is_system_admin,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/2fa/email/verify — complete login with the code sent by email
+router.post('/2fa/email/verify', async (req, res, next) => {
+  try {
+    const { challengeToken, code } = req.body;
+    if (!challengeToken || !code) throw new AppError('Challenge token and code required', 400);
+
+    let user;
+    try {
+      user = await verifyEmailCode(challengeToken, code);
+    } catch (err) {
+      let userId = null;
+      try { userId = jwt.verify(challengeToken, config.jwt.secret)?.userId ?? null; } catch {}
+      logAuditFromReq(req, { action: 'login.fail', userId, details: { reason: 'bad_email_code' } });
+      throw err;
+    }
+
+    await db('users').where({ id: user.id }).update({ last_login_at: db.fn.now() });
+    const { accessToken, refreshToken } = await createSession(user, req);
+    logAuditFromReq(req, {
+      action: 'login.success',
+      userId: user.id,
+      tenantId: user.tenant_id,
+      details: { method: 'password+email_code', trusted: false },
+    });
+
+    res.json({
+      token: accessToken,
+      refreshToken,
+      must_change_password: !!user.must_change_password,
+      user: {
+        uuid: user.uuid, email: user.email, first_name: user.first_name,
+        last_name: user.last_name, role: user.role, is_system_admin: !!user.is_system_admin,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/2fa/email/resend — send a new code for the same login
+router.post('/2fa/email/resend', async (req, res, next) => {
+  try {
+    const { challengeToken } = req.body;
+    if (!challengeToken) throw new AppError('Challenge token required', 400);
+    const { emailHint } = await resendEmailCode(challengeToken);
+    res.json({ sent: true, email_hint: emailHint });
   } catch (err) {
     next(err);
   }
@@ -534,7 +603,7 @@ router.post('/passkey/register', authenticate, async (req, res, next) => {
       public_key: Buffer.from(credential.publicKey).toString('base64url'),
       counter: credential.counter,
       transports: JSON.stringify(credential.transports || []),
-      device_name: req.body.deviceName || credentialDeviceType || 'Passkey',
+      device_name: String(req.body.deviceName || credentialDeviceType || 'Passkey').slice(0, 100),
     });
 
     res.json({ registered: true });
@@ -548,7 +617,8 @@ router.get('/passkeys', authenticate, async (req, res, next) => {
   try {
     const passkeys = await db('passkeys')
       .where({ user_id: req.user.id })
-      .select('id', 'device_name', 'last_used_at', 'created_at')
+      // credential_id is a public identifier; the client uses it to mark "this device"
+      .select('id', 'credential_id', 'device_name', 'last_used_at', 'created_at')
       .orderBy('created_at', 'desc');
 
     res.json({ passkeys });

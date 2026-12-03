@@ -13,6 +13,8 @@ All endpoints require authentication unless noted. Responses are JSON.
 | POST | `/forgot-password` | No | Request password reset email |
 | POST | `/reset-password` | No | Set new password with token |
 | POST | `/2fa/verify` | No | Complete 2FA challenge |
+| POST | `/2fa/email/verify` | No | Complete login with the one-time email code (`challengeToken`, `code`) |
+| POST | `/2fa/email/resend` | No | Send a new email code for the same login (max 3, 30 s apart) |
 | POST | `/passkey/login-options` | No | Start passkey auth |
 | POST | `/passkey/login` | No | Verify passkey + create session |
 | POST | `/refresh` | No | Exchange refresh token |
@@ -25,7 +27,7 @@ All endpoints require authentication unless noted. Responses are JSON.
 | POST | `/2fa/setup` | Yes | Get QR code + secret |
 | POST | `/2fa/enable` | Yes | Verify code + enable |
 | POST | `/2fa/disable` | Yes | Disable (requires password) |
-| GET | `/passkeys` | Yes | List registered passkeys |
+| GET | `/passkeys` | Yes | List registered passkeys (`id`, `credential_id`, `device_name`, `last_used_at`, `created_at`) |
 | POST | `/passkey/register-options` | Yes | Start passkey registration |
 | POST | `/passkey/register` | Yes | Store passkey |
 | DELETE | `/passkeys/:id` | Yes | Remove passkey |

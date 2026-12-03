@@ -24,6 +24,7 @@ Login accounts. Can be full members or household members without login.
 - `linked_contact_id` — FK → contacts (links user to their own contact record)
 - `totp_secret`, `totp_enabled`, `totp_backup_codes` — 2FA
 - `reset_token_hash`, `reset_token_expires_at` — password reset
+- `email_otp_hash`, `email_otp_expires_at`, `email_otp_sent_at`, `email_otp_attempts`, `email_otp_sends` — one-time email login code (migration 088, see [security.md](security.md#email-login-code-fallback-second-factor))
 
 ### contacts
 People being tracked. Not login accounts.

@@ -129,6 +129,8 @@ app.use('/uploads', accessControl);
 app.post('/api/auth/login', loginLimiter);
 app.post('/api/auth/register', loginLimiter);
 app.post('/api/auth/2fa/verify', loginLimiter);
+app.post('/api/auth/2fa/email/verify', loginLimiter);
+app.post('/api/auth/2fa/email/resend', loginLimiter);
 app.post('/api/auth/passkey/login', loginLimiter);
 app.post('/api/auth/forgot-password', loginLimiter);
 app.post('/api/auth/reset-password', loginLimiter);

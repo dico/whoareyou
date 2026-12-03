@@ -7,7 +7,10 @@
 POST /api/auth/login (email + password)
   → IP security check (isLoginAllowed)
   → bcrypt verify
-  → If 2FA enabled + not trusted IP → return challengeToken
+  → If 2FA enabled + not trusted IP → return challengeToken (TOTP step)
+  → If no 2FA + not trusted IP + trusted ranges configured:
+      → email + SMTP available → send one-time email code, return challengeToken (email step)
+      → otherwise → requires_2fa_setup (login cannot complete)
   → Else → create session + return JWT + refresh token
 ```
 
@@ -25,6 +28,7 @@ POST /api/auth/login (email + password)
 ```
 - Access token: 15-minute expiry
 - Refresh token: 30 days (365 days on trusted IPs), stored as SHA-256 hash in `sessions` table
+- A session created on a trusted IP keeps working when the device leaves the network. On the first refresh from an untrusted IP it is downgraded: `is_trusted_ip = false` and `expires_at` capped to now + 30 days (never extended). Logged as `session.left_trusted_network`. Rationale: 2FA protects the *login* (stolen/guessed password); a session proven by password + presence on the home network is no weaker than one proven by password + TOTP, and a stolen refresh token is equally usable in both cases. Before 2026-12 such sessions were revoked, which locked out household members without 2FA as soon as they left home.
 
 ### Session Management
 - Max 10 sessions per user
@@ -65,7 +69,7 @@ Enforcement happens in the `accessControl` middleware ([backend/src/middleware/a
 
 ### Trusted IP Ranges (tenant-level)
 - Per-tenant configuration in `tenants.trusted_ip_ranges`
-- Users on trusted IPs skip 2FA requirement
+- Users on trusted IPs skip 2FA requirement (and their sessions survive leaving the network, see Session Management above)
 - Does NOT block login — only affects 2FA step
 - Independent of IP/country whitelist — trusted-IP does not bypass whitelist enforcement
 
@@ -96,14 +100,30 @@ Lets the user hand an AI agent (e.g. Claude Code) temporary access to register c
 ## Two-Factor Authentication
 - TOTP with QR code setup (Google Authenticator, Authy, etc.)
 - 8 backup codes (SHA-256 hashed, single use)
-- Required for external login when trusted IPs are configured
+- Required for external login when trusted IPs are configured — users without TOTP get an email code instead (below)
 - Disable requires password confirmation
 
+### Email login code (fallback second factor)
+For users without TOTP logging in from outside the trusted network. Implemented in [utils/email-login-code.js](../backend/src/utils/email-login-code.js), endpoints `POST /api/auth/2fa/email/verify` and `/2fa/email/resend` (both behind the login rate limiter).
+- Only offered when the user has an email address and SMTP is configured; otherwise the old "set up 2FA first" response applies.
+- 6 digits from `crypto.randomInt`, valid 10 minutes. Stored as `sha256(challengeId:code)` on the user row (migration 088) — the code only works with the challenge token it was issued for, and a new login replaces any earlier code.
+- Max 5 wrong guesses per code (then wiped; password needed again), max 3 sends per login, 30 s between sends. A resend does not reset the wrong-guess counter.
+- Audit: `login.success` with `method: 'password+email_code'`, `login.fail` with `reason: 'bad_email_code'`.
+- Weaker than TOTP/passkey: anyone with the mailbox + the password gets in. Accepted as a usability trade-off for household members; after login, the user is offered a passkey (below).
+
 ## Passkeys (WebAuthn)
-- Register in profile settings
+- Register in Profile → Security, or from the offer after a password login
 - Login without password
 - Bypasses 2FA (hardware auth is stronger)
 - Requires HTTPS
+
+### Passkey offer after login
+After any password-based login (password only, + email code, + TOTP) the login page may show one extra, skippable step: «Logg inn raskere neste gang?». Logic in [utils/passkey.js](../frontend/js/utils/passkey.js).
+- Only when the device has a built-in unlock (`isUserVerifyingPlatformAuthenticatorAvailable()` — Face ID, fingerprint, Windows Hello, screen-lock PIN), no passkey is known in this browser, and the user hasn't declined. Never when `must_change_password` is set.
+- «Ikke nå» waits 30 days; «Ikke spør igjen på denne enheten» stops it for good on that device. Both stored in localStorage per user — nothing server-side, no nagging banners in the app.
+- Registration options are fetched when the step is shown, so the tap opens the system dialog immediately (Safari drops the dialog if a slow fetch comes between tap and `navigator.credentials.create`).
+- «Already registered» (the authenticator matched `excludeCredentials`) is reported as «this device already has a passkey», not as an error.
+- A browser that has created or used a passkey gets the passkey button as the primary login action.
 
 ## Tenant Isolation
 - Every data table has `tenant_id`

@@ -3,6 +3,7 @@ import { state, navigate } from '../app.js';
 import { t, getLocale, setLocale } from '../utils/i18n.js';
 import { renderNavbar } from '../components/navbar.js';
 import { confirmDialog } from '../components/dialogs.js';
+import { createPasskey, passkeyCredentialHere, forgetPasskeyHere } from '../utils/passkey.js';
 
 export async function renderProfile() {
   const content = document.getElementById('app-content');
@@ -549,6 +550,7 @@ export async function renderProfile() {
 
     try {
       const { passkeys } = await api.get('/auth/passkeys');
+      const here = passkeyCredentialHere(state.user);
 
       let html = '';
       if (passkeys.length) {
@@ -556,10 +558,12 @@ export async function renderProfile() {
           <div class="session-item">
             <div class="session-icon"><i class="bi bi-fingerprint"></i></div>
             <div class="session-info">
-              <div class="session-device">${pk.device_name || 'Passkey'}</div>
+              <div class="session-device">${escapeAttr(pk.device_name || 'Passkey')}
+                ${here && pk.credential_id === here ? `<span class="badge bg-primary ms-1">${t('settings.thisDevice')}</span>` : ''}
+              </div>
               <div class="session-meta">${pk.last_used_at ? formatTimeAgo(pk.last_used_at) : t('settings.never')}</div>
             </div>
-            <button class="btn btn-outline-danger btn-sm btn-delete-passkey" data-id="${pk.id}">${t('common.delete')}</button>
+            <button class="btn btn-outline-danger btn-sm btn-delete-passkey" data-id="${pk.id}" data-credential="${escapeAttr(pk.credential_id || '')}">${t('common.delete')}</button>
           </div>
         `).join('');
       } else {
@@ -579,33 +583,27 @@ export async function renderProfile() {
         btn.addEventListener('click', async () => {
           if (await confirmDialog(t('settings.deletePasskeyConfirm'), { title: t('settings.deletePasskey') })) {
             await api.delete(`/auth/passkeys/${btn.dataset.id}`);
+            if (btn.dataset.credential && btn.dataset.credential === passkeyCredentialHere(state.user)) {
+              forgetPasskeyHere(state.user);
+            }
             loadPasskeys();
           }
         });
       });
 
-      // Register new passkey
+      // Register new passkey (named after the device automatically)
       document.getElementById('btn-add-passkey').addEventListener('click', async () => {
         try {
-          const options = await api.post('/auth/passkey/register-options', {});
-
-          const { startRegistration } = SimpleWebAuthnBrowser;
-          const credential = await startRegistration({ optionsJSON: options });
-
-          const deviceName = prompt(t('settings.passkeyName')) || 'Passkey';
-
-          await api.post('/auth/passkey/register', { credential, deviceName });
-
-          await confirmDialog(t('settings.passkeyRegistered'), {
+          const result = await createPasskey(state.user);
+          if (result === 'cancelled') return;
+          await confirmDialog(t(result === 'exists' ? 'settings.passkeyExistsHere' : 'settings.passkeyRegistered'), {
             title: t('settings.passkeys'),
             confirmText: t('common.ok'),
             confirmClass: 'btn-primary',
           });
           loadPasskeys();
         } catch (err) {
-          if (err.name !== 'NotAllowedError') {
-            confirmDialog(err.message, { title: t('common.error'), confirmText: t('common.ok'), confirmClass: 'btn-primary' });
-          }
+          confirmDialog(err.message, { title: t('common.error'), confirmText: t('common.ok'), confirmClass: 'btn-primary' });
         }
       });
     } catch {

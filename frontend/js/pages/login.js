@@ -1,9 +1,21 @@
 import { api } from '../api/client.js';
 import { state, navigate } from '../app.js';
 import { t } from '../utils/i18n.js';
+import {
+  passkeysSupported, anyPasskeyHere, rememberPasskeyHere, shouldOfferPasskey,
+  snoozePasskeyOffer, stopPasskeyOffer, fetchPasskeyOptions, createPasskey,
+} from '../utils/passkey.js';
 
 export function renderLogin() {
   const app = document.getElementById('app');
+
+  // A browser that has used a passkey before gets the passkey button first.
+  const passkeyOk = passkeysSupported();
+  const preferPasskey = passkeyOk && anyPasskeyHere();
+  const passkeyButton = passkeyOk ? `
+    <button type="button" class="btn ${preferPasskey ? 'btn-primary' : 'btn-outline-secondary'} w-100" id="btn-passkey-login">
+      <i class="bi bi-fingerprint me-2"></i>${t('settings.signInWithPasskey')}
+    </button>` : '';
 
   app.innerHTML = `
     <div class="auth-container">
@@ -21,6 +33,7 @@ export function renderLogin() {
 
         <!-- Login form -->
         <form id="login-form" class="auth-form">
+          ${preferPasskey ? `${passkeyButton}<div class="auth-divider"><span>${t('auth.orWithPassword')}</span></div>` : ''}
           <div class="form-floating mb-3">
             <input type="email" class="form-control" id="login-email" placeholder="${t('auth.email')}" required>
             <label for="login-email">${t('auth.email')}</label>
@@ -30,14 +43,9 @@ export function renderLogin() {
             <label for="login-password">${t('auth.password')}</label>
           </div>
           <div id="login-error" class="alert alert-danger d-none"></div>
-          <button type="submit" class="btn btn-primary w-100">${t('auth.login')}</button>
+          <button type="submit" class="btn ${preferPasskey ? 'btn-outline-primary' : 'btn-primary'} w-100">${t('auth.login')}</button>
           <a href="#" class="d-none subtle-link small text-center d-block mt-2" id="forgot-password-link">${t('auth.forgotPassword')}</a>
-          ${window.PublicKeyCredential && location.protocol === 'https:' ? `
-            <div class="auth-divider"><span>or</span></div>
-            <button type="button" class="btn btn-outline-secondary w-100" id="btn-passkey-login">
-              <i class="bi bi-fingerprint me-2"></i>${t('settings.signInWithPasskey')}
-            </button>
-          ` : ''}
+          ${passkeyOk && !preferPasskey ? `<div class="auth-divider"><span>${t('auth.or')}</span></div>${passkeyButton}` : ''}
         </form>
 
         <!-- Register form -->
@@ -193,7 +201,12 @@ export function renderLogin() {
       });
 
       if (data.requires_2fa) {
-        show2faPrompt(data.challengeToken, errorEl);
+        showCodePrompt({ mode: 'totp', challengeToken: data.challengeToken });
+        return;
+      }
+
+      if (data.requires_email_code) {
+        showCodePrompt({ mode: 'email', challengeToken: data.challengeToken, emailHint: data.email_hint });
         return;
       }
 
@@ -203,55 +216,160 @@ export function renderLogin() {
         return;
       }
 
-      localStorage.setItem('token', data.token);
-      if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
-      state.token = data.token;
-      state.user = data.user;
-      if (data.must_change_password) {
-        navigate('/profile?change_password=1');
-      } else {
-        navigate('/');
-      }
+      await finishLogin(data);
     } catch (err) {
       errorEl.textContent = err.message;
       errorEl.classList.remove('d-none');
     }
   });
 
-  function show2faPrompt(challengeToken, errorEl) {
-    const form = document.getElementById('login-form');
+  /**
+   * Second login step: a code from the authenticator app (mode 'totp') or a
+   * one-time code sent by email (mode 'email', used outside the home network
+   * when no authenticator app is set up).
+   */
+  function showCodePrompt({ mode, challengeToken, emailHint = '' }) {
+    const isEmail = mode === 'email';
+    const form = replaceLoginStep('form');
     form.innerHTML = `
-      <p class="text-center mb-3"><i class="bi bi-shield-lock" style="font-size:2rem;color:var(--color-primary)"></i></p>
-      <p class="small text-center mb-3">${t('settings.twoFactorRequired')}</p>
-      <input type="text" class="form-control mb-3" id="totp-code" placeholder="${t('settings.enterCode')}" maxlength="8" autofocus autocomplete="one-time-code">
+      <p class="text-center mb-3"><i class="bi ${isEmail ? 'bi-envelope-check' : 'bi-shield-lock'} auth-step-icon"></i></p>
+      <p class="small text-center mb-3">${isEmail ? t('auth.emailCodeSent', { email: escapeHtml(emailHint) }) : t('settings.twoFactorRequired')}</p>
+      <input type="text" class="form-control mb-3 text-center" id="totp-code"
+        placeholder="${isEmail ? t('auth.emailCodePlaceholder') : t('settings.enterCode')}"
+        maxlength="${isEmail ? 7 : 8}" inputmode="${isEmail ? 'numeric' : 'text'}" autocomplete="one-time-code">
       <div id="login-error" class="alert alert-danger d-none"></div>
+      <div id="login-info" class="alert alert-success small d-none"></div>
       <button type="submit" class="btn btn-primary w-100">${t('settings.verify')}</button>
+      ${isEmail ? `
+        <div class="d-flex justify-content-between mt-2">
+          <a href="#" class="subtle-link small" id="email-code-resend">${t('auth.emailCodeResend')}</a>
+          <a href="/login" class="subtle-link small">${t('auth.backToLogin')}</a>
+        </div>` : ''}
     `;
 
-    const newErrorEl = document.getElementById('login-error');
+    const errorEl = document.getElementById('login-error');
+    const infoEl = document.getElementById('login-info');
     setTimeout(() => document.getElementById('totp-code')?.focus(), 100);
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      newErrorEl.classList.add('d-none');
-      const code = document.getElementById('totp-code').value.trim();
+      errorEl.classList.add('d-none');
+      infoEl.classList.add('d-none');
+      const code = document.getElementById('totp-code').value.replace(/\s+/g, '');
       if (!code) return;
 
       try {
-        const data = await api.post('/auth/2fa/verify', { challengeToken, code });
-        localStorage.setItem('token', data.token);
-        if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
-        state.token = data.token;
-        state.user = data.user;
-        if (data.must_change_password) {
-          navigate('/profile?change_password=1');
-        } else {
-          navigate('/');
-        }
+        const data = await api.post(isEmail ? '/auth/2fa/email/verify' : '/auth/2fa/verify', { challengeToken, code });
+        await finishLogin(data);
       } catch (err) {
-        newErrorEl.textContent = err.message;
-        newErrorEl.classList.remove('d-none');
+        errorEl.textContent = err.message;
+        errorEl.classList.remove('d-none');
       }
+    });
+
+    document.getElementById('email-code-resend')?.addEventListener('click', async (e) => {
+      e.preventDefault();
+      errorEl.classList.add('d-none');
+      try {
+        const data = await api.post('/auth/2fa/email/resend', { challengeToken });
+        infoEl.textContent = t('auth.emailCodeResent', { email: data.email_hint });
+        infoEl.classList.remove('d-none');
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.classList.remove('d-none');
+      }
+    });
+  }
+
+  /** Swap the login form for a new step (a fresh element drops the password step's handlers). */
+  function replaceLoginStep(tag) {
+    const step = document.createElement(tag);
+    step.id = 'login-form';
+    step.className = 'auth-form';
+    document.getElementById('login-form').replaceWith(step);
+    document.getElementById('auth-tabs')?.classList.add('d-none');
+    return step;
+  }
+
+  async function finishLogin(data) {
+    localStorage.setItem('token', data.token);
+    if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
+    state.token = data.token;
+    state.user = data.user;
+    if (data.must_change_password) return navigate('/profile?change_password=1');
+    if (await shouldOfferPasskey(data.user)) return showPasskeyOffer(data.user);
+    navigate('/');
+  }
+
+  /**
+   * After a password login on a device with Face ID / fingerprint / PIN
+   * unlock: offer a passkey, plainly skippable. "Not now" waits 30 days,
+   * "Don't ask again" stops it on this device; Profile → Security works any time.
+   */
+  function showPasskeyOffer(user) {
+    const step = replaceLoginStep('div');
+    step.classList.add('text-center');
+    step.innerHTML = `
+      <p class="mb-2"><i class="bi bi-fingerprint auth-step-icon"></i></p>
+      <h2 class="auth-step-title">${t('auth.passkeyOfferTitle')}</h2>
+      <p class="small mb-2">${t('auth.passkeyOfferText')}</p>
+      <p class="text-muted small mb-3">${t('auth.passkeyOfferReassure')}</p>
+      <div id="passkey-offer-msg" class="d-none"></div>
+      <div id="passkey-offer-actions">
+        <button type="button" class="btn btn-primary w-100" id="passkey-offer-yes">
+          <i class="bi bi-fingerprint me-2"></i>${t('auth.passkeyOfferYes')}
+        </button>
+        <button type="button" class="btn btn-outline-secondary w-100 mt-2" id="passkey-offer-later">${t('auth.passkeyOfferLater')}</button>
+        <a href="#" class="subtle-link small d-block mt-3" id="passkey-offer-never">${t('auth.passkeyOfferNever')}</a>
+      </div>
+    `;
+
+    const msg = step.querySelector('#passkey-offer-msg');
+    const actions = step.querySelector('#passkey-offer-actions');
+    const yes = step.querySelector('#passkey-offer-yes');
+    const say = (kind, text) => {
+      msg.className = `alert alert-${kind} small text-start`;
+      msg.textContent = text;
+    };
+    const finished = (text) => {
+      say('success', text);
+      actions.innerHTML = `<button type="button" class="btn btn-primary w-100">${t('auth.passkeyOfferContinue')}</button>`;
+      const btn = actions.querySelector('button');
+      btn.addEventListener('click', () => navigate('/'));
+      btn.focus();
+    };
+
+    // Fetch the options now, so the tap opens the system dialog straight away.
+    const prepare = () => fetchPasskeyOptions().then(o => ({ o, at: Date.now() })).catch(() => null);
+    let prepared = prepare();
+
+    yes.addEventListener('click', async () => {
+      yes.disabled = true;
+      msg.classList.add('d-none');
+      try {
+        const p = await prepared;
+        const fresh = p && Date.now() - p.at < 4 * 60 * 1000; // server keeps the challenge 5 min
+        const result = await createPasskey(user, fresh ? p.o : null);
+        const button = t('settings.signInWithPasskey');
+        if (result === 'created') return finished(t('auth.passkeyOfferDone', { button }));
+        if (result === 'exists') return finished(t('auth.passkeyOfferExists', { button }));
+        say('secondary', t('auth.passkeyOfferCancelled'));
+      } catch (err) {
+        say('warning', t('auth.passkeyOfferFailed', { error: err.message }));
+        prepared = prepare();
+      } finally {
+        yes.disabled = false;
+      }
+    });
+
+    step.querySelector('#passkey-offer-later').addEventListener('click', () => {
+      snoozePasskeyOffer(user);
+      navigate('/');
+    });
+    step.querySelector('#passkey-offer-never').addEventListener('click', (e) => {
+      e.preventDefault();
+      stopPasskeyOffer(user);
+      navigate('/');
     });
   }
 
@@ -291,11 +409,8 @@ export function renderLogin() {
       const credential = await startAuthentication({ optionsJSON: options });
 
       const data = await api.post('/auth/passkey/login', { credential, challenge: options.challenge });
-      localStorage.setItem('token', data.token);
-      if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
-      state.token = data.token;
-      state.user = data.user;
-      navigate('/');
+      rememberPasskeyHere(data.user, credential.id);
+      await finishLogin(data);
     } catch (err) {
       if (err.name !== 'NotAllowedError') {
         errorEl.textContent = err.message;
@@ -303,4 +418,8 @@ export function renderLogin() {
       }
     }
   });
+}
+
+function escapeHtml(str) {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }

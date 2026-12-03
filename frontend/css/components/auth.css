@@ -77,3 +77,7 @@
   height: 1px;
   background: var(--color-border);
 }
+
+/* Icon + title for the extra login steps (authenticator / email code / passkey offer) */
+.auth-step-icon { font-size: 2rem; color: var(--color-primary); }
+.auth-step-title { font-size: var(--font-size-lg, 1.15rem); font-weight: 600; margin-bottom: var(--space-sm); }
