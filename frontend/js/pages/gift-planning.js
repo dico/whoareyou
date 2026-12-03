@@ -237,13 +237,18 @@ function attachPlanningHandlers() {
       document.getElementById(`${mid}-form`).addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const recipientUuids = [...document.getElementById(`${mid}-recipients`).querySelectorAll('.contact-chip')].map(c => c.dataset.uuid);
-        await api.put(`/gifts/orders/${btn.dataset.uuid}`, {
-          title: (productWrap.querySelector('.product-picker-input')?.value || '').trim(),
+        // A product picked from the list (or created via "Create …") must be
+        // linked too — sending only the title left the old product in place.
+        const picked = picker.getSelected();
+        const body = {
+          title: (productWrap.querySelector('.product-picker-input')?.value || '').trim() || g.title || btn.dataset.title,
           price: readPriceInput(document.getElementById(`${mid}-price`)),
           status: document.getElementById(`${mid}-status`).value,
           notes: document.getElementById(`${mid}-notes`).value.trim() || null,
           recipient_uuids: recipientUuids,
-        });
+        };
+        if (picked?.uuid && picked.uuid !== g.product_uuid) body.product_uuid = picked.uuid;
+        await api.put(`/gifts/orders/${btn.dataset.uuid}`, body);
         modal.hide();
         await loadPlanningList();
       });

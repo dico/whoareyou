@@ -60,6 +60,8 @@ if (typeof document !== 'undefined' && !document.__productChipBound) {
     e.preventDefault();
     e.stopPropagation();
     const { showProductDetailModal } = await import('./product-detail-modal.js');
-    showProductDetailModal(el.dataset.productChipUuid);
+    // data-gift-uuid (set by gift lists) lets the modal offer «Bytt produkt»
+    // for exactly this gift.
+    showProductDetailModal(el.dataset.productChipUuid, { giftUuid: el.dataset.giftUuid });
   });
 }

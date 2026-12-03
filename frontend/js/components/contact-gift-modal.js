@@ -59,7 +59,9 @@ export async function openContactGiftModal(contact) {
   });
 
   try {
-    const { orders } = await api.get(`/gifts/orders?contact_uuid=${encodeURIComponent(contact.uuid)}&limit=200`);
+    // Newest first by event date. Imported history can span 15+ Christmases,
+    // so fetch well beyond the default page.
+    const { orders } = await api.get(`/gifts/orders?contact_uuid=${encodeURIComponent(contact.uuid)}&limit=1000`);
 
     const received = [];
     const given = [];
@@ -109,7 +111,7 @@ export async function openContactGiftModal(contact) {
         e.preventDefault();
         modal.hide();
         const { showProductDetailModal } = await import('./product-detail-modal.js');
-        showProductDetailModal(prodEl.dataset.productUuid);
+        showProductDetailModal(prodEl.dataset.productUuid, { giftUuid: prodEl.dataset.giftUuid });
         return;
       }
       const eventEl = e.target.closest('[data-event-uuid]');
@@ -130,11 +132,12 @@ function renderOrderCard(o) {
   const imgSrc = o.product_image_url
     ? (/^https?:\/\//i.test(o.product_image_url) ? esc(o.product_image_url) : authUrl(o.product_image_url))
     : null;
+  const productAttrs = o.product_uuid ? ` data-product-uuid="${esc(o.product_uuid)}" data-gift-uuid="${esc(o.uuid)}"` : '';
   const thumb = imgSrc
-    ? `<img src="${imgSrc}" alt="" class="contact-gift-order-thumb${o.product_uuid ? ' contact-gift-order-thumb-clickable' : ''}"${o.product_uuid ? ` data-product-uuid="${esc(o.product_uuid)}"` : ''}>`
-    : `<span class="contact-gift-order-thumb contact-gift-order-thumb-placeholder${o.product_uuid ? ' contact-gift-order-thumb-clickable' : ''}"${o.product_uuid ? ` data-product-uuid="${esc(o.product_uuid)}"` : ''}><i class="bi bi-gift"></i></span>`;
+    ? `<img src="${imgSrc}" alt="" class="contact-gift-order-thumb${o.product_uuid ? ' contact-gift-order-thumb-clickable' : ''}"${productAttrs}>`
+    : `<span class="contact-gift-order-thumb contact-gift-order-thumb-placeholder${o.product_uuid ? ' contact-gift-order-thumb-clickable' : ''}"${productAttrs}><i class="bi bi-gift"></i></span>`;
   const titleHtml = o.product_uuid
-    ? `<a href="#" class="contact-gift-order-title" data-product-uuid="${esc(o.product_uuid)}">${esc(o.title)}</a>`
+    ? `<a href="#" class="contact-gift-order-title"${productAttrs}>${esc(o.title)}</a>`
     : `<span class="contact-gift-order-title">${esc(o.title)}</span>`;
   const eventHtml = o.event_name
     ? (o.event_uuid
@@ -148,7 +151,7 @@ function renderOrderCard(o) {
         ${titleHtml}
         <div class="text-muted small">
           <span class="badge bg-${statusColor(o.status)} me-1">${t('gifts.statuses.' + o.status)}</span>
-          ${eventHtml}${formatDate(o.created_at)}${o.price ? ` · ${formatPrice(o.price)}` : ''}
+          ${eventHtml}${formatDate(o.event_date || o.created_at)}${o.price ? ` · ${formatPrice(o.price)}` : ''}
         </div>
         ${o.givers?.length ? `<div class="contact-gift-order-people small"><span class="text-muted">${t('gifts.from')}:</span> ${chipNames(o.givers)}</div>` : ''}
         ${o.recipients?.length ? `<div class="contact-gift-order-people small"><span class="text-muted">${t('gifts.to')}:</span> ${chipNames(o.recipients)}</div>` : ''}

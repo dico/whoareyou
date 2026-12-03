@@ -8,17 +8,25 @@ import { authUrl } from '../utils/auth-url.js';
  *
  * @param {HTMLElement} container - Element to render into
  * @param {function} onSelect - Callback: ({ product_id, uuid, title, price, url, image_url }) => void
- * @returns {{ clear: () => void }}
+ * @param {object} [options]
+ * @param {boolean} [options.deferCreate=false] - "Create …" only returns a draft
+ *   ({ uuid: null, isNew: true, title, url, image_url, price }) instead of
+ *   saving the product and opening the edit modal. The caller creates it.
+ * @param {string} [options.placeholder] - Input placeholder text
+ * @returns {{ clear: () => void, getSelected: () => object|null }}
  */
-export function createProductPicker(container, onSelect) {
+export function createProductPicker(container, onSelect, { deferCreate = false, placeholder } = {}) {
   let debounceTimer = null;
   let selectedProduct = null;
   let activeIndex = -1;
+  // Metadata from the last pasted shop link, kept so a typed-but-not-picked
+  // title still carries the link, image and price.
+  let lastScraped = null;
 
   container.innerHTML = `
     <div class="product-picker">
       <input type="text" class="form-control form-control-sm product-picker-input"
-        placeholder="${t('gifts.giftPlaceholder')}" autocomplete="off">
+        placeholder="${escapeHtml(placeholder || t('gifts.giftPlaceholder'))}" autocomplete="off">
       <div class="product-picker-dropdown d-none"></div>
     </div>
   `;
@@ -65,7 +73,17 @@ export function createProductPicker(container, onSelect) {
   async function selectItem(item) {
     dropdown.classList.add('d-none');
 
-    if (item.isCreate) {
+    if (item.isCreate && deferCreate) {
+      selectedProduct = {
+        product_id: null,
+        uuid: null,
+        isNew: true,
+        title: item.createName,
+        price: item.price || null,
+        url: item.url || null,
+        image_url: item.image_url || null,
+      };
+    } else if (item.isCreate) {
       // Create product then open edit modal for full details
       try {
         const result = await api.post('/gifts/products', {
@@ -144,6 +162,7 @@ export function createProductPicker(container, onSelect) {
       input.disabled = false;
       if (meta.title) {
         input.value = meta.title;
+        lastScraped = { title: meta.title, url: meta.url || text, image_url: meta.image_url || null, price: meta.price || null };
         // Show create option with scraped data
         showDropdown([{
           isCreate: true,
@@ -201,7 +220,11 @@ export function createProductPicker(container, onSelect) {
     getSelected() {
       // If user typed something without selecting, treat as custom title
       if (!selectedProduct && input.value.trim()) {
-        return { product_id: null, uuid: null, title: input.value.trim() };
+        const title = input.value.trim();
+        const scraped = lastScraped?.title === title
+          ? { url: lastScraped.url, image_url: lastScraped.image_url, price: lastScraped.price }
+          : {};
+        return { product_id: null, uuid: null, title, ...scraped };
       }
       return selectedProduct;
     },

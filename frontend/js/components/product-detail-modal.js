@@ -5,8 +5,13 @@ import { giftContactLinkAttrs } from './contact-gift-modal.js';
 
 /**
  * Show product detail modal — shop-style layout with image left, info right.
+ *
+ * @param {string} productUuid
+ * @param {object} [opts]
+ * @param {string} [opts.giftUuid] - The gift the user clicked to get here. It is
+ *   listed first, marked, and gets a prominent «Bytt produkt» button.
  */
-export async function showProductDetailModal(productUuid) {
+export async function showProductDetailModal(productUuid, { giftUuid } = {}) {
   const mid = 'product-detail-' + Date.now();
 
   document.body.insertAdjacentHTML('beforeend', `
@@ -27,15 +32,22 @@ export async function showProductDetailModal(productUuid) {
   // would lose the scroll position. Edits go through the edit modal, which
   // sends its own event.
   let changed = false;
+  // Set when another modal should open once this one is fully hidden
+  // (Bootstrap can't stack modals cleanly).
+  let afterHide = null;
   modalEl.addEventListener('hidden.bs.modal', () => {
     modalEl.remove();
     if (changed) document.dispatchEvent(new CustomEvent('product-updated'));
+    if (afterHide) afterHide();
   }, { once: true });
   modal.show();
 
   try {
     const data = await api.get(`/gifts/products/${productUuid}`);
-    const { product, orders } = data;
+    const { product } = data;
+    // The clicked gift first, then the rest (newest first from the API)
+    const contextOrder = giftUuid ? data.orders.find(o => o.uuid === giftUuid) : null;
+    const orders = contextOrder ? [contextOrder, ...data.orders.filter(o => o !== contextOrder)] : data.orders;
     const links = data.links || [];
     const wishlist_items = data.wishlist_items || [];
     const allLinks = links.length ? links : (product.url ? [{ store_name: getDomain(product.url), url: product.url, price: null }] : []);
@@ -82,13 +94,17 @@ export async function showProductDetailModal(productUuid) {
         ${orders.length ? `
           <h6 class="text-muted small text-uppercase mb-2">${t('gifts.history')}</h6>
           ${orders.map(o => `
-            <div class="product-history-card">
+            <div class="product-history-card${o === contextOrder ? ' product-history-card-current' : ''}">
               <div class="product-history-card-header">
                 <span class="badge bg-${statusColor(o.status)}">${t('gifts.statuses.' + o.status)}</span>
-                <span class="text-muted small">${o.event_name ? `${esc(o.event_name)} · ` : ''}${formatDate(o.created_at)}${o.price ? ` · ${formatPrice(o.price)}` : ''}</span>
+                <span class="text-muted small">${o === contextOrder ? `<strong>${t('gifts.thisGift')}</strong> · ` : ''}${o.event_name ? `${esc(o.event_name)} · ` : ''}${formatDate(o.event_date || o.created_at)}${o.price ? ` · ${formatPrice(o.price)}` : ''}</span>
+                <button type="button" class="btn btn-link btn-sm p-0 ms-auto product-history-swap" data-order-uuid="${esc(o.uuid)}" title="${t('gifts.swapProductForGift')}">
+                  <i class="bi bi-arrow-left-right"></i>
+                </button>
               </div>
               ${o.givers?.length ? `<div class="product-history-card-row"><span class="product-history-label">${t('gifts.from')}</span>${chipNames(o.givers)}</div>` : ''}
               ${o.recipients?.length ? `<div class="product-history-card-row"><span class="product-history-label">${t('gifts.to')}</span>${chipNames(o.recipients)}</div>` : ''}
+              ${o.notes ? `<div class="text-muted small mt-1">${esc(o.notes)}</div>` : ''}
             </div>
           `).join('')}
         ` : ''}
@@ -109,8 +125,31 @@ export async function showProductDetailModal(productUuid) {
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-danger btn-sm" id="${mid}-delete"><i class="bi bi-trash me-1"></i>${t('common.delete')}</button>
         <button type="button" class="btn btn-outline-secondary btn-sm ms-auto" id="${mid}-edit"><i class="bi bi-pencil me-1"></i>${t('common.edit')}</button>
+        ${contextOrder ? `<button type="button" class="btn btn-primary btn-sm" id="${mid}-swap"><i class="bi bi-arrow-left-right me-1"></i>${t('gifts.swapProduct')}</button>` : ''}
       </div>
     `;
+
+    // «Bytt produkt» — relink one gift to another product. Close this modal
+    // first, then reopen it on the new product so the user sees the result.
+    const startSwap = (order) => {
+      afterHide = async () => {
+        const { showSwapProductModal } = await import('./swap-product.js');
+        const swapped = await showSwapProductModal({
+          order,
+          current: product,
+          sharedCount: data.orders.length - 1,
+        });
+        if (swapped) showProductDetailModal(swapped.uuid, { giftUuid: order.uuid });
+      };
+      modal.hide();
+    };
+    document.getElementById(`${mid}-swap`)?.addEventListener('click', () => startSwap(contextOrder));
+    modalEl.querySelectorAll('.product-history-swap').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const order = data.orders.find(o => o.uuid === btn.dataset.orderUuid);
+        if (order) startSwap(order);
+      });
+    });
 
     document.getElementById(`${mid}-edit`)?.addEventListener('click', async () => {
       modal.hide();

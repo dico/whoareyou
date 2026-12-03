@@ -278,6 +278,11 @@ router.get('/products/scrape', async (req, res, next) => {
   }
 });
 
+// Newest first by when the gift belongs (its event's date), falling back to
+// when it was registered. Imported history is registered long after the
+// event, so created_at alone would put old Christmases on top.
+const ORDER_BY_GIVEN_DATE = 'COALESCE(gift_events.event_date, DATE(gift_orders.created_at)) DESC, gift_orders.created_at DESC';
+
 // GET /api/gifts/products/:uuid — product detail with history
 router.get('/products/:uuid', async (req, res, next) => {
   try {
@@ -293,10 +298,10 @@ router.get('/products/:uuid', async (req, res, next) => {
       .leftJoin('gift_events', 'gift_orders.event_id', 'gift_events.id')
       .select(
         'gift_orders.uuid', 'gift_orders.title', 'gift_orders.status',
-        'gift_orders.order_type', 'gift_orders.price', 'gift_orders.created_at',
-        'gift_events.name as event_name'
+        'gift_orders.order_type', 'gift_orders.price', 'gift_orders.notes', 'gift_orders.created_at',
+        'gift_events.uuid as event_uuid', 'gift_events.name as event_name', 'gift_events.event_date'
       )
-      .orderBy('gift_orders.created_at', 'desc');
+      .orderByRaw(ORDER_BY_GIVEN_DATE);
 
     applyVisibilityFilter(ordersQuery, req.user.id, linkedContactId);
     const orders = await ordersQuery;
@@ -708,7 +713,8 @@ router.delete('/events/:uuid', async (req, res, next) => {
 router.get('/orders', async (req, res, next) => {
   try {
     const { event_uuid, contact_uuid, status, type, limit: rawLimit } = req.query;
-    const limit = Math.min(parseInt(rawLimit) || 50, 200);
+    // History views (a contact's gifts over many years) need more than 200.
+    const limit = Math.min(parseInt(rawLimit) || 50, 1000);
     const linkedContactId = await getUserLinkedContactId(req.user.id, req.tenantId);
 
     let query = db('gift_orders')
@@ -719,11 +725,11 @@ router.get('/orders', async (req, res, next) => {
         'gift_orders.uuid', 'gift_orders.title', 'gift_orders.status',
         'gift_orders.order_type', 'gift_orders.price', 'gift_orders.currency_code',
         'gift_orders.visibility', 'gift_orders.created_at',
-        'gift_events.uuid as event_uuid', 'gift_events.name as event_name',
+        'gift_events.uuid as event_uuid', 'gift_events.name as event_name', 'gift_events.event_date',
         'gift_products.uuid as product_uuid', 'gift_products.name as product_name',
         'gift_products.url as product_url', 'gift_products.image_url as product_image_url'
       )
-      .orderBy('gift_orders.created_at', 'desc')
+      .orderByRaw(ORDER_BY_GIVEN_DATE)
       .limit(limit);
 
     applyVisibilityFilter(query, req.user.id, linkedContactId);

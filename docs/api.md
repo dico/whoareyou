@@ -211,6 +211,11 @@ Audit actions: `api_token.create`, `api_token.revoke`, `api_token.read`, `api_to
 ### Gifts (`/api/gifts`)
 Products (CRUD, URL scraping, images), events (CRUD, auto-fill), orders (CRUD, status lifecycle), wishlists (CRUD, items).
 
+Gift history is ordered by when the gift belongs, not when it was registered: `COALESCE(event date, created_at)` newest first. Imported history is registered years after the event, so `created_at` alone would put old Christmases on top.
+- `GET /api/gifts/orders?contact_uuid=&status=&type=&event_uuid=&limit=` — each order includes `event_uuid`, `event_name`, `event_date`. `limit` defaults to 50, max 1000 (a contact's full history).
+- `GET /api/gifts/products/:uuid` → `{ product, links, orders, wishlist_items }` — `orders` (the product's gift history) include `notes`, `event_uuid`, `event_name`, `event_date`.
+- `PUT /api/gifts/orders/:uuid` `{ product_uuid, title, … }` — relinks that one gift to another product (used by «Bytt produkt»); other gifts with the old product are untouched.
+
 Wishlist share links — one token covering one or more contacts (one person, or the whole family):
 - `GET /api/gifts/wishlist-shares` → `{ shares: [{ uuid, token, created_at, contacts: [{ uuid, first_name, last_name }] }] }`
 - `POST /api/gifts/wishlist-shares` `{ contact_uuids }` → `{ uuid, token }`

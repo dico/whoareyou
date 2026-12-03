@@ -81,7 +81,7 @@ export async function renderGifts() {
       ].filter(Boolean).join(' · ');
 
       return `
-        <div class="gift-recent-row" ${g.product_uuid ? `data-product-uuid="${g.product_uuid}" style="cursor:pointer"` : ''}>
+        <div class="gift-recent-row" ${g.product_uuid ? `data-product-uuid="${g.product_uuid}" data-gift-uuid="${g.uuid}" style="cursor:pointer"` : ''}>
           <div class="gift-recent-avatar">
             ${imgSrc
               ? `<img src="${imgSrc}" alt="">`
@@ -101,7 +101,7 @@ export async function renderGifts() {
     recentEl.querySelectorAll('[data-product-uuid]').forEach(row => {
       row.addEventListener('click', async () => {
         const { showProductDetailModal } = await import('../components/product-detail-modal.js');
-        showProductDetailModal(row.dataset.productUuid);
+        showProductDetailModal(row.dataset.productUuid, { giftUuid: row.dataset.giftUuid });
       });
     });
   } else {

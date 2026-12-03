@@ -118,8 +118,8 @@ async function loadEventDetail(uuid) {
       btn.classList.add('active');
       const dir = btn.dataset.direction;
       localStorage.setItem('giftDirection', dir);
-      updateEventMeta(event, gifts, dir);
-      document.getElementById('gift-list').innerHTML = renderGiftList(gifts, pageMembers, dir);
+      updateEventMeta(pageEventCache, pageGiftsCache, dir);
+      document.getElementById('gift-list').innerHTML = renderGiftList(pageGiftsCache, pageMembers, dir);
       attachGiftListHandlers(uuid);
     });
 
@@ -896,6 +896,17 @@ function attachGiftListHandlers(eventUuid) {
       }
       await reloadGifts(eventUuid);
     });
+  });
+}
+
+// A gift changed elsewhere (e.g. «Bytt produkt» in the product modal) —
+// refresh the list if an event page is showing. Bound once per document.
+if (typeof document !== 'undefined' && !document.__giftEventDetailBound) {
+  document.__giftEventDetailBound = true;
+  document.addEventListener('gift-updated', () => {
+    if (pageEventUuid && document.getElementById('gift-list')) {
+      reloadGifts(pageEventUuid).catch(() => {});
+    }
   });
 }
 
