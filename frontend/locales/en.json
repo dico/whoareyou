@@ -7,7 +7,7 @@
   "apiTokens": {
     "title": "AI access",
     "cardDesc": "Short-lived keys for AI agents, fully logged",
-    "intro": "Create a temporary key an AI agent (e.g. Claude Code) can use to read and add contact information for you. The key acts as you, but only on contacts, groups/workplaces, addresses, relationships, life events and labels. Everything it does is logged.",
+    "intro": "Create a temporary key an AI agent (e.g. Claude Code) can use to read and add contact information for you. The key acts as you, but only on contacts, groups/workplaces, addresses, relationships, life events, labels and gifts. Everything it does is logged.",
     "create": "New key",
     "name": "Name",
     "scope": "Access",
@@ -967,7 +967,18 @@
     "desc": "Find relationships that may have incorrect direction or age mismatches.",
     "cardDesc": "Check for impossible or suspicious relationships.",
     "noIssues": "No issues found. All relationships look consistent.",
-    "found": "{count} issues found"
+    "found": "{count} issues found",
+    "isTypeOf": "is stored as {type} of",
+    "afterSwap": "After swapping: {a} becomes {type} of {b}",
+    "swap": "Swap",
+    "severity": { "high": "High", "medium": "Medium", "low": "Low" },
+    "reasons": {
+      "birth_year": "The birth years say it's the other way round.",
+      "generation": "The rest of the family says it's the other way round.",
+      "pet": "Looks like the pet is stored as the owner.",
+      "self": "The person is linked to themselves.",
+      "duplicate": "The relationship is stored twice."
+    }
   },
   "trash": {
     "title": "Trash",

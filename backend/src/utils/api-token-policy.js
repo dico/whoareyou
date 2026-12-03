@@ -10,7 +10,7 @@ import crypto from 'crypto';
  *   DELETE is never allowed — removing data stays a human action.
  *
  * Everything else (auth, admin, export, import, system, portal, signage,
- * uploads, notifications, gifts, posts …) is out of reach, including the
+ * uploads, notifications, posts …) is out of reach, including the
  * token management endpoints themselves.
  */
 const ALLOWED_PREFIXES = [
@@ -20,6 +20,7 @@ const ALLOWED_PREFIXES = [
   '/api/relationships',
   '/api/life-events',
   '/api/labels',
+  '/api/gifts',
 ];
 
 // Bulk/destructive operations that happen to use POST, and file uploads.
@@ -30,6 +31,8 @@ const BLOCKED = [
   /^\/api\/companies\/import-from-label$/,
   /\/logo$/,
   /\/photos(\/|$)/,
+  /\/image$/,                               // gift product image upload
+  /^\/api\/gifts\/wishlist-shares(\/|$)/,   // public share links are outward-facing
 ];
 
 const READ_METHODS = new Set(['GET', 'HEAD']);

@@ -1227,3 +1227,7 @@ a.list-row-info,
   .list-row.mg-author-row { flex-wrap: wrap; }
   .mg-avatar-picks { width: 100%; justify-content: flex-end; }
 }
+
+/* Utility: lets a flex child shrink below its content width so
+   text-truncate / wrapping works inside d-flex rows. */
+.min-w-0 { min-width: 0; }

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { findReversedRelationships } from '../utils/relationship-direction.js';
 import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
 
@@ -400,6 +401,25 @@ router.get('/consistency', async (req, res, next) => {
             rel_type: r.type, message: `Spouse age gap: ${Math.abs(ageDiff)} years` });
         }
       }
+    }
+
+    // Direction check: rows that only fit the rest of the family (and/or
+    // the birth years) if they are reversed. See utils/relationship-direction.js.
+    const reversed = findReversedRelationships(rels);
+    const byRel = new Map(issues.map(i => [i.rel_id, i]));
+    for (const r of rels) {
+      const hit = reversed.get(r.rel_id);
+      if (!hit) continue;
+      const existing = byRel.get(r.rel_id);
+      if (existing) {
+        existing.suggest_swap = true;
+        existing.reason = existing.reason || hit.reason;
+        continue;
+      }
+      issues.push({ type: 'direction', severity: hit.severity, rel_id: r.rel_id, reason: hit.reason, suggest_swap: true,
+        contact1: { uuid: r.c1_uuid, first_name: r.c1_first, last_name: r.c1_last, avatar: r.c1_avatar },
+        contact2: { uuid: r.c2_uuid, first_name: r.c2_first, last_name: r.c2_last, avatar: r.c2_avatar },
+        rel_type: r.type, message: `${r.c2_first} is stored as ${r.type} of ${r.c1_first}; the family suggests the reverse` });
     }
 
     // Sort: high severity first

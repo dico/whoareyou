@@ -7,7 +7,7 @@
   "apiTokens": {
     "title": "AI-tilgang",
     "cardDesc": "Kortlivede nøkler for AI-agenter, med full logg",
-    "intro": "Lag en midlertidig nøkkel som en AI-agent (f.eks. Claude Code) kan bruke for å lese og legge inn kontaktinformasjon for deg. Nøkkelen virker som deg, men bare på kontakter, grupper/arbeidsplasser, adresser, relasjoner, livshendelser og etiketter. Alt den gjør logges.",
+    "intro": "Lag en midlertidig nøkkel som en AI-agent (f.eks. Claude Code) kan bruke for å lese og legge inn kontaktinformasjon for deg. Nøkkelen virker som deg, men bare på kontakter, grupper/arbeidsplasser, adresser, relasjoner, livshendelser, etiketter og gaver. Alt den gjør logges.",
     "create": "Ny nøkkel",
     "name": "Navn",
     "scope": "Tilgang",
@@ -967,7 +967,18 @@
     "desc": "Finn relasjoner som kan ha feil retning eller aldersmismatch.",
     "cardDesc": "Sjekk for umulige eller mistenkelige relasjoner.",
     "noIssues": "Ingen problemer funnet. Alle relasjoner ser konsistente ut.",
-    "found": "{count} problemer funnet"
+    "found": "{count} problemer funnet",
+    "isTypeOf": "er registrert som {type} til",
+    "afterSwap": "Etter snu: {a} blir {type} til {b}",
+    "swap": "Snu",
+    "severity": { "high": "Høy", "medium": "Middels", "low": "Lav" },
+    "reasons": {
+      "birth_year": "Fødselsårene tilsier motsatt retning.",
+      "generation": "Resten av familien tilsier motsatt retning.",
+      "pet": "Ser ut som kjæledyret står som eier.",
+      "self": "Personen er koblet til seg selv.",
+      "duplicate": "Relasjonen er registrert to ganger."
+    }
   },
   "trash": {
     "title": "Papirkurv",

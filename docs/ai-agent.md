@@ -52,10 +52,12 @@ AI-tilgang → Logg.
 | Relationships | `/api/relationships` |
 | Life events | `/api/life-events` |
 | Labels | `/api/labels` |
+| Gifts: events, gifts (orders), products, wishlists | `/api/gifts` |
 
 Never allowed: `DELETE`, merging (contacts/addresses), trash, duplicates tools,
-label batch-remove, logo/photo uploads, and every other module (auth, export,
-import, admin, posts, gifts, notifications, portal …). Sensitive contacts and
+label batch-remove, logo/photo/product-image uploads, public wishlist share
+links, and every other module (auth, export, import, admin, posts,
+notifications, portal …). Sensitive contacts and
 fields are always hidden. Policy: [api-token-policy.js](../backend/src/utils/api-token-policy.js).
 
 ## Recipe: workplaces from a LinkedIn screenshot

@@ -84,9 +84,9 @@ Lets the user hand an AI agent (e.g. Claude Code) temporary access to register c
 - **Creation:** admin only, from a normal session, under Innstillinger → AI-tilgang. Token `way_` + 32 random bytes; only the SHA-256 hash is stored; plaintext shown once.
 - **Lifetime:** 1 h / 4 h / 24 h / 7 days, revocable at any time. Bound to the user and the tenant it was created in; stops working if the user is deactivated or leaves the tenant.
 - **Deny by default** ([api-token-policy.js](../backend/src/utils/api-token-policy.js)), checked in `authenticate` before any route runs:
-  - Only `/api/contacts`, `/api/companies`, `/api/addresses`, `/api/relationships`, `/api/life-events`, `/api/labels`.
+  - Only `/api/contacts`, `/api/companies`, `/api/addresses`, `/api/relationships`, `/api/life-events`, `/api/labels`, `/api/gifts`.
   - `read` scope → GET only; `write` → GET/POST/PUT/PATCH. **DELETE is never allowed.**
-  - Blocked even with `write`: contacts tools (trash, merge, duplicates), address merge, label batch-remove, group import-from-label, logo/photo uploads.
+  - Blocked even with `write`: contacts tools (trash, merge, duplicates), address merge, label batch-remove, group import-from-label, logo/photo/product-image uploads, public wishlist share links (`/api/gifts/wishlist-shares` — outward-facing).
   - The path is normalised before the check (decoded, lower-cased, duplicate slashes collapsed, `.`/`..` rejected) because Express matches routes case-insensitively.
 - **No sensitive data:** `req.showSensitive` is always false; `isSystemAdmin` is always false for token requests.
 - **Audit:** every request is logged (`api_token.read` / `api_token.write` with method, path, status; `api_token.denied` with reason). The user sees the log per token. Create/revoke are logged too.

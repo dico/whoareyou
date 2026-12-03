@@ -102,8 +102,14 @@ Stored in `dismissed_suggestions` table (tenant_id, contact1_id, contact2_id, su
 - Parent less than 12 years older than child
 - Grandparent younger than grandchild
 - Spouse age gap > 40 years
+- **Reversed direction** ([utils/relationship-direction.js](../backend/src/utils/relationship-direction.js), `type: 'direction'`, `suggest_swap: true`). Works without birth years:
+  - Every person in a family (connected component, ≥ 3 people) gets a generation by weighted voting over all their rows: parent/uncle_aunt/stepparent = one step, grandparent = two, spouse/sibling/cousin/partner/… = same generation.
+  - A directional row that only fits if reversed is flagged (`reason: 'generation'`, medium). A row whose birth years contradict it (parent ≥ 12, grandparent ≥ 30, uncle/aunt ≥ 1 year) is flagged regardless (`reason: 'birth_year'`, high).
+  - Birth-year-backed rows weigh 5× in the vote — otherwise a batch of rows reversed the same way (common after adding many relatives from one person's page) outvotes the correct ones.
+  - Pets: "B is A's owner" where B has no last name and A has one (`reason: 'pet'`).
+  - An age issue for the same row gets `suggest_swap` instead of a second issue.
 
-Actions: swap direction (↔) or delete.
+The page reads each row as a sentence ("Thea is stored as uncle/aunt of Robert"), shows what it becomes after swapping, and «Snu» flips it in place (`PUT /:id { swap: true }`) without reloading. Actions: swap direction (↔) or delete.
 
 ## Family Tree
 
