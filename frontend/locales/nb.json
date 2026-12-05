@@ -854,6 +854,25 @@
       "both": "Familie og gjester",
       "my_posts": "Kun mine innlegg",
       "all_posts": "Alle innlegg"
+    },
+    "list": {
+      "title": "Varsler",
+      "unread": "Ulest",
+      "today": "I dag",
+      "yesterday": "I går",
+      "earlier": "Tidligere",
+      "settings": "Innstillinger for varsler",
+      "scope": {
+        "label": "Hvilke varsler",
+        "close": "Nære",
+        "all": "Alle",
+        "closeText": "Om familien og de du følger.",
+        "allText": "Alt du får varsel om."
+      },
+      "others": "{n} varsler om andre",
+      "othersOne": "1 varsel om andre",
+      "emptyClose": "Ingen varsler om dine nære",
+      "emptyText": "Bursdager, minner og nye innlegg dukker opp her."
     }
   },
   "common": {

@@ -854,6 +854,25 @@
       "both": "Family and guests",
       "my_posts": "My posts only",
       "all_posts": "All posts"
+    },
+    "list": {
+      "title": "Notifications",
+      "unread": "Unread",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier",
+      "settings": "Notification settings",
+      "scope": {
+        "label": "Which notifications",
+        "close": "Close",
+        "all": "All",
+        "closeText": "About your family and the people you follow.",
+        "allText": "Everything you are notified about."
+      },
+      "others": "{n} notifications about others",
+      "othersOne": "1 notification about others",
+      "emptyClose": "No notifications about people close to you",
+      "emptyText": "Birthdays, memories and new posts show up here."
     }
   },
   "common": {

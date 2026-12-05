@@ -312,7 +312,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - [ ] Grupper som familier (utkast 07): barn med foreldre, kommende hendelser og notat. Gruppen kan følges.
 - [ ] Kart (`MapView`), varsler (samme «nær»-regel som tidslinjen), profil og innstillinger, inkludert AI-tilgang
   - [x] `domain/notifications`: regler, innstillinger, overstyringer per person og push i én tjeneste. «Nær» som i tidslinjen, og sanntid bare til den som fikk varselet.
-  - [ ] Varsler i v2: listen med «Nære | Alle», ulest og lest, og tallet på bjella
+  - [x] Varsler i v2: listen med «Nære | Alle», ulest og lest, og tallet på bjella
   - [ ] Varselinnstillinger i v2: hva du får varsel om, hvordan, og unntak per person
   - [ ] Profil: navn, e-post, språk, tema, sensitiv modus og husholdninger
   - [ ] Sikkerhet: passord, tofaktor, passnøkler og økter
@@ -405,3 +405,6 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | «Kun favoritter» for bursdager og jubileer betyr nå «nær» (`closeness.ts`): familie, de du følger og medlemmer av grupper du følger. Teksten heter «Familie og de du følger». | Samme regel som tidslinjen. Strengere enn v1: en annens private person gir ikke lenger varsel med denne innstillingen. Med «Alle» er det som før. |
 | 2026-12-05 | Sanntid om varsler og egen konto (`notification.changed`, `account.changed`) går bare til den brukerens tilkoblinger, på alle enhetene | Andre i familien trenger ikke hente noe på nytt, og ser ikke at du fikk et varsel. «Merk som lest» sender alltid hendelsen, så broen ikke sender til hele familien. |
 | 2026-12-05 | v2 henter varsler fra `GET /api/notifications/feed`: hvert varsel er merket om det handler om andre enn de nære, og varsler om noe du ikke ser nå (sensitiv modus, private personer og innlegg) er utelatt. v1 sin liste er uendret. | Samme «Nære \| Alle» som tidslinjen, avgjort av backend med samme sirkel. Et varsel som ikke nevner noen (minner, påminnelser uten person), regnes som nært. |
+| 2026-12-05 | Varsellisten har «Nære \| Alle» og «N varsler om andre · Vis» til slutt, som tidslinjen. Tallet på bjella teller uleste om de nære, og «Merk alle som lest» gjelder alle. | Bjella skal ikke lyse for noe du har valgt bort i listen. Å åpne et varsel merker det som lest og går dit lenken peker. |
+| 2026-12-05 | Varsler grupperes i I dag, I går og Tidligere, med klokkeslett i dag og «for X siden» ellers. Setningen per type lages i appen (`lib/domain/notifications.ts`, vist av `NotificationRow`) fra v1 sitt format. | Backend lagrer navn og data, ikke ferdig tekst, så varselet kan vises på brukerens språk |
+| 2026-12-05 | På telefon ligger «Merk alle som lest» og innstillinger som ikonknapper ved «Nære \| Alle», siden sideoverskriften er i topplinjen der | Handlingene må nås på telefon. På desktop står de i overskriften, over listen. |

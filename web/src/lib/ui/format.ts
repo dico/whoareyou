@@ -19,6 +19,18 @@ export function formatTime(at: Date | number): string {
   return dateFormat({ timeStyle: 'medium' }).format(at);
 }
 
+/** 14:03 */
+export function formatTimeOfDay(at: Date | number): string {
+  return dateFormat({ timeStyle: 'short' }).format(at);
+}
+
+/** 5. des. 2026, 14:03 */
+export function formatDateTime(at: Date | string): string {
+  return dateFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(
+    typeof at === 'string' ? new Date(at) : at
+  );
+}
+
 const relativeCache = new Map<string, Intl.RelativeTimeFormat>();
 
 function relativeFormat(): Intl.RelativeTimeFormat {

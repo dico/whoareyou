@@ -21,6 +21,7 @@
     title?: string;
     sub?: string;
     href?: string;
+    /** With `href`: runs before the link is followed (marking something read). */
     onclick?: (event: MouseEvent) => void;
     /** Marks the row for the page it links to (aria-current). */
     current?: boolean;
@@ -47,7 +48,7 @@
 
 <li>
   {#if href}
-    <a class="row" class:compact {href} aria-current={current ? 'page' : undefined}>
+    <a class="row" class:compact {href} {onclick} aria-current={current ? 'page' : undefined}>
       {@render inner()}
     </a>
   {:else if onclick}
