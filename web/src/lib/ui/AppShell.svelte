@@ -11,6 +11,7 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Avatar from './Avatar.svelte';
   import IconButton from './IconButton.svelte';
+  import ResizeHandle from './ResizeHandle.svelte';
   import Sheet from './Sheet.svelte';
   import type { ShellAction, ShellLink, ShellUser } from './shell.ts';
   import type { BackLink } from './page-meta.svelte.ts';
@@ -26,6 +27,7 @@
     user,
     title,
     back,
+    bleed = false,
     onsearch,
     footer,
     children
@@ -44,12 +46,17 @@
     /** Shown in the phone's top bar. */
     title: string;
     back?: BackLink | null;
+    /** Fill the space beside the menu, without the page's width and margins (the tree). */
+    bleed?: boolean;
     onsearch: () => void;
     footer?: Snippet;
     children: Snippet;
   } = $props();
 
   let adding = $state(false);
+  // The sidebar can be dragged wider or narrower on desktop (ResizeHandle keeps the width).
+  const SIDE_W = 248;
+  let sideWidth = $state(SIDE_W);
   const bell = $derived(secondaryLinks[0]);
   const half = $derived(Math.ceil(bottomLinks.length / 2));
 
@@ -82,8 +89,16 @@
   </a>
 {/snippet}
 
-<div class="app">
+<div class="app" style:--side-w="{sideWidth}px">
   <aside class="side">
+    <ResizeHandle
+      bind:width={sideWidth}
+      initial={SIDE_W}
+      min={200}
+      max={360}
+      label={t('ui.resize')}
+      storageKey="menu"
+    />
     <a class="brand" href={brand.href}>
       <img src={brand.logo} alt="" width="30" height="30" />
       <span>{brand.name}</span>
@@ -116,7 +131,7 @@
     {#if footer}<div class="side-foot">{@render footer()}</div>{/if}
   </aside>
 
-  <div class="main">
+  <div class="main" class:bleed>
     <header class="topbar">
       {#if back}
         <IconButton icon={ChevronLeft} label={back.label} href={back.href} />
@@ -134,7 +149,7 @@
         </a>
       {/if}
     </header>
-    <main class="page">
+    <main class="page" class:bleed>
       {@render children()}
     </main>
   </div>
@@ -323,6 +338,22 @@
     min-width: 0;
   }
 
+  .main.bleed {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  .page.bleed {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    max-width: none;
+    width: 100%;
+    padding: 0;
+  }
+
   .topbar,
   .bottomnav {
     display: none;
@@ -493,6 +524,10 @@
 
     .page {
       padding: var(--s2) var(--s4) calc(var(--bottomnav-h) + var(--s10));
+    }
+
+    .page.bleed {
+      padding: 0 0 calc(var(--bottomnav-h) + env(safe-area-inset-bottom));
     }
   }
 

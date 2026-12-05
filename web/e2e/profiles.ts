@@ -55,7 +55,30 @@ const group = (link_id: number, uuid: string, name: string, type: string, title:
   company_type: type
 });
 
-export const PROFILES: Record<string, object> = {
+/** A plain person page for someone in the tree who has no page of their own here. */
+export function basicProfile(p: {
+  uuid: string;
+  first_name: string;
+  last_name: string | null;
+  birth_year: number | null;
+}) {
+  return {
+    person: person({ ...p, family: true }),
+    fields: [],
+    addresses: [],
+    groups: [],
+    relations: [],
+    household: [],
+    recent_posts: [],
+    counts: { posts: 0, photos: 0 },
+    sections: sections({ family: true })
+  };
+}
+
+export const PROFILES: Record<
+  string,
+  { person: Record<string, unknown>; [part: string]: unknown }
+> = {
   'p-ella': {
     person: person({
       uuid: 'p-ella',

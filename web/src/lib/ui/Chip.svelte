@@ -14,12 +14,14 @@
     avatar,
     icon: Icon,
     href,
+    onclick,
     onremove
   }: {
     label: string;
     avatar?: { name: string; src?: string | null };
     icon?: Component;
     href?: string;
+    onclick?: () => void;
     onremove?: () => void;
   } = $props();
 </script>
@@ -30,7 +32,9 @@
   {:else if Icon}
     <span class="icon"><Icon /></span>
   {/if}
-  {#if href}<a {href}>{label}</a>{:else}<span>{label}</span>{/if}
+  {#if href}<a {href}>{label}</a>{:else if onclick}<button type="button" class="open" {onclick}>
+      {label}
+    </button>{:else}<span>{label}</span>{/if}
   {#if onremove}
     <button
       type="button"
@@ -60,14 +64,27 @@
   }
 
   .chip > a,
+  .chip > .open,
   .chip > span:not(.icon) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .chip > a:hover {
+  .chip > a:hover,
+  .chip > .open:hover {
     color: var(--primary);
+  }
+
+  .open::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: '';
+  }
+
+  .chip:has(.open) {
+    position: relative;
   }
 
   .lead {

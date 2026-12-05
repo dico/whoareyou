@@ -18,6 +18,7 @@
   import Network from '@lucide/svelte/icons/network';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Phone from '@lucide/svelte/icons/phone';
+  import Plus from '@lucide/svelte/icons/plus';
   import Star from '@lucide/svelte/icons/star';
   import StickyNote from '@lucide/svelte/icons/sticky-note';
   import UserX from '@lucide/svelte/icons/user-x';
@@ -26,7 +27,13 @@
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { followPerson, profileQuery } from '#lib/api/queries/contacts.ts';
+  import { graphQuery } from '#lib/api/queries/relationships.ts';
+  import AddressSheet from '#lib/domain/AddressSheet.svelte';
+  import ContactFieldSheet from '#lib/domain/ContactFieldSheet.svelte';
   import FamilySummary from '#lib/domain/FamilySummary.svelte';
+  import PersonSheet from '#lib/domain/PersonSheet.svelte';
+  import type { PickPerson } from '#lib/domain/people.ts';
+  import RelationSheet from '#lib/domain/RelationSheet.svelte';
   import { groupIcon } from '#lib/domain/groups.ts';
   import { v2Path } from '#lib/domain/nav.ts';
   import { contextText, fullName } from '#lib/domain/people.ts';
@@ -123,6 +130,41 @@
   });
 
   const toPerson = (other: string) => resolve('/contacts/[uuid]', { uuid: other });
+
+  // Editing: the «Om» card turns its rows into buttons, and each opens its sheet.
+  let editing = $state(false);
+  let personOpen = $state(false);
+  let fieldOpen = $state(false);
+  let editField = $state<ContactField | undefined>();
+  let addressOpen = $state(false);
+  let editAddress = $state<ContactAddress | undefined>();
+  let relationOpen = $state(false);
+  let relationsWanted = $state(false);
+
+  const currentAddresses = $derived(data?.addresses.filter((a) => !a.moved_out_at) ?? []);
+
+  function openField(field?: ContactField) {
+    editField = field;
+    fieldOpen = true;
+  }
+
+  function openAddress(address?: ContactAddress) {
+    editAddress = address;
+    addressOpen = true;
+  }
+
+  function openRelation() {
+    relationsWanted = true;
+    relationOpen = true;
+  }
+
+  // Who can be picked as a relative: everyone, yourself included. Loaded on first use.
+  const graph = createQuery(() => ({ ...graphQuery(), enabled: relationsWanted }));
+  const pickable: PickPerson[] = $derived(graph.data?.people ?? []);
+  const PARTNER_TYPES = ['spouse', 'partner', 'cohabitant', 'boyfriend_girlfriend'];
+  const partners: PickPerson[] = $derived(
+    data?.relations.filter((r) => PARTNER_TYPES.includes(r.type)).map((r) => r.person) ?? []
+  );
 </script>
 
 {#if person && data}
@@ -153,7 +195,11 @@
       <Menu
         label={t('people.profile.more', { name })}
         items={[
-          { label: t('people.profile.edit'), icon: Pencil, href: v1Page },
+          { label: t('people.profile.edit'), icon: Pencil, onselect: () => (personOpen = true) },
+          { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() },
+          { label: t('people.edit.addAddress'), icon: House, onselect: () => openAddress() },
+          { label: t('people.relation.add'), icon: Users, onselect: openRelation },
+          { separator: true },
           { label: t('shell.v1.open'), icon: Link2, href: v1Page }
         ]}
       >
@@ -213,15 +259,42 @@
         </Card>
       {/if}
 
-      {#if birthdayText || home || currentGroups.length || data.fields.length || person.notes}
+      {#if editing || birthdayText || home || currentGroups.length || data.fields.length || person.notes}
         <Card title={t('people.profile.about', { name: person.first_name })}>
+          {#snippet action()}
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={editing ? undefined : Pencil}
+              pressed={editing}
+              onclick={() => (editing = !editing)}
+            >
+              {editing ? t('people.edit.done') : t('people.edit.edit')}
+            </Button>
+          {/snippet}
           <List>
-            {#if birthdayText}
-              <Row title={birthdayText} sub={t('people.profile.birthday')}>
+            {#if birthdayText || editing}
+              <Row
+                title={birthdayText ?? t('people.edit.birthday')}
+                sub={birthdayText ? t('people.profile.birthday') : undefined}
+                onclick={editing ? () => (personOpen = true) : undefined}
+              >
                 {#snippet start()}<span class="tile grey"><Cake /></span>{/snippet}
+                {#snippet end()}{#if editing}<Pencil class="edit-mark" />{/if}{/snippet}
               </Row>
             {/if}
-            {#if home}
+            {#if editing}
+              {#each currentAddresses as address (address.address_id)}
+                <Row
+                  title={addressText(address)}
+                  sub={t('people.profile.lives')}
+                  onclick={() => openAddress(address)}
+                >
+                  {#snippet start()}<span class="tile grey"><House /></span>{/snippet}
+                  {#snippet end()}<Pencil class="edit-mark" />{/snippet}
+                </Row>
+              {/each}
+            {:else if home}
               <Row title={addressText(home)} sub={t('people.profile.lives')}>
                 {#snippet start()}<span class="tile grey"><House /></span>{/snippet}
               </Row>
@@ -239,15 +312,32 @@
               {/each}
             {/if}
             {#each data.fields as field (field.id)}
-              <Row title={field.value} sub={fieldLabel(field)} href={fieldHref(field)}>
+              <Row
+                title={field.value}
+                sub={fieldLabel(field)}
+                href={editing ? undefined : fieldHref(field)}
+                onclick={editing ? () => openField(field) : undefined}
+              >
                 {#snippet start()}
                   <span class="tile grey">
                     {#if field.type === 'phone'}<Phone />{:else if field.type === 'email'}<Mail
                       />{:else}<Link2 />{/if}
                   </span>
                 {/snippet}
+                {#snippet end()}{#if editing}<Pencil class="edit-mark" />{/if}{/snippet}
               </Row>
             {/each}
+            {#if editing}
+              <Row title={t('people.edit.addField')} onclick={() => openField()}>
+                {#snippet start()}<span class="tile"><Plus /></span>{/snippet}
+              </Row>
+              <Row title={t('people.edit.addAddress')} onclick={() => openAddress()}>
+                {#snippet start()}<span class="tile"><Plus /></span>{/snippet}
+              </Row>
+              <Row title={t('people.profile.edit')} onclick={() => (personOpen = true)}>
+                {#snippet start()}<span class="tile"><Pencil /></span>{/snippet}
+              </Row>
+            {/if}
           </List>
           {#if person.notes}
             <div class="note">
@@ -263,11 +353,18 @@
       {#if data.sections.family}
         <Card title={t('people.profile.family')} count={familyRelations.length}>
           {#snippet action()}
+            <IconButton
+              icon={Plus}
+              label={t('people.relation.add')}
+              size="sm"
+              variant="ghost"
+              onclick={openRelation}
+            />
             <Button
               size="sm"
               variant="ghost"
               icon={Network}
-              href={v2Path(`/tree?person=${person.uuid}`)}
+              href={resolve('/tree') + `?person=${person.uuid}`}
             >
               {t('people.tree')}
             </Button>
@@ -290,6 +387,21 @@
       {/if}
     </aside>
   </div>
+  <PersonSheet bind:open={personOpen} {person} />
+  <ContactFieldSheet bind:open={fieldOpen} uuid={person.uuid} field={editField} />
+  <AddressSheet
+    bind:open={addressOpen}
+    {person}
+    address={editAddress}
+    shared={data.household.length > 0}
+  />
+  <RelationSheet
+    bind:open={relationOpen}
+    {person}
+    people={pickable}
+    {partners}
+    exclude={data.relations.map((r) => r.person.uuid)}
+  />
 {:else if notFound}
   <PageHeader title={t('people.profile.notFound')} {back} />
   <Card>
@@ -373,6 +485,12 @@
   .tile.grey {
     background: var(--surface-2);
     color: var(--text-2);
+  }
+
+  :global(.edit-mark) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    color: var(--text-3);
   }
 
   .met,

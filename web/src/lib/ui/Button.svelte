@@ -19,6 +19,8 @@
     loading?: boolean;
     /** Fills the width of its container. */
     full?: boolean;
+    /** A count after the label, e.g. active filters. Hidden when 0. */
+    badge?: number;
     children?: Snippet;
   };
 
@@ -31,6 +33,7 @@
     pressed,
     loading = false,
     full = false,
+    badge,
     type = 'button',
     disabled,
     children,
@@ -48,6 +51,7 @@
     <Icon />
   {/if}
   {#if children}<span class="label">{@render children()}</span>{/if}
+  {#if badge}<span class="badge">{badge}</span>{/if}
   {#if IconEnd}<IconEnd />{/if}
 {/snippet}
 
@@ -106,6 +110,19 @@
     opacity: 0.55;
     cursor: default;
     transform: none;
+  }
+
+  .badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-full);
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: 11px;
+    font-weight: 650;
   }
 
   .label {

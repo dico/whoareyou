@@ -1,7 +1,8 @@
 // A signed-in browser with the API faked, so the tests need no database and give the same
 // pictures every time. Each test can add its own routes before navigating.
 import { test as base, expect, type Page } from '@playwright/test';
-import { PROFILES } from './profiles.ts';
+import { PROFILES, basicProfile } from './profiles.ts';
+import { GRAPH, RELATIONSHIP_TYPES } from './tree.ts';
 
 /** A token v2 accepts without asking the server (it only reads exp). */
 const payload = Buffer.from(JSON.stringify({ userId: 1, exp: 4102444800 })).toString('base64url');
@@ -155,12 +156,24 @@ export const DIRECTORY = {
 type Options = { theme: 'light' | 'dark'; signedIn: boolean };
 
 /**
- * Fakes the API: /auth/me, search and the person list answer, updates to a person succeed,
- * the event stream stays open, the rest is 404.
+ * Fakes the API: /auth/me, search, the person list, person pages and the family graph
+ * answer; new people, relationships and changes to a person are kept for the test; the
+ * event stream stays open; the rest is 404.
  */
 export async function fakeApi(page: Page) {
-  // Each page gets its own copy, so following someone sticks for that test only.
+  // Each page gets its own copy, so changes stick for that test only.
   const directory = structuredClone(DIRECTORY);
+  const graph = structuredClone(GRAPH);
+  const edits: Record<string, Record<string, unknown>> = {};
+  let nextId = 1000;
+  const profileOf = (uuid: string) => {
+    const inGraph = graph.people.find((p) => p.uuid === uuid);
+    const base = PROFILES[uuid] ?? (inGraph ? basicProfile(inGraph) : undefined);
+    if (!base) return undefined;
+    const profile = structuredClone(base);
+    Object.assign(profile.person, edits[uuid]);
+    return profile;
+  };
   // Only the API at the root: Vite serves app modules under /v2/src/lib/api/ too.
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
@@ -174,20 +187,79 @@ export async function fakeApi(page: Page) {
         });
       }
       if (url.pathname === '/api/contacts/directory') return route.fulfill({ json: directory });
+      if (url.pathname === '/api/relationships/graph') return route.fulfill({ json: graph });
+      if (url.pathname === '/api/relationships/types') {
+        return route.fulfill({ json: RELATIONSHIP_TYPES });
+      }
+      const method = route.request().method();
+      if (method === 'POST' && url.pathname === '/api/contacts') {
+        const body = route.request().postDataJSON() as { first_name: string; last_name?: string };
+        const uuid = `new-${++nextId}`;
+        const contact = { uuid, first_name: body.first_name, last_name: body.last_name ?? null };
+        graph.people.push({
+          ...contact,
+          avatar: null,
+          birth_year: null,
+          deceased: false,
+          death_year: null
+        });
+        return route.fulfill({ status: 201, json: { contact } });
+      }
+      if (method === 'POST' && url.pathname === '/api/relationships') {
+        const body = route.request().postDataJSON() as {
+          contact_uuid: string;
+          related_contact_uuid: string;
+          type: string;
+        };
+        const relationship = {
+          id: ++nextId,
+          a: body.contact_uuid,
+          b: body.related_contact_uuid,
+          type: body.type,
+          category: 'family',
+          ended: false
+        };
+        graph.relationships.push(relationship);
+        return route.fulfill({ status: 201, json: { relationship } });
+      }
       const profile = /^\/api\/contacts\/([^/]+)\/profile$/.exec(url.pathname);
       if (profile) {
-        const found = PROFILES[profile[1] ?? ''];
+        const found = profileOf(profile[1] ?? '');
         return found
           ? route.fulfill({ json: found })
           : route.fulfill({ status: 404, json: { error: 'Contact not found', code: 'not_found' } });
       }
-      if (route.request().method() === 'PUT' && url.pathname.startsWith('/api/contacts/')) {
-        const body = route.request().postDataJSON() as { is_favorite?: boolean };
-        const person = directory.people.find((p) => url.pathname.endsWith(`/${p.uuid}`));
-        if (person && body.is_favorite !== undefined) {
+      if (method === 'PUT' && url.pathname.startsWith('/api/contacts/')) {
+        const uuid = url.pathname.split('/').pop() ?? '';
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+        const person = directory.people.find((p) => p.uuid === uuid);
+        if (person && typeof body.is_favorite === 'boolean') {
           Object.assign(person, { is_favorite: body.is_favorite, followed: body.is_favorite });
         }
-        return route.fulfill({ json: { contact: {} } });
+        edits[uuid] = { ...edits[uuid], ...body };
+        const inGraph = graph.people.find((p) => p.uuid === uuid);
+        if (inGraph && typeof body.first_name === 'string') inGraph.first_name = body.first_name;
+        const saved = profileOf(uuid)?.person ?? {};
+        return route.fulfill({
+          json: {
+            contact: {
+              uuid,
+              first_name: '',
+              last_name: null,
+              nickname: null,
+              birth_day: null,
+              birth_month: null,
+              birth_year: null,
+              how_we_met: null,
+              notes: null,
+              is_favorite: false,
+              visibility: 'shared',
+              ...saved,
+              created_at: '2026-01-01T12:00:00.000Z',
+              updated_at: '2026-12-05T12:00:00.000Z'
+            }
+          }
+        });
       }
       if (url.pathname === '/api/events') return; // left hanging: an open stream
       return route.fulfill({ status: 404, json: { error: 'Not found', code: 'not_found' } });

@@ -47,7 +47,13 @@
   import Toggle from '#lib/ui/Toggle.svelte';
   import Combobox from '#lib/ui/Combobox.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
-  import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
+  import TreeCanvas from '#lib/ui/TreeCanvas.svelte';
+  import TreeNode from '#lib/ui/TreeNode.svelte';
+  import Hand from '@lucide/svelte/icons/hand';
+  import MousePointerClick from '@lucide/svelte/icons/mouse-pointer-click';
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import type { MenuItem } from '#lib/ui/menu.ts';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { setTheme, theme, type Theme } from '#lib/ui/theme.svelte.ts';
@@ -103,6 +109,52 @@
   );
 
   let sheetOpen = $state(false);
+
+  // A small tree: TreeCanvas places the cards, TreeNode draws each one (the tree page works
+  // out positions and lines in lib/domain/tree.ts).
+  type DemoNode = {
+    key: string;
+    x: number;
+    y: number;
+    name: string;
+    sub?: string;
+    flag?: string;
+    center?: boolean;
+    selected?: boolean;
+    dead?: boolean;
+    ghost?: boolean;
+  };
+  let treeSelected = $state('per');
+  const demoNodes: DemoNode[] = $derived(
+    [
+      { key: 'ghost', x: 40, y: 40, name: 'Pers foreldre', ghost: true },
+      { key: 'tor', x: 176, y: 40, name: 'Tor Lie', sub: 'Besteforelder · † 2021', dead: true },
+      { key: 'per', x: 40, y: 208, name: 'Per Nordby', sub: 'Forelder · 42' },
+      { key: 'line', x: 176, y: 208, name: 'Line Nordby', sub: 'Forelder · 41' },
+      {
+        key: 'jonas',
+        x: 108,
+        y: 376,
+        name: 'Jonas Nordby',
+        sub: '9 år',
+        flag: 'Midten',
+        center: true
+      },
+      { key: 'ingrid', x: 260, y: 376, name: 'Ingrid Nordby', sub: 'Søsken · 6' }
+    ].map((n) => ({ ...n, selected: n.key === treeSelected }))
+  );
+  const demoLinks = [
+    { d: 'M102,136 V208', kind: 'ghost' },
+    { d: 'M238,136 V208', kind: 'child' },
+    { d: 'M164,256 H176', kind: 'partner' },
+    { d: 'M170,256 V340 M170,340 H322 M170,340 V376 M322,340 V376', kind: 'child' },
+    { d: 'M170,256 V340 V376', kind: 'lineage' }
+  ];
+  const selectDemo = (key: string) => (treeSelected = key);
+  const demoHints = [
+    { icon: MousePointerClick, text: 'Høyreklikk for å legge til' },
+    { icon: Hand, text: 'Dra for å flytte' }
+  ];
   let at = $state<{ x: number; y: number } | null>(null);
 
   const menuItems: MenuItem[] = [
@@ -402,6 +454,44 @@
     </div>
   </section>
 
+  <section data-section="canvas" aria-labelledby="s-canvas">
+    <h2 id="s-canvas">Slektstre</h2>
+    <div class="row-wrap">
+      <Button size="sm" icon={SlidersHorizontal} badge={2}>Filter</Button>
+      <Chip label="Ingrid" avatar={{ name: 'Ingrid Nordby' }} onclick={() => toast('Ingrid')} />
+    </div>
+    <div class="tree-demo">
+      <TreeCanvas
+        items={demoNodes}
+        links={demoLinks}
+        width={424}
+        height={512}
+        nodeWidth={124}
+        nodeHeight={96}
+        label="Eksempeltre"
+        resetKey="demo"
+        accentKey="jonas"
+        hints={demoHints}
+        onmenu={selectDemo}
+      >
+        {#snippet node(n: DemoNode)}
+          <TreeNode
+            name={n.name}
+            sub={n.sub}
+            flag={n.flag}
+            center={n.center}
+            selected={n.selected}
+            dead={n.dead}
+            ghost={n.ghost}
+            onclick={() => (n.ghost ? toast('Legg til forelder') : (treeSelected = n.key))}
+            above={{ label: 'Legg til forelder', onclick: () => toast('Forelder') }}
+            below={{ label: 'Legg til barn', onclick: () => toast('Barn') }}
+          />
+        {/snippet}
+      </TreeCanvas>
+    </div>
+  </section>
+
   <section data-section="overlays" aria-labelledby="s-overlays">
     <h2 id="s-overlays">Ark, meny, bekreftelse og kvittering</h2>
     <div class="row-wrap">
@@ -560,6 +650,14 @@
 
   .grow {
     flex: 1;
+  }
+
+  .tree-demo {
+    display: grid;
+    height: 26rem;
+    overflow: hidden;
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-lg);
   }
 
   .context-area {

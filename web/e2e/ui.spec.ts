@@ -11,6 +11,7 @@ const SECTIONS = [
   'choices',
   'states',
   'forms',
+  'canvas',
   'overlays'
 ];
 

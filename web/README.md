@@ -47,6 +47,10 @@ The catalogue is in plan §4.5, and every component is shown in its states at **
 - **`toast()`** for receipts and undo, **`confirmDialog()`** before something that cannot be undone. Both are shown by hosts in the layout.
 - **`Menu`** shows its items in a `Sheet` on a phone.
 - **Forms:** `Input`, `Textarea`, `Select`, `DateInput` and `Combobox` sit in `Field`, which draws the label, hint, error and frame. `Combobox` is the base for every picker: the caller does the search.
+- **Pickers and edit sheets** (`lib/domain`): `PersonPicker` (search, or a new person from the typed name), and `PersonSheet`, `ContactFieldSheet`, `AddressSheet` and `RelationSheet`. The person page and the tree open the same sheets. Errors from the API go next to the field, or in `FormError`.
+- **Work surfaces** (the tree): `pageMeta.bleed = true` lets the page fill the space beside the menu. `TreeCanvas` pans, zooms and has the minimap and hints; `TreeNode` is one card; `SidePanel` is the panel beside it (a sheet that peeks from the bottom on a phone). Sections in it can use `@container panel (…)`.
+- **Resizing:** `ResizeHandle` on the edge of a sidebar or panel. The menu and the tree's panel use it; the width is kept in `localStorage`.
+- **Types a page imports** go in a `.ts` file (`lib/ui/menu.ts`, `lib/domain/people.ts`), not in a component's `<script module>`: ESLint's type checks cannot see those and treat them as `any`.
 - **Links to pages v2 does not have yet:** `v2Path('/contacts/…')` from `lib/domain/nav.ts`. `[...rest]` catches them and links to the same page in v1.
 
 ## Texts

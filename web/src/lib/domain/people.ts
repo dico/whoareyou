@@ -49,6 +49,19 @@ export function searchFor(filters: Partial<Filters>): string {
   return query ? `?${query}` : '';
 }
 
+/** Someone to pick in PersonPicker (and RelationSheet). */
+export type PickPerson = {
+  uuid: string;
+  first_name: string;
+  last_name: string | null;
+  avatar: string | null;
+  /** A word or two under the name (years, relation). */
+  sub?: string;
+};
+
+/** What PersonPicker gives back: someone who is there, or a name for a new person. */
+export type Picked = { person: PickPerson } | { newName: string };
+
 export function fullName(p: { first_name: string; last_name: string | null }): string {
   return p.last_name ? `${p.first_name} ${p.last_name}` : p.first_name;
 }
@@ -57,6 +70,12 @@ export function fullName(p: { first_name: string; last_name: string | null }): s
 export function relationLabel(type: string): string {
   const key = `relationships.types.${type}`;
   return hasMessage(key) ? t(key) : type;
+}
+
+/** «Familie», «Sosialt», «Jobb»: a kind of relationship. */
+export function categoryLabel(category: string): string {
+  const key = `relationships.categories.${category}`;
+  return hasMessage(key) ? t(key) : category;
 }
 
 /** «Ektefelle», «Forelder til Line», «Prosjektleder · Fosen IKT» … */

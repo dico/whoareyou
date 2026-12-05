@@ -1,5 +1,15 @@
 import { queryOptions } from '@tanstack/svelte-query';
-import { ContactDirectory, ContactProfile, type DirectoryPerson } from '#contracts';
+import {
+  ContactCreated,
+  ContactDirectory,
+  ContactFieldSaved,
+  ContactFieldTypes,
+  ContactProfile,
+  ContactUpdated,
+  type ContactFieldInput,
+  type ContactPatch,
+  type DirectoryPerson
+} from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
 import { mutation } from '../mutations.ts';
 
@@ -43,4 +53,67 @@ export const followPerson = mutation({
         )
       }
   }
+});
+
+/** Phone, e-mail, website … They seldom change. */
+export const fieldTypesQuery = () =>
+  queryOptions({
+    queryKey: ['contacts', 'field-types'] as const,
+    queryFn: ({ signal }) => apiGet('/contacts/field-types/list', ContactFieldTypes, { signal }),
+    staleTime: Infinity
+  });
+
+/** Saves a person's own fields: a new person when there is no uuid. Answers with the uuid. */
+export const savePerson = mutation({
+  fn: async (v: { uuid?: string; values: ContactPatch }): Promise<string> =>
+    v.uuid
+      ? (await apiSend('PUT', `/contacts/${v.uuid}`, v.values, ContactUpdated)).contact.uuid
+      : (await apiSend('POST', '/contacts', v.values, ContactCreated)).contact.uuid,
+  invalidates: () => [['contacts']],
+  silent: true
+});
+
+/** Adds a contact field (fieldId missing) or changes one. */
+export const saveField = mutation({
+  fn: (v: { uuid: string; fieldId?: number; values: Partial<ContactFieldInput> }) =>
+    v.fieldId === undefined
+      ? apiSend('POST', `/contacts/${v.uuid}/fields`, v.values, ContactFieldSaved)
+      : apiSend('PUT', `/contacts/${v.uuid}/fields/${v.fieldId}`, v.values, ContactFieldSaved),
+  invalidates: () => [['contacts']],
+  silent: true
+});
+
+export const removeField = mutation({
+  fn: (v: { uuid: string; fieldId: number }) =>
+    apiSend('DELETE', `/contacts/${v.uuid}/fields/${v.fieldId}`),
+  invalidates: () => [['contacts']]
+});
+
+export type AddressValues = {
+  street: string;
+  postal_code: string | null;
+  city: string | null;
+  country: string | null;
+};
+
+/**
+ * Adds an address where the person lives (addressId missing), or changes one.
+ * A change applies to everyone who lives there.
+ */
+export const saveAddress = mutation({
+  fn: (v: { uuid: string; addressId?: number; values: AddressValues }) =>
+    v.addressId === undefined
+      ? apiSend('POST', '/addresses', { contact_uuid: v.uuid, ...v.values })
+      : apiSend('PUT', `/addresses/${v.addressId}`, v.values),
+  invalidates: () => [['contacts'], ['addresses']],
+  silent: true
+});
+
+/** The person has moved from the address (kept as a former address), or the link is removed. */
+export const leaveAddress = mutation({
+  fn: (v: { uuid: string; addressId: number; how: 'moved' | 'remove' }) =>
+    v.how === 'moved'
+      ? apiSend('PATCH', `/addresses/contact/${v.uuid}/${v.addressId}/move-out`, {})
+      : apiSend('DELETE', `/addresses/contact/${v.uuid}/${v.addressId}`),
+  invalidates: () => [['contacts'], ['addresses']]
 });

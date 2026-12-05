@@ -46,7 +46,8 @@ test('acquaintance: how you know each other, contact buttons and «Følg»', asy
   await expect(page.getByRole('link', { name: 'Ring' })).toHaveAttribute('href', 'tel:91234567');
   await expect(page.getByRole('link', { name: 'SMS' })).toHaveAttribute('href', 'sms:91234567');
   // No nagging about a birthday nobody has entered.
-  await expect(page.getByText('Bursdag', { exact: true })).toHaveCount(0);
+  // (The edit sheet has a «Bursdag» field, but it is closed.)
+  await expect(page.getByText('Bursdag', { exact: true }).filter({ visible: true })).toHaveCount(0);
 
   const followed = page.waitForRequest(
     (r) => r.method() === 'PUT' && r.url().endsWith('/api/contacts/p-marte')

@@ -43,7 +43,8 @@
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import Input from '#lib/ui/Input.svelte';
   import List from '#lib/ui/List.svelte';
-  import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
+  import type { MenuItem } from '#lib/ui/menu.ts';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Row from '#lib/ui/Row.svelte';
   import Segmented from '#lib/ui/Segmented.svelte';

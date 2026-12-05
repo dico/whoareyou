@@ -4,31 +4,10 @@
   in a Sheet instead (plan §4.5). Arrow keys move, Enter picks, Escape closes.
   Design: _design/a-oversikt app.css ".menu".
 -->
-<script lang="ts" module>
-  import type { Component } from 'svelte';
-
-  export type MenuAction = {
-    label: string;
-    icon?: Component;
-    onselect?: () => void;
-    href?: string;
-    danger?: boolean;
-    /** Keyboard hint shown at the end, e.g. "Del". */
-    kbd?: string;
-    disabled?: boolean;
-  };
-  export type MenuItem = MenuAction | { separator: true } | { heading: string };
-
-  export type TriggerProps = {
-    'aria-haspopup': 'menu';
-    'aria-expanded': boolean;
-    'aria-controls': string;
-    onclick: (event: MouseEvent) => void;
-  };
-</script>
-
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Check from '@lucide/svelte/icons/check';
+  import type { MenuAction, MenuItem, TriggerProps } from './menu.ts';
   import Sheet from './Sheet.svelte';
   import { placeBelow, pointBox, type Box } from './position.ts';
 
@@ -94,7 +73,9 @@
   }
 
   function enabledItems(): HTMLElement[] {
-    return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')];
+    return [
+      ...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')
+    ];
   }
 
   function focusItem(index: number) {
@@ -192,7 +173,8 @@
       <button
         type="button"
         class="item"
-        role="menuitem"
+        role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+        aria-checked={item.checked}
         tabindex="-1"
         class:danger={item.danger}
         aria-disabled={item.disabled}
@@ -200,6 +182,9 @@
       >
         {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
         {#if item.kbd}<kbd>{item.kbd}</kbd>{/if}
+        {#if item.checked !== undefined}<span class="check" class:on={item.checked}>
+            <Check />
+          </span>{/if}
       </button>
     {/if}
   {/each}
@@ -225,9 +210,14 @@
               class="sheet-item"
               class:danger={item.danger}
               disabled={item.disabled}
+              role={item.checked === undefined ? undefined : 'menuitemcheckbox'}
+              aria-checked={item.checked}
               onclick={() => choose(item)}
             >
               {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
+              {#if item.checked !== undefined}
+                <span class="check" class:on={item.checked}><Check /></span>
+              {/if}
             </button>
           {/if}
         </li>
@@ -317,6 +307,30 @@
 
   .item span {
     flex: 1;
+  }
+
+  .check {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+    border: var(--hairline) solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: transparent;
+  }
+
+  .check.on {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .check :global(svg) {
+    width: 13px;
+    height: 13px;
+    stroke-width: 3;
   }
 
   kbd {

@@ -396,3 +396,21 @@ export const ContactFieldType = z.object({
   is_system: Flag
 });
 export type ContactFieldType = z.infer<typeof ContactFieldType>;
+
+/** GET /api/contacts/field-types/list */
+export const ContactFieldTypes = z.object({ types: z.array(ContactFieldType) });
+export type ContactFieldTypes = z.infer<typeof ContactFieldTypes>;
+
+/** POST /api/contacts answers with the new person (fewer fields than PUT). */
+export const ContactCreated = z.object({
+  contact: ContactSaved.pick({ uuid: true, first_name: true, last_name: true })
+});
+export type ContactCreated = z.infer<typeof ContactCreated>;
+
+/** PUT /api/contacts/:uuid */
+export const ContactUpdated = z.object({ contact: ContactSaved });
+export type ContactUpdated = z.infer<typeof ContactUpdated>;
+
+/** POST and PUT /api/contacts/:uuid/fields */
+export const ContactFieldSaved = z.object({ field: ContactField });
+export type ContactFieldSaved = z.infer<typeof ContactFieldSaved>;

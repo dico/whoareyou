@@ -137,6 +137,7 @@
     {user}
     {title}
     back={pageMeta.back}
+    bleed={pageMeta.bleed}
     onsearch={() => (searching = true)}
   >
     {#snippet footer()}

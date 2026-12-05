@@ -111,3 +111,9 @@ export function ageOn(
     now.getMonth() + 1 > month || (now.getMonth() + 1 === month && now.getDate() >= day);
   return hadBirthday ? age : age - 1;
 }
+
+/** January … December in the current language, for a month picker. */
+export function monthNames(): string[] {
+  const format = dateFormat({ month: 'long' });
+  return Array.from({ length: 12 }, (_, i) => format.format(new Date(2000, i, 1)));
+}

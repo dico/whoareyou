@@ -1,6 +1,6 @@
 # WhoareYou v2: plan
 
-> **Status:** fase 0, 1 og 2 ferdige 5. desember 2026. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2` viser «Sanntid: Tilkoblet»). Neste: fase 3. Planen ble skrevet 3. desember 2026.
+> **Status:** fase 0–3 ferdige 5. desember 2026. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2` viser «Sanntid: Tilkoblet»). Neste: fase 4–6, som kan gå parallelt. Planen ble skrevet 3. desember 2026.
 > **Design:** konsept A «Oversikt» med Klar-utseendet. Se [_design/a-oversikt/](../_design/a-oversikt/) og [_design/README.md](../_design/README.md).
 > **Les hele dokumentet før du starter en oppgave.** Kryss av oppgaver og før beslutninger inn i loggen nederst etter hvert.
 
@@ -183,7 +183,7 @@ Fra konsept A i `_design/a-oversikt`. **Før du lager en ny komponent:** sjekk d
 | `Toaster` + `toast()`, `confirmDialog()` | Vertene for kvitteringer og bekreftelser, én gang i layouten | `alert`, `confirm` |
 | `Skeleton`, tema (`theme.svelte.ts`) | Lasting uten blink (vises etter 300 ms), lys / mørk / auto | Ingen mørk modus i v1 |
 
-**Status (fase 2):** alt i tabellen finnes i `web/src/lib/ui` og vises på `/v2/_ui`, unntatt `TreeCanvas` og `FamilySummary` (fase 3), `PhotoInput` (fase 4) og `MapView` (fase 6).
+**Status (fase 3):** alt i tabellen finnes i `web/src/lib/ui` og vises på `/v2/_ui`, unntatt `PhotoInput` (fase 4) og `MapView` (fase 6). Fase 3 la til `TreeCanvas` med `TreeNode`, `SidePanel`, `ResizeHandle` og `FormError`; `FamilySummary`, `PersonPicker` og arkene for person, kontaktfelt, adresse og relasjon ligger i `lib/domain`.
 
 ### 4.6 Designsystem
 
@@ -288,12 +288,12 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - **Ferdig når:** stilguiden viser alle komponentene og ser ut som `_design/a-oversikt`.
 
 ### Fase 3: Personer og slektstre (3–4 økter)
-- [ ] `domain/contacts` og `domain/relationships` (lesing): tjeneste, kontrakter og hendelser. v1-rutene kaller tjenesten.
-- [ ] `closeness.ts`: familie følges automatisk, v1 sin `is_favorite` blir «Følg», og grupper kan følges. Kontekstlinjen («Mor til Sofie i Ellas klasse») utledes av relasjoner og grupper.
-- [ ] Personlisten (utkast 06): søk, Alle / Familie / Følger, grupper og «mangler», med kontekstlinje på hver rad
-- [ ] Personsiden som tilpasser seg (utkast 02 og 02b): faner og kort vises bare når det finnes innhold. Bekjente får «Slik kjenner dere hverandre» (grupper og `how_we_met`) og kontaktknapper. Gavekortet vises bare for dem du gir gaver til, og bare når en anledning er under seks uker unna. Ingen mas om manglende bursdag for bekjente.
-- [ ] Slektstre-siden (utkast 05) med `TreeCanvas`: velg person i midten, visningene Familie / Aner / Etterkommere / Nettverk (fra v1-modusene), antall generasjoner, filter, finn, rediger og zoom. Høyreklikk eller langt trykk for å legge til relasjoner, og stiplede plasser for manglende foreldre. Panel for valgt person med relasjoner, «Legg til» og «Mangler».
-- [ ] Redigering av person, adresser og relasjoner med `Field`, `Sheet` og `PersonPicker`. Slektstreet og personsiden bruker de samme skjemaene.
+- [x] `domain/contacts` og `domain/relationships` (lesing): tjeneste, kontrakter og hendelser. v1-rutene kaller tjenesten.
+- [x] `closeness.ts`: familie følges automatisk, v1 sin `is_favorite` blir «Følg», og grupper kan følges. Kontekstlinjen («Mor til Sofie i Ellas klasse») utledes av relasjoner og grupper.
+- [x] Personlisten (utkast 06): søk, Alle / Familie / Følger, grupper og «mangler», med kontekstlinje på hver rad
+- [x] Personsiden som tilpasser seg (utkast 02 og 02b): faner og kort vises bare når det finnes innhold. Bekjente får «Slik kjenner dere hverandre» (grupper og `how_we_met`) og kontaktknapper. Gavekortet vises bare for dem du gir gaver til, og bare når en anledning er under seks uker unna. Ingen mas om manglende bursdag for bekjente.
+- [x] Slektstre-siden (utkast 05) med `TreeCanvas`: velg person i midten, visningene Familie / Aner / Etterkommere / Nettverk (fra v1-modusene), antall generasjoner, filter, finn, rediger og zoom. Høyreklikk eller langt trykk for å legge til relasjoner, og stiplede plasser for manglende foreldre. Panel for valgt person med relasjoner, «Legg til» og «Mangler».
+- [x] Redigering av person, adresser og relasjoner med `Field`, `Sheet` og `PersonPicker`. Slektstreet og personsiden bruker de samme skjemaene.
 - **Ferdig når:** du kan finne, åpne og redigere en person på telefonen i v2, legge til en forelder fra slektstreet, og endringen vises i v1 og på en annen enhet uten oppdatering.
 
 ### Fase 4: Hjem og tidslinje (2 økter)
@@ -387,3 +387,10 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Broen `v1.changed` er stille når en tjeneste allerede har sendt hendelser for forespørselen (én `ctx` per forespørsel) | Ellers ville hver skriving gjennom en flyttet v1-rute gitt to sanntidsmeldinger |
 | 2026-12-05 | Synlighet «family» regnes som delt, som i v1 | `visibleContacts` godtok bare «shared», så slike personer manglet i v2 for andre enn den som laget dem. Ingen slike i dev nå, men verdien finnes i databasen. |
 | 2026-12-05 | Endringer i relasjoner, grupper og innlegg gjennom v1 oppdaterer også personlisten (`ALSO_SHOWN_IN` i sanntidsabonnenten) | Listen viser kontekst fra relasjoner og grupper, og når noen sist ble nevnt |
+| 2026-12-05 | Slektstreet henter hele grafen (`GET /api/relationships/graph`) og regner ut hvem som vises, hva de er for personen i midten og hvor de står i appen (`lib/domain/tree.ts`) | Visning, generasjoner, filter og «Rediger» blir umiddelbare uten nye kall, og reglene testes uten nettleser. Grafen er liten (personer og relasjoner, ingen detaljer). |
+| 2026-12-05 | Ordene i treet er kjønnsnøytrale: «Besteforelder», «Onkel/Tante», «Oldeforelder», og «Partner til Ola» for inngifte | Kontaktene har ikke kjønn (som kontekstlinjen). Utkastets «Farmor» krever kjønn og side. Kortene er 124 px brede så ordet og alderen får plass. |
+| 2026-12-05 | Filteret i treet skjuler døde og relasjonskategorier (Familie, Sosialt, Jobb). Minikart og «Skjul denne grenen» fra utkastet: minikartet er med, grenskjuling er utsatt. | Kategoriene gir Nettverk-visningen mening. Å skjule en gren krever lagring av valget, og ingen har bedt om det. |
+| 2026-12-05 | Arbeidsflater fyller hele plassen ved menyen (`pageMeta.bleed`), og menyen og panelet ved siden av kan dras bredere (`ResizeHandle`, bredden huskes i `localStorage`) | Treet trenger hele skjermen. Lange ord som «Nevø/Niese» får plass, og raden med relasjoner stables når panelet er smalt og på telefon. |
+| 2026-12-05 | Skjemaene for person, kontaktfelt, adresse og relasjon er ark i `lib/domain` som både personsiden og treet åpner. «Rediger» venter på personens detaljer før arket åpnes. | Ett sted per skjema, og arket åpner aldri tomt |
+| 2026-12-05 | Typer som sider bruker, ligger i `.ts`-filer (`lib/ui/menu.ts`, `PickPerson` i `people.ts`, `EditRelation` i `relations.ts`), ikke i `<script module>` i en komponent | ESLint med typeinformasjon ser ikke typer som eksporteres fra `.svelte`, og gjør dem til `any` |
+| 2026-12-05 | Personsiden: fanene Tidslinje og Bilder kommer med fase 4, gavekortet med fase 5 | De trenger `domain/posts` og `domain/gifts`. Personsiden viser de nyeste innleggene som et kort til da. |
