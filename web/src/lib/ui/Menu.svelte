@@ -1,0 +1,345 @@
+<!--
+  The ⋯ menu and the right-click menu. Open it from a trigger (a snippet that gets the button
+  props) or at a point (`at`, for right-click and long press). On a phone the same items show
+  in a Sheet instead (plan §4.5). Arrow keys move, Enter picks, Escape closes.
+  Design: _design/a-oversikt app.css ".menu".
+-->
+<script lang="ts" module>
+  import type { Component } from 'svelte';
+
+  export type MenuAction = {
+    label: string;
+    icon?: Component;
+    onselect?: () => void;
+    href?: string;
+    danger?: boolean;
+    /** Keyboard hint shown at the end, e.g. "Del". */
+    kbd?: string;
+    disabled?: boolean;
+  };
+  export type MenuItem = MenuAction | { separator: true } | { heading: string };
+
+  export type TriggerProps = {
+    'aria-haspopup': 'menu';
+    'aria-expanded': boolean;
+    'aria-controls': string;
+    onclick: (event: MouseEvent) => void;
+  };
+</script>
+
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import Sheet from './Sheet.svelte';
+  import { placeBelow, pointBox, type Box } from './position.ts';
+
+  let {
+    items,
+    label,
+    align = 'end',
+    at = $bindable(null),
+    trigger
+  }: {
+    items: MenuItem[];
+    /** Accessible name, and the title of the sheet on a phone. */
+    label: string;
+    align?: 'start' | 'end';
+    /** Open at this point (viewport coordinates); set back to null when the menu closes. */
+    at?: { x: number; y: number } | null;
+    trigger?: Snippet<[TriggerProps]>;
+  } = $props();
+
+  const uid = $props.id();
+  let menu: HTMLDivElement;
+  let anchor: HTMLElement | null = null;
+  let open = $state(false);
+  let sheetOpen = $state(false);
+  let style = $state('');
+
+  const isAction = (item: MenuItem): item is MenuAction => 'label' in item;
+  const phone = () => matchMedia('(width <= 767px)').matches;
+
+  function show(box: Box) {
+    if (phone()) {
+      sheetOpen = true;
+      return;
+    }
+    menu.showPopover();
+    const rect = menu.getBoundingClientRect();
+    const place = placeBelow(box, rect, { width: innerWidth, height: innerHeight }, align);
+    style = `top:${place.top}px;left:${place.left}px;max-height:${place.maxHeight}px`;
+    open = true;
+    focusItem(0);
+  }
+
+  function hide(restoreFocus = true) {
+    if (open) menu.hidePopover();
+    open = false;
+    sheetOpen = false;
+    at = null;
+    if (restoreFocus) anchor?.focus();
+  }
+
+  // Context menu: open when `at` is set
+  $effect(() => {
+    if (at && !open && !sheetOpen) {
+      anchor = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      show(pointBox(at.x, at.y));
+    }
+  });
+
+  function toggle(event: MouseEvent) {
+    if (open || sheetOpen) return hide();
+    anchor = event.currentTarget as HTMLElement;
+    show(anchor.getBoundingClientRect());
+  }
+
+  function enabledItems(): HTMLElement[] {
+    return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')];
+  }
+
+  function focusItem(index: number) {
+    const list = enabledItems();
+    if (!list.length) return;
+    list[(index + list.length) % list.length]?.focus();
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    const list = enabledItems();
+    const current = list.indexOf(document.activeElement as HTMLElement);
+    const moves: Record<string, number> = {
+      ArrowDown: current + 1,
+      ArrowUp: current - 1,
+      Home: 0,
+      End: list.length - 1
+    };
+    if (event.key in moves) {
+      event.preventDefault();
+      focusItem(moves[event.key] ?? 0);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      hide();
+    } else if (event.key === 'Tab') {
+      hide(false);
+    }
+  }
+
+  // Close on a press outside, on resize, and when the page scrolls under the menu.
+  $effect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!menu.contains(target) && !anchor?.contains(target)) hide(false);
+    };
+    const away = (event: Event) => {
+      if (!menu.contains(event.target as Node)) hide(false);
+    };
+    const close = () => hide(false);
+    document.addEventListener('pointerdown', outside, true);
+    window.addEventListener('scroll', away, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('scroll', away, true);
+      window.removeEventListener('resize', close);
+    };
+  });
+
+  function choose(item: MenuAction) {
+    if (item.disabled) return;
+    hide(!item.href);
+    item.onselect?.();
+  }
+</script>
+
+{#if trigger}
+  {@render trigger({
+    'aria-haspopup': 'menu',
+    'aria-expanded': open || sheetOpen,
+    'aria-controls': `${uid}-menu`,
+    onclick: toggle
+  })}
+{/if}
+
+<div
+  bind:this={menu}
+  id="{uid}-menu"
+  class="menu"
+  popover="manual"
+  role="menu"
+  aria-label={label}
+  tabindex="-1"
+  {style}
+  {onkeydown}
+>
+  {#each items as item, i (i)}
+    {#if 'separator' in item}
+      <hr />
+    {:else if 'heading' in item}
+      <div class="heading" role="presentation">{item.heading}</div>
+    {:else if item.href && !item.disabled}
+      <a
+        href={item.href}
+        class="item"
+        role="menuitem"
+        tabindex="-1"
+        class:danger={item.danger}
+        onclick={() => choose(item)}
+      >
+        {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
+        {#if item.kbd}<kbd>{item.kbd}</kbd>{/if}
+      </a>
+    {:else}
+      <button
+        type="button"
+        class="item"
+        role="menuitem"
+        tabindex="-1"
+        class:danger={item.danger}
+        aria-disabled={item.disabled}
+        onclick={() => choose(item)}
+      >
+        {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
+        {#if item.kbd}<kbd>{item.kbd}</kbd>{/if}
+      </button>
+    {/if}
+  {/each}
+</div>
+
+<Sheet bind:open={sheetOpen} title={label} onclose={() => (at = null)}>
+  <ul class="sheet-list">
+    {#each items as item, i (i)}
+      {#if isAction(item)}
+        <li>
+          {#if item.href && !item.disabled}
+            <a
+              href={item.href}
+              class="sheet-item"
+              class:danger={item.danger}
+              onclick={() => choose(item)}
+            >
+              {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
+            </a>
+          {:else}
+            <button
+              type="button"
+              class="sheet-item"
+              class:danger={item.danger}
+              disabled={item.disabled}
+              onclick={() => choose(item)}
+            >
+              {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
+            </button>
+          {/if}
+        </li>
+      {:else if 'separator' in item}
+        <li class="sep" role="separator"></li>
+      {/if}
+    {/each}
+  </ul>
+</Sheet>
+
+<style>
+  .sheet-list {
+    margin: 0 calc(-1 * var(--s2));
+    padding: 0;
+    list-style: none;
+  }
+
+  .sheet-item {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    width: 100%;
+    min-height: var(--tap);
+    padding: var(--s2);
+    border-radius: var(--radius-md);
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .sheet-item:active {
+    background: var(--surface-2);
+  }
+
+  .sheet-list :global(.lucide) {
+    color: var(--text-2);
+  }
+
+  .sheet-list .sep {
+    height: var(--hairline);
+    margin: var(--s2);
+    background: var(--border);
+  }
+
+  .menu {
+    position: fixed;
+    inset: auto;
+    width: max-content;
+    min-width: var(--menu-w);
+    max-width: calc(100vw - var(--s4));
+    margin: 0;
+    padding: 6px;
+    overflow: auto;
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+    font-size: var(--t-sm);
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: calc(var(--radius-lg) - 6px);
+    text-align: left;
+    outline: none;
+  }
+
+  .item:hover,
+  .item:focus {
+    background: var(--surface-2);
+  }
+
+  .item[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .menu :global(.lucide) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    color: var(--text-3);
+  }
+
+  .item span {
+    flex: 1;
+  }
+
+  kbd {
+    margin-left: var(--s4);
+    color: var(--text-3);
+    font: 500 var(--t-2xs) var(--font-body);
+  }
+
+  hr {
+    margin: 6px 4px;
+    border: 0;
+    border-top: var(--hairline) solid var(--border);
+  }
+
+  .heading {
+    padding: 6px 10px 4px;
+    color: var(--text-3);
+    font-size: var(--t-xs);
+    font-weight: 550;
+  }
+
+  .danger,
+  .danger :global(.lucide) {
+    color: var(--bad);
+  }
+</style>

@@ -7,14 +7,36 @@
   import { page } from '$app/state';
   import { asset, resolve } from '$app/paths';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Bell from '@lucide/svelte/icons/bell';
+  import Settings from '@lucide/svelte/icons/settings';
   import AppShell from '#lib/ui/AppShell.svelte';
-  import type { ShellLink } from '#lib/ui/shell.ts';
-  import { NAV, MORE_PATH, isCurrent, withoutBase } from '#lib/domain/nav.ts';
+  import Toaster from '#lib/ui/Toaster.svelte';
+  import ConfirmDialog from '#lib/ui/ConfirmDialog.svelte';
+  import type { ShellAction, ShellLink } from '#lib/ui/shell.ts';
+  import { pageMeta } from '#lib/ui/page-meta.svelte.ts';
+  import { toast } from '#lib/ui/toast.svelte.ts';
+  import { watchTheme } from '#lib/ui/theme.svelte.ts';
+  import {
+    ADD_ACTIONS,
+    MORE_PATH,
+    NAV,
+    NOTIFICATIONS_PATH,
+    PROFILE_PATH,
+    SETTINGS_PATH,
+    STYLE_GUIDE_PATH,
+    isCurrent,
+    v2Path,
+    withoutBase
+  } from '#lib/domain/nav.ts';
   import V1Link from '#lib/domain/V1Link.svelte';
-  import { queryClient } from '#lib/api/query-client.ts';
+  import GlobalSearch from '#lib/domain/GlobalSearch.svelte';
+  import SignedOutNotice from '#lib/domain/SignedOutNotice.svelte';
+  import { onMutationError, queryClient } from '#lib/api/query-client.ts';
   import { startRealtime } from '#lib/api/realtime.svelte.ts';
-  import { watchSession } from '#lib/api/session.svelte.ts';
+  import { session, watchSession } from '#lib/api/session.svelte.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
+  import { mediaUrl } from '#lib/api/media.ts';
+  import { ApiError } from '#lib/api/client.ts';
   import { initialLocale, isLocale, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
 
   let { children }: { children: Snippet } = $props();
@@ -29,43 +51,75 @@
 
   // Signed in or out (also in v1 in another tab), before the first render
   const stopSession = watchSession(queryClient);
-  // Refetch what changed on the server (another device, v1, another user)
+  // Failed writes are reported here, unless the screen shows the error itself
+  onMutationError((error) =>
+    toast(t('ui.failed', { message: error instanceof ApiError ? error.message : String(error) }), {
+      tone: 'bad'
+    })
+  );
   onMount(() => {
+    const stopTheme = watchTheme();
+    // Refetch what changed on the server (another device, v1, another user)
     const stopRealtime = startRealtime(queryClient);
     return () => {
       stopRealtime();
       stopSession();
+      stopTheme();
     };
   });
 
   const path = $derived(withoutBase(page.url.pathname));
+  let searching = $state(false);
 
-  const links: ShellLink[] = $derived(
-    NAV.map((item) => ({
-      href: resolve(item.path),
-      label: t(item.label),
-      icon: item.icon,
-      current: isCurrent(item, path)
-    }))
-  );
+  const link = (to: string, label: string, icon: ShellLink['icon']): ShellLink => ({
+    href: v2Path(to),
+    label,
+    icon,
+    current: isCurrent({ path: to }, path)
+  });
+
+  const links: ShellLink[] = $derived(NAV.map((item) => link(item.path, t(item.label), item.icon)));
 
   const onMorePage = $derived(path === MORE_PATH);
   const bottomLinks: ShellLink[] = $derived([
     ...links.filter((_, i) => NAV[i]?.bottom),
     {
-      href: resolve(MORE_PATH),
-      label: t('shell.nav.more'),
-      icon: Ellipsis,
+      ...link(MORE_PATH, t('shell.nav.more'), Ellipsis),
       // "Mer" is lit for its own page and for every menu item that is not in the bottom bar.
       current: onMorePage || NAV.some((item) => !item.bottom && isCurrent(item, path))
     }
   ]);
 
-  const title = $derived(
+  const secondaryLinks: ShellLink[] = $derived([
+    link(NOTIFICATIONS_PATH, t('shell.nav.notifications'), Bell),
+    link(SETTINGS_PATH, t('shell.nav.settings'), Settings)
+  ]);
+
+  // Until v2 has the forms, the + sheet opens the place in v1 where it is done.
+  const actions: ShellAction[] = $derived(
+    ADD_ACTIONS.map((action) => ({
+      href: action.v1,
+      label: t(action.label),
+      icon: action.icon,
+      external: true
+    }))
+  );
+
+  const user = $derived.by(() => {
+    const u = me.data?.user;
+    if (!u) return undefined;
+    const name = [u.first_name, u.last_name].filter(Boolean).join(' ');
+    return { name, src: mediaUrl(u.avatar), href: v2Path(PROFILE_PATH) };
+  });
+
+  const navTitle = $derived(
     onMorePage
       ? t('shell.nav.more')
       : t(NAV.find((item) => isCurrent(item, path))?.label ?? 'app.name')
   );
+  const title = $derived(pageMeta.title ?? navTitle);
+  // The style guide works without a login; every other page needs one.
+  const showSignedOut = $derived(session.signedOut && path !== STYLE_GUIDE_PATH);
 </script>
 
 <svelte:head>
@@ -77,11 +131,24 @@
     brand={{ href: resolve('/'), logo: asset('logo.svg'), name: 'WhoareYou' }}
     {links}
     {bottomLinks}
+    {secondaryLinks}
+    {actions}
+    actionsNote={t('shell.add.inV1')}
+    {user}
     {title}
+    back={pageMeta.back}
+    onsearch={() => (searching = true)}
   >
     {#snippet footer()}
       <V1Link {path} />
     {/snippet}
-    {@render children()}
+    {#if showSignedOut}
+      <SignedOutNotice />
+    {:else}
+      {@render children()}
+    {/if}
   </AppShell>
+  <GlobalSearch bind:open={searching} />
+  <Toaster />
+  <ConfirmDialog />
 </QueryClientProvider>

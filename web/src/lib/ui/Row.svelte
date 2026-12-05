@@ -1,0 +1,123 @@
+<!--
+  One row in a List: something at the start (avatar, icon tile), title and subtitle, and
+  something at the end (date, status, chevron). A link with `href`, a button with `onclick`,
+  plain otherwise. Long titles and subtitles are cut with an ellipsis.
+  Design: _design/a-oversikt app.css ".row".
+-->
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+
+  let {
+    title,
+    sub,
+    href,
+    onclick,
+    current = false,
+    compact = false,
+    start,
+    end,
+    children
+  }: {
+    title?: string;
+    sub?: string;
+    href?: string;
+    onclick?: (event: MouseEvent) => void;
+    /** Marks the row for the page it links to (aria-current). */
+    current?: boolean;
+    compact?: boolean;
+    start?: Snippet;
+    end?: Snippet;
+    /** Replaces title and sub when the middle needs more than two lines of text. */
+    children?: Snippet;
+  } = $props();
+</script>
+
+{#snippet inner()}
+  {#if start}<span class="start">{@render start()}</span>{/if}
+  <span class="main">
+    {#if children}
+      {@render children()}
+    {:else}
+      {#if title}<span class="title">{title}</span>{/if}
+      {#if sub}<span class="sub">{sub}</span>{/if}
+    {/if}
+  </span>
+  {#if end}<span class="end">{@render end()}</span>{/if}
+{/snippet}
+
+<li>
+  {#if href}
+    <a class="row" class:compact {href} aria-current={current ? 'page' : undefined}>
+      {@render inner()}
+    </a>
+  {:else if onclick}
+    <button type="button" class="row" class:compact {onclick}>{@render inner()}</button>
+  {:else}
+    <div class="row" class:compact>{@render inner()}</div>
+  {/if}
+</li>
+
+<style>
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    width: 100%;
+    min-height: var(--tap);
+    padding: var(--s3) var(--card-pad);
+    text-align: left;
+    transition: background var(--fast);
+  }
+
+  .compact {
+    padding-top: var(--s2);
+    padding-bottom: var(--s2);
+  }
+
+  a.row:hover,
+  button.row:hover {
+    background: var(--surface-hover);
+  }
+
+  .row[aria-current='page'] {
+    background: var(--primary-subtle);
+  }
+
+  .start {
+    display: flex;
+    flex-shrink: 0;
+  }
+
+  .main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .title {
+    overflow: hidden;
+    font-weight: 550;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sub {
+    overflow: hidden;
+    color: var(--text-2);
+    font-size: var(--t-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .end {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--s2);
+    margin-left: auto;
+    color: var(--text-3);
+    font-size: var(--t-sm);
+    text-align: right;
+  }
+</style>

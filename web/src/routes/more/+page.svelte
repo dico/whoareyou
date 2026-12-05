@@ -1,47 +1,89 @@
-<!-- "Mer" on the phone: the menu items that are not in the bottom bar. -->
+<!-- "Mer" on the phone: the menu items that are not in the bottom bar, settings and appearance. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { NAV } from '#lib/domain/nav.ts';
+  import Bell from '@lucide/svelte/icons/bell';
+  import Settings from '@lucide/svelte/icons/settings';
+  import Palette from '@lucide/svelte/icons/palette';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import {
+    NAV,
+    NOTIFICATIONS_PATH,
+    SETTINGS_PATH,
+    STYLE_GUIDE_PATH,
+    v2Path
+  } from '#lib/domain/nav.ts';
   import V1Link from '#lib/domain/V1Link.svelte';
+  import List from '#lib/ui/List.svelte';
+  import Row from '#lib/ui/Row.svelte';
+  import Segmented from '#lib/ui/Segmented.svelte';
+  import { setTheme, theme, type Theme } from '#lib/ui/theme.svelte.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
   const items = NAV.filter((item) => !item.bottom);
+
+  const themes: { value: Theme; label: string }[] = $derived([
+    { value: 'light', label: t('ui.theme.light') },
+    { value: 'dark', label: t('ui.theme.dark') },
+    { value: 'auto', label: t('ui.theme.auto') }
+  ]);
 </script>
 
-<ul class="list">
-  {#each items as item (item.path)}
-    <li>
-      <a href={resolve(item.path)}>
-        <item.icon />
-        <span>{t(item.label)}</span>
-      </a>
-    </li>
-  {/each}
-</ul>
+<div class="more">
+  <List inset label={t('shell.nav.more')}>
+    {#each items as item (item.path)}
+      <Row title={t(item.label)} href={v2Path(item.path)}>
+        {#snippet start()}<item.icon />{/snippet}
+        {#snippet end()}<ChevronRight />{/snippet}
+      </Row>
+    {/each}
+  </List>
 
-<V1Link path="/" />
+  <List inset label={t('shell.nav.settings')}>
+    <Row title={t('shell.nav.notifications')} href={v2Path(NOTIFICATIONS_PATH)}>
+      {#snippet start()}<Bell />{/snippet}
+      {#snippet end()}<ChevronRight />{/snippet}
+    </Row>
+    <Row title={t('shell.nav.settings')} href={v2Path(SETTINGS_PATH)}>
+      {#snippet start()}<Settings />{/snippet}
+      {#snippet end()}<ChevronRight />{/snippet}
+    </Row>
+    <Row title={t('ui.theme.label')}>
+      {#snippet start()}<Palette />{/snippet}
+      {#snippet end()}
+        <Segmented
+          options={themes}
+          value={theme.choice}
+          label={t('ui.theme.label')}
+          size="sm"
+          onchange={setTheme}
+        />
+      {/snippet}
+    </Row>
+  </List>
+
+  <div class="links">
+    <V1Link path="/" />
+    <a class="guide" href={resolve(STYLE_GUIDE_PATH)}>Stilguide</a>
+  </div>
+</div>
 
 <style>
-  .list {
-    margin: 0 0 var(--s4);
-    padding: 0;
-    list-style: none;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
+  .more {
+    display: grid;
+    gap: var(--s4);
   }
 
-  li + li {
-    border-top: 1px solid var(--border);
-  }
-
-  a {
+  .links {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s3);
-    min-height: var(--tap);
-    padding: var(--s3) var(--s4);
-    font-weight: 500;
+    justify-content: space-between;
+    gap: var(--s2);
+  }
+
+  .guide {
+    padding: var(--s2) var(--s3);
+    color: var(--text-3);
+    font-size: var(--t-sm);
   }
 </style>

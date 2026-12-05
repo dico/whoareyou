@@ -1,12 +1,13 @@
 # Testing
 
-Three kinds of tests, and one rule: **a test of today's behaviour comes before code is moved** (docs/v2-plan.md, phase 1).
+Four kinds of tests, and one rule: **a test of today's behaviour comes before code is moved** (docs/v2-plan.md, phase 1).
 
 | What | Where | Runs |
 |---|---|---|
 | **web**: types, lint, Vitest | `web/src/**/*.test.ts` | `npm run check` in `web/`, and in the Docker build |
 | **backend unit**: types, lint, Vitest without a database | `backend/test/unit/` | `npm run check` in `backend/`, and in the Docker build |
 | **backend API**: the real routes (`app.js`) against MySQL | `backend/test/api/` | by hand in Docker on the dev server, before a deploy |
+| **web in a browser**: Playwright, behaviour and screenshots | `web/e2e/` | by hand in Docker on the dev server, before a deploy |
 
 If `npm run check` fails in either package, the image is not built, so it never reaches Docker Hub or prod.
 
@@ -39,6 +40,24 @@ Each file makes its own families, so files do not depend on each other. Close th
 ### Contracts
 
 `test/api/contracts.test.ts` parses real responses with the schemas in `shared/contracts`, strictly: a field the API sends but the contract does not list fails the test. Change the route and the contract in the same commit.
+
+## Web in a browser (Playwright)
+
+Run them on the dev server. They use the running Vite dev server (service `web`), so start it first if it is not up:
+
+```sh
+cd /var/www/whoareyou
+docker compose up -d web
+docker compose --profile test run --rm web-e2e                                             # all
+docker compose --profile test run --rm web-e2e npx playwright test e2e/behaviour.spec.ts   # one file
+docker compose --profile test run --rm web-e2e npx playwright test --update-snapshots      # new pictures
+```
+
+- **No database, no login.** `e2e/fixtures.ts` puts a fake token in `localStorage` and answers `/api/*` itself (`/auth/me`, search, an event stream that stays open, 404 for the rest). A test that needs more data adds its own `page.route`.
+- **Screenshots** (`e2e/screenshots/`, committed): every section of the style guide (`/v2/_ui`) at phone and desktop width, the frame at 390, 900 and 1440 px, all in light and dark, and the open sheet, menu and search. A changed component shows up as changed PNGs in the diff. After a deliberate change, run with `--update-snapshots`, look at the new pictures, and commit them with the change.
+- **Behaviour** (`e2e/behaviour.spec.ts`): keyboard and focus in Sheet, Menu, Combobox, ConfirmDialog and search, and what happens without a login.
+- The image (`mcr.microsoft.com/playwright`) must have the same version as `@playwright/test` in `web/package.json`. Change both together.
+- The container runs as root. Afterwards the entrypoint gives the screenshots and `test-results/` to the owner of the share, so they can be deleted from Windows.
 
 ## Backend unit tests and lint
 

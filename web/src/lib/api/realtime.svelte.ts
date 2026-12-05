@@ -25,6 +25,8 @@ type RealtimeState = {
 export const realtime: RealtimeState = $state({ status: 'connecting', recent: [] });
 
 const MAX_RECENT = 5;
+/** A stream that ends sooner than this did not really work (a proxy closing it): back off. */
+const MIN_STREAM_MS = 10_000;
 
 export function backoffMs(attempt: number): number {
   const base = Math.min(30_000, 1000 * 2 ** attempt);
@@ -90,11 +92,17 @@ export function startRealtime(queryClient: QueryClient): () => void {
     let missedSome = false;
     while (!stopped) {
       realtime.status = attempt ? 'retrying' : 'connecting';
+      const started = Date.now();
       try {
         await listen(missedSome);
-        // The server ended the stream (token expiry): reconnect right away.
-        attempt = 0;
         missedSome = false;
+        if (Date.now() - started < MIN_STREAM_MS) {
+          // Ended at once, again and again: wait longer each time instead of hammering.
+          await pause(backoffMs(attempt++));
+        } else {
+          // The server ended the stream (token expiry): reconnect right away.
+          attempt = 0;
+        }
       } catch (err) {
         if (stopped) return;
         if (err instanceof SignedOutError) {

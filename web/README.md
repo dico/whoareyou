@@ -26,17 +26,28 @@ Vite proxies everything outside `/v2` to that address. That means v1 and v2 shar
 
 ## Layout
 
-| Folder            | What                                                                                                                     | May import           |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------- |
-| `src/lib/ui/`     | Design system: tokens, `AppShell`, `PageHeader`, later the rest of the catalogue in plan §4.5                            | nothing app-specific |
-| `src/lib/i18n/`   | `t()` with typed keys, the language, `tHtml()` for the few texts with markup                                             | `#locales`           |
-| `src/lib/domain/` | App pieces built from `ui` (menu, `V1Link`, later `PersonRow`, `PostCard` …)                                             | `ui`, `api`          |
-| `src/lib/api/`    | `client.ts` (API calls), `auth.ts` (the shared login), `realtime.svelte.ts` (SSE), `queries/<area>.ts`, the query client | `#contracts`         |
-| `src/routes/`     | Pages. Only assemble components: no colours, px or fonts                                                                 | everything above     |
+| Folder            | What                                                                                                                     | May import       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| `src/lib/ui/`     | Design system: tokens and the catalogue in plan §4.5 (`AppShell`, `Sheet`, `Menu`, `Field` …). See them all at `/v2/_ui` | `lib/i18n` only  |
+| `src/lib/i18n/`   | `t()` with typed keys, the language, `tHtml()` for the few texts with markup                                             | `#locales`       |
+| `src/lib/domain/` | App pieces built from `ui` (menu, `V1Link`, later `PersonRow`, `PostCard` …)                                             | `ui`, `api`      |
+| `src/lib/api/`    | `client.ts` (API calls), `auth.ts` (the shared login), `realtime.svelte.ts` (SSE), `queries/<area>.ts`, the query client | `#contracts`     |
+| `src/routes/`     | Pages. Only assemble components: no colours, px or fonts                                                                 | everything above |
+| `e2e/`            | Playwright: behaviour and screenshots of the style guide (docs/testing.md)                                               |                  |
 
 - `#lib/*` maps to `src/lib/*`, through subpath imports in `package.json`.
 - `#contracts` maps to `../shared/contracts/src`, through `paths` in `tsconfig.json` and `resolve.alias` in `vite.config.ts`. This is not an npm link, because symlinks don't work on the SMB share.
 - `#locales` maps to `../frontend/locales` the same way. v1 and v2 share the translation files until the switch, so a text exists once.
+
+## Components
+
+The catalogue is in plan §4.5, and every component is shown in its states at **`/v2/_ui`** (light and dark). Before making a new one, check there: extend what nearly fits instead of making a variant.
+
+- **One sheet** (`Sheet`, on `<dialog>`): from the bottom on a phone, a dialog on larger screens. Only one is open at a time. `confirmDialog()` (`ConfirmDialog`) may open over it.
+- **`toast()`** for receipts and undo, **`confirmDialog()`** before something that cannot be undone. Both are shown by hosts in the layout.
+- **`Menu`** shows its items in a `Sheet` on a phone.
+- **Forms:** `Input`, `Textarea`, `Select`, `DateInput` and `Combobox` sit in `Field`, which draws the label, hint, error and frame. `Combobox` is the base for every picker: the caller does the search.
+- **Links to pages v2 does not have yet:** `v2Path('/contacts/…')` from `lib/domain/nav.ts`. `[...rest]` catches them and links to the same page in v1.
 
 ## Texts
 

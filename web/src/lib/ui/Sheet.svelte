@@ -1,0 +1,286 @@
+<!--
+  The one sheet for every dialog (plan §4.3): slides up from the bottom on a phone, a centred
+  dialog on larger screens. Built on <dialog>, so focus stays inside, Escape closes, and the
+  page behind is inert. Only one sheet is open at a time: opening one closes the one before.
+  On a phone it can be dragged down to close.
+  Design: _design/a-oversikt app.css ".sheet".
+-->
+<script lang="ts" module>
+  let closeActive: (() => void) | null = null;
+</script>
+
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import X from '@lucide/svelte/icons/x';
+  import IconButton from './IconButton.svelte';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+
+  let {
+    open = $bindable(false),
+    title,
+    description,
+    size = 'md',
+    onclose,
+    footer,
+    children
+  }: {
+    open: boolean;
+    title: string;
+    description?: string;
+    size?: 'md' | 'lg';
+    onclose?: () => void;
+    /** Buttons at the bottom, kept in view while the content scrolls. */
+    footer?: Snippet;
+    children: Snippet;
+  } = $props();
+
+  const uid = $props.id();
+  let dialog: HTMLDialogElement;
+  let panel: HTMLDivElement;
+  let returnFocus: Element | null = null;
+  let drag = $state(0);
+
+  function close() {
+    open = false;
+  }
+
+  $effect(() => {
+    if (open && !dialog.open) {
+      if (closeActive && closeActive !== close) closeActive();
+      returnFocus = document.activeElement;
+      dialog.showModal();
+      closeActive = close;
+      // Focus the panel, not the close button, unless the content asks for a field.
+      if (!panel.querySelector('[autofocus]')) panel.focus();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+  });
+
+  function onDialogClose() {
+    if (closeActive === close) closeActive = null;
+    open = false;
+    drag = 0;
+    onclose?.();
+    if (returnFocus instanceof HTMLElement && returnFocus.isConnected) returnFocus.focus();
+    returnFocus = null;
+  }
+
+  // A click on the backdrop closes. Both ends of the click must be outside the panel,
+  // so selecting text and releasing outside does not.
+  let downOnBackdrop = false;
+  function onpointerdown(event: PointerEvent) {
+    downOnBackdrop = event.target === dialog;
+  }
+  function onclick(event: MouseEvent) {
+    if (downOnBackdrop && event.target === dialog) close();
+  }
+
+  // Drag down on the top of the sheet (phone) to close it.
+  let dragStart = $state<number | null>(null);
+  function startDrag(event: PointerEvent) {
+    if (event.pointerType !== 'touch') return;
+    dragStart = event.clientY;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+  function moveDrag(event: PointerEvent) {
+    if (dragStart !== null) drag = Math.max(0, event.clientY - dragStart);
+  }
+  function endDrag() {
+    if (dragStart === null) return;
+    dragStart = null;
+    if (drag > 90) close();
+    else drag = 0;
+  }
+</script>
+
+<dialog
+  bind:this={dialog}
+  class="sheet {size}"
+  aria-labelledby="{uid}-title"
+  aria-describedby={description ? `${uid}-desc` : undefined}
+  onclose={onDialogClose}
+  {onpointerdown}
+  {onclick}
+>
+  <div
+    class="panel"
+    class:dragging={dragStart !== null}
+    bind:this={panel}
+    tabindex="-1"
+    style:translate={drag ? `0 ${drag}px` : undefined}
+  >
+    <!-- Dragging is a touch shortcut; the close button and Escape do the same for everyone. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <header
+      class="head"
+      onpointerdown={startDrag}
+      onpointermove={moveDrag}
+      onpointerup={endDrag}
+      onpointercancel={endDrag}
+    >
+      <span class="grabber" aria-hidden="true"></span>
+      <h2 id="{uid}-title">{title}</h2>
+      <IconButton icon={X} label={t('ui.close')} onclick={close} />
+    </header>
+    {#if description}<p class="desc" id="{uid}-desc">{description}</p>{/if}
+    <div class="content">{@render children()}</div>
+    {#if footer}<footer class="foot">{@render footer()}</footer>{/if}
+  </div>
+</dialog>
+
+<style>
+  .sheet {
+    width: min(var(--sheet-w), calc(100vw - var(--s8)));
+    max-width: none;
+    max-height: min(86dvh, 760px);
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    transition:
+      opacity var(--base),
+      transform var(--base),
+      overlay var(--base) allow-discrete,
+      display var(--base) allow-discrete;
+  }
+
+  .lg {
+    width: min(var(--sheet-w-lg), calc(100vw - var(--s8)));
+  }
+
+  .sheet[open] {
+    opacity: 1;
+    transform: none;
+  }
+
+  @starting-style {
+    .sheet[open] {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+
+  .sheet::backdrop {
+    background: transparent;
+    transition:
+      background var(--base),
+      overlay var(--base) allow-discrete,
+      display var(--base) allow-discrete;
+  }
+
+  .sheet[open]::backdrop {
+    background: var(--scrim);
+  }
+
+  @starting-style {
+    .sheet[open]::backdrop {
+      background: transparent;
+    }
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    max-height: inherit;
+    outline: none;
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s4) var(--s3) var(--s2) var(--s5);
+  }
+
+  .grabber {
+    display: none;
+  }
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-display);
+    font-size: var(--t-xl);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-tracking);
+  }
+
+  .desc {
+    padding: 0 var(--s5) var(--s2);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .content {
+    flex: 1;
+    min-height: 0;
+    padding: var(--s2) var(--s5) var(--s5);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--s2);
+    padding: var(--s3) var(--s5) var(--s4);
+    border-top: var(--hairline) solid var(--border);
+  }
+
+  @media (width <= 767px) {
+    .sheet {
+      width: 100%;
+      max-height: 92dvh;
+      margin: auto 0 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+      transform: translateY(100%);
+    }
+
+    .sheet[open] {
+      transform: none;
+    }
+
+    @starting-style {
+      .sheet[open] {
+        transform: translateY(100%);
+      }
+    }
+
+    .panel {
+      padding-bottom: env(safe-area-inset-bottom);
+      transition: translate var(--base);
+    }
+
+    .panel.dragging {
+      transition: none;
+    }
+
+    .head {
+      position: relative;
+      padding-top: var(--s5);
+      touch-action: none;
+    }
+
+    .grabber {
+      position: absolute;
+      top: var(--s2);
+      left: 50%;
+      display: block;
+      width: 40px;
+      height: 5px;
+      border-radius: var(--radius-full);
+      background: var(--border-strong);
+      transform: translateX(-50%);
+    }
+
+    .foot > :global(*) {
+      flex: 1;
+    }
+  }
+</style>

@@ -1,6 +1,6 @@
 # WhoareYou v2: plan
 
-> **Status:** fase 0 og 1 ferdige og deployet 5. desember 2026. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2` viser «Sanntid: Tilkoblet»). Neste: fase 2. Planen ble skrevet 3. desember 2026.
+> **Status:** fase 0, 1 og 2 ferdige 5. desember 2026. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2` viser «Sanntid: Tilkoblet»). Neste: fase 3. Planen ble skrevet 3. desember 2026.
 > **Design:** konsept A «Oversikt» med Klar-utseendet. Se [_design/a-oversikt/](../_design/a-oversikt/) og [_design/README.md](../_design/README.md).
 > **Les hele dokumentet før du starter en oppgave.** Kryss av oppgaver og før beslutninger inn i loggen nederst etter hvert.
 
@@ -180,6 +180,10 @@ Fra konsept A i `_design/a-oversikt`. **Før du lager en ny komponent:** sjekk d
 | `Progress`, `EmptyState`, `Skeleton` | Fremdrift, tom tilstand og lasting | Spinnere og ulike tomtekster |
 | `MapView` | Leaflet-kart | `map.js` |
 | `SearchPalette` | Global søk (Ctrl K / søkeikonet) | Søket i navbaren |
+| `Toaster` + `toast()`, `confirmDialog()` | Vertene for kvitteringer og bekreftelser, én gang i layouten | `alert`, `confirm` |
+| `Skeleton`, tema (`theme.svelte.ts`) | Lasting uten blink (vises etter 300 ms), lys / mørk / auto | Ingen mørk modus i v1 |
+
+**Status (fase 2):** alt i tabellen finnes i `web/src/lib/ui` og vises på `/v2/_ui`, unntatt `TreeCanvas` og `FamilySummary` (fase 3), `PhotoInput` (fase 4) og `MapView` (fase 6).
 
 ### 4.6 Designsystem
 
@@ -276,11 +280,11 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - **Ferdig når:** SSE-meldinger kommer frem i nettleseren i dev og bak prodproxyen, og testene av dagens oppførsel er grønne.
 
 ### Fase 2: Skall og komponenter (2 økter)
-- [ ] `AppShell` (sidemeny / skinne / bunnmeny + «Legg til»-ark), `PageHeader` og `SearchPalette`
-- [ ] Komponentene i katalogen (4.5), unntatt `MapView` og `PhotoInput`
-- [ ] Stilguiden på `/v2/_ui`, og Playwright-skjermbilder i 390 / 900 / 1440 px, lys og mørk
-- [ ] `lib/api`: mutasjoner (`apiSend`) og hva som skjer når innloggingen er borte. Klient med fornyelse av innlogging, query-oppsett og SSE-invalidering finnes fra fase 1.
-- [ ] `lib/i18n`: typet `t()` med nøklene fra `frontend/locales`. Strengene fra fase 0 flyttes dit.
+- [x] `AppShell` (sidemeny / skinne / bunnmeny + «Legg til»-ark), `PageHeader` og `SearchPalette`. Søket bruker v1 sitt globale søk, med kontrakt (`GlobalSearchResponse`) og API-test. «Legg til» åpner stedet i v1 til skjemaene finnes. Ctrl K og / åpner søket.
+- [x] Komponentene i katalogen (4.5), unntatt `MapView` og `PhotoInput`. `TreeCanvas` og `FamilySummary` lages i fase 3, sammen med relasjonsdataene de viser.
+- [x] Stilguiden på `/v2/_ui`, og Playwright-skjermbilder i 390 / 900 / 1440 px, lys og mørk. Playwright tester også tastatur og fokus i ark, meny, velger, bekreftelse og søk. Se `docs/testing.md`.
+- [x] `lib/api`: mutasjoner (`apiSend`, `mutation()` med invalidering og optimistisk oppdatering) og hva som skjer når innloggingen er borte (melding i stedet for siden, og innlogging i en annen fane plukkes opp uten ny lasting). Klient med fornyelse av innlogging, query-oppsett og SSE-invalidering finnes fra fase 1.
+- [x] `lib/i18n`: typet `t()` med nøklene fra `frontend/locales`. Strengene fra fase 0 flyttes dit. v1 og v2 deler språkfilene til byttet.
 - **Ferdig når:** stilguiden viser alle komponentene og ser ut som `_design/a-oversikt`.
 
 ### Fase 3: Personer og slektstre (3–4 økter)
@@ -362,3 +366,13 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | v2 fornyer innloggingen selv, med v1 sine nøkler i `localStorage` | v1 roterer ikke fornyelsestokenet, så begge appene kan fornye samtidig uten å logge hverandre ut |
 | 2026-12-05 | Migrering 089 legger til to unike indekser som manglet (060 og 075 hadde for lange navn) | Kjørt i dev 5. desember uten duplikater. Kjører i prod ved neste deploy, og hopper over en indeks med en advarsel hvis det finnes duplikater. |
 | 2026-12-05 | Dev: etter endring i `nginx.conf` må `whoareyou-app` startes på nytt | Filen er montert alene, og redigering over SMB lager en ny fil, så containeren ser den gamle |
+| 2026-12-05 | v1 og v2 deler språkfilene (`frontend/locales`, i v2 som `#locales`) til byttet | En tekst finnes ett sted. v1 ignorerer nøklene den ikke bruker. Filene flyttes til `web/` i fase 7, og ubrukte nøkler ryddes da. |
+| 2026-12-05 | Nye tekster i v2 legges under `shell` (rammen) og `ui` (generelle komponenter), ellers under området de hører til | Lett å se hva som er v2 sitt, og v1 sine nøkler blir stående urørt |
+| 2026-12-05 | `Sheet`, `ConfirmDialog` og søket bygger på `<dialog>`; `Menu`, `Combobox`-listen og toastene på `popover` | Nettleseren gir fokusfelle, Escape, inert bakgrunn og øverste lag. Ingen z-index-kamp, og lister klippes aldri inne i et ark. |
+| 2026-12-05 | Bare ett `Sheet` om gangen: å åpne ett lukker det forrige. `confirmDialog()` kan åpnes over et ark. | Planen sier aldri ark oppå ark. Bekreftelse før sletting fra et redigeringsark trengs likevel. |
+| 2026-12-05 | `Menu` viser de samme valgene i et `Sheet` på telefon | Små popover-menyer er vanskelige å treffe med tommelen. Langt trykk kommer med `TreeCanvas` i fase 3. |
+| 2026-12-05 | Uten innlogging viser v2 en melding med lenke til v1 sin innlogging i stedet for siden. Stilguiden virker uten innlogging. | v2 har ingen innloggingsskjerm før fase 6. Innlogging og utlogging i en annen fane plukkes opp med `storage`-hendelsen. Utlogget der: alle data glemmes. |
+| 2026-12-05 | Playwright kjører i Docker på dev-serveren (`web-e2e`) mot Vite-serveren, med API-et fakket i testen | Ingen database eller innlogging trengs, og bildene blir like hver gang. Kjøres for hånd før deploy, som API-testene. |
+| 2026-12-05 | Skjermbilder per seksjon i stilguiden, ikke hele siden, og de committes (1,8 MB) | En endret komponent gir bare de bildene som faktisk endret seg i diffen |
+| 2026-12-05 | `v2Path()` for lenker til sider v2 ikke har ennå | SvelteKit sin typede `resolve()` godtar bare ruter som finnes. `[...rest]` fanger stien og lenker til v1. |
+| 2026-12-05 | Sanntidsklienten venter lenger for hver gang når strømmen slutter med en gang | En proxy som stenger strømmen straks, ville ellers gitt en tett løkke av nye tilkoblinger |

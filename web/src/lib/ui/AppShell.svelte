@@ -1,30 +1,86 @@
 <!--
-  App frame: sidebar with labels (desktop), icon rail (tablet), top bar + bottom bar (phone).
-  Generic: the app passes in the links, so this file knows nothing about whoareyou's menu.
-  Design: _design/a-oversikt (proto.js + app.css "Shell"). Phase 2 adds search, the + sheet and the user menu.
+  App frame: sidebar with labels (desktop), icon rail (tablet), top bar + bottom bar with + (phone).
+  Holds search (Ctrl K and /), the «Legg til» sheet and the user. Generic: the app passes in the
+  links and actions, so this file knows nothing about whoareyou's menu.
+  Design: _design/a-oversikt (proto.js + app.css "Shell").
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { ShellLink } from './shell.ts';
+  import Search from '@lucide/svelte/icons/search';
+  import Plus from '@lucide/svelte/icons/plus';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import Avatar from './Avatar.svelte';
+  import IconButton from './IconButton.svelte';
+  import Sheet from './Sheet.svelte';
+  import type { ShellAction, ShellLink, ShellUser } from './shell.ts';
+  import type { BackLink } from './page-meta.svelte.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
   let {
     brand,
     links,
     bottomLinks,
+    secondaryLinks = [],
+    actions,
+    actionsNote,
+    user,
     title,
+    back,
+    onsearch,
     footer,
     children
   }: {
     brand: { href: string; logo: string; name: string };
     links: ShellLink[];
+    /** Four links for the phone's bottom bar; + goes in the middle. */
     bottomLinks: ShellLink[];
+    /** Low in the sidebar (Varsler, Innstillinger). The first one is the bell in the phone's top bar. */
+    secondaryLinks?: ShellLink[];
+    /** The «Legg til» sheet. */
+    actions: ShellAction[];
+    /** One line under the actions. */
+    actionsNote?: string;
+    user?: ShellUser;
     /** Shown in the phone's top bar. */
     title: string;
+    back?: BackLink | null;
+    onsearch: () => void;
     footer?: Snippet;
     children: Snippet;
   } = $props();
+
+  let adding = $state(false);
+  const bell = $derived(secondaryLinks[0]);
+  const half = $derived(Math.ceil(bottomLinks.length / 2));
+
+  // Ctrl K / ⌘K anywhere, and / when not typing, open search.
+  function onkeydown(event: KeyboardEvent) {
+    const typing =
+      event.target instanceof HTMLElement &&
+      (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName));
+    if ((event.key === 'k' && (event.ctrlKey || event.metaKey)) || (event.key === '/' && !typing)) {
+      event.preventDefault();
+      onsearch();
+    }
+  }
 </script>
+
+<svelte:window {onkeydown} />
+
+{#snippet navLink(link: ShellLink)}
+  <a class="nav-item" href={link.href} aria-current={link.current ? 'page' : undefined}>
+    <link.icon />
+    <span class="text">{link.label}</span>
+    {#if link.count}<span class="count">{link.count}</span>{/if}
+  </a>
+{/snippet}
+
+{#snippet bottomLink(link: ShellLink)}
+  <a href={link.href} aria-current={link.current ? 'page' : undefined}>
+    <link.icon />
+    <span>{link.label}</span>
+  </a>
+{/snippet}
 
 <div class="app">
   <aside class="side">
@@ -32,37 +88,92 @@
       <img src={brand.logo} alt="" width="30" height="30" />
       <span>{brand.name}</span>
     </a>
+    <button type="button" class="side-search" onclick={onsearch}>
+      <Search />
+      <span class="text">{t('shell.search.open')}</span>
+      <kbd>Ctrl K</kbd>
+    </button>
     <nav aria-label={t('shell.mainMenu')}>
       {#each links as link (link.href)}
-        <a class="nav-item" href={link.href} aria-current={link.current ? 'page' : undefined}>
-          <link.icon />
-          <span>{link.label}</span>
-        </a>
+        {@render navLink(link)}
       {/each}
     </nav>
+    <div class="nav-sep"></div>
+    <button type="button" class="nav-item" onclick={() => (adding = true)}>
+      <Plus />
+      <span class="text">{t('shell.add.title')}</span>
+    </button>
     <div class="spacer"></div>
+    {#each secondaryLinks as link (link.href)}
+      {@render navLink(link)}
+    {/each}
+    {#if user}
+      <a class="side-user" href={user.href} title={user.name}>
+        <Avatar name={user.name} src={user.src} size="sm" />
+        <span class="text">{user.name}</span>
+      </a>
+    {/if}
     {#if footer}<div class="side-foot">{@render footer()}</div>{/if}
   </aside>
 
   <div class="main">
     <header class="topbar">
-      <img src={brand.logo} alt="" width="26" height="26" />
+      {#if back}
+        <IconButton icon={ChevronLeft} label={back.label} href={back.href} />
+      {:else}
+        <img class="logo" src={brand.logo} alt="" width="26" height="26" />
+      {/if}
       <span class="title">{title}</span>
+      <IconButton icon={Search} label={t('shell.search.open')} onclick={onsearch} />
+      {#if bell}
+        <IconButton icon={bell.icon} label={bell.label} href={bell.href} badge={bell.count} />
+      {/if}
+      {#if user}
+        <a class="top-user" href={user.href} aria-label={user.name}>
+          <Avatar name={user.name} src={user.src} size="sm" />
+        </a>
+      {/if}
     </header>
     <main class="page">
       {@render children()}
     </main>
   </div>
 
-  <nav class="bottomnav" aria-label={t('shell.mainMenu')} style:--cols={bottomLinks.length}>
-    {#each bottomLinks as link (link.href)}
-      <a href={link.href} aria-current={link.current ? 'page' : undefined}>
-        <link.icon />
-        <span>{link.label}</span>
-      </a>
+  <nav class="bottomnav" aria-label={t('shell.mainMenu')}>
+    {#each bottomLinks.slice(0, half) as link (link.href)}
+      {@render bottomLink(link)}
+    {/each}
+    <button
+      type="button"
+      class="add"
+      aria-label={t('shell.add.title')}
+      onclick={() => (adding = true)}
+    >
+      <span class="fab"><Plus /></span>
+    </button>
+    {#each bottomLinks.slice(half) as link (link.href)}
+      {@render bottomLink(link)}
     {/each}
   </nav>
 </div>
+
+<Sheet bind:open={adding} title={t('shell.add.title')}>
+  <ul class="add-grid">
+    {#each actions as action (action.label)}
+      <li>
+        <a
+          href={action.href}
+          data-sveltekit-reload={action.external ? '' : undefined}
+          onclick={() => (adding = false)}
+        >
+          <action.icon />
+          {action.label}
+        </a>
+      </li>
+    {/each}
+  </ul>
+  {#if actionsNote}<p class="add-note">{actionsNote}</p>{/if}
+</Sheet>
 
 <style>
   .app {
@@ -71,16 +182,19 @@
     min-height: 100dvh;
   }
 
+  /* ── Sidebar ─────────────────────────────── */
   .side {
     position: sticky;
     top: 0;
-    height: 100dvh;
     display: flex;
     flex-direction: column;
     gap: var(--s1);
+    height: 100dvh;
     padding: var(--s5) var(--s3) var(--s4);
-    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    border-right: var(--hairline) solid var(--border);
     background: var(--bg);
+    scrollbar-width: none;
   }
 
   .side nav {
@@ -98,19 +212,50 @@
 
   .brand span {
     font-family: var(--font-display);
-    font-weight: var(--display-weight);
     font-size: var(--t-lg);
+    font-weight: var(--display-weight);
     letter-spacing: var(--display-tracking);
+  }
+
+  .side-search {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin: 0 0 var(--s3);
+    padding: 9px var(--s3);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: var(--text-3);
+    font-size: var(--t-sm);
+    text-align: left;
+  }
+
+  .side-search:hover {
+    border-color: var(--border-strong);
+  }
+
+  kbd {
+    margin-left: auto;
+    padding: 1px 5px;
+    border: var(--hairline) solid var(--border);
+    border-radius: 5px;
+    color: var(--text-3);
+    font: 500 var(--t-2xs) var(--font-body);
+    white-space: nowrap;
   }
 
   .nav-item {
     display: flex;
     align-items: center;
     gap: var(--s3);
+    width: 100%;
     padding: 9px var(--s3);
     border-radius: var(--radius-md);
     color: var(--text-2);
     font-weight: 500;
+    text-align: left;
     transition:
       background var(--fast),
       color var(--fast);
@@ -131,10 +276,49 @@
     color: var(--primary);
   }
 
+  .count {
+    margin-left: auto;
+    color: var(--text-3);
+    font-size: var(--t-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nav-sep {
+    height: var(--hairline);
+    margin: var(--s3);
+    background: var(--border);
+  }
+
   .spacer {
     flex: 1;
   }
 
+  .side-user {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    margin-top: var(--s1);
+    padding: var(--s2) var(--s3);
+    border-radius: var(--radius-md);
+    font-size: var(--t-sm);
+    font-weight: 600;
+  }
+
+  .side-user:hover {
+    background: var(--surface-hover);
+  }
+
+  .side-user .text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .side-foot {
+    margin-top: var(--s1);
+  }
+
+  /* ── Main ────────────────────────────────── */
   .main {
     min-width: 0;
   }
@@ -145,12 +329,12 @@
   }
 
   .page {
-    max-width: 1160px;
+    max-width: var(--page-w);
     margin: 0 auto;
     padding: var(--s8) var(--s10) var(--s16);
   }
 
-  /* Tablet: icon rail with short labels */
+  /* ── Tablet: icon rail with short labels ─── */
   @media (width <= 1099px) and (width >= 768px) {
     .app {
       grid-template-columns: var(--rail-w) minmax(0, 1fr);
@@ -165,8 +349,17 @@
       padding: 0 0 var(--s4);
     }
 
-    .brand span {
+    .brand span,
+    .side-search .text,
+    .side-search kbd,
+    .count,
+    .side-user .text {
       display: none;
+    }
+
+    .side-search {
+      justify-content: center;
+      padding: 10px;
     }
 
     .nav-item {
@@ -175,6 +368,11 @@
       padding: var(--s2) 2px;
       font-size: var(--t-2xs);
       text-align: center;
+    }
+
+    .side-user {
+      justify-content: center;
+      padding: var(--s2) 0;
     }
 
     .page {
@@ -197,7 +395,7 @@
     }
   }
 
-  /* Phone: top bar + bottom bar */
+  /* ── Phone: top bar + bottom bar ─────────── */
   @media (width <= 767px) {
     .app {
       grid-template-columns: minmax(0, 1fr);
@@ -210,50 +408,67 @@
     .topbar {
       position: sticky;
       top: 0;
-      z-index: 40;
+      z-index: var(--z-bar);
       display: flex;
       align-items: center;
-      gap: var(--s3);
-      padding: calc(env(safe-area-inset-top) + 10px) var(--s4) 10px;
+      gap: var(--s1);
+      padding: calc(env(safe-area-inset-top) + 10px) var(--s3) 10px var(--s4);
       background: color-mix(in sRGB, var(--bg) 88%, transparent);
       backdrop-filter: saturate(1.4) blur(14px);
     }
 
-    .topbar .title {
-      font-family: var(--font-display);
-      font-weight: var(--display-weight);
-      letter-spacing: var(--display-tracking);
-      font-size: var(--t-xl);
+    .topbar:has(> :global(a:first-child)) {
+      padding-left: var(--s2);
+    }
+
+    .logo {
+      margin-right: var(--s2);
+    }
+
+    .title {
+      flex: 1;
       min-width: 0;
       overflow: hidden;
+      font-family: var(--font-display);
+      font-size: var(--t-xl);
+      font-weight: var(--display-weight);
+      letter-spacing: var(--display-tracking);
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .top-user {
+      display: grid;
+      place-items: center;
+      width: var(--control-h);
+      height: var(--control-h);
     }
 
     .bottomnav {
       position: fixed;
       inset: auto 0 0;
-      z-index: 40;
+      z-index: var(--z-bar);
       display: grid;
-      grid-template-columns: repeat(var(--cols), 1fr);
+      grid-template-columns: repeat(5, 1fr);
       align-items: center;
       height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom));
       padding-bottom: env(safe-area-inset-bottom);
+      border-top: var(--hairline) solid var(--border);
       background: color-mix(in sRGB, var(--surface) 92%, transparent);
       backdrop-filter: saturate(1.4) blur(14px);
-      border-top: 1px solid var(--border);
     }
 
-    .bottomnav a {
+    .bottomnav a,
+    .bottomnav .add {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 3px;
       min-height: var(--tap);
+      color: var(--text-3);
       font-size: var(--t-2xs);
       font-weight: 500;
-      color: var(--text-3);
     }
 
     .bottomnav a[aria-current='page'] {
@@ -265,8 +480,59 @@
       height: var(--icon-lg);
     }
 
+    .fab {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-full);
+      background: var(--primary);
+      box-shadow: var(--shadow-md);
+      color: var(--on-primary);
+    }
+
     .page {
       padding: var(--s2) var(--s4) calc(var(--bottomnav-h) + var(--s10));
     }
+  }
+
+  /* ── «Legg til» ──────────────────────────── */
+  .add-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--s2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .add-grid a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s4) var(--s2);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    font-size: var(--t-sm);
+    font-weight: 550;
+    transition: background var(--fast);
+  }
+
+  .add-grid a:hover {
+    background: var(--primary-subtle);
+  }
+
+  .add-grid :global(.lucide) {
+    width: 24px;
+    height: 24px;
+    color: var(--primary);
+  }
+
+  .add-note {
+    margin-top: var(--s4);
+    color: var(--text-3);
+    font-size: var(--t-xs);
+    text-align: center;
   }
 </style>

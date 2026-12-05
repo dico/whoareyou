@@ -39,19 +39,30 @@
   --radius-xl: 16px;
   --radius-full: 999px;
   --card-pad: var(--s4);
+  --icon-sm: 16px;
   --icon: 18px;
   --icon-lg: 22px;
   --tap: 44px;
+  --control-h: 38px;
+  --control-h-sm: 30px;
+  --hairline: 1px;
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --fast: 140ms var(--ease);
   --base: 220ms var(--ease);
 
-  /* Shell */
+  /* Shell and overlays */
   --side-w: 248px;
   --rail-w: 84px;
   --bottomnav-h: 64px;
+  --page-w: 1160px;
+  --sheet-w: 440px;
+  --sheet-w-lg: 640px;
+  --menu-w: 220px;
+  --toast-w: 380px;
+  --z-bar: 40;
+  --z-toast: 100;
 }
 
 :root,
@@ -79,7 +90,9 @@
   --warn: #a15c07;
   --warn-subtle: #fdf0d8;
   --bad: #c8302b;
+  --bad-hover: #ad2622;
   --bad-subtle: #fde4e3;
+  --on-bad: #fff;
   --shadow-sm: 0 1px 2px rgb(16 24 40 / 5%);
   --shadow-md: 0 1px 2px rgb(16 24 40 / 5%), 0 4px 12px rgb(16 24 40 / 6%);
   --shadow-lg: 0 12px 36px rgb(16 24 40 / 18%);
@@ -113,7 +126,9 @@
   --warn: #f0b552;
   --warn-subtle: #382a12;
   --bad: #ff8a84;
+  --bad-hover: #ffa29d;
   --bad-subtle: #3c1b1a;
+  --on-bad: #2a0b0a;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-md: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 12px rgb(0 0 0 / 30%);
   --shadow-lg: 0 12px 36px rgb(0 0 0 / 60%);

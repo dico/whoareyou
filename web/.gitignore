@@ -12,3 +12,7 @@ node_modules
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Playwright (screenshots in e2e/screenshots are committed)
+/test-results
+/playwright-report

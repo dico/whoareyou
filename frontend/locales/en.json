@@ -1645,6 +1645,7 @@
     "clear": "Clear",
     "loading": "Loading …",
     "noMatches": "No matches",
+    "failed": "That did not work: {message}",
     "optional": "optional",
     "notifications": "Messages",
     "theme": {

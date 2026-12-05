@@ -59,8 +59,9 @@ services:
       - contracts_node_modules:/src/shared/contracts/node_modules
     environment:
       - DEV_PROXY_TARGET=http://app:80
-      # Host names Vite accepts besides IPs (whoareyou.local goes through the app's nginx)
-      - DEV_ALLOWED_HOSTS=whoareyou.local
+      # Host names Vite accepts besides IPs (whoareyou.local goes through the app's nginx,
+      # web is how the web-e2e service reaches it)
+      - DEV_ALLOWED_HOSTS=whoareyou.local,web
       - TZ=Europe/Oslo
     networks:
       - whoareyou
@@ -115,6 +116,30 @@ services:
     networks:
       - whoareyou
 
+  # Browser tests and screenshots of v2 against the running dev server (service web).
+  # docker compose --profile test run --rm web-e2e
+  # docker compose --profile test run --rm web-e2e npx playwright test --update-snapshots
+  # The image version must match @playwright/test in web/package.json.
+  web-e2e:
+    image: mcr.microsoft.com/playwright:v1.65.2-noble
+    profiles: [test]
+    working_dir: /src/web
+    entrypoint: ["sh", "/src/web/e2e/docker-entrypoint.sh"]
+    command: ["npx", "playwright", "test"]
+    ipc: host
+    volumes:
+      - ./web:/src/web
+      - ./shared:/src/shared
+      - ./frontend/locales:/src/frontend/locales:ro
+      - ./tsconfig.base.json:/src/tsconfig.base.json:ro
+      - web_e2e_node_modules:/src/web/node_modules
+      - web_e2e_contracts_node_modules:/src/shared/contracts/node_modules
+    environment:
+      - E2E_BASE_URL=http://web:5173
+      - TZ=Europe/Oslo
+    networks:
+      - whoareyou
+
 networks:
   whoareyou:
     name: whoareyou
@@ -124,3 +149,5 @@ volumes:
   contracts_node_modules:
   backend_test_node_modules:
   backend_test_contracts_node_modules:
+  web_e2e_node_modules:
+  web_e2e_contracts_node_modules:

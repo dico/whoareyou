@@ -6,4 +6,17 @@ export type ShellLink = {
   label: string;
   icon: Component;
   current: boolean;
+  /** A quiet number after the label (unread notifications, people). */
+  count?: number;
 };
+
+/** One choice in the «Legg til» sheet. */
+export type ShellAction = {
+  href: string;
+  label: string;
+  icon: Component;
+  /** Outside v2 (a v1 page): a full page load. */
+  external?: boolean;
+};
+
+export type ShellUser = { name: string; src?: string | null; href: string };

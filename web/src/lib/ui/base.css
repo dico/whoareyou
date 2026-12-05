@@ -11,6 +11,11 @@ html {
   scrollbar-color: var(--border-strong) transparent;
 }
 
+/* The page behind an open Sheet, ConfirmDialog or SearchPalette does not scroll. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -62,4 +67,30 @@ p {
   height: var(--icon);
   stroke-width: 1.75;
   flex-shrink: 0;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Hidden but read by screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1645,6 +1645,7 @@
     "clear": "Tøm",
     "loading": "Laster …",
     "noMatches": "Ingen treff",
+    "failed": "Det gikk ikke: {message}",
     "optional": "valgfritt",
     "notifications": "Meldinger",
     "theme": {

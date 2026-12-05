@@ -78,6 +78,14 @@ export function v1Href(path: string): string {
   return V1_FALLBACK[first] ?? path;
 }
 
+/**
+ * A v2 path with the base, for paths SvelteKit's typed resolve() does not know yet: until a
+ * page exists, [...rest] catches it and links to the same page in v1.
+ */
+export function v2Path(path: string): string {
+  return resolve(path);
+}
+
 const BASE = resolve('/').replace(/\/$/, '');
 
 /** `/v2/contacts/abc` → `/contacts/abc`. */

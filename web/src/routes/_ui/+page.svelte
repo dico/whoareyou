@@ -1,0 +1,574 @@
+<!--
+  The style guide (plan §4.6): every component in lib/ui in its states, in light and dark.
+  Playwright screenshots each section (web/e2e/ui.spec.ts), so a change shows in the diff.
+  Sample texts are written here directly: this page is for building v2, not for users.
+  Works without a login.
+-->
+<script lang="ts">
+  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Star from '@lucide/svelte/icons/star';
+  import Bell from '@lucide/svelte/icons/bell';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Phone from '@lucide/svelte/icons/phone';
+  import Mail from '@lucide/svelte/icons/mail';
+  import Gift from '@lucide/svelte/icons/gift';
+  import Cake from '@lucide/svelte/icons/cake';
+  import Images from '@lucide/svelte/icons/images';
+  import UserPlus from '@lucide/svelte/icons/user-plus';
+  import Link from '@lucide/svelte/icons/link';
+  import Search from '@lucide/svelte/icons/search';
+  import PageHeader from '#lib/ui/PageHeader.svelte';
+  import Button from '#lib/ui/Button.svelte';
+  import IconButton from '#lib/ui/IconButton.svelte';
+  import Card from '#lib/ui/Card.svelte';
+  import List from '#lib/ui/List.svelte';
+  import Row from '#lib/ui/Row.svelte';
+  import Avatar from '#lib/ui/Avatar.svelte';
+  import AvatarStack from '#lib/ui/AvatarStack.svelte';
+  import Status from '#lib/ui/Status.svelte';
+  import Tag from '#lib/ui/Tag.svelte';
+  import Chip from '#lib/ui/Chip.svelte';
+  import Tabs from '#lib/ui/Tabs.svelte';
+  import Segmented from '#lib/ui/Segmented.svelte';
+  import ScopeSwitch from '#lib/ui/ScopeSwitch.svelte';
+  import HiddenNote from '#lib/ui/HiddenNote.svelte';
+  import Progress from '#lib/ui/Progress.svelte';
+  import EmptyState from '#lib/ui/EmptyState.svelte';
+  import Skeleton from '#lib/ui/Skeleton.svelte';
+  import Input from '#lib/ui/Input.svelte';
+  import Textarea from '#lib/ui/Textarea.svelte';
+  import Select from '#lib/ui/Select.svelte';
+  import DateInput from '#lib/ui/DateInput.svelte';
+  import Toggle from '#lib/ui/Toggle.svelte';
+  import Combobox from '#lib/ui/Combobox.svelte';
+  import Sheet from '#lib/ui/Sheet.svelte';
+  import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import { toast } from '#lib/ui/toast.svelte.ts';
+  import { setTheme, theme, type Theme } from '#lib/ui/theme.svelte.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+
+  type Person = { name: string };
+
+  const people: Person[] = [
+    'Kari Nordby',
+    'Jonas Berg',
+    'Marte Lien',
+    'Ola Hansen',
+    'Sofie Dahl',
+    'Emil Strand',
+    'Ingrid Moe'
+  ].map((name) => ({ name }));
+
+  const here = resolve('/_ui');
+  const tab = $derived(page.url.searchParams.get('tab') ?? 'tidslinje');
+  const tabs = $derived(
+    [
+      { key: 'tidslinje', label: 'Tidslinje', count: 24 },
+      { key: 'familie', label: 'Familie', count: 12 },
+      { key: 'gaver', label: 'Gaver', count: 3 },
+      { key: 'bilder', label: 'Bilder' }
+    ].map((item) => ({
+      href: `${here}?tab=${item.key}`,
+      label: item.label,
+      count: item.count,
+      current: tab === item.key
+    }))
+  );
+
+  let scope = $state<'close' | 'all'>('close');
+  let size = $state<'sm' | 'md'>('md');
+  let following = $state(false);
+
+  let name = $state('Kari');
+  let email = $state('kari@');
+  let note = $state('Liker te, ikke kaffe. Allergisk mot nøtter.');
+  let relation = $state('mor');
+  let date = $state('2026-12-24');
+  let notify = $state(true);
+  let digest = $state(false);
+  let pickerQuery = $state('');
+  let picked = $state<Person[]>([{ name: 'Marte Lien' }]);
+  const matches = $derived(
+    people.filter(
+      (p) =>
+        p.name.toLowerCase().includes(pickerQuery.trim().toLowerCase()) &&
+        !picked.some((chosen) => chosen.name === p.name)
+    )
+  );
+
+  let sheetOpen = $state(false);
+  let at = $state<{ x: number; y: number } | null>(null);
+
+  const menuItems: MenuItem[] = [
+    { heading: 'Jonas Berg' },
+    { label: 'Rediger', icon: Pencil, kbd: 'E', onselect: () => toast('Rediger') },
+    { label: 'Legg til relasjon', icon: UserPlus, onselect: () => toast('Legg til relasjon') },
+    { label: 'Kopier lenke', icon: Link, onselect: () => toast('Lenke kopiert', { tone: 'ok' }) },
+    { separator: true },
+    { label: 'Slett', icon: Trash2, danger: true, onselect: () => void askDelete() }
+  ];
+
+  async function askDelete() {
+    const ok = await confirmDialog({
+      title: 'Slette Jonas Berg?',
+      text: 'Innlegg om Jonas blir liggende, men koblingen til ham forsvinner.',
+      confirmLabel: 'Slett',
+      danger: true
+    });
+    if (ok) toast('Jonas Berg er slettet', { action: { label: t('ui.undo'), run: () => {} } });
+  }
+
+  const THEMES: { value: Theme; label: string }[] = $derived([
+    { value: 'light', label: t('ui.theme.light') },
+    { value: 'dark', label: t('ui.theme.dark') },
+    { value: 'auto', label: t('ui.theme.auto') }
+  ]);
+
+  const swatches = [
+    'bg',
+    'surface',
+    'surface-2',
+    'border',
+    'text',
+    'text-2',
+    'text-3',
+    'primary',
+    'primary-subtle',
+    'accent',
+    'accent-subtle',
+    'ok',
+    'warn',
+    'bad'
+  ];
+</script>
+
+<PageHeader title="Stilguide" eyebrow="Komponentene i v2 (lib/ui)" showOnPhone>
+  {#snippet actions()}
+    <Segmented
+      options={THEMES}
+      value={theme.choice}
+      label={t('ui.theme.label')}
+      onchange={setTheme}
+    />
+  {/snippet}
+</PageHeader>
+
+<div class="guide">
+  <section data-section="colours" aria-labelledby="s-colours">
+    <h2 id="s-colours">Farger og tekst</h2>
+    <div class="swatches">
+      {#each swatches as token (token)}
+        <div class="swatch">
+          <span class="chip-colour" style:background="var(--{token})"></span>
+          <code>--{token}</code>
+        </div>
+      {/each}
+    </div>
+    <div class="type">
+      <p class="display">Overskrift 34</p>
+      <p class="lead">Mellomtittel 20 · Brødtekst 15 er standard i appen.</p>
+      <p class="muted">
+        Dempet tekst for detaljer, og <span class="faint">svak tekst</span> for det minst viktige.
+      </p>
+    </div>
+  </section>
+
+  <section data-section="buttons" aria-labelledby="s-buttons">
+    <h2 id="s-buttons">Knapper</h2>
+    <Segmented
+      options={[
+        { value: 'md', label: 'md' },
+        { value: 'sm', label: 'sm' }
+      ]}
+      bind:value={size}
+      label="Størrelse"
+      size="sm"
+    />
+    <div class="row-wrap">
+      <Button variant="primary" icon={Plus} {size}>Nytt innlegg</Button>
+      <Button variant="tinted" {size}>Tonet</Button>
+      <Button {size}>Sekundær</Button>
+      <Button variant="ghost" {size}>Ghost</Button>
+      <Button variant="danger" icon={Trash2} {size}>Slett</Button>
+    </div>
+    <div class="row-wrap">
+      <Button icon={Star} pressed={following} onclick={() => (following = !following)} {size}>
+        {following ? 'Følger' : 'Følg'}
+      </Button>
+      <Button variant="primary" loading {size}>Lagrer</Button>
+      <Button disabled {size}>Deaktivert</Button>
+      <Button href={here} iconEnd={ChevronRight} variant="ghost" {size}>Lenke som knapp</Button>
+    </div>
+    <div class="row-wrap">
+      <IconButton icon={Pencil} label="Rediger" />
+      <IconButton icon={Ellipsis} label="Flere valg" variant="secondary" />
+      <IconButton icon={Bell} label="Varsler" badge />
+      <IconButton icon={Bell} label="Varsler, 3 nye" badge={3} />
+      <IconButton icon={Plus} label="Legg til" variant="primary" />
+      <IconButton icon={Search} label="Søk" size="sm" />
+    </div>
+  </section>
+
+  <section data-section="people" aria-labelledby="s-people">
+    <h2 id="s-people">Avatarer, status og merkelapper</h2>
+    <div class="row-wrap">
+      <Avatar name="Kari Nordby" size="xxl" />
+      <Avatar name="Jonas Berg" size="xl" />
+      <Avatar name="Marte Lien" size="lg" />
+      <Avatar name="Ola Hansen" />
+      <Avatar name="Sofie Dahl" size="sm" />
+      <Avatar name="Emil Strand" size="xs" />
+      <Avatar name="Ingrid Moe" src="/broken.jpg" />
+    </div>
+    <div class="row-wrap">
+      <AvatarStack {people} />
+      <AvatarStack people={people.slice(0, 3)} size="md" />
+      <AvatarStack people={people.slice(0, 2)} size="xs" />
+    </div>
+    <div class="row-wrap">
+      <Status tone="ok">Kjøpt</Status>
+      <Status tone="warn">Bestilt</Status>
+      <Status tone="bad">Mangler</Status>
+      <Status tone="idea">Idé</Status>
+      <Status>Ikke startet</Status>
+    </div>
+    <div class="row-wrap">
+      <Tag>3B</Tag>
+      <Tag tone="primary" icon={Star}>Følger</Tag>
+      <Tag tone="accent" icon={Cake}>Fyller 9 om 4 dager</Tag>
+      <Chip label="Jonas Berg" avatar={{ name: 'Jonas Berg' }} href={here} />
+      <Chip label="Marte Lien" avatar={{ name: 'Marte Lien' }} onremove={() => {}} />
+      <Chip label="Bursdag" icon={Cake} />
+      <Chip label="Uten ikon" />
+    </div>
+  </section>
+
+  <section data-section="cards" aria-labelledby="s-cards">
+    <h2 id="s-cards">Kort og lister</h2>
+    <div class="grid-2">
+      <Card title="Snart" icon={Cake} count={3}>
+        {#snippet action()}<Button size="sm" variant="ghost" href={here}>Se alle</Button>{/snippet}
+        <List>
+          <Row title="Jonas Berg" sub="Fyller 9 · lørdag 6. des" href={here}>
+            {#snippet start()}<Avatar name="Jonas Berg" />{/snippet}
+            {#snippet end()}<Status tone="warn">Bestilt</Status>{/snippet}
+          </Row>
+          <Row title="Marte og Emil" sub="10 år som gift · 12. des" href={here}>
+            {#snippet start()}<AvatarStack
+                people={[{ name: 'Marte Lien' }, { name: 'Emil Strand' }]}
+              />{/snippet}
+            {#snippet end()}<ChevronRight />{/snippet}
+          </Row>
+          <Row
+            title="Juleavslutning 3B med et navn som er altfor langt til å få plass"
+            sub="Gymsalen kl. 18 · ta med kake og noe å drikke"
+            onclick={() => toast('Trykket på raden')}
+          >
+            {#snippet start()}<span class="tile"><Gift /></span>{/snippet}
+            {#snippet end()}18. des{/snippet}
+          </Row>
+        </List>
+      </Card>
+
+      <div class="stack">
+        <Card tone="accent" pad>
+          <strong>Kari har bursdag i morgen.</strong> Gaven er bestilt, men ikke kommet.
+        </Card>
+        <Card title="Kontakt" pad>
+          {#snippet footer()}
+            <Button size="sm" icon={Phone}>Ring</Button>
+            <Button size="sm" icon={Mail} variant="ghost">E-post</Button>
+          {/snippet}
+          <p class="muted">Kortet med fritt innhold har innvendig luft (pad) og en bunnlinje.</p>
+        </Card>
+        <List inset label="Uten kort">
+          <Row title="Frittstående liste" sub="List inset" compact>
+            {#snippet start()}<Avatar name="Ola Hansen" size="sm" />{/snippet}
+          </Row>
+          <Row title="Gjeldende side" current href={here} compact>
+            {#snippet start()}<Avatar name="Sofie Dahl" size="sm" />{/snippet}
+          </Row>
+        </List>
+      </div>
+    </div>
+  </section>
+
+  <section data-section="choices" aria-labelledby="s-choices">
+    <h2 id="s-choices">Faner og valg</h2>
+    <Tabs items={tabs} label="Faner på personsiden" />
+    <ScopeSwitch
+      options={[
+        { value: 'close', label: 'Nære' },
+        { value: 'all', label: 'Alle' }
+      ]}
+      bind:value={scope}
+      label="Hva som vises"
+    >
+      {#if scope === 'close'}Familien og de 14 du følger.{:else}Alle 412 personer.{/if}
+    </ScopeSwitch>
+    <HiddenNote onclick={() => (scope = 'all')}>2 innlegg om andre denne uken</HiddenNote>
+  </section>
+
+  <section data-section="states" aria-labelledby="s-states">
+    <h2 id="s-states">Fremdrift, tomt og lasting</h2>
+    <div class="grid-2">
+      <div class="stack">
+        <div class="progress-row">
+          <span>Julegaver</span><span class="muted">4 av 7</span>
+        </div>
+        <Progress value={4} max={7} label="Julegaver: 4 av 7" />
+        <Progress value={7} max={7} label="Ferdig" tone="ok" />
+        <div class="loading-row">
+          <Skeleton shape="circle" />
+          <div class="grow"><Skeleton lines={2} /></div>
+        </div>
+        <Skeleton shape="block" size="72px" />
+      </div>
+      <Card>
+        <EmptyState
+          icon={Images}
+          title="Ingen bilder ennå"
+          text="Bilder fra innlegg om Marte havner her."
+          compact
+        >
+          {#snippet action()}<Button icon={Plus} size="sm">Legg til bilder</Button>{/snippet}
+        </EmptyState>
+      </Card>
+    </div>
+  </section>
+
+  <section data-section="forms" aria-labelledby="s-forms">
+    <h2 id="s-forms">Skjema</h2>
+    <div class="grid-2">
+      <div class="stack">
+        <Input label="Fornavn" bind:value={name} autocomplete="off" />
+        <Input
+          label="E-post"
+          type="email"
+          bind:value={email}
+          icon={Mail}
+          error="Skriv hele adressen, med domene."
+        />
+        <Input label="Kallenavn" optional hint="Vises i parentes etter navnet." />
+        <Textarea label="Notat" bind:value={note} />
+      </div>
+      <div class="stack">
+        <Select
+          label="Relasjon"
+          bind:value={relation}
+          options={[
+            { value: 'mor', label: 'Mor' },
+            { value: 'far', label: 'Far' },
+            { value: 'barn', label: 'Barn' },
+            { value: 'søsken', label: 'Søsken' }
+          ]}
+        />
+        <DateInput label="Dato" bind:value={date} />
+        <Combobox
+          label="Personer i innlegget"
+          bind:query={pickerQuery}
+          items={matches}
+          key={(p: Person) => p.name}
+          text={(p: Person) => p.name}
+          placeholder="Søk etter navn"
+          onselect={(p: Person) => {
+            picked = [...picked, p];
+            pickerQuery = '';
+          }}
+        >
+          {#snippet item(p: Person)}
+            <Avatar name={p.name} size="sm" />
+            {p.name}
+          {/snippet}
+        </Combobox>
+        <div class="row-wrap">
+          {#each picked as p (p.name)}
+            <Chip
+              label={p.name}
+              avatar={p}
+              onremove={() => (picked = picked.filter((x) => x !== p))}
+            />
+          {/each}
+        </div>
+        <Toggle label="Varsle meg" hint="Når noen skriver om familien." bind:checked={notify} />
+        <Toggle label="Ukentlig sammendrag" bind:checked={digest} />
+      </div>
+    </div>
+  </section>
+
+  <section data-section="overlays" aria-labelledby="s-overlays">
+    <h2 id="s-overlays">Ark, meny, bekreftelse og kvittering</h2>
+    <div class="row-wrap">
+      <Button icon={Pencil} onclick={() => (sheetOpen = true)}>Åpne ark</Button>
+      <Menu items={menuItems} label="Valg for Jonas">
+        {#snippet trigger(props)}
+          <Button iconEnd={Ellipsis} {...props}>Meny</Button>
+        {/snippet}
+      </Menu>
+      <Button variant="danger" icon={Trash2} onclick={askDelete}>Slett …</Button>
+      <Button onclick={() => toast('Lagret', { tone: 'ok' })}>Kvittering</Button>
+      <Button onclick={() => toast('Kunne ikke lagre: ingen nett', { tone: 'bad' })}>Feil</Button>
+    </div>
+    <div
+      class="context-area"
+      role="presentation"
+      oncontextmenu={(event) => {
+        event.preventDefault();
+        at = { x: event.clientX, y: event.clientY };
+      }}
+    >
+      Høyreklikk her for å åpne menyen der du klikket.
+    </div>
+    <Menu items={menuItems} label="Valg for Jonas" bind:at />
+  </section>
+</div>
+
+<Sheet bind:open={sheetOpen} title="Rediger Kari" description="Endringene vises for hele familien.">
+  <div class="stack">
+    <Input label="Fornavn" bind:value={name} />
+    <Combobox
+      label="Legg til forelder"
+      bind:query={pickerQuery}
+      items={matches}
+      key={(p: Person) => p.name}
+      text={(p: Person) => p.name}
+      placeholder="Søk etter navn"
+      onselect={(p: Person) => toast(`Valgte ${p.name}`)}
+    />
+    <Textarea label="Notat" bind:value={note} />
+    <Toggle label="Følg" bind:checked={following} />
+  </div>
+  {#snippet footer()}
+    <Button onclick={() => (sheetOpen = false)}>Avbryt</Button>
+    <Button
+      variant="primary"
+      onclick={() => {
+        sheetOpen = false;
+        toast('Lagret', { tone: 'ok' });
+      }}
+    >
+      Lagre
+    </Button>
+  {/snippet}
+</Sheet>
+
+<style>
+  .guide {
+    display: grid;
+    gap: var(--s12);
+  }
+
+  section {
+    display: grid;
+    gap: var(--s4);
+    align-content: start;
+  }
+
+  h2 {
+    font-size: var(--t-xl);
+  }
+
+  .row-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3);
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: var(--s4);
+    align-items: start;
+  }
+
+  .stack {
+    display: grid;
+    gap: var(--s4);
+  }
+
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: var(--s3);
+  }
+
+  .swatch {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    font-size: var(--t-xs);
+  }
+
+  .chip-colour {
+    width: var(--s8);
+    height: var(--s8);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  .type {
+    display: grid;
+    gap: var(--s2);
+  }
+
+  .display {
+    font-size: var(--t-3xl);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-tracking);
+  }
+
+  .lead {
+    font-size: var(--t-xl);
+  }
+
+  .muted {
+    color: var(--text-2);
+  }
+
+  .faint {
+    color: var(--text-3);
+  }
+
+  .tile {
+    display: grid;
+    place-items: center;
+    width: var(--s10);
+    height: var(--s10);
+    border-radius: var(--radius-md);
+    background: var(--primary-subtle);
+    color: var(--primary);
+  }
+
+  .progress-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--t-sm);
+  }
+
+  .loading-row {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+  }
+
+  .grow {
+    flex: 1;
+  }
+
+  .context-area {
+    padding: var(--s6);
+    border: var(--hairline) dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+    text-align: center;
+    user-select: none;
+  }
+</style>

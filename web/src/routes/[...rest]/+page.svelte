@@ -6,7 +6,8 @@
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import V1Link from '#lib/domain/V1Link.svelte';
 
-  const path = $derived(withoutBase(page.url.pathname));
+  // The query string comes along (?post=…), so v1 opens the same thing.
+  const path = $derived(withoutBase(page.url.pathname) + page.url.search);
 </script>
 
 <PageHeader title={t('shell.notBuilt.title')} showOnPhone />
