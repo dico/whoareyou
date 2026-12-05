@@ -12,6 +12,7 @@
 
   let {
     title,
+    barTitle,
     eyebrow,
     back,
     actions,
@@ -21,6 +22,8 @@
     children
   }: {
     title: string;
+    /** The phone's top bar, when it should say something shorter («I dag» for a greeting). */
+    barTitle?: string;
     eyebrow?: string;
     back?: BackLink;
     actions?: Snippet;
@@ -34,7 +37,7 @@
   } = $props();
 
   $effect(() => {
-    pageMeta.title = title;
+    pageMeta.title = barTitle ?? title;
     pageMeta.back = back ?? null;
     return () => {
       pageMeta.title = null;

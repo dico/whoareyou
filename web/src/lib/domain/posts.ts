@@ -1,0 +1,284 @@
+// Posts in words, apart from the components so it can be unit tested: v1's mention markup
+// (@[uuid:Name]), the line over a post («Kari med Jonas og Ella»), titles for memories, the
+// year groups on Minner, and «Snart» in words. Closeness comes from the backend.
+import type {
+  DirectoryPerson,
+  MemoryPost,
+  PostPerson,
+  TimelinePost,
+  UpcomingItem
+} from '#contracts';
+import { t } from '#lib/i18n/i18n.svelte.ts';
+import { daysBetween, formatList, formatMonthShort, formatWeekday } from '#lib/ui/format.ts';
+import { fold, fullName } from './people.ts';
+
+// ── Mentions ────────────────────────────────────────────────────────────────
+
+const MENTION = /@\[([0-9a-zA-Z-]{2,}):([^\]]+)\]/g;
+
+export type BodyPart = { text: string } | { uuid: string; name: string };
+
+/** 'Hei @[u1:Ella]!' → [{ text: 'Hei ' }, { uuid: 'u1', name: 'Ella' }, { text: '!' }] */
+export function parseBody(body: string): BodyPart[] {
+  const parts: BodyPart[] = [];
+  let last = 0;
+  for (const m of body.matchAll(MENTION)) {
+    if (m.index > last) parts.push({ text: body.slice(last, m.index) });
+    parts.push({ uuid: m[1] ?? '', name: m[2] ?? '' });
+    last = m.index + m[0].length;
+  }
+  if (last < body.length) parts.push({ text: body.slice(last) });
+  return parts;
+}
+
+/** The text as people read it: mentions become names. */
+export function plainText(body: string): string {
+  return body.replace(MENTION, (_m, _uuid: string, name: string) => name);
+}
+
+export type Mention = { uuid: string; name: string };
+
+/**
+ * The composer's text with v1's markup: every «@Name» of someone picked becomes
+ * @[uuid:Name]. Longer names first, so «@Ella Marie» wins over «@Ella».
+ */
+export function toMarkup(text: string, mentions: readonly Mention[]): string {
+  const sorted = [...mentions].sort((a, b) => b.name.length - a.name.length);
+  let out = text;
+  for (const m of sorted) {
+    const escaped = m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(
+      new RegExp(`(^|[^\\p{L}\\p{N}\\[])@${escaped}(?![\\p{L}\\p{N}])`, 'gu'),
+      (_all, before: string) => `${before}@[${m.uuid}:${m.name}]`
+    );
+  }
+  return out;
+}
+
+/** Picked people still named in the text (one removed from the text is no longer tagged). */
+export function mentionsIn(text: string, mentions: readonly Mention[]): Mention[] {
+  const markup = toMarkup(text, mentions);
+  const named = new Set<string>();
+  for (const part of parseBody(markup)) if ('uuid' in part) named.add(part.uuid);
+  const kept = new Map<string, Mention>();
+  for (const m of mentions) if (named.has(m.uuid) && !kept.has(m.uuid)) kept.set(m.uuid, m);
+  return [...kept.values()];
+}
+
+/** The «@jo» being typed just before the caret, if any. */
+export function mentionAt(text: string, caret: number): { start: number; query: string } | null {
+  const m = /(?:^|\s)@([\p{L}\p{N}-]{0,30})$/u.exec(text.slice(0, caret));
+  if (!m) return null;
+  const query = m[1] ?? '';
+  return { start: caret - query.length - 1, query };
+}
+
+/** People to suggest for «@query»: close people first, then by name. */
+export function suggestPeople(
+  people: readonly DirectoryPerson[],
+  query: string,
+  max = 6
+): DirectoryPerson[] {
+  const q = fold(query.trim());
+  const words = (p: DirectoryPerson) =>
+    [p.first_name, p.last_name, p.nickname].filter(Boolean).map((w) => fold(w ?? ''));
+  return people
+    .filter((p) => !p.deceased_date && (!q || words(p).some((w) => w.startsWith(q))))
+    .sort(
+      (a, b) =>
+        Number(b.family || b.followed) - Number(a.family || a.followed) ||
+        fullName(a).localeCompare(fullName(b), 'nb')
+    )
+    .slice(0, max);
+}
+
+// ── The line over a post ────────────────────────────────────────────────────
+
+/** Close people by first name, others by full name (as in the drafts). */
+export function nameOf(p: PostPerson): string {
+  return p.close ? p.first_name : fullName(p);
+}
+
+export type Headline = {
+  author: string | null;
+  /** «med», «om» or «nevnte», between the author and the people. */
+  joiner: 'with' | 'about' | 'mentioned' | null;
+  people: PostPerson[];
+};
+
+/**
+ * «Kari med Jonas og Ella» (close people tagged), «Ola nevnte Marte Haugen» (someone
+ * else tagged), «Kari om Kjetil Ås» (a post about someone).
+ */
+export function headline(post: Pick<TimelinePost, 'author' | 'about' | 'people'>): Headline {
+  const author = post.author
+    ? post.author.uuid
+      ? (post.author.name.split(' ')[0] ?? post.author.name)
+      : post.author.name
+    : null;
+  if (post.about) return { author, joiner: 'about', people: [post.about, ...post.people] };
+  if (post.people.length) {
+    return {
+      author,
+      joiner: post.people.every((p) => p.close) ? 'with' : 'mentioned',
+      people: post.people
+    };
+  }
+  return { author, joiner: null, people: [] };
+}
+
+// ── Photos ──────────────────────────────────────────────────────────────────
+
+export const isImage = (m: { file_type: string }) => m.file_type.startsWith('image/');
+
+type Media = {
+  file_type: string;
+  file_path: string;
+  medium_path: string | null;
+  thumbnail_path: string | null;
+};
+
+/** The first photo of a post, at the size for a card (a path for mediaUrl), or null. */
+export function coverOf(post: { media: readonly Media[] }): string | null {
+  const m = post.media.find(isImage);
+  return m ? (m.medium_path ?? m.thumbnail_path ?? m.file_path) : null;
+}
+
+/** How many photos a post has. */
+export const photoCount = (post: { media: readonly Media[] }) => post.media.filter(isImage).length;
+
+// ── Memories ────────────────────────────────────────────────────────────────
+
+const TITLE_MAX = 70;
+
+/** The text and its first sentence or line (which starts the text), or null without text. */
+function firstSentence(body: string): { text: string; sentence: string } | null {
+  const text = plainText(body).trim();
+  if (!text) return null;
+  const line = (text.split('\n')[0] ?? text).trim();
+  return { text, sentence: /^(.+?[.!?])(\s|$)/.exec(line)?.[1] ?? line };
+}
+
+/** First sentence or line, without a closing full stop, for a memory's title; null without text. */
+export function titleOf(body: string): string | null {
+  const first = firstSentence(body);
+  if (!first) return null;
+  const { sentence } = first;
+  if (sentence.length > TITLE_MAX) return `${sentence.slice(0, TITLE_MAX - 1).trimEnd()}…`;
+  return sentence.replace(/(?<!\.)\.$/, '');
+}
+
+/** What comes after the title. */
+export function restOf(body: string): string {
+  const first = firstSentence(body);
+  if (!first) return '';
+  // A title cut short: the whole text follows
+  if (first.sentence.length > TITLE_MAX) return first.text;
+  return first.text.slice(first.sentence.length).trim();
+}
+
+/** Everyone on a memory, the person it is about first. */
+export function peopleOf(post: Pick<TimelinePost, 'about' | 'people'>): PostPerson[] {
+  return post.about ? [post.about, ...post.people] : post.people;
+}
+
+/**
+ * Who is on a memory, for «Jonas, Leif og deg»: the people on it other than you, and
+ * whether you are on it or wrote it.
+ */
+export function whoOn(
+  post: Pick<TimelinePost, 'about' | 'people' | 'author'>,
+  selfUuid: string | null
+): { people: PostPerson[]; you: boolean } {
+  const all = peopleOf(post);
+  const people = all.filter((p) => p.uuid !== selfUuid);
+  const you = selfUuid !== null && (people.length < all.length || post.author?.uuid === selfUuid);
+  return { people, you };
+}
+
+export type YearGroup = {
+  /** The heading: «2025», or «2022 og eldre» for the rest. */
+  year: number;
+  older: boolean;
+  /** Years ago, for single years. */
+  ago: number | null;
+  posts: MemoryPost[];
+};
+
+/** The three newest years on their own, the rest together as «YYYY og eldre». */
+export function groupByYear(posts: readonly MemoryPost[], single = 3): YearGroup[] {
+  const groups: YearGroup[] = [];
+  for (const post of posts) {
+    const year = new Date(post.post_date).getFullYear();
+    const last = groups[groups.length - 1];
+    if (last && (last.year === year || last.older)) {
+      last.posts.push(post);
+    } else if (groups.length < single) {
+      groups.push({ year, older: false, ago: post.years_ago, posts: [post] });
+    } else {
+      groups.push({ year, older: true, ago: null, posts: [post] });
+    }
+  }
+  return groups;
+}
+
+// ── «Snart» ─────────────────────────────────────────────────────────────────
+
+/** A YYYY-MM-DD day at local midnight. */
+export function dayDate(day: string): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
+}
+
+/** «i dag», «i morgen», «på lørdag» (within a week), «om 9 dager». */
+export function whenFrom(day: string, now = new Date()): string {
+  const date = dayDate(day);
+  const days = daysBetween(now, date);
+  if (days <= 0) return t('home.soon.today');
+  if (days === 1) return t('home.soon.tomorrow');
+  if (days < 7) return t('home.soon.onDay', { day: formatWeekday(date) });
+  return t('home.soon.inDays', { days });
+}
+
+/** The day as on the card: «5» and «des». */
+export function dayParts(day: string): { day: number; month: string } {
+  const date = dayDate(day);
+  return { day: date.getDate(), month: formatMonthShort(date).replace(/\.$/, '') };
+}
+
+/** The big line on a «Snart» card. */
+export function soonTitle(item: UpcomingItem): string {
+  switch (item.kind) {
+    case 'birthday':
+      return item.age === null
+        ? t('home.soon.birthday', { name: item.person.first_name })
+        : t('home.soon.turns', { name: item.person.first_name, age: item.age });
+    case 'anniversary':
+      return t('home.soon.anniversary', {
+        names: formatList(
+          item.with ? [item.person.first_name, item.with.first_name] : [item.person.first_name]
+        ),
+        years: item.years
+      });
+    case 'gift_event':
+      return item.event.name;
+  }
+}
+
+// ── Greeting ────────────────────────────────────────────────────────────────
+
+/** God morgen / formiddag / ettermiddag / kveld, by the hour. */
+export function greeting(name: string, now = new Date()): string {
+  const h = now.getHours();
+  const key =
+    h < 5
+      ? 'home.greeting.night'
+      : h < 10
+        ? 'home.greeting.morning'
+        : h < 12
+          ? 'home.greeting.forenoon'
+          : h < 18
+            ? 'home.greeting.afternoon'
+            : 'home.greeting.evening';
+  return name ? t('home.greeting.named', { greeting: t(key), name }) : t(key);
+}

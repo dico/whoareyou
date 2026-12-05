@@ -69,6 +69,21 @@ export function formatDayMonth(date: Date): string {
   return dateFormat({ day: 'numeric', month: 'short' }).format(date);
 }
 
+/** lørdag */
+export function formatWeekday(date: Date): string {
+  return dateFormat({ weekday: 'long' }).format(date);
+}
+
+/** des. */
+export function formatMonthShort(date: Date): string {
+  return dateFormat({ month: 'short' }).format(date);
+}
+
+/** Torsdag 3. desember */
+export function formatToday(date: Date): string {
+  return capitalize(dateFormat({ weekday: 'long', day: 'numeric', month: 'long' }).format(date));
+}
+
 /** The next birthday on or after today, with the age then if the year is known. */
 export function nextBirthday(
   day: number,
@@ -88,14 +103,32 @@ export function nextBirthday(
 
 const listCache = new Map<string, Intl.ListFormat>();
 
-/** Aud, Leif, Randi og Tor */
-export function formatList(items: readonly string[]): string {
+function listFormat(): Intl.ListFormat {
   let format = listCache.get(intlLocale());
   if (!format) {
     format = new Intl.ListFormat(intlLocale(), { type: 'conjunction' });
     listCache.set(intlLocale(), format);
   }
-  return format.format(items);
+  return format;
+}
+
+/** Aud, Leif, Randi og Tor */
+export function formatList(items: readonly string[]): string {
+  return listFormat().format(items);
+}
+
+/**
+ * The words between the items of a list, for lists of links: ['', ', ', ' og ', ''] for
+ * three items. Item i goes after separator i.
+ */
+export function listSeparators(count: number): string[] {
+  const parts = listFormat().formatToParts(Array.from({ length: count }, (_, i) => String(i)));
+  const separators = [''];
+  for (const part of parts) {
+    if (part.type === 'literal') separators[separators.length - 1] += part.value;
+    else separators.push('');
+  }
+  return separators;
 }
 
 /** Age in whole years on `now`, from a birth date that may lack day and month. */

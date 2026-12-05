@@ -429,6 +429,163 @@
     "yearsAgo": "For {n} år siden ({year})",
     "empty": "Ingen minner fra i dag — kom tilbake en annen dag!"
   },
+  "home": {
+    "today": "I dag",
+    "greeting": {
+      "named": "{greeting}, {name}",
+      "night": "God natt",
+      "morning": "God morgen",
+      "forenoon": "God formiddag",
+      "afternoon": "God ettermiddag",
+      "evening": "God kveld"
+    },
+    "uploadPhotos": "Last opp bilder",
+    "newPost": "Nytt innlegg",
+    "soon": {
+      "title": "Snart",
+      "window": "de neste tre ukene",
+      "today": "i dag",
+      "tomorrow": "i morgen",
+      "onDay": "på {day}",
+      "inDays": "om {days} dager",
+      "birthday": "{name} har bursdag",
+      "turns": "{name} fyller {age}",
+      "anniversary": "{names}, {years} år",
+      "giftBought": "Gave kjøpt",
+      "giftIdea": "Bare ideer ennå",
+      "giftNone": "Ingen gave ennå",
+      "giftsReady": "{ready} av {total} gaver klare",
+      "giftsNone": "Ingen gaver ennå",
+      "empty": "Ingen bursdager eller anledninger de neste tre ukene.",
+      "events": {
+        "married": "Bryllupsdag",
+        "engaged": "Forlovelsesdag",
+        "passed_away": "Minnedag",
+        "other": "Merkedag"
+      }
+    },
+    "reminders": {
+      "title": "Påminnelser",
+      "done": "Merk «{title}» som gjort",
+      "dueToday": "I dag",
+      "dueTomorrow": "I morgen",
+      "overdue": "Forfalt"
+    },
+    "onThisDay": {
+      "title": "På denne dagen",
+      "all": "Alle {count}",
+      "ago": "For {years} år siden",
+      "agoOne": "For 1 år siden",
+      "more": "{count} til fra {years}",
+      "noTitle": "Et minne"
+    },
+    "recent": "Nylig sett",
+    "missingBirthdays": {
+      "title": "{count} i familien mangler bursdag",
+      "text": "Blant dem {names}. Med dato kommer de med under «Snart».",
+      "fill": "Fyll inn"
+    }
+  },
+  "timeline": {
+    "title": "Tidslinje",
+    "scope": {
+      "label": "Vis",
+      "close": "Nære",
+      "all": "Alle",
+      "closeText": "Familien og {count} du følger",
+      "closeTextFamily": "Familien og de du følger",
+      "allText": "Alt du kan se",
+      "change": "Endre"
+    },
+    "prompt": "Hva har skjedd? Skriv @ for å nevne noen",
+    "addPhotos": "Legg til bilder",
+    "addPlace": "Legg til sted",
+    "hidden": "{count} innlegg om andre: {names}",
+    "hiddenNoNames": "{count} innlegg om andre",
+    "loadMore": "Vis flere",
+    "empty": {
+      "title": "Ingen innlegg ennå",
+      "text": "Det du og familien skriver, kommer her.",
+      "close": "Ingen innlegg om de nære ennå"
+    },
+    "post": {
+      "with": "med",
+      "about": "om",
+      "mentioned": "nevnte",
+      "menu": "Valg for innlegget",
+      "openV1": "Åpne i den gamle versjonen",
+      "delete": "Slett innlegget",
+      "deleteConfirm": "Slette innlegget?",
+      "deleteText": "Det legges i papirkurven, og kan hentes tilbake derfra.",
+      "deleted": "Innlegget er slettet",
+      "like": "Lik",
+      "likes": "{names} liker dette",
+      "comments": "{count} kommentarer",
+      "comment": "1 kommentar",
+      "commentInV1": "Kommenter i den gamle versjonen",
+      "private": "Bare deg",
+      "photo": "Bilde {n} av {count}",
+      "more": "{count} bilder til"
+    },
+    "composer": {
+      "button": "Innlegg",
+      "title": "Nytt innlegg",
+      "titleAbout": "Innlegg om {name}",
+      "text": "Hva har skjedd?",
+      "textHint": "Skriv @ for å nevne noen",
+      "suggestions": "Personer å nevne",
+      "mentioned": "Nevnt",
+      "about": "Om {name}",
+      "removeAbout": "Ikke om {name}",
+      "photos": "Bilder",
+      "place": "Sted",
+      "placeHint": "For eksempel Hytta, Oppdal",
+      "private": "Bare for meg",
+      "privateHint": "Ingen andre i familien ser innlegget",
+      "share": "Del",
+      "shared": "Innlegget er delt",
+      "empty": "Skriv noe eller legg til bilder",
+      "failed": "Kunne ikke dele innlegget: {message}",
+      "photosFailed": "Innlegget er delt, men bildene kom ikke med: {message}"
+    },
+    "tabs": {
+      "label": "Om {name}",
+      "overview": "Oversikt",
+      "timeline": "Tidslinje",
+      "photos": "Bilder"
+    },
+    "photosEmpty": "Ingen bilder ennå",
+    "memories": {
+      "title": "Minner",
+      "period": "Periode",
+      "today": "I dag",
+      "week": "Denne uken",
+      "pick": "Velg dato",
+      "date": "Dato",
+      "summary": "{count} minner fra {date}",
+      "summaryOne": "1 minne fra {date}",
+      "summaryWeek": "{count} minner fra uka rundt {date}",
+      "summaryHidden": "{count} om andre er skjult",
+      "highlight": "Dagens minne",
+      "agoYear": "For {years} år siden · {year}",
+      "agoYearOne": "For 1 år siden · {year}",
+      "yearHead": "For {years} år siden · {count}",
+      "yearHeadOne": "For 1 år siden · {count}",
+      "older": "{year} og eldre",
+      "hide": "Ikke vis igjen",
+      "hidden": "Minnet vises ikke igjen",
+      "open": "Åpne innlegget",
+      "you": "deg",
+      "photos": "{count} bilder",
+      "hiddenNote": "{count} minner om andre er skjult: {names}",
+      "hiddenNoteNoNames": "{count} minner om andre er skjult",
+      "hiddenNoteOne": "1 minne om andre er skjult: {names}",
+      "hiddenNoteOneNoNames": "1 minne om andre er skjult",
+      "andMore": "{count} til",
+      "empty": "Ingen minner fra denne dagen",
+      "emptyText": "Innlegg fra samme dag i tidligere år dukker opp her."
+    }
+  },
   "sidebar": {
     "howWeMet": "Hvordan vi møttes",
     "notes": "Notater",
@@ -1595,7 +1752,7 @@
       "person": "Person",
       "reminder": "Påminnelse",
       "event": "Hendelse",
-      "inV1": "Åpnes i den gamle versjonen til skjemaet finnes her."
+      "inV1": "Det som ikke finnes her ennå, åpnes i den gamle versjonen."
     },
     "search": {
       "open": "Søk",
@@ -1637,6 +1794,13 @@
     }
   },
   "ui": {
+    "photoInput": {
+      "choose": "Velg bilder",
+      "camera": "Ta bilde",
+      "drop": "eller slipp dem her",
+      "remove": "Fjern {name}",
+      "chosen": "{count} valgt"
+    },
     "close": "Lukk",
     "cancel": "Avbryt",
     "undo": "Angre",

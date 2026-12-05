@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+import type { DirectoryPerson, MemoryPost, PostPerson, UpcomingItem } from '#contracts';
+import {
+  dayParts,
+  greeting,
+  groupByYear,
+  headline,
+  mentionAt,
+  mentionsIn,
+  parseBody,
+  plainText,
+  restOf,
+  soonTitle,
+  suggestPeople,
+  titleOf,
+  toMarkup,
+  whenFrom,
+  whoOn
+} from './posts.ts';
+
+const person = (first_name: string, close: boolean, last_name = 'Nordby'): PostPerson => ({
+  uuid: `p-${first_name.toLowerCase()}`,
+  first_name,
+  last_name,
+  avatar: null,
+  close
+});
+
+describe('mentions', () => {
+  it('reads v1 markup into text and people', () => {
+    expect(parseBody('Hei @[p-ella:Ella] og @[p-jonas:Jonas Berg]!')).toEqual([
+      { text: 'Hei ' },
+      { uuid: 'p-ella', name: 'Ella' },
+      { text: ' og ' },
+      { uuid: 'p-jonas', name: 'Jonas Berg' },
+      { text: '!' }
+    ]);
+    expect(plainText('Hei @[p-ella:Ella]')).toBe('Hei Ella');
+  });
+
+  it('writes picked people as markup, longest name first, not inside words', () => {
+    const picked = [
+      { uuid: 'p-ella', name: 'Ella' },
+      { uuid: 'p-em', name: 'Ella Marie' }
+    ];
+    expect(toMarkup('@Ella Marie og @Ella, men ikke e-post@Ella', picked)).toBe(
+      '@[p-em:Ella Marie] og @[p-ella:Ella], men ikke e-post@Ella'
+    );
+  });
+
+  it('keeps only the people still named in the text', () => {
+    const picked = [
+      { uuid: 'p-ella', name: 'Ella' },
+      { uuid: 'p-ola', name: 'Ola' },
+      { uuid: 'p-ella', name: 'Ella' }
+    ];
+    expect(mentionsIn('Tur med @Ella', picked)).toEqual([{ uuid: 'p-ella', name: 'Ella' }]);
+  });
+
+  it('finds the @word before the caret', () => {
+    expect(mentionAt('Tur med @Jo', 11)).toEqual({ start: 8, query: 'Jo' });
+    expect(mentionAt('@', 1)).toEqual({ start: 0, query: '' });
+    expect(mentionAt('kari@epost', 10)).toBeNull();
+    expect(mentionAt('Tur med @Jo nå', 14)).toBeNull();
+  });
+
+  it('suggests close people first, by any name', () => {
+    const p = (first_name: string, extra: Partial<DirectoryPerson> = {}) =>
+      ({
+        uuid: first_name,
+        first_name,
+        last_name: 'Berg',
+        nickname: null,
+        family: false,
+        followed: false,
+        deceased_date: null,
+        ...extra
+      }) as DirectoryPerson;
+    const people = [p('Jonatan'), p('Jonas', { family: true }), p('Åse', { nickname: 'Jojo' })];
+    expect(suggestPeople(people, 'jo').map((x) => x.first_name)).toEqual([
+      'Jonas',
+      'Jonatan',
+      'Åse'
+    ]);
+    expect(suggestPeople(people, 'ber', 2)).toHaveLength(2);
+  });
+});
+
+describe('headline', () => {
+  const kari = { uuid: 'p-kari', name: 'Kari Nordby', avatar: null };
+
+  it('says «med» for close people and «nevnte» for others', () => {
+    expect(headline({ author: kari, about: null, people: [person('Jonas', true)] })).toMatchObject({
+      author: 'Kari',
+      joiner: 'with'
+    });
+    expect(
+      headline({ author: kari, about: null, people: [person('Marte', false, 'Haugen')] })
+    ).toMatchObject({ joiner: 'mentioned' });
+  });
+
+  it('says «om» for a post about someone, with the others after', () => {
+    const h = headline({
+      author: kari,
+      about: person('Kjetil', false, 'Ås'),
+      people: [person('Ella', true)]
+    });
+    expect(h.joiner).toBe('about');
+    expect(h.people.map((p) => p.first_name)).toEqual(['Kjetil', 'Ella']);
+  });
+
+  it('gives a guest their full name, and nothing to join without people', () => {
+    expect(
+      headline({
+        author: { uuid: null, name: 'Bestemor Guri', avatar: null },
+        about: null,
+        people: []
+      })
+    ).toEqual({ author: 'Bestemor Guri', joiner: null, people: [] });
+  });
+});
+
+describe('memories', () => {
+  it('takes the first sentence as the title, and the rest after it', () => {
+    const body = 'Første skitur med @[p-jonas:Jonas]. Han falt elleve ganger.';
+    expect(titleOf(body)).toBe('Første skitur med Jonas');
+    expect(titleOf('Hva nå?')).toBe('Hva nå?');
+    expect(titleOf('Vent litt...')).toBe('Vent litt...');
+    expect(restOf(body)).toBe('Han falt elleve ganger.');
+    expect(titleOf('   ')).toBeNull();
+    expect(titleOf('a'.repeat(100))?.endsWith('…')).toBe(true);
+  });
+
+  it('groups the three newest years, the rest as «og eldre»', () => {
+    const post = (year: number) =>
+      ({ post_date: `${year}-12-05T11:00:00.000Z`, years_ago: 2026 - year }) as MemoryPost;
+    const groups = groupByYear([2025, 2025, 2024, 2023, 2022, 2019].map(post));
+    expect(groups.map((g) => [g.year, g.older, g.posts.length])).toEqual([
+      [2025, false, 2],
+      [2024, false, 1],
+      [2023, false, 1],
+      [2022, true, 2]
+    ]);
+    expect(groups[0]?.ago).toBe(1);
+  });
+});
+
+describe('whoOn', () => {
+  const me = person('Kari', true);
+  const jonas = person('Jonas', true);
+  const base = { about: null, people: [jonas, me], author: null };
+
+  it('leaves you out of the people and says you are on it', () => {
+    expect(whoOn(base, me.uuid)).toEqual({ people: [jonas], you: true });
+  });
+
+  it('counts you in when you wrote it', () => {
+    const post = {
+      ...base,
+      people: [jonas],
+      author: { uuid: me.uuid, name: 'Kari', avatar: null }
+    };
+    expect(whoOn(post, me.uuid).you).toBe(true);
+    expect(whoOn(post, null).you).toBe(false);
+  });
+});
+
+describe('«Snart»', () => {
+  const now = new Date(2026, 11, 3, 15);
+
+  it('says when in words', () => {
+    expect(whenFrom('2026-12-03', now)).toBe('i dag');
+    expect(whenFrom('2026-12-04', now)).toBe('i morgen');
+    expect(whenFrom('2026-12-05', now)).toBe('på lørdag');
+    expect(whenFrom('2026-12-12', now)).toBe('om 9 dager');
+    expect(dayParts('2026-12-05')).toEqual({ day: 5, month: 'des' });
+  });
+
+  it('names the occasion', () => {
+    const ingrid = { uuid: 'i', first_name: 'Ingrid', last_name: null, avatar: null };
+    const birthday: UpcomingItem = {
+      kind: 'birthday',
+      date: '2026-12-05',
+      person: ingrid,
+      age: 7,
+      context: null,
+      gift: 'bought'
+    };
+    expect(soonTitle(birthday)).toBe('Ingrid fyller 7');
+    expect(soonTitle({ ...birthday, age: null })).toBe('Ingrid har bursdag');
+    expect(
+      soonTitle({
+        kind: 'anniversary',
+        date: '2026-12-15',
+        person: { ...ingrid, first_name: 'Ola' },
+        with: { uuid: 'k', first_name: 'Kari', last_name: null },
+        years: 16,
+        event_type: 'married'
+      })
+    ).toBe('Ola og Kari, 16 år');
+  });
+
+  it('greets by the time of day', () => {
+    expect(greeting('Kari', now)).toBe('God ettermiddag, Kari');
+    expect(greeting('Kari', new Date(2026, 11, 3, 7))).toBe('God morgen, Kari');
+    expect(greeting('', new Date(2026, 11, 3, 20))).toBe('God kveld');
+  });
+});

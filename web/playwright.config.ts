@@ -15,6 +15,9 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   expect: {
+    // A fresh browser context loads every module from the Vite dev server, which takes
+    // seconds on a busy dev server; the first check on a page waits for that.
+    timeout: 10_000,
     toHaveScreenshot: { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.002 }
   },
   use: {

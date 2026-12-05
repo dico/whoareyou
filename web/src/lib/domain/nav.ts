@@ -46,12 +46,14 @@ export type AddAction = {
   icon: Component;
   /** Where it is done in v1 until v2 has the form (phases 3–6). */
   v1: string;
+  /** Where it is done in v2, once it is (a path, may have a query). */
+  v2?: string;
 };
 
 /** The + sheet (design A, «Rask registrering på mobil»). */
 export const ADD_ACTIONS: AddAction[] = [
-  { label: 'shell.add.post', icon: MessageCircle, v1: '/' },
-  { label: 'shell.add.photos', icon: Camera, v1: '/' },
+  { label: 'shell.add.post', icon: MessageCircle, v1: '/', v2: '/?compose=post' },
+  { label: 'shell.add.photos', icon: Camera, v1: '/', v2: '/?compose=photos' },
   { label: 'shell.add.gift', icon: Gift, v1: '/gifts' },
   { label: 'shell.add.person', icon: UserPlus, v1: '/contacts' },
   { label: 'shell.add.reminder', icon: BellPlus, v1: '/' },
@@ -84,6 +86,12 @@ export function v1Href(path: string): string {
  */
 export function v2Path(path: string): string {
   return resolve(path);
+}
+
+/** v2Path for a path that may have a query: `/?compose=post` → `/v2/?compose=post`. */
+export function v2Href(target: string): string {
+  const at = target.indexOf('?');
+  return at < 0 ? v2Path(target) : v2Path(target.slice(0, at)) + target.slice(at);
 }
 
 const BASE = resolve('/').replace(/\/$/, '');

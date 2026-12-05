@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NAV, isCurrent, v1Href } from './nav.ts';
+import { ADD_ACTIONS, NAV, isCurrent, v1Href, v2Href, v2Path } from './nav.ts';
 
 const item = (path: string) => {
   const found = NAV.find((n) => n.path === path);
@@ -32,5 +32,17 @@ describe('v1Href', () => {
   it('sends v2-only pages to the nearest v1 page', () => {
     expect(v1Href('/tree')).toBe('/contacts');
     expect(v1Href('/more')).toBe('/');
+  });
+});
+
+describe('v2Href', () => {
+  it('keeps the query after the base path', () => {
+    expect(v2Href('/?compose=post')).toBe(`${v2Path('/')}?compose=post`);
+    expect(v2Href('/contacts')).toBe(v2Path('/contacts'));
+  });
+
+  it('opens the composer from the + sheet for posts and photos', () => {
+    const post = ADD_ACTIONS.find((a) => a.label === 'shell.add.post');
+    expect(post?.v2).toBe('/?compose=post');
   });
 });

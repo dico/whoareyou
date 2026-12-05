@@ -1,6 +1,7 @@
 // A signed-in browser with the API faked, so the tests need no database and give the same
 // pictures every time. Each test can add its own routes before navigating.
 import { test as base, expect, type Page } from '@playwright/test';
+import { fakePosts } from './posts.ts';
 import { PROFILES, basicProfile } from './profiles.ts';
 import { GRAPH, RELATIONSHIP_TYPES } from './tree.ts';
 
@@ -265,6 +266,8 @@ export async function fakeApi(page: Page) {
       return route.fulfill({ status: 404, json: { error: 'Not found', code: 'not_found' } });
     }
   );
+  // Hjem, Minner and the Tidslinje tab (./posts.ts)
+  await fakePosts(page);
 }
 
 export const test = base.extend<Options>({

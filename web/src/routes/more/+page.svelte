@@ -13,6 +13,7 @@
     v2Path
   } from '#lib/domain/nav.ts';
   import V1Link from '#lib/domain/V1Link.svelte';
+  import ConnectionStatus from '#lib/domain/ConnectionStatus.svelte';
   import List from '#lib/ui/List.svelte';
   import Row from '#lib/ui/Row.svelte';
   import Segmented from '#lib/ui/Segmented.svelte';
@@ -65,6 +66,8 @@
     <V1Link path="/" />
     <a class="guide" href={resolve(STYLE_GUIDE_PATH)}>Stilguide</a>
   </div>
+
+  <ConnectionStatus />
 </div>
 
 <style>

@@ -10,13 +10,16 @@ const byTenant = new Map<number, Set<Send>>();
 
 /**
  * Other areas whose screens show data from a v1 area: the person list and
- * person pages show relationships, groups and the latest posts.
+ * person pages show relationships, groups and the latest posts, and «Snart»
+ * on the home page shows gift status and yearly life events.
  */
 const ALSO_SHOWN_IN: Readonly<Record<string, QueryKey[]>> = {
   relationships: [['contacts']],
   companies: [['contacts']],
   addresses: [['contacts']],
-  posts: [['contacts']]
+  posts: [['contacts']],
+  gifts: [['contacts', 'upcoming']],
+  'life-events': [['contacts', 'upcoming']]
 };
 
 /** The query keys a client should refetch after this event. */

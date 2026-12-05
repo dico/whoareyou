@@ -40,7 +40,9 @@ describe('realtime subscriber', () => {
     const keys = (area: string) => keysFor(eventFor(systemCtx(1), 'v1.changed', { area }));
     expect(keys('relationships')).toEqual([['relationships'], ['contacts']]);
     expect(keys('posts')).toEqual([['posts'], ['contacts']]);
-    expect(keys('gifts')).toEqual([['gifts']]);
+    expect(keys('gifts')).toEqual([['gifts'], ['contacts', 'upcoming']]);
+    expect(keys('life-events')).toEqual([['life-events'], ['contacts', 'upcoming']]);
+    expect(keys('reminders')).toEqual([['reminders']]);
   });
 
   it('refreshes people for the events from domain/contacts, relationships and addresses', () => {
