@@ -47,4 +47,66 @@
     appearance: none;
     cursor: pointer;
   }
+
+  /* With a mouse, the open list looks like our menus where the browser allows it (customizable
+     select). Phones, and browsers without it, keep the native picker. */
+  @supports (appearance: base-select) {
+    @media (pointer: fine) {
+      select,
+      select::picker(select) {
+        appearance: base-select;
+      }
+
+      select {
+        align-items: center;
+      }
+
+      select::picker-icon {
+        display: none;
+      }
+
+      select::picker(select) {
+        /* Below the field when it fits (Chrome's default picks the side with more room) */
+        position-try-order: normal;
+        margin-block: 4px;
+        padding: 6px;
+        border: var(--hairline) solid var(--border);
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: var(--shadow-lg);
+      }
+
+      option {
+        display: flex;
+        align-items: center;
+        gap: var(--s3);
+        padding: 7px 10px;
+        border-radius: calc(var(--radius-lg) - 6px);
+        font-size: var(--t-sm);
+        cursor: pointer;
+      }
+
+      option:hover,
+      option:focus-visible {
+        outline: none;
+        background: var(--surface-2);
+      }
+
+      option:checked {
+        font-weight: 600;
+      }
+
+      option::checkmark {
+        order: 1;
+        margin-left: auto;
+        color: var(--primary);
+      }
+
+      option:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+    }
+  }
 </style>

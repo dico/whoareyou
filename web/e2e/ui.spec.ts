@@ -70,6 +70,17 @@ test.describe('open overlays', () => {
     await expect(page).toHaveScreenshot('add-phone-light.png');
   });
 
+  test('the list of a select on a desktop looks like a menu', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/v2/_ui');
+    const select = page.getByRole('combobox', { name: 'Relasjon' });
+    await select.scrollIntoViewIfNeeded();
+    await select.click();
+    await expect(page.getByRole('option', { name: 'Søsken' })).toBeVisible();
+    await expect(page).toHaveScreenshot('select-desktop-light.png');
+    await page.keyboard.press('Escape');
+  });
+
   test('menu and search on a desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/v2/_ui');
