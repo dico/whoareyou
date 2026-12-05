@@ -1,6 +1,7 @@
 <!--
   Hendelser: every occasion, the coming ones first (soonest at the top), then the ones that
-  have been (latest first). Each opens its plan; a new one starts as the next Christmas.
+  have been (latest first). Each opens its plan under Hendelser (/gifts/events/<uuid>); a
+  new one starts as the next Christmas.
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
@@ -51,8 +52,7 @@
   }
 
   function opened(uuid: string) {
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() makes the path
-    void goto(`${resolve('/gifts')}?event=${encodeURIComponent(uuid)}`);
+    void goto(resolve('/gifts/events/[uuid]', { uuid }));
   }
 </script>
 
@@ -94,7 +94,7 @@
               <Row
                 title={e.name}
                 sub={subOf(e)}
-                href={`${resolve('/gifts')}?event=${encodeURIComponent(e.uuid)}`}
+                href={resolve('/gifts/events/[uuid]', { uuid: e.uuid })}
               >
                 {#snippet start()}<span class="icon {e.event_type}"><Icon /></span>{/snippet}
                 {#snippet end()}<ChevronRight />{/snippet}
