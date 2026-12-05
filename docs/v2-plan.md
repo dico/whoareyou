@@ -304,7 +304,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - **Ferdig når:** et nytt innlegg på telefonen dukker opp på en åpen desktop uten oppdatering, og varsler følger reglene i én test.
 
 ### Fase 5: Gaver (2 økter)
-- [ ] `domain/gifts`: tjeneste, kontrakter og hendelser
+- [x] `domain/gifts`: tjeneste, kontrakter og hendelser
 - [ ] Planlegging med historikkpanel, hendelser, produkter (inkludert «Bytt produkt» med kamera) og ønskelister
 - **Ferdig når:** julen kan planlegges i v2, og historikken svarer på «hva fikk han, og av hvem».
 
@@ -394,3 +394,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Skjemaene for person, kontaktfelt, adresse og relasjon er ark i `lib/domain` som både personsiden og treet åpner. «Rediger» venter på personens detaljer før arket åpnes. | Ett sted per skjema, og arket åpner aldri tomt |
 | 2026-12-05 | Typer som sider bruker, ligger i `.ts`-filer (`lib/ui/menu.ts`, `PickPerson` i `people.ts`, `EditRelation` i `relations.ts`), ikke i `<script module>` i en komponent | ESLint med typeinformasjon ser ikke typer som eksporteres fra `.svelte`, og gjør dem til `any` |
 | 2026-12-05 | Personsiden: fanene Tidslinje og Bilder kommer med fase 4, gavekortet med fase 5 | De trenger `domain/posts` og `domain/gifts`. Personsiden viser de nyeste innleggene som et kort til da. |
+| 2026-12-05 | Gaver: v1-rutene leser med `domain/gifts/queries.ts` og skriver gjennom `domain/gifts/service.ts`. Svarene er som før, og det ble testet i `test/api/gifts.test.ts` før koden ble flyttet. Skraperen for produktsider blir liggende i ruten. | v1 og v2 får de samme reglene. Skraperen leser en nettbutikk, ikke databasen. |
+| 2026-12-05 | Gavehendelser: `gift.order.changed` (med personene på gaven før og etter), `gift.event.changed`, `gift.product.changed`, `gift.wishlist.changed` og `gift.share.changed`. I sanntid oppdateres alt under `['gifts']`, og personsidene til dem som står på en endret gave. | Om personsiden viser gavekortet, avhenger av gavene og anledningene |
+| 2026-12-05 | Nye regler i gavetjenesten: bare gaver du kan se, kan endres eller slettes (en annens idé og en overraskelse til deg selv gir 404). Ukjente verdier for status, type og pris gir 400 i stedet for databasefeil. Butikklenker kan bare slettes i egen familie. | v1 sjekket bare familien (tenant), så en idé eller en overraskelse kunne endres av den som ikke skulle se den |
+| 2026-12-05 | En idé som velges fra et ønske, peker tilbake via `gift_wishlist_items.fulfilled_by_order_id`. Kolonnen fantes fra før, men var ubrukt. «Oppfylt» settes fortsatt for hånd. | Planleggingen kan vise «fra ønskelisten» og historikken «Valgt som idé», uten migrering |

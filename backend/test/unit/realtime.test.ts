@@ -56,6 +56,17 @@ describe('realtime subscriber', () => {
     ]);
   });
 
+  it('refreshes gifts, and the pages of the people on a changed gift', () => {
+    const ctx = systemCtx(1);
+    expect(keysFor(eventFor(ctx, 'gift.order.changed', { uuids: ['g'], contacts: ['a', 'b'] }))).toEqual([
+      ['gifts'],
+      ['contacts', 'a', 'profile'],
+      ['contacts', 'b', 'profile']
+    ]);
+    expect(keysFor(eventFor(ctx, 'gift.event.changed', { uuid: 'e' }))).toEqual([['gifts'], ['contacts']]);
+    expect(keysFor(eventFor(ctx, 'gift.wishlist.changed', { uuid: 'w', contact: 'a' }))).toEqual([['gifts']]);
+  });
+
   it('forgets a connection when it closes', () => {
     const before = connectionCount();
     const remove = addConnection(3, () => {});

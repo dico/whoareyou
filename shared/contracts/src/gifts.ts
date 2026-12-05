@@ -1,0 +1,524 @@
+import { z } from 'zod';
+import { Flag, Timestamp } from './common.ts';
+import { ContextLine, OptionalDate, OptionalText, PersonRef, Visibility } from './contacts.ts';
+
+// ── Words ───────────────────────────────────────────────────────────────────
+
+export const GiftStatus = z.enum(['idea', 'reserved', 'purchased', 'wrapped', 'given', 'cancelled']);
+export type GiftStatus = z.infer<typeof GiftStatus>;
+
+/** outgoing: the family gives. incoming: the family gets. */
+export const GiftDirection = z.enum(['outgoing', 'incoming']);
+export type GiftDirection = z.infer<typeof GiftDirection>;
+
+export const GiftEventType = z.enum(['christmas', 'birthday', 'wedding', 'other']);
+export type GiftEventType = z.infer<typeof GiftEventType>;
+
+/** Which way gifts go at an occasion (a birthday is about gifts received). */
+export const GiftEventDirections = z.enum(['both', 'incoming', 'outgoing']);
+export type GiftEventDirections = z.infer<typeof GiftEventDirections>;
+
+/** A DECIMAL(10,2) as MySQL sends it: '499.00'. */
+export const Money = z.string();
+
+// ── Writing ─────────────────────────────────────────────────────────────────
+// Lenient like v1: blank means none, numbers may come as strings, and a value
+// v1 ignored (an unknown direction) is still ignored. What comes out is clean.
+
+const blankToUndefined = (v: unknown) => (v === '' || v === null ? undefined : v);
+
+/** A price; '', 0 and null mean none (v1 stored `price || null`). */
+const OptionalPrice = z.preprocess(
+  (v) => (v === '' || v === null || v === 0 || v === '0' ? null : v),
+  z.coerce.number().min(0).max(99_999_999).nullable()
+);
+
+/** uuids of people or groups; null means none. */
+const Uuids = z.array(z.string().min(1).max(36)).max(500).nullable();
+
+/** A uuid that may be cleared: '' and null mean none. */
+const OptionalUuid = OptionalText(36);
+
+const participants = {
+  giver_uuids: Uuids.optional(),
+  recipient_uuids: Uuids.optional(),
+  giver_company_uuids: Uuids.optional(),
+  recipient_company_uuids: Uuids.optional()
+};
+
+/** POST /api/gifts/orders: a title, a product, or both. */
+export const GiftOrderInput = z
+  .object({
+    title: OptionalText(300).optional(),
+    product_uuid: OptionalUuid.optional(),
+    event_uuid: OptionalUuid.optional(),
+    status: z.preprocess(blankToUndefined, GiftStatus.optional()),
+    order_type: z.preprocess(blankToUndefined, GiftDirection.optional()),
+    price: OptionalPrice.optional(),
+    currency_code: OptionalText(3).optional(),
+    notes: OptionalText(65_000).optional(),
+    visibility: z.preprocess(blankToUndefined, Visibility.optional()),
+    /** v2: the wish this idea was chosen from. */
+    wishlist_item_id: z.coerce.number().int().positive().optional(),
+    ...participants
+  })
+  .refine((o) => o.title || o.product_uuid, { path: ['title'], message: 'Required' });
+export type GiftOrderInput = z.infer<typeof GiftOrderInput>;
+
+/** PUT /api/gifts/orders/:uuid: only what is sent changes; any participant list replaces them all. */
+export const GiftOrderPatch = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  product_uuid: OptionalUuid.optional(),
+  event_uuid: OptionalUuid.optional(),
+  status: z.preprocess(blankToUndefined, GiftStatus.optional()),
+  order_type: z.preprocess(blankToUndefined, GiftDirection.optional()),
+  price: OptionalPrice.optional(),
+  notes: OptionalText(65_000).optional(),
+  visibility: z.preprocess(blankToUndefined, Visibility.optional()),
+  ...participants
+});
+export type GiftOrderPatch = z.infer<typeof GiftOrderPatch>;
+
+/** PATCH /api/gifts/orders/:uuid/status */
+export const GiftStatusPatch = z.object({ status: GiftStatus });
+export type GiftStatusPatch = z.infer<typeof GiftStatusPatch>;
+
+/** A direction v1 does not know is ignored, as v1 did. */
+const KnownDirections = z.preprocess(
+  (v) => (GiftEventDirections.safeParse(v).success ? v : undefined),
+  GiftEventDirections.optional()
+);
+
+/** POST /api/gifts/events. honoree_contact_uuid is v1's single honoree. */
+export const GiftEventInput = z.object({
+  name: z.string().trim().min(1).max(200),
+  event_type: z.preprocess(blankToUndefined, GiftEventType.optional()),
+  event_date: OptionalDate.optional(),
+  notes: OptionalText(65_000).optional(),
+  directions: KnownDirections,
+  honoree_contact_uuid: OptionalUuid.optional(),
+  honoree_contact_uuids: Uuids.optional()
+});
+export type GiftEventInput = z.infer<typeof GiftEventInput>;
+
+/** PUT /api/gifts/events/:uuid */
+export const GiftEventPatch = GiftEventInput.extend({
+  name: z.string().trim().min(1).max(200).optional()
+});
+export type GiftEventPatch = z.infer<typeof GiftEventPatch>;
+
+/** POST /api/gifts/products */
+export const GiftProductInput = z.object({
+  name: z.string().trim().min(1).max(300),
+  description: OptionalText(65_000).optional(),
+  url: OptionalText(2048).optional(),
+  image_url: OptionalText(2048).optional(),
+  default_price: OptionalPrice.optional(),
+  currency_code: OptionalText(3).optional()
+});
+export type GiftProductInput = z.infer<typeof GiftProductInput>;
+
+/** PUT /api/gifts/products/:uuid */
+export const GiftProductPatch = GiftProductInput.partial();
+export type GiftProductPatch = z.infer<typeof GiftProductPatch>;
+
+/** POST /api/gifts/products/:uuid/links */
+export const GiftProductLinkInput = z.object({
+  store_name: OptionalText(200).optional(),
+  url: z.string().trim().min(1).max(2048),
+  price: OptionalPrice.optional()
+});
+export type GiftProductLinkInput = z.infer<typeof GiftProductLinkInput>;
+
+/** POST /api/gifts/wishlists */
+export const WishlistInput = z.object({
+  contact_uuid: z.string().min(1),
+  name: z.string().trim().min(1).max(200)
+});
+export type WishlistInput = z.infer<typeof WishlistInput>;
+
+const Priority = z.preprocess(blankToUndefined, z.coerce.number().int().min(-1000).max(1000).optional());
+
+/** POST /api/gifts/wishlists/:uuid/items */
+export const WishlistItemInput = z.object({
+  title: z.string().trim().min(1).max(300),
+  product_uuid: OptionalUuid.optional(),
+  priority: Priority,
+  notes: OptionalText(65_000).optional()
+});
+export type WishlistItemInput = z.infer<typeof WishlistItemInput>;
+
+/** PUT /api/gifts/wishlists/:uuid/items/:id */
+export const WishlistItemPatch = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  priority: Priority,
+  notes: OptionalText(65_000).optional(),
+  /** Truthy as v1 sends it (true, 1). */
+  is_fulfilled: z.unknown().transform(Boolean).optional()
+});
+export type WishlistItemPatch = z.infer<typeof WishlistItemPatch>;
+
+/** POST and PUT /api/gifts/wishlist-shares: who the link covers. */
+export const WishlistShareInput = z.object({
+  contact_uuids: z.array(z.string().min(1).max(36)).min(1).max(200)
+});
+export type WishlistShareInput = z.infer<typeof WishlistShareInput>;
+
+// ── Reading (v1's routes) ───────────────────────────────────────────────────
+
+/** A person or a group on a gift. */
+export const GiftParticipant = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('contact'),
+    uuid: z.string(),
+    first_name: z.string(),
+    last_name: z.string().nullable(),
+    avatar: z.string().nullable()
+  }),
+  z.object({ type: z.literal('company'), uuid: z.string(), name: z.string(), avatar: z.string().nullable() })
+]);
+export type GiftParticipant = z.infer<typeof GiftParticipant>;
+
+/** Someone an occasion is about (a birthday child, a couple). */
+export const GiftHonoree = PersonRef.extend({ avatar: z.string().nullable() });
+export type GiftHonoree = z.infer<typeof GiftHonoree>;
+
+const people = { givers: z.array(GiftParticipant), recipients: z.array(GiftParticipant) };
+
+const productColumns = {
+  product_uuid: z.string().nullable(),
+  product_name: z.string().nullable(),
+  product_url: z.string().nullable(),
+  product_image_url: z.string().nullable()
+};
+
+/** One gift in GET /api/gifts/orders. */
+export const GiftOrder = z.object({
+  uuid: z.string(),
+  title: z.string(),
+  status: GiftStatus,
+  order_type: GiftDirection,
+  price: Money.nullable(),
+  currency_code: z.string(),
+  visibility: Visibility,
+  created_at: Timestamp,
+  event_uuid: z.string().nullable(),
+  event_name: z.string().nullable(),
+  event_date: Timestamp.nullable(),
+  ...productColumns,
+  ...people
+});
+export type GiftOrder = z.infer<typeof GiftOrder>;
+
+/** GET /api/gifts/orders?event_uuid&contact_uuid&status&type&limit */
+export const GiftOrderList = z.object({ orders: z.array(GiftOrder) });
+export type GiftOrderList = z.infer<typeof GiftOrderList>;
+
+/** One occasion in GET /api/gifts/events. The honoree_* fields are v1's first honoree. */
+export const GiftEventSummary = z.object({
+  uuid: z.string(),
+  name: z.string(),
+  event_type: GiftEventType,
+  event_date: Timestamp.nullable(),
+  notes: z.string().nullable(),
+  directions: GiftEventDirections,
+  created_at: Timestamp,
+  gift_count: z.number().int(),
+  honorees: z.array(GiftHonoree),
+  honoree_uuid: z.string().optional(),
+  honoree_first_name: z.string().optional(),
+  honoree_last_name: z.string().nullable().optional(),
+  honoree_avatar: z.string().nullable().optional()
+});
+export type GiftEventSummary = z.infer<typeof GiftEventSummary>;
+
+/** GET /api/gifts/events?year&type */
+export const GiftEventList = z.object({ events: z.array(GiftEventSummary) });
+export type GiftEventList = z.infer<typeof GiftEventList>;
+
+/** GET /api/gifts/events/:uuid */
+export const GiftEventDetail = z.object({
+  event: z.object({
+    uuid: z.string(),
+    name: z.string(),
+    event_type: GiftEventType,
+    event_date: Timestamp.nullable(),
+    notes: z.string().nullable(),
+    directions: GiftEventDirections,
+    honorees: z.array(GiftHonoree),
+    /** v1's single honoree: the first. */
+    honoree: GiftHonoree.nullable()
+  }),
+  gifts: z.array(
+    z.object({
+      uuid: z.string(),
+      title: z.string(),
+      status: GiftStatus,
+      order_type: GiftDirection,
+      price: Money.nullable(),
+      currency_code: z.string(),
+      notes: z.string().nullable(),
+      visibility: Visibility,
+      created_by: z.number().int(),
+      created_at: Timestamp,
+      ...productColumns,
+      ...people
+    })
+  )
+});
+export type GiftEventDetail = z.infer<typeof GiftEventDetail>;
+
+/** One product in GET /api/gifts/products. */
+export const GiftProduct = z.object({
+  uuid: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  url: z.string().nullable(),
+  image_url: z.string().nullable(),
+  default_price: Money.nullable(),
+  currency_code: z.string(),
+  created_at: Timestamp
+});
+export type GiftProduct = z.infer<typeof GiftProduct>;
+
+/** GET /api/gifts/products?search&limit */
+export const GiftProductList = z.object({ products: z.array(GiftProduct) });
+export type GiftProductList = z.infer<typeof GiftProductList>;
+
+/** POST /api/gifts/products */
+export const GiftProductCreated = z.object({
+  product: GiftProduct.pick({ uuid: true, name: true, default_price: true, url: true, image_url: true })
+});
+export type GiftProductCreated = z.infer<typeof GiftProductCreated>;
+
+export const GiftProductLink = z.object({
+  id: z.number().int(),
+  store_name: z.string().nullable(),
+  url: z.string(),
+  price: Money.nullable()
+});
+export type GiftProductLink = z.infer<typeof GiftProductLink>;
+
+/** GET /api/gifts/products/:uuid: the product, where to buy it, who got it and who wishes for it. */
+export const GiftProductDetail = z.object({
+  product: GiftProduct.omit({ created_at: true }),
+  links: z.array(GiftProductLink),
+  orders: z.array(
+    z.object({
+      uuid: z.string(),
+      title: z.string(),
+      status: GiftStatus,
+      order_type: GiftDirection,
+      price: Money.nullable(),
+      notes: z.string().nullable(),
+      created_at: Timestamp,
+      event_uuid: z.string().nullable(),
+      event_name: z.string().nullable(),
+      event_date: Timestamp.nullable(),
+      ...people
+    })
+  ),
+  wishlist_items: z.array(
+    z.object({
+      title: z.string(),
+      notes: z.string().nullable(),
+      is_fulfilled: Flag,
+      contact_uuid: z.string(),
+      first_name: z.string(),
+      last_name: z.string().nullable()
+    })
+  )
+});
+export type GiftProductDetail = z.infer<typeof GiftProductDetail>;
+
+/** One wishlist in GET /api/gifts/wishlists. */
+export const Wishlist = z.object({
+  uuid: z.string(),
+  name: z.string(),
+  is_default: Flag,
+  visibility: z.enum(['shared', 'private']),
+  created_at: Timestamp,
+  contact_uuid: z.string(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  item_count: z.number().int()
+});
+export type Wishlist = z.infer<typeof Wishlist>;
+
+/** GET /api/gifts/wishlists?contact_uuid */
+export const WishlistList = z.object({ wishlists: z.array(Wishlist) });
+export type WishlistList = z.infer<typeof WishlistList>;
+
+export const WishlistItem = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  priority: z.number().int(),
+  notes: z.string().nullable(),
+  is_fulfilled: Flag,
+  product_uuid: z.string().nullable(),
+  product_url: z.string().nullable(),
+  product_image_url: z.string().nullable(),
+  default_price: Money.nullable(),
+  product_description: z.string().nullable()
+});
+export type WishlistItem = z.infer<typeof WishlistItem>;
+
+/** GET /api/gifts/wishlists/:uuid: open wishes first, by priority. */
+export const WishlistDetail = z.object({
+  wishlist: z.object({
+    uuid: z.string(),
+    name: z.string(),
+    contact_uuid: z.string(),
+    first_name: z.string(),
+    last_name: z.string().nullable()
+  }),
+  items: z.array(WishlistItem)
+});
+export type WishlistDetail = z.infer<typeof WishlistDetail>;
+
+/** GET /api/gifts/wishlist-shares */
+export const WishlistShareList = z.object({
+  shares: z.array(
+    z.object({ uuid: z.string(), token: z.string(), created_at: Timestamp, contacts: z.array(PersonRef) })
+  )
+});
+export type WishlistShareList = z.infer<typeof WishlistShareList>;
+
+/** POST /api/gifts/wishlist-shares */
+export const WishlistShareCreated = z.object({ uuid: z.string(), token: z.string() });
+export type WishlistShareCreated = z.infer<typeof WishlistShareCreated>;
+
+// ── v2: planning and history (domain/gifts/planning.ts) ─────────────────────
+// Dates here are calendar days, YYYY-MM-DD.
+
+/** An occasion on the plan and in the picker. */
+export const GiftOccasion = z.object({
+  uuid: z.string(),
+  name: z.string(),
+  event_type: GiftEventType,
+  date: z.string().nullable(),
+  directions: GiftEventDirections,
+  honorees: z.array(GiftHonoree)
+});
+export type GiftOccasion = z.infer<typeof GiftOccasion>;
+
+/** A gift as the plan and the history show it. */
+export const GiftCard = z.object({
+  uuid: z.string(),
+  title: z.string(),
+  status: GiftStatus,
+  order_type: GiftDirection,
+  price: Money.nullable(),
+  /** The product's picture. */
+  image: z.string().nullable(),
+  product_uuid: z.string().nullable(),
+  event_uuid: z.string().nullable(),
+  /** Chosen from the recipient's wishlist. */
+  from_wishlist: z.boolean(),
+  /** Given by the family («fra dere»): outgoing, or a family member among the givers. */
+  ours: z.boolean(),
+  ...people
+});
+export type GiftCard = z.infer<typeof GiftCard>;
+
+/** missing: nothing yet. idea: only ideas or reserved. ready: bought, wrapped or given. */
+export const PlanState = z.enum(['missing', 'idea', 'ready']);
+export type PlanState = z.infer<typeof PlanState>;
+
+/** Someone on the plan. */
+export const PlanPerson = z.object({
+  person: GiftHonoree,
+  state: PlanState,
+  /** This occasion's gifts for them, and loose ideas (no occasion yet). */
+  gifts: z.array(GiftCard),
+  /** What the family gave them at the same kind of occasion before. */
+  last: z.object({ title: z.string(), date: z.string().nullable() }).nullable(),
+  /** Open wishes on their wishlists. */
+  wishes: z.number().int()
+});
+export type PlanPerson = z.infer<typeof PlanPerson>;
+
+/** GET /api/gifts/planning?event=<uuid>: the next occasion when left out. */
+export const GiftPlanning = z.object({
+  occasion: GiftOccasion.nullable(),
+  /** Every occasion, latest date first, for the picker. */
+  occasions: z.array(GiftOccasion),
+  people: z.array(PlanPerson),
+  /** What the family got at this occasion. */
+  received: z.array(GiftCard),
+  totals: z.object({
+    people: z.number().int(),
+    ready: z.number().int(),
+    ideas: z.number().int(),
+    missing: z.number().int(),
+    /** Sum of bought, wrapped and given gifts, in kroner. */
+    spent: z.number()
+  })
+});
+export type GiftPlanning = z.infer<typeof GiftPlanning>;
+
+/** Gifts at one occasion, or registered on one day when there was none. */
+export const HistoryGroup = z.object({
+  occasion: GiftOccasion.pick({ uuid: true, name: true, event_type: true }).nullable(),
+  date: z.string(),
+  gifts: z.array(GiftCard)
+});
+export type HistoryGroup = z.infer<typeof HistoryGroup>;
+
+/** A wish on the person's wishlists. */
+export const HistoryWish = z.object({
+  id: z.number().int(),
+  wishlist_uuid: z.string(),
+  title: z.string(),
+  notes: z.string().nullable(),
+  priority: z.number().int(),
+  image: z.string().nullable(),
+  product_uuid: z.string().nullable(),
+  price: Money.nullable(),
+  fulfilled: z.boolean(),
+  /** The gift chosen from this wish. */
+  chosen: z.string().nullable(),
+  /** A gift they already got that looks like it. */
+  similar: z.object({ title: z.string(), occasion: z.string().nullable(), date: z.string() }).nullable()
+});
+export type HistoryWish = z.infer<typeof HistoryWish>;
+
+/** What the history notices, as data; the app puts it into words. */
+export const GiftInsight = z.object({
+  /** A word the family's last gifts at the same kind of occasion share: Lego, three Christmases running. */
+  repeated: z.object({ word: z.string(), times: z.number().int(), event_type: GiftEventType }).nullable(),
+  /** Open wishes nobody has picked yet. */
+  open_wishes: z.number().int()
+});
+export type GiftInsight = z.infer<typeof GiftInsight>;
+
+/** The near occasion that puts the gift card on the person page. */
+export const NearOccasion = z.object({
+  kind: z.enum(['christmas', 'birthday', 'event']),
+  /** The event's name, for kind event. */
+  name: z.string().nullable(),
+  date: z.string(),
+  days: z.number().int()
+});
+export type NearOccasion = z.infer<typeof NearOccasion>;
+
+/** GET /api/gifts/history/:contactUuid: what they got and gave, and from whom. */
+export const GiftHistory = z.object({
+  person: GiftHonoree.extend({
+    birth_day: z.number().int().nullable(),
+    birth_month: z.number().int().nullable(),
+    birth_year: z.number().int().nullable(),
+    context: ContextLine.nullable()
+  }),
+  received: z.array(HistoryGroup),
+  given: z.array(HistoryGroup),
+  /** Ideas and gifts on the way for them, not given yet. */
+  planned: z.array(GiftCard),
+  wishes: z.array(HistoryWish),
+  insight: GiftInsight,
+  /** Gifts they have been given, and the first year. */
+  count: z.number().int(),
+  since: z.number().int().nullable(),
+  occasion: NearOccasion.nullable()
+});
+export type GiftHistory = z.infer<typeof GiftHistory>;

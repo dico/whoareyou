@@ -31,6 +31,15 @@ export function keysFor(event: AppEvent): QueryKey[] {
       return [['contacts'], ['relationships']];
     case 'address.changed':
       return [['contacts'], ['addresses']];
+    // Whether a person page shows the gift card depends on their gifts and the occasions.
+    case 'gift.order.changed':
+      return [['gifts'], ...event.data.contacts.map((uuid) => ['contacts', uuid, 'profile'])];
+    case 'gift.event.changed':
+      return [['gifts'], ['contacts']];
+    case 'gift.product.changed':
+    case 'gift.wishlist.changed':
+    case 'gift.share.changed':
+      return [['gifts']];
   }
 }
 
