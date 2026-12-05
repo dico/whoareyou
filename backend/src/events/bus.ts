@@ -1,0 +1,61 @@
+// Typed in-process event bus.
+// Services emit through withTx (platform/tx.ts), which publishes only after
+// commit. Side effects (notifications, push, email, realtime, audit) live in
+// subscribers under events/subscribers/, never in services or routes.
+import type { Ctx, Source } from '../platform/ctx.ts';
+
+/** Every event type and its data. Add a type here before emitting it. */
+export type EventMap = {
+  /**
+   * A v1 route changed data in `area` (the first path segment after /api).
+   * Coarse on purpose; sent by events/v1-bridge.ts until the area has a
+   * service with its own events. Goes away with v1.
+   */
+  'v1.changed': { area: string };
+};
+
+export type EventType = keyof EventMap;
+
+export type AppEvent<K extends EventType = EventType> = {
+  [T in K]: {
+    readonly type: T;
+    readonly tenantId: number;
+    readonly source: Source;
+    readonly userId: number | null;
+    readonly data: EventMap[T];
+  };
+}[K];
+
+type Handler<E> = (event: E) => void | Promise<void>;
+
+const handlers = new Map<EventType | '*', Set<Handler<AppEvent>>>();
+
+export function eventFor<K extends EventType>(ctx: Ctx, type: K, data: EventMap[K]): AppEvent<K> {
+  return { type, tenantId: ctx.tenantId, source: ctx.source, userId: ctx.userId, data } as AppEvent<K>;
+}
+
+/** Subscribe to one type, or to all with '*'. Returns the unsubscribe function. */
+export function on<K extends EventType>(type: K, handler: Handler<AppEvent<K>>): () => void;
+export function on(type: '*', handler: Handler<AppEvent>): () => void;
+export function on(type: EventType | '*', handler: Handler<never>): () => void {
+  const set = handlers.get(type) ?? new Set();
+  handlers.set(type, set);
+  const h = handler as Handler<AppEvent>;
+  set.add(h);
+  return () => set.delete(h);
+}
+
+/**
+ * Hand an event to its subscribers. Never throws: a failing subscriber is
+ * logged and the others still run. The publisher does not have to wait; the
+ * promise is there for tests and for callers that must know it is handled.
+ */
+export async function publish(event: AppEvent): Promise<void> {
+  const targets = [...(handlers.get(event.type) ?? []), ...(handlers.get('*') ?? [])];
+  const results = await Promise.allSettled(targets.map(async (h) => h(event)));
+  for (const r of results) {
+    if (r.status === 'rejected') {
+      console.error(`[events] subscriber failed for ${event.type}:`, r.reason);
+    }
+  }
+}

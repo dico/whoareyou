@@ -1,0 +1,58 @@
+// Who is asking, for which tenant, and through which door. Middleware builds
+// it once per request; services, access rules and events take a Ctx instead
+// of `req`, so the same rules apply to the app, API tokens, portal guests,
+// import and timed jobs (docs/v2-plan.md §4.2).
+import type { Request } from 'express';
+import { UnauthorizedError } from './errors.ts';
+
+export type Actor = 'user' | 'apiToken' | 'portalGuest' | 'system';
+
+/** Where a change came from. Notification rules decide by this. */
+export type Source = 'ui' | 'import' | 'portal' | 'api-token' | 'system';
+
+export type Ctx = {
+  readonly tenantId: number;
+  readonly actor: Actor;
+  /** The acting user. null for portal guests and the system. */
+  readonly userId: number | null;
+  /** The acting portal guest, otherwise null. */
+  readonly guestId: number | null;
+  readonly source: Source;
+  /** Whether sensitive content may be shown (per session; never for tokens or guests). */
+  readonly showSensitive: boolean;
+};
+
+export function ctxFromRequest(req: Request): Ctx {
+  if (req.portal) {
+    return {
+      tenantId: req.portal.tenantId,
+      actor: 'portalGuest',
+      userId: null,
+      guestId: req.portal.guestId,
+      source: 'portal',
+      showSensitive: false
+    };
+  }
+  if (!req.user || !req.tenantId) throw new UnauthorizedError();
+  const viaToken = Boolean(req.apiToken);
+  return {
+    tenantId: req.tenantId,
+    actor: viaToken ? 'apiToken' : 'user',
+    userId: req.user.id,
+    guestId: null,
+    source: viaToken ? 'api-token' : 'ui',
+    showSensitive: !viaToken && Boolean(req.showSensitive)
+  };
+}
+
+/** For timed jobs and other work that no person started. */
+export function systemCtx(tenantId: number): Ctx {
+  return {
+    tenantId,
+    actor: 'system',
+    userId: null,
+    guestId: null,
+    source: 'system',
+    showSensitive: false
+  };
+}

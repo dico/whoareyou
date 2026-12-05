@@ -7,7 +7,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { config } from './config/index.js';
 import { db } from './db.js';
-import { errorHandler } from './utils/errors.js';
+import { errorHandler } from './http/middleware/error.ts';
 import { authenticate } from './middleware/auth.js';
 import { tenantScope } from './middleware/tenant.js';
 import { accessControl } from './middleware/access-control.js';
@@ -35,8 +35,12 @@ import circleRoutes from './routes/circles.js';
 import publicWishlistRoutes from './routes/public-wishlists.js';
 import apiTokenRoutes from './routes/api-tokens.js';
 import { filterVisiblePosts } from './utils/visibility.js';
+import { eventsRoute } from './http/routes/events.ts';
+import { startSubscribers } from './events/subscribers/index.ts';
+import { v1Bridge } from './events/v1-bridge.ts';
 
 const app = express();
+startSubscribers();
 
 // Trust any proxy on a loopback / link-local / private network. The real
 // chain is: external reverse proxy → in-container nginx → node, so a fixed
@@ -140,6 +144,12 @@ app.use('/api/auth', authRoutes);
 
 // General API rate limit
 app.use('/api', apiLimiter);
+
+// Successful writes through v1 routes → 'v1.changed' events (until v1 is gone)
+app.use('/api', v1Bridge);
+
+// Server-Sent Events for v2: tells open screens what changed
+app.get('/api/events', authenticate, tenantScope, eventsRoute);
 
 // Protected routes (require auth + tenant scope)
 app.use('/api/contacts', authenticate, tenantScope, contactRoutes);

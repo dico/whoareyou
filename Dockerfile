@@ -14,7 +14,21 @@ RUN npm run check --prefix shared/contracts \
   && npm run check --prefix web \
   && npm run build --prefix web
 
-# ── Stage 2: runtime (nginx + API, serves v1 and v2) ─────────────────
+# ── Stage 2: backend check ───────────────────────────────────────────
+# Types (tsc), lint (architecture rules) and unit tests. The runtime stage
+# copies the marker file from here, so the image is not built if this fails.
+FROM node:24-alpine AS backend-check
+WORKDIR /src
+COPY tsconfig.base.json ./
+COPY shared/contracts/package.json shared/contracts/package-lock.json shared/contracts/
+RUN npm ci --prefix shared/contracts
+COPY backend/package.json backend/package-lock.json backend/
+RUN npm ci --prefix backend
+COPY shared/contracts shared/contracts
+COPY backend backend
+RUN npm run check --prefix backend && touch /src/backend-checked
+
+# ── Stage 3: runtime (nginx + API, serves v1 and v2) ─────────────────
 FROM node:24-alpine
 
 # Install nginx, and pull security fixes for the base image's system packages
@@ -30,7 +44,8 @@ COPY backend/package*.json ./
 RUN npm ci --omit=dev \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /root/.npm
 
-# Copy backend source
+# Copy backend source (.js and .ts; Node runs the .ts files by stripping types)
+COPY --from=backend-check /src/backend-checked /tmp/backend-checked
 COPY backend/knexfile.js ./
 COPY backend/src ./src
 

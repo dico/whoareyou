@@ -1,0 +1,64 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { RealtimeMessage } from '../../src/contracts.ts';
+import { eventFor, publish } from '../../src/events/bus.ts';
+import {
+  addConnection,
+  connectionCount,
+  subscribeRealtime
+} from '../../src/events/subscribers/realtime.ts';
+import { areaOf } from '../../src/events/v1-bridge.ts';
+import { systemCtx } from '../../src/platform/ctx.ts';
+
+const cleanup: (() => void)[] = [];
+afterEach(() => {
+  for (const fn of cleanup.splice(0)) fn();
+});
+
+function listen(tenantId: number) {
+  const got: RealtimeMessage[] = [];
+  cleanup.push(addConnection(tenantId, (m) => got.push(m)));
+  return got;
+}
+
+describe('realtime subscriber', () => {
+  it('sends the type and query keys to connections in the same tenant only', async () => {
+    cleanup.push(subscribeRealtime());
+    const family = listen(1);
+    const otherDevice = listen(1);
+    const stranger = listen(2);
+
+    await publish(eventFor(systemCtx(1), 'v1.changed', { area: 'contacts' }));
+
+    const expected = [{ type: 'v1.changed', keys: [['contacts']] }];
+    expect(family).toEqual(expected);
+    expect(otherDevice).toEqual(expected);
+    expect(stranger).toEqual([]);
+  });
+
+  it('forgets a connection when it closes', () => {
+    const before = connectionCount();
+    const remove = addConnection(3, () => {});
+    expect(connectionCount()).toBe(before + 1);
+    remove();
+    expect(connectionCount()).toBe(before);
+  });
+});
+
+describe('v1 bridge', () => {
+  it('uses the first path segment after /api as the area', () => {
+    expect(areaOf('/api/contacts/abc/fields')).toBe('contacts');
+    expect(areaOf('/api/life-events?x=1')).toBe('life-events');
+    expect(areaOf('/api/gifts/orders/1')).toBe('gifts');
+  });
+
+  it('ignores sessions, guests and public links', () => {
+    for (const url of [
+      '/api/auth/refresh',
+      '/api/portal/x',
+      '/api/public/wishlists/t',
+      '/api/events'
+    ]) {
+      expect(areaOf(url)).toBeNull();
+    }
+  });
+});

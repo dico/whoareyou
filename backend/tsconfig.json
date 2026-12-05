@@ -1,0 +1,18 @@
+{
+  // Type check for the backend's TypeScript (`npm run check:types`). Nothing is
+  // emitted: Node runs the .ts files directly by stripping the types.
+  // The JS files are not checked, but their inferred types are used where
+  // TypeScript imports them (allowJs without checkJs).
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "types": ["node"],
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "*.ts"]
+}
