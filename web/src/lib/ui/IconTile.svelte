@@ -2,6 +2,7 @@
   An icon on a soft square: a group's kind (a school, a team), or its logo when it has one.
   Sizes: sm 30, md 40 (default), lg 48 (a Tile with an icon), xl 96 (80 on a phone) for a
   group page's hero. Tones: primary, grey, or one of the colours that tell sections apart.
+  `solid` fills the square with the colour (the settings tiles), instead of the soft background.
   Design: _design/a-oversikt app.css ".icon-tile", 07-gruppe.html ".icon-tile.big".
 -->
 <script lang="ts">
@@ -12,13 +13,15 @@
     icon: Icon,
     src,
     size = 'md',
-    tone = 'primary'
+    tone = 'primary',
+    solid = false
   }: {
     icon: Component;
     /** A logo instead of the icon. Falls back to the icon if it fails to load. */
     src?: string | null;
     size?: 'sm' | 'md' | 'lg' | 'xl';
     tone?: TileTone;
+    solid?: boolean;
   } = $props();
 
   let failed = $state(false);
@@ -28,7 +31,7 @@
   });
 </script>
 
-<span class="tile {size} {tone}" aria-hidden="true">
+<span class="tile {size} {tone}" class:solid aria-hidden="true">
   {#if src && !failed}
     <img {src} alt="" loading="lazy" decoding="async" onerror={() => (failed = true)} />
   {:else}
@@ -38,6 +41,9 @@
 
 <style>
   .tile {
+    --c: var(--primary);
+    --c-subtle: var(--primary-subtle);
+
     display: grid;
     place-items: center;
     flex-shrink: 0;
@@ -45,8 +51,8 @@
     height: 40px;
     overflow: hidden;
     border-radius: var(--radius-md);
-    background: var(--primary-subtle);
-    color: var(--primary);
+    background: var(--c-subtle);
+    color: var(--c);
   }
 
   .tile :global(svg) {
@@ -55,38 +61,43 @@
   }
 
   .grey {
-    background: var(--surface-2);
-    color: var(--text-2);
+    --c: var(--text-2);
+    --c-subtle: var(--surface-2);
   }
 
   .blue {
-    background: var(--tile-blue-subtle);
-    color: var(--tile-blue);
+    --c: var(--tile-blue);
+    --c-subtle: var(--tile-blue-subtle);
   }
 
   .green {
-    background: var(--tile-green-subtle);
-    color: var(--tile-green);
+    --c: var(--tile-green);
+    --c-subtle: var(--tile-green-subtle);
   }
 
   .purple {
-    background: var(--tile-purple-subtle);
-    color: var(--tile-purple);
+    --c: var(--tile-purple);
+    --c-subtle: var(--tile-purple-subtle);
   }
 
   .orange {
-    background: var(--tile-orange-subtle);
-    color: var(--tile-orange);
+    --c: var(--tile-orange);
+    --c-subtle: var(--tile-orange-subtle);
   }
 
   .pink {
-    background: var(--tile-pink-subtle);
-    color: var(--tile-pink);
+    --c: var(--tile-pink);
+    --c-subtle: var(--tile-pink-subtle);
   }
 
   .teal {
-    background: var(--tile-teal-subtle);
-    color: var(--tile-teal);
+    --c: var(--tile-teal);
+    --c-subtle: var(--tile-teal-subtle);
+  }
+
+  .solid {
+    background: var(--c);
+    color: var(--tile-solid-ink);
   }
 
   .sm {

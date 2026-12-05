@@ -118,6 +118,9 @@
   --tile-pink-subtle: #fde6f1;
   --tile-teal: #0f8a80;
   --tile-teal-subtle: #d8f5f1;
+
+  /* The icon on a solid tile */
+  --tile-solid-ink: #fff;
 }
 
 :root[data-theme='dark'] {
@@ -166,4 +169,5 @@
   --tile-pink-subtle: #3a1a2b;
   --tile-teal: #4fd1c5;
   --tile-teal-subtle: #0f2f2c;
+  --tile-solid-ink: #0e1116;
 }

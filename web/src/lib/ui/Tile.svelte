@@ -68,7 +68,7 @@
 
 {#if icon}
   <a class="tile row" {href} aria-label={label} onclick={click}>
-    <IconTile {icon} {tone} size="lg" />
+    <IconTile {icon} {tone} size="lg" solid />
     <div class="body">{@render text()}</div>
     <span class="end" aria-hidden="true">
       {#if external}<ExternalLink />{:else}<ChevronRight />{/if}
