@@ -15,6 +15,9 @@ uploads/
 # Temp files (migration data, etc.)
 _tmp/
 
+# Local notes and dev keys (never commit)
+_internal/
+
 # OS
 Thumbs.db
 .DS_Store

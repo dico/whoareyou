@@ -1,0 +1,352 @@
+# WhoareYou v2: plan
+
+> **Status:** fase 0 ferdig 5. desember 2026 (ikke deployet). Neste: fase 1. Planen ble skrevet 3. desember 2026.
+> **Design:** konsept A «Oversikt» med Klar-utseendet. Se [_design/a-oversikt/](../_design/a-oversikt/) og [_design/README.md](../_design/README.md).
+> **Les hele dokumentet før du starter en oppgave.** Kryss av oppgaver og før beslutninger inn i loggen nederst etter hvert.
+
+## 1. Mål
+
+1. **Moderne SPA.** Navigering og endringer laster aldri hele siden på nytt. Data oppdaterer seg selv når noe endres på en annen enhet eller av en annen bruker, og når en ny versjon er deployet. Ingen skal måtte trykke refresh.
+2. **Gjenkjennbart design.** Alle skjermer bygges av de samme komponentene, så knapper, rader, kort, ark og status ser ut og oppfører seg likt overalt.
+3. **Én implementasjon per ting, både i frontend og backend.** Det finnes ett sted som lager innlegg, ett sted som avgjør hvem som får varsel, og én komponent per mønster. Ny kode bruker det som finnes og lager ikke en variant ved siden av.
+4. **Robust.** Typer overalt, validering ved alle grenser, tester på det viktigste, og en bygging som stopper når noe er brutt.
+5. **Mobil først.** De fleste bruker appen på telefonen.
+
+## 2. Utgangspunkt (målt 3. desember 2026)
+
+**Dette beholdes:**
+- **Datamodellen og databasen:** MySQL med 91 migreringer.
+- **Flere brukerkontoer (tenants)** med `tenant_id` på alle tabeller.
+- **Innlogging:** JWT med 15 minutters tilgang og 30 dagers fornyelse, pluss tofaktor og passkeys.
+- **Synlighet:** hjelperne for synlighet og sensitive data (`utils/visibility.js`, `utils/sensitive.js`).
+- **Varselinnstillinger:** varsler opprettes allerede bare via `tryCreateNotification`.
+- **AI-tilgang:** API-nøkler med tilgangsregler og logg.
+- **Språkfiler:** 1 443 nøkler på norsk og engelsk.
+- **Drift:** Én Docker-container med Nginx og Node, bildet bygges på Docker Hub og deployes via Pulse.
+
+**Dette er problemet:**
+
+| Område | Fakta | Følge |
+|---|---|---|
+| Backend-logikk | Forretningslogikken ligger i rutene (`auth.js` 1 559 linjer, `posts.js` 1 424, `gifts.js` 1 186, `contacts.js` 1 175). `services/` brukes bare til infrastruktur. | Samme regel skrives flere steder |
+| Flere skrivesteder | `posts` opprettes fem steder (`posts.js`, `portal.js`, 3× `import.js`), `post_media` fem steder, og `contacts` tre steder (`auth.js` ×2, `contacts.js`). | Varsler sendes bare fra `posts.js` og `portal.js`. Et innlegg fra import gir ikke varsel, og ingen regel sier om det er riktig. Dette er nøyaktig feiltypen som må bort. |
+| Frontend | 27 000 linjer JavaScript uten rammeverk og 8 000 linjer global CSS. 179 `style="…"` i JS og 372 Bootstrap-knappeklasser. | Hver side lager sine egne varianter, og retningslinjene i `design-guidelines.md` står på papiret uten at noe håndhever dem |
+| Sanntid | Ingen. Det eneste tidsstyrte er fornyelsen av innloggingen hvert femte minutt. | Du må laste siden på nytt for å se endringer |
+| Jobber | Varselsjobben kjører med `setInterval` i `index.js` | Vanskelig å se og teste |
+
+## 3. Teknologivalg
+
+| Del | Valg | Hvorfor |
+|---|---|---|
+| Språk | **TypeScript** 6.0 (strict) overalt. TypeScript 7 når svelte-check og typescript-eslint støtter det. | Én type for API-kontrakten på begge sider, og feil oppdages før kjøring |
+| Frontend | **Svelte 5 + SvelteKit 3 i SPA-modus** (`adapter-static` med fallback til `200.html`), bygget med **Vite 8**. Kit-oppsettet ligger i `vite.config.ts`. | Komponenter med egen CSS, ruting med forhåndslasting, lite kode for skjemaer og lister, innebygde overganger og små filer for mobil |
+| Data i frontend | **TanStack Query** for Svelte 6.x (cache, gjenhenting, optimistiske oppdateringer) | Ett sted for henting, cache og invalidering. Virker med Svelte 5 (sjekket i fase 0, se loggen). |
+| Sanntid | **Server-Sent Events (SSE)** på `/api/events` | Enkelt, går gjennom vanlige proxyer, og nettleseren kobler til igjen automatisk. Meldingene sier bare *hva* som er endret, ikke innholdet (se 4.4). |
+| Kontrakter | **Zod** i en delt pakke `shared/contracts` | Samme skjema validerer forespørsler i backend og skjemaer i frontend, og gir typene |
+| Backend | **Node 24 + Express 5 + Knex/MySQL** (beholdes), flyttes gradvis over til TypeScript | Node 24 kjører `.ts` direkte (type stripping). Bruk bare TypeScript-syntaks som kan strippes: ingen `enum`, `namespace` eller parameter properties. Ingen omskriving av fungerende sikkerhetskode. |
+| UI | Egne komponenter på tokens. **Ingen Bootstrap.** **Lucide**-ikoner, selvhostet **Inter** (`@fontsource-variable/inter`), og Leaflet for kart, pakket i én komponent. | Ett designsystem uten å kjempe mot et annet |
+| Test | **Vitest** for tjenester og hjelpefunksjoner. **Playwright** for flyter og skjermbilder på mobil og desktop. API-tester mot egen testdatabase. | |
+| Kvalitetsporter | `tsc`/`svelte-check`, ESLint med arkitekturregler, Stylelint (bare tokens), dependency-cruiser (lag) og jscpd (duplisert kode) | Reglene i kapittel 5 håndheves av verktøy, ikke av hukommelse |
+
+**Avvist:**
+- **Omskriving av backend til et annet språk:** cirka 19 000 linjer med passkeys, tofaktor, tenants og AI-tilgang ville gitt samme app med ny risiko.
+- **React:** mer kode for samme resultat.
+- **Videre uten rammeverk:** det er dette som har gitt dagens problemer.
+
+## 4. Arkitektur
+
+### 4.1 Mappestruktur (separate npm-pakker)
+
+```
+backend/                     dagens API, flyttes gradvis til TS
+  src/http/routes/           tynne ruter: valider → kall tjeneste → svar
+  src/http/middleware/       auth, tenant, ctx, feil
+  src/domain/<område>/       service.ts (eneste som skriver), queries.ts, events.ts, access.ts
+  src/events/                bus.ts + subscribers/ (notifications, push, email, realtime, audit)
+  src/platform/              db, tx, ctx, errors, mail, media, geocoding, scheduler, config
+  src/migrations/            som i dag
+web/                         ny SvelteKit-app (v2)
+  src/lib/ui/                designsystemet, bare tokens og generelle komponenter
+  src/lib/domain/            PersonRow, GiftRow, PostCard … bygget av ui
+  src/lib/api/               client.ts, queries/<område>.ts, realtime.ts
+  src/lib/i18n/              t() med typede nøkler, nb/en
+  src/routes/                sider, som bare setter sammen komponenter
+shared/contracts/            zod-skjemaer og typer for hele API-et
+frontend/                    v1, fryses og slettes etter byttet
+package.json                 bare skript: setup, check, dev:web, build:web
+tsconfig.base.json           felles strenghet (strict, erasableSyntaxOnly …)
+```
+
+**Ikke npm workspaces.** Workspaces lager symlenker, og de virker ikke på SMB-delingen `Z:` fra Windows. Derfor har `backend/`, `web/` og `shared/contracts/` hver sin `package.json` og lockfil. Kontraktene importeres som `#contracts`:
+- I `web` skjer det via `paths` i `tsconfig.json` og `resolve.alias` i Vite.
+- I `backend` blir det en relativ import av `.ts`-filene (fase 1).
+
+Områder (`domain/`):
+- `contacts`
+- `relationships`
+- `addresses`
+- `companies` (grupper)
+- `posts` (inkludert media, kommentarer og reaksjoner)
+- `gifts`
+- `reminders`
+- `life-events`
+- `labels`
+- `notifications` (innstillinger og liste)
+- `auth`
+- `portal`
+- `books`
+- `signage`
+- `import`
+- `export`
+
+### 4.2 Backend: lag og regler
+
+- **`ctx` i stedet for `req`.** Middleware lager én gang `ctx = { tenantId, actor, userId, ... }`. `actor` er én av `user | apiToken | portalGuest | system`. Tjenester og synlighetsfiltre tar `ctx`. Da får AI-nøkler, portalgjester, import og vanlige brukere de samme reglene.
+- **Ruter har ingen databasetilgang.** De parser med kontrakten (zod), kaller én tjenestefunksjon og svarer.
+- **Bare eieren skriver.** Hver tabell eies av ett område, og bare `domain/<eier>/service.ts` skriver til den. Import, portal og AI går gjennom `posts.create(ctx, input)` på lik linje med skjermen. Eierskapet står i én fil (`backend/src/domain/ownership.ts`) og håndheves av en ESLint-regel.
+- **Transaksjoner og hendelser.** `withTx(ctx, async (tx, emit) => …)` samler hendelsene og sender dem først **etter commit**, så ingen får varsel om noe som ble rullet tilbake.
+- **Hendelser er typet**, for eksempel `post.created`, `post.updated`, `contact.updated`, `relationship.changed`, `gift.order.changed`, `reminder.due` og `app.version`. Hver hendelse har med `source`: `ui`, `import`, `portal`, `api-token` eller `system`.
+- **Bivirkninger skjer bare i abonnenter** (`events/subscribers/`):
+  - `notifications`: det **eneste** stedet som avgjør hvem som får varsel. Den bruker dagens innstillinger og bestemmer ut fra `source`. For eksempel: import varsler ikke, portal varsler. Det står ett sted, og det kan testes.
+  - `push`
+  - `email` (sammendrag)
+  - `realtime` (SSE)
+  - `audit` (logg)
+- **Jobber.** `platform/scheduler.ts` er det ene stedet for tidsstyrte jobber (varselsjobben, sammendrag, opprydding), med logg og mulighet til å kjøre én jobb manuelt.
+- **Feil.** Én `AppError`-familie og én feil-middleware, med svarformatet `{ error: { code, message, fields? } }`.
+- **API-stiene beholdes** (`/api/...`), så v1 og v2 kan kjøre side om side. Endringer som brekker v1 kommer først når v1 er borte. AI-nøklene bruker de samme rutene og får tjenestene automatisk.
+
+### 4.3 Frontend: lag og regler
+
+- **Sider setter bare sammen komponenter.** De har ingen egne farger, px-verdier eller fonter, bare layout (grid/stack). Stylelint håndhever det.
+- **`lib/ui`** er designsystemet (katalogen i 4.5).
+  - Det finnes **ett** ark (`Sheet`): nedenfra på telefon, dialog på desktop, aldri ark oppå ark.
+  - Det finnes én `ConfirmDialog`, én `Toast`, én `Field`-familie og én `Combobox` som alle velgere bygger på.
+- **`lib/domain`** inneholder app-spesifikke biter bygget av `ui`: `PersonRow`, `PersonChip`, `GiftRow`, `PostCard`, `Composer`, `EventRow` og `GiftStatus`.
+- **Data**
+  - All lesing går via spørringer i `lib/api/queries/<område>.ts`.
+  - All skriving går via mutasjoner samme sted. Hver mutasjon vet hvilke spørringer den gjør ugyldige.
+  - **Ingen `fetch` utenfor `lib/api`.**
+- **Alltid oppdatert**
+  - SSE-klienten gjør spørringer ugyldige når serveren sier at noe er endret.
+  - Data hentes på nytt når appen får fokus eller nettet kommer tilbake.
+  - Små endringer (avkryssing, status) oppdateres optimistisk.
+  - Forrige data vises mens nye lastes, med skjelett i stedet for spinnere.
+- **Navigering**
+  - Lenker forhåndslastes ved hover eller berøring.
+  - Rulleposisjonen gjenopprettes.
+  - Faner og filtre ligger i URL-en, så tilbakeknappen virker.
+- **Ny versjon.** Serveren sender `app.version` over SSE. Appen bytter til ny versjon ved neste navigering, aldri midt i et skjema.
+- **i18n.** Nøklene fra `frontend/locales/*.json` flyttes over. `t()` er typet og **escaper parametre**: i v1 gjør den ikke det, og hvert kall må huske det selv.
+- **Tilgjengelighet**
+  - Fokus styres i ark og menyer.
+  - Trykkflater er minst 44 px.
+  - Status vises alltid som prikk pluss tekst.
+
+### 4.4 Sanntid i detalj
+
+1. En tjeneste committer og sender en hendelse. Abonnenten `realtime` sender en kort melding til alle tilkoblede klienter i samme tenant, for eksempel `{ "type": "post.created", "keys": [["posts"], ["contact", "<uuid>", "posts"]] }`.
+2. Meldingen inneholder **ingen data**. Klienten henter på nytt via vanlige API-kall, der synlighetsreglene gjelder. Da kan sanntid aldri lekke noe, og serialiseringen finnes bare ett sted.
+3. **Nginx:** `/api/events` trenger `proxy_buffering off` og lang `proxy_read_timeout`. Serveren sender en livstegnlinje hvert 25. sekund. Sjekk også proxyen foran (Pulse/NPM).
+4. Klienten kobler til på nytt med backoff, og henter alt synlig på nytt etter en ny tilkobling.
+
+### 4.5 Komponentkatalog (v2)
+
+Fra konsept A i `_design/a-oversikt`. **Før du lager en ny komponent:** sjekk denne listen. Hvis noe nesten passer, utvid det i stedet for å lage en variant. Oppdater listen i samme commit.
+
+| Komponent | Brukes til | Erstatter i v1 |
+|---|---|---|
+| `AppShell` | Sidemeny (desktop), ikonskinne (nettbrett), toppfelt og bunnmeny med + (telefon) | `navbar.js` og CSS per side |
+| `PageHeader` | Tittel, overtittel og handlinger | Egne overskrifter per side |
+| `Card`, `CardHeader` | Flate med kant og skygge | `glass-card` og varianter |
+| `List`, `Row` | Rader med avatar, tittel, undertekst og ende | `list-row.js`, `contact-row.js` og CSS-varianter |
+| `Avatar`, `AvatarStack` | Bilde eller initialer med farge fra navnet | Ulike avatar-varianter |
+| `Button`, `IconButton` | Primær, tonet, sekundær, ghost og fare, i størrelsene sm og md | `btn btn-*` (372 steder) |
+| `Tabs`, `Segmented` | Faner med teller, segmentvalg | Egne fane-implementasjoner |
+| `Sheet` | Alle dialoger og ark | Bootstrap-modaler og stablingstriks |
+| `ConfirmDialog` | Bekreftelse før sletting og lignende | `dialogs.js` |
+| `Menu` | ⋯-meny og høyreklikkmeny. På telefon vises de samme handlingene i et `Sheet` (langt trykk). | Dropdowns |
+| `ScopeSwitch`, `HiddenNote` | «Nære \| Alle» med én setning om hva som vises, og «2 innlegg om andre denne uken · Vis» til slutt. Samme komponent i tidslinje, minner og varsler. | Ingen |
+| `FamilySummary` | De nærmeste som ansikter (maks 8), resten som grupper med antall som åpner Familie-fanen | Relasjonslisten på personsiden |
+| `TreeCanvas` | Slektstreet: noder, linjer, panorering og zoom, høyreklikk, pluss-håndtak, tomme plasser og oversiktskart | Slektstre-modalen i `contact-detail.js` |
+| `Toast` | Kvittering og angre | Diverse |
+| `Field`, `Input`, `Textarea`, `Select`, `DateInput`, `Toggle` | Alle skjemaer, med etikett, hint og feil | Skjema-HTML per side |
+| `Combobox` | Søkbar velger, grunnlaget for `PersonPicker`, `ProductPicker` og `GroupPicker` | `contact-search.js`, `product-picker.js`, `group-picker.js` |
+| `PhotoInput` | Kamera eller filvalg, forhåndsvisning og beskjæring | `media-picker.js`, `image-cropper.js` og fotofeltet i `swap-product.js` |
+| `Status`, `Tag`, `Chip` | Status med prikk og tekst, merkelapper og personbrikker | Badges |
+| `Progress`, `EmptyState`, `Skeleton` | Fremdrift, tom tilstand og lasting | Spinnere og ulike tomtekster |
+| `MapView` | Leaflet-kart | `map.js` |
+| `SearchPalette` | Global søk (Ctrl K / søkeikonet) | Søket i navbaren |
+
+### 4.6 Designsystem
+
+- Tokens tas fra `_design/shared/klar.css` og legges i `web/src/lib/ui/tokens.css`, med lys, mørk og auto.
+- En levende stilguide ligger på `/v2/_ui`: alle komponenter i alle tilstander, i lys og mørk. Playwright tar skjermbilder av den i mobil- og desktopbredde, så endringer synes.
+- `docs/design-guidelines.md` (v1) erstattes av stilguiden pluss en kort `web/README.md` når v2 tar over.
+
+## 5. Hindre dobbel logikk (viktigste kapittel)
+
+### 5.1 Ett sted per ting
+
+| Behov | Ett sted | Aldri |
+|---|---|---|
+| Lage, endre eller slette innlegg og media | `domain/posts/service.ts` | `db('posts')` i rute, import eller portal |
+| Lage eller endre person | `domain/contacts/service.ts` | Innsetting i `auth.js` eller andre ruter |
+| Bestemme hvem som får varsel | `events/subscribers/notifications.ts` | `tryCreateNotification` eller push fra ruter og tjenester |
+| Hvem kan se hva | `domain/<område>/access.ts` med `ctx` | Egne `WHERE`-klausuler for synlighet |
+| Hvem er «nær» (familie, de du følger, grupper du følger) | `domain/contacts/closeness.ts` | Egne familie- eller favorittsjekker i tidslinje, minner eller varsler |
+| Hvilke seksjoner og faner en person har | `domain/contacts/profile.ts` (sier hva som finnes) | Sider som selv gjetter om gavekortet eller kontaktkortet skal vises |
+| Bildebehandling | `platform/media` | `sharp` direkte |
+| E-post | `platform/mail` via e-postabonnenten | `nodemailer` direkte |
+| Tidsstyrte jobber | `platform/scheduler.ts` | `setInterval` |
+| API-kall (frontend) | `lib/api` | `fetch` i komponenter og sider |
+| Dato, tall, beløp og alder | `lib/ui/format.ts` | `toLocaleDateString` i sider |
+| Bekreftelse og dialoger | `ConfirmDialog`, `Sheet` | `confirm()` eller egne modaler |
+| Farger og avstander | tokens | Hex eller px i sider |
+
+### 5.2 Håndhevet av verktøy
+
+- **ESLint**
+  - Tabelleierskap: ingen `db('<tabell>')` utenfor eierområdet.
+  - Ingen `fetch` utenfor `web/src/lib/api`.
+  - Ingen `confirm`/`alert`.
+  - Ingen `setInterval` i backend utenfor `scheduler.ts`.
+- **dependency-cruiser:** `http → domain → platform`, `routes (web) → lib/domain → lib/ui`, og ingen sykler.
+- **Stylelint:** bare `var(--…)` for farge, avstand, radius og font i `web/src`.
+- **jscpd:** stopper ved nye duplikater over en terskel.
+- **Bygging:** `npm run check` (typer, lint, enhetstester) kjører i Docker-byggingen. Et brutt bygg når aldri Docker Hub og dermed aldri prod.
+
+### 5.3 Ferdig betyr
+
+En oppgave er ikke ferdig før:
+
+1. Kontrakten finnes i `shared/contracts`.
+2. Logikken ligger i tjenesten, og ruten er tynn.
+3. Hendelsen sendes, og eventuelle bivirkninger ligger i en abonnent.
+4. Det finnes en test for regelen. For varsler: en test som viser hvem som får varsel ved hver `source`.
+5. Skjermen bruker eksisterende komponenter, og katalogen er oppdatert hvis noe nytt måtte til.
+6. `npm run check` og Playwright for berørte sider (mobil og desktop) er grønne.
+7. Dokumentasjonen er oppdatert i samme commit.
+
+## 6. Overgang fra v1
+
+**Prinsipp:** én container, ett domene og én database hele veien. v2 er bare en ny frontend og nye tjenester over samme tabeller. Det trengs ingen datamigrering.
+
+**Ingen gradvis utrulling.** Eieren er den eneste som bruker v1. Det eneste som er delt med andre, er én ønskeliste, og den kan deles på nytt. Derfor blir det ingen «Prøv ny versjon»-lenke og ingen periode med v1 på `/v1`. v1 er dagligappen på `/` til v2 kan ta over, og så byttes det i én deploy. Tilbakerulling betyr å deploye forrige image i Pulse.
+
+- **v2 på `/v2` i samme container og domene.** Den deler innloggingen med v1 (`localStorage.token` og `refreshToken`), så v2 trenger ikke egen innloggingsskjerm før byttet. SvelteKit bruker `paths.base = '/v2'` frem til byttet.
+- **Samme stier som v1.** v2 bruker v1 sine stier under `/v2` (`/contacts/:uuid`, `/groups/:uuid`, `/gifts` …). Nye sider får nye stier (`/tree`, `/more`). Ved byttet fjernes bare `/v2`, så lenker i e-post, push og bokmerker virker videre. Frem til da lenker hver side som ikke finnes i v2 ennå, til samme side i v1.
+- **v2 ligger i prodimaget underveis** på `/v2`, uten lenke fra v1. Eieren åpner den selv for å teste på telefonen.
+- **v1 fryses for nye funksjoner.** Bare feilrettinger i v1 fra nå. Nye funksjoner bygges i v2, ellers blir alt gjort to ganger.
+- **Bare additive databaseendringer** så lenge v1 er dagligappen: nye tabeller og kolonner, men ingen omdøping eller sletting før etter byttet.
+- **Dev og prod.** Begge kjører på Krokenweb.
+  - `whoareyou-app` (port 7600) er dev med hot reload via bind-mounts fra `/var/www/whoareyou`.
+  - `whoareyou-prod` (port 7700) er prod, deployet via Pulse.
+  - v2 utvikles med Vite lokalt (proxy til 7600, se `web/README.md`). Neste steg er en `web`-tjeneste i `docker-compose.yml` med Vite og hot reload bak samme Nginx på `:7600/v2`, så v2 også kan testes på telefonen på hjemmenettet. Det krever at dev-containeren gjenskapes én gang.
+- **Område for område.** Når en v2-skjerm trenger et område, trekkes tjenesten ut først, med tester av dagens oppførsel. Deretter kaller både v1-rutene og v2 den samme tjenesten, så v1 fortsetter å virke og får rettelsene gratis.
+- **Byttet** skjer i én deploy, når v2 dekker det eieren bruker. v2 flytter fra `/v2` til `/` (`paths.base = ''`), og v1-filene for hovedappen slettes i samme commit.
+  - **Ingen hensyn til gjester.** Portalen, signage, den offentlige ønskelisten og bokforhåndsvisningen trenger ikke virke uten opphold. Det eneste som er delt, er én ønskeliste, og den kan deles på nytt. Det som brukes, flyttes i fase 6. Resten tas bort.
+  - PWA-ikonet på telefonen følger med automatisk (samme `start_url`).
+  - v1 sin `sw.js` cacher ingenting, men v2 må overta stien `/sw.js` eller avregistrere den gamle.
+- **Separate innganger flyttes sist eller tas bort:** portalen, signage, den offentlige ønskelisten og bokforhåndsvisningen.
+
+## 7. Faser og oppgaver
+
+Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjekkes.
+
+### Fase 0: Grunnmur (1 økt)
+- [x] ~~npm workspaces~~ separate pakker (`web`, `shared/contracts`, se 4.1), rot-`package.json` med skript, felles `tsconfig.base.json`, og ESLint, Prettier og Stylelint i `web`
+- [x] `web/`: SvelteKit (Svelte 5, TS) i SPA-modus med `paths.base='/v2'`. Inter, Lucide og tokens fra konsept A (Klar). Enkelt skall (`AppShell`, `PageHeader`), en plassholderside for Hjem, «Mer», og en side for alt som ikke er laget med lenke til v1.
+- [x] Sjekk at TanStack Query virker med Svelte 5, og noter resultatet i beslutningsloggen
+- [x] Nginx: `/v2/` serverer `/app/web/v2` med fallback til `/v2/200.html`, og `_app/immutable` caches i ett år
+- [x] Dockerfile: flertrinns bygging, der `npm run check` kjøres før `web` bygges, og Node 24. Testet på dev-serveren: bygget, v1, v2-ruting og backend på Node 24.
+- **Ferdig når:** en tom v2 med skall vises på `/v2` i dev og i prodbygget, `npm run check` er grønn, og v1 er urørt.
+
+### Fase 1: Backend-fundament (1–2 økter)
+- [ ] `platform/ctx`, `platform/tx` (`withTx` med hendelser etter commit), `events/bus` med typede hendelser, `AppError` og felles svarformat
+- [ ] `platform/scheduler.ts`, og varselsjobben flyttes dit fra `index.js`
+- [ ] `/api/events` (SSE) med autentisering og tenant-filter, abonnenten `realtime` og Nginx-oppsett
+- [ ] `shared/contracts` med de første skjemaene (auth/me, contacts list, feilformatet). `HealthResponse` finnes fra fase 0.
+- [ ] Testdatabase i Docker, og API-tester av dagens oppførsel for innlegg og varsler. **Skriv dem før noe flyttes.**
+- [ ] ESLint-regel for tabelleierskap, først i varselmodus
+- **Ferdig når:** SSE-meldinger kommer frem i nettleseren i dev og bak prodproxyen, og testene av dagens oppførsel er grønne.
+
+### Fase 2: Skall og komponenter (2 økter)
+- [ ] `AppShell` (sidemeny / skinne / bunnmeny + «Legg til»-ark), `PageHeader` og `SearchPalette`
+- [ ] Komponentene i katalogen (4.5), unntatt `MapView` og `PhotoInput`
+- [ ] Stilguiden på `/v2/_ui`, og Playwright-skjermbilder i 390 / 900 / 1440 px, lys og mørk
+- [ ] `lib/api`: klient med fornyelse av innlogging, query-oppsett og SSE-invalidering. `client.ts` (uten innlogging) og `query-client.ts` finnes fra fase 0.
+- [ ] `lib/i18n`: typet `t()` med nøklene fra `frontend/locales`. Strengene fra fase 0 flyttes dit.
+- **Ferdig når:** stilguiden viser alle komponentene og ser ut som `_design/a-oversikt`.
+
+### Fase 3: Personer og slektstre (3–4 økter)
+- [ ] `domain/contacts` og `domain/relationships` (lesing): tjeneste, kontrakter og hendelser. v1-rutene kaller tjenesten.
+- [ ] `closeness.ts`: familie følges automatisk, v1 sin `is_favorite` blir «Følg», og grupper kan følges. Kontekstlinjen («Mor til Sofie i Ellas klasse») utledes av relasjoner og grupper.
+- [ ] Personlisten (utkast 06): søk, Alle / Familie / Følger, grupper og «mangler», med kontekstlinje på hver rad
+- [ ] Personsiden som tilpasser seg (utkast 02 og 02b): faner og kort vises bare når det finnes innhold. Bekjente får «Slik kjenner dere hverandre» (grupper og `how_we_met`) og kontaktknapper. Gavekortet vises bare for dem du gir gaver til, og bare når en anledning er under seks uker unna. Ingen mas om manglende bursdag for bekjente.
+- [ ] Slektstre-siden (utkast 05) med `TreeCanvas`: velg person i midten, visningene Familie / Aner / Etterkommere / Nettverk (fra v1-modusene), antall generasjoner, filter, finn, rediger og zoom. Høyreklikk eller langt trykk for å legge til relasjoner, og stiplede plasser for manglende foreldre. Panel for valgt person med relasjoner, «Legg til» og «Mangler».
+- [ ] Redigering av person, adresser og relasjoner med `Field`, `Sheet` og `PersonPicker`. Slektstreet og personsiden bruker de samme skjemaene.
+- **Ferdig når:** du kan finne, åpne og redigere en person på telefonen i v2, legge til en forelder fra slektstreet, og endringen vises i v1 og på en annen enhet uten oppdatering.
+
+### Fase 4: Hjem og tidslinje (2 økter)
+- [ ] `domain/posts`: de fem skrivestedene samles. Import, portal og skjerm kaller samme `create`. Varselreglene flyttes til abonnenten, med test per `source`.
+- [ ] Hjem (utkast 01): Snart (bursdager, jubileer, gruppehendelser og gavestatus), påminnelser, ett minne som høydepunkt, og tidslinjen med «Nære | Alle»
+- [ ] Minner (utkast 04): dagens høydepunkt (bilder, nære personer, spredt over år, ikke det samme som i går, «Ikke vis igjen»), resten gruppert per år, «Nære | Alle»
+- [ ] `Composer` med bilder (`PhotoInput`), personer (@) og sted
+- **Ferdig når:** et nytt innlegg på telefonen dukker opp på en åpen desktop uten oppdatering, og varsler følger reglene i én test.
+
+### Fase 5: Gaver (2 økter)
+- [ ] `domain/gifts`: tjeneste, kontrakter og hendelser
+- [ ] Planlegging med historikkpanel, hendelser, produkter (inkludert «Bytt produkt» med kamera) og ønskelister
+- **Ferdig når:** julen kan planlegges i v2, og historikken svarer på «hva fikk han, og av hvem».
+
+### Fase 6: Resten (3–5 økter)
+- [ ] Grupper som familier (utkast 07): barn med foreldre, kommende hendelser og notat. Gruppen kan følges.
+- [ ] Kart (`MapView`), varsler (samme «nær»-regel som tidslinjen), profil og innstillinger, inkludert AI-tilgang
+- [ ] Admin: flytt til v2 det som brukes, og ta bort resten. Avgjør og logg.
+- [ ] Portal, signage, offentlig ønskeliste og bok: flytt det som brukes, og ta bort resten
+- [ ] Egen innloggingsskjerm i v2. Vurder fornyelsestoken i httpOnly-cookie i stedet for localStorage.
+
+### Fase 7: Bytte og opprydding (1 økt)
+- [ ] v2 på `/` i én deploy, og `frontend/` og døde ruter slettes i samme commit
+- [ ] Oppdater `docs/` (architecture, frontend, design-guidelines)
+
+## 8. Slik jobber en økt
+
+1. Les denne planen, `_design/README.md` og eventuelt dokumentasjonen for området (`docs/`).
+2. Ta neste oppgave som ikke er krysset av, og marker den med `(pågår, dato)`.
+3. Følg kapittel 4 og 5. Bruk det som finnes, og utvid katalogen eller tjenesten i stedet for å lage en variant.
+4. Kjør `npm run check` og Playwright for berørte sider (mobil og desktop).
+5. Commit per oppgave. Deploy bare når en fase er ferdig, og v1 skal aldri brekke underveis.
+6. Kryss av, og skriv beslutninger og avvik i loggen under.
+
+## 9. Risiko og åpne spørsmål
+
+| Risiko | Tiltak |
+|---|---|
+| TanStack Query og Svelte 5 passer ikke sammen | Sjekkes i fase 0. Reserveløsning: en liten egen query-store. |
+| SSE stoppes eller bufres av en proxy foran Nginx | Test bak prodproxyen i fase 1. Livstegn hvert 25. sekund. Fallback: hente data på nytt ved fokus. |
+| Utvikling i v1 skjer samtidig (for eksempel innlogging med e-postkode, som ikke er committet ennå) | Tjenester trekkes ut med tester av dagens oppførsel, og v1 kaller samme tjeneste. Ingen parallell logikk. |
+| Token i localStorage (XSS) | Uendret til fase 6. Da vurderes en httpOnly-cookie for fornyelsestoken. |
+| Planen blir for stor for én økt | Oppgavene er små og kan sjekkes hver for seg. Ta én om gangen. |
+| Zod gjør pakkene store på telefon (Hjem-plassholderen er 27 kB gzip, mest zod) | Følg med på størrelsen i fase 2–4. Bytt til `zod/mini` i kontraktene hvis det blir et problem. |
+
+## 10. Beslutningslogg
+
+| Dato | Beslutning | Begrunnelse |
+|---|---|---|
+| 2026-12-03 | Konsept A «Oversikt» med Klar-utseendet | Valgt av eier etter tre konsepter (`_design/`) |
+| 2026-12-03 | TypeScript, Svelte 5/SvelteKit SPA, Express/Knex beholdes, SSE, zod-kontrakter | Kapittel 3 |
+| 2026-12-03 | Personsiden tilpasser seg relasjonen. Gaver er ikke hovedinnhold. | Rundt 90 % er bekjente (kolleger, foreldre i klassen). Gaver gjelder maks 10 %, én til to ganger i året. |
+| 2026-12-03 | «Nære» (familie og de du følger) er standard i tidslinje og minner. Favoritt blir «Følg». | Innlegg om bekjente, som avislenker, er sjelden interessante i hverdagen |
+| 2026-12-03 | Minner: ett høydepunkt på Hjem, og resten under Minner (bunnmenyen på telefon) | Det kan være 10–20 minner per dag |
+| 2026-12-03 | Slektstre er et eget menyvalg og en arbeidsflate med verktøylinje og høyreklikk | Eiers ønske, se utkast 05 |
+| 2026-12-03 | Meny: Hjem, Personer, Slektstre, Minner, Grupper, Kart, Gaver. Bunnmeny: Hjem, Personer, +, Minner, Mer. | Gaver brukes sjelden, og ligger under Mer på telefon |
+| 2026-12-05 | Ikke npm workspaces, men separate pakker og `#contracts` via alias | Symlenker feiler på SMB-delingen fra Windows (`UNKNOWN: symlink`). Se 4.1. |
+| 2026-12-05 | SvelteKit 3, Vite 8 og TypeScript 6.0 | Siste versjoner. svelte-check og typescript-eslint støtter ikke TypeScript 7 ennå. |
+| 2026-12-05 | TanStack Query 6 brukes, uten egen query-store | `@tanstack/svelte-query` 6.4 virker med runes. `createQuery(() => options)` gir et reaktivt resultat, testet i nettleseren mot `/api/health` med zod-kontrakt. |
+| 2026-12-05 | v2 bruker v1 sine stier under `/v2` | Byttet blir en ren Nginx-endring, og «Åpne i v1» virker uten tabell. Eier sa at gamle lenker ikke er viktige, men samme stier er også enklest. |
+| 2026-12-05 | Runtime-imaget går fra Node 22 til 24 | Testet i imaget: alle 51 backend-moduler laster, og bcrypt og sharp virker |
+| 2026-12-05 | Bunnmenyen har ikke + før fase 2 | «Legg til»-arket (`Sheet`) finnes ikke ennå. En knapp som ikke gjør noe, er verre enn ingen knapp. |
+| 2026-12-05 | Norske strenger rett i koden i fase 0, `t()` i fase 2 | Få strenger ennå. Oppgaven er lagt inn i fase 2. |
+| 2026-12-05 | Ingen gradvis utrulling: ingen «Prøv ny versjon» og ingen `/v1`-periode. Byttet skjer i én deploy, og tilbakerulling er forrige image. | Eieren er den eneste som bruker v1. Det eneste som er delt med andre, er én ønskeliste, og den kan deles på nytt. |

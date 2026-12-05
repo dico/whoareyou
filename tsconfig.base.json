@@ -1,0 +1,15 @@
+{
+  "$comment": "Shared strictness for web/, shared/contracts/ and (later) backend/. Module and target settings live in each package, because web/ is bundled by Vite and backend/ runs .ts directly in Node (type stripping).",
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true
+  }
+}

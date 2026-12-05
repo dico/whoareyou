@@ -1,7 +1,24 @@
-FROM node:22-alpine
+# ── Stage 1: v2 (web/) ───────────────────────────────────────────────
+# Type check, lint and test before building. If anything fails, the image
+# never reaches Docker Hub, and so never reaches prod (docs/v2-plan.md §5.2).
+FROM node:24-alpine AS web
+WORKDIR /src
+COPY tsconfig.base.json ./
+COPY shared/contracts/package.json shared/contracts/package-lock.json shared/contracts/
+RUN npm ci --prefix shared/contracts
+COPY web/package.json web/package-lock.json web/
+RUN npm ci --prefix web
+COPY shared/contracts shared/contracts
+COPY web web
+RUN npm run check --prefix shared/contracts \
+  && npm run check --prefix web \
+  && npm run build --prefix web
+
+# ── Stage 2: runtime (nginx + API, serves v1 and v2) ─────────────────
+FROM node:24-alpine
 
 # Install nginx, and pull security fixes for the base image's system packages
-# (openssl, zlib …) that are newer than the node:22-alpine tag itself.
+# (openssl, zlib …) that are newer than the node:24-alpine tag itself.
 RUN apk upgrade --no-cache && apk add --no-cache nginx
 
 # Backend dependencies
@@ -17,8 +34,11 @@ RUN npm ci --omit=dev \
 COPY backend/knexfile.js ./
 COPY backend/src ./src
 
-# Copy frontend (static files, no build step)
+# Copy v1 frontend (static files, no build step)
 COPY frontend /app/frontend
+
+# v2, built in stage 1. nginx serves /v2/ from here.
+COPY --from=web /src/web/build /app/web/v2
 
 # Nginx config
 COPY nginx.conf /etc/nginx/nginx.conf

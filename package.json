@@ -1,0 +1,11 @@
+{
+  "name": "whoareyou",
+  "private": true,
+  "description": "WhoareYou. backend/ is the API (v1 and v2), frontend/ is v1, web/ is v2, shared/contracts/ holds the API schemas. See docs/v2-plan.md.",
+  "scripts": {
+    "setup": "npm ci --prefix shared/contracts && npm ci --prefix web",
+    "check": "npm run check --prefix shared/contracts && npm run check --prefix web",
+    "dev:web": "npm run dev --prefix web",
+    "build:web": "npm run build --prefix web"
+  }
+}

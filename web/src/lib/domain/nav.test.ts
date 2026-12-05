@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { NAV, isCurrent, v1Href } from './nav.ts';
+
+const item = (path: string) => {
+  const found = NAV.find((n) => n.path === path);
+  if (!found) throw new Error(`no nav item ${path}`);
+  return found;
+};
+
+describe('isCurrent', () => {
+  it('matches Hjem only on the root', () => {
+    expect(isCurrent(item('/'), '/')).toBe(true);
+    expect(isCurrent(item('/'), '/contacts')).toBe(false);
+  });
+
+  it('matches sub-pages of a section', () => {
+    expect(isCurrent(item('/contacts'), '/contacts/0b5e')).toBe(true);
+    expect(isCurrent(item('/gifts'), '/gifts/planning')).toBe(true);
+  });
+
+  it('does not match a section that only shares a prefix', () => {
+    expect(isCurrent(item('/map'), '/mapping')).toBe(false);
+  });
+});
+
+describe('v1Href', () => {
+  it('keeps paths v1 also has', () => {
+    expect(v1Href('/contacts/0b5e')).toBe('/contacts/0b5e');
+    expect(v1Href('/')).toBe('/');
+  });
+
+  it('sends v2-only pages to the nearest v1 page', () => {
+    expect(v1Href('/tree')).toBe('/contacts');
+    expect(v1Href('/more')).toBe('/');
+  });
+});

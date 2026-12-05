@@ -1,0 +1,19 @@
+{
+  "name": "@whoareyou/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zod schemas and types for the WhoareYou API, shared by backend/ and web/.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

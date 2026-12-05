@@ -1,0 +1,47 @@
+# web: WhoareYou v2
+
+SvelteKit 3 (Svelte 5, TypeScript) as a single-page app at `/v2`, in the same container and on the same domain as v1. It shares v1's login (`localStorage.token`). The plan is [docs/v2-plan.md](../docs/v2-plan.md), and the design is [_design/a-oversikt](../_design/a-oversikt/).
+
+## Run it
+
+```sh
+npm run setup            # from the repo root: npm ci in shared/contracts and web
+npm run dev:web          # Vite on http://localhost:5173/v2
+npm run check            # types, Prettier, ESLint, Stylelint, Vitest (also runs in the Docker build)
+```
+
+Set `web/.env.local` (gitignored) to point the dev server at a running v1 and API:
+
+```
+DEV_PROXY_TARGET=http://192.168.1.210:7600
+```
+
+Vite proxies everything outside `/v2` to that address. That means v1 and v2 share one origin in dev, just like in prod. To get a session, open `http://localhost:5173/` and log in to v1, then go to `/v2`.
+
+**Windows:** run npm scripts from `Z:\…` with a capital Z. If the drive letter's case differs between paths, Vitest loads itself twice and fails with "failed to find the current suite".
+
+## Layout
+
+| Folder            | What                                                                                          | May import           |
+| ----------------- | --------------------------------------------------------------------------------------------- | -------------------- |
+| `src/lib/ui/`     | Design system: tokens, `AppShell`, `PageHeader`, later the rest of the catalogue in plan §4.5 | nothing app-specific |
+| `src/lib/domain/` | App pieces built from `ui` (menu, `V1Link`, later `PersonRow`, `PostCard` …)                  | `ui`, `api`          |
+| `src/lib/api/`    | `client.ts` (the only `fetch`), `queries/<area>.ts`, the query client                         | `#contracts`         |
+| `src/routes/`     | Pages. Only assemble components: no colours, px or fonts                                      | everything above     |
+
+- `#lib/*` maps to `src/lib/*`, through subpath imports in `package.json`.
+- `#contracts` maps to `../shared/contracts/src`, through `paths` in `tsconfig.json` and `resolve.alias` in `vite.config.ts`. This is not an npm link, because symlinks don't work on the SMB share.
+
+## Rules the build enforces
+
+- **ESLint:** no `fetch` outside `src/lib/api`, and no `confirm`/`alert`. Links go through `resolve()`, except inside `lib/ui`, which receives resolved hrefs.
+- **Stylelint:** colour literals only in `src/lib/ui/tokens.css`. In `routes/` and `lib/domain/`, spacing, radius and font sizes must use tokens, and `font-family` and `box-shadow` are not allowed.
+- **svelte-check** runs with `--fail-on-warnings`.
+
+## Production
+
+- The Dockerfile's first stage runs `npm run check` and `npm run build`. The output (`build/`, with `200.html` as the SPA fallback) is copied to `/app/web/v2`.
+- nginx serves `/v2/` from there.
+  - `/v2/_app/immutable/*` is cached for a year.
+  - Everything else revalidates.
+  - Unknown paths get `200.html`.

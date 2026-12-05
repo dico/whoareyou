@@ -19,6 +19,7 @@
 | [Export](export.md) | Data export formats, JSON field reference, security |
 | [TODO](todo.md) | Development backlog — refactoring, known issues, planned improvements |
 | [Feature Ideas](feature-ideas.md) | Brainstormed future features — not committed, just a reference |
+| [v2 plan](v2-plan.md) | Plan for v2 (Norwegian): SvelteKit SPA, service layer + events, live updates, one implementation per thing |
 
 ## Quick Start for Contributors
 

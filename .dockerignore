@@ -6,3 +6,9 @@ uploads/
 .env
 .env.local
 .git/
+**/node_modules
+_internal/
+_tmp/
+_design/
+web/.svelte-kit/
+web/build/

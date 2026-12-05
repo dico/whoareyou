@@ -1,0 +1,62 @@
+<script lang="ts">
+  import '@fontsource-variable/inter';
+  import '#lib/ui/tokens.css';
+  import '#lib/ui/base.css';
+  import type { Snippet } from 'svelte';
+  import { QueryClientProvider } from '@tanstack/svelte-query';
+  import { page } from '$app/state';
+  import { asset, resolve } from '$app/paths';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import AppShell from '#lib/ui/AppShell.svelte';
+  import type { ShellLink } from '#lib/ui/shell.ts';
+  import { NAV, MORE_PATH, isCurrent, withoutBase } from '#lib/domain/nav.ts';
+  import V1Link from '#lib/domain/V1Link.svelte';
+  import { queryClient } from '#lib/api/query-client.ts';
+
+  let { children }: { children: Snippet } = $props();
+
+  const path = $derived(withoutBase(page.url.pathname));
+
+  const links: ShellLink[] = $derived(
+    NAV.map((item) => ({
+      href: resolve(item.path),
+      label: item.label,
+      icon: item.icon,
+      current: isCurrent(item, path)
+    }))
+  );
+
+  const onMorePage = $derived(path === MORE_PATH);
+  const bottomLinks: ShellLink[] = $derived([
+    ...links.filter((_, i) => NAV[i]?.bottom),
+    {
+      href: resolve(MORE_PATH),
+      label: 'Mer',
+      icon: Ellipsis,
+      // "Mer" is lit for its own page and for every menu item that is not in the bottom bar.
+      current: onMorePage || NAV.some((item) => !item.bottom && isCurrent(item, path))
+    }
+  ]);
+
+  const title = $derived(
+    onMorePage ? 'Mer' : (NAV.find((item) => isCurrent(item, path))?.label ?? 'WhoareYou')
+  );
+</script>
+
+<svelte:head>
+  <title>{title} · WhoareYou</title>
+</svelte:head>
+
+<QueryClientProvider client={queryClient}>
+  <AppShell
+    brand={{ href: resolve('/'), logo: asset('logo.svg'), name: 'WhoareYou' }}
+    {links}
+    {bottomLinks}
+    {title}
+  >
+    {#snippet footer()}
+      <V1Link {path} />
+    {/snippet}
+    {@render children()}
+  </AppShell>
+</QueryClientProvider>

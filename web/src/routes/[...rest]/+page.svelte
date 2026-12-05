@@ -1,0 +1,28 @@
+<!-- Every path v2 does not have yet. Points to the same page in v1. -->
+<script lang="ts">
+  import { page } from '$app/state';
+  import { withoutBase } from '#lib/domain/nav.ts';
+  import PageHeader from '#lib/ui/PageHeader.svelte';
+  import V1Link from '#lib/domain/V1Link.svelte';
+
+  const path = $derived(withoutBase(page.url.pathname));
+</script>
+
+<PageHeader title="Ikke laget ennå" showOnPhone />
+
+<section class="missing">
+  <p>Denne siden finnes bare i den gamle versjonen så langt.</p>
+  <V1Link {path} />
+</section>
+
+<style>
+  .missing {
+    display: grid;
+    gap: var(--s3);
+    max-width: 36rem;
+  }
+
+  p {
+    color: var(--text-2);
+  }
+</style>
