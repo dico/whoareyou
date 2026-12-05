@@ -1,0 +1,101 @@
+// Test fixtures. Families are made through the real routes (register, invite),
+// so the tests start from the same state the app creates. Only the access token
+// is minted directly, with the app's own generateAccessToken, which skips the
+// login flow and its 2FA.
+import request from 'supertest';
+import app from '../../src/app.js';
+import { db } from '../../src/db.js';
+import { generateAccessToken } from '../../src/utils/session.js';
+
+export { app, db };
+
+export type Member = {
+  id: number;
+  uuid: string;
+  name: string;
+  token: string;
+  /** The contact linked to this user in the tenant. */
+  contactUuid: string;
+};
+
+export type Family = { tenantId: number; members: Member[] };
+
+let seq = 0;
+const PASSWORD = 'test-passord-123';
+
+/** A tenant whose first name registers (admin) and invites the rest (members with login). */
+export async function createFamily(firstNames: string[]): Promise<Family> {
+  const tag = `${process.pid}-${Date.now()}-${++seq}`;
+  const [ownerName, ...others] = firstNames;
+  if (!ownerName) throw new Error('createFamily needs at least one name');
+
+  const reg = await request(app)
+    .post('/api/auth/register')
+    .send({
+      email: `${ownerName.toLowerCase()}-${tag}@test.local`,
+      password: PASSWORD,
+      first_name: ownerName,
+      last_name: 'Test',
+      tenant_name: `Familie ${tag}`
+    });
+  if (reg.status !== 201) throw new Error(`register failed: ${reg.status} ${JSON.stringify(reg.body)}`);
+  const owner = await db('users').where({ uuid: reg.body.user.uuid }).first();
+  const ownerToken = generateAccessToken(owner, null);
+
+  for (const name of others) {
+    const res = await request(app)
+      .post('/api/auth/invite')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        first_name: name,
+        last_name: 'Test',
+        email: `${name.toLowerCase()}-${tag}@test.local`,
+        password: PASSWORD,
+        login_enabled: true
+      });
+    if (res.status >= 300) throw new Error(`invite failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+
+  const rows = await db('users')
+    .join('tenant_members', 'tenant_members.user_id', 'users.id')
+    .join('contacts', 'contacts.id', 'tenant_members.linked_contact_id')
+    .where('tenant_members.tenant_id', owner.tenant_id)
+    .orderBy('users.id')
+    .select('users.*', 'contacts.uuid as contact_uuid');
+
+  return {
+    tenantId: owner.tenant_id,
+    members: rows.map((u) => ({
+      id: u.id,
+      uuid: u.uuid,
+      name: `${u.first_name} ${u.last_name}`,
+      token: generateAccessToken(u, null),
+      contactUuid: u.contact_uuid
+    }))
+  };
+}
+
+/** supertest request authenticated as `member`. */
+export function as(member: Member) {
+  const auth = (r: request.Test) => r.set('Authorization', `Bearer ${member.token}`);
+  return {
+    get: (url: string) => auth(request(app).get(url)),
+    post: (url: string) => auth(request(app).post(url)),
+    put: (url: string) => auth(request(app).put(url)),
+    delete: (url: string) => auth(request(app).delete(url))
+  };
+}
+
+/**
+ * Notifications are created fire-and-forget after the response is sent.
+ * Wait until that background work is done before reading them.
+ */
+export async function settle(ms = 400): Promise<void> {
+  await new Promise((r) => setTimeout(r, ms));
+}
+
+export async function notificationsFor(member: Member, type?: string) {
+  const q = db('notifications').where({ user_id: member.id }).orderBy('id');
+  if (type) q.where({ type });
+  return q.select('type', 'title', 'body', 'link');
+}

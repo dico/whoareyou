@@ -12,6 +12,8 @@ services:
       - ./backend/src:/app/backend/src
       # Nginx config (for development hot-reload)
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      # /v2 → Vite dev server (service web) instead of built files
+      - ./nginx.v2-dev.conf:/etc/nginx/v2.conf:ro
       # Persistent uploads
       - ./uploads:/app/uploads
       # Temp: Monica photos for migration (can be removed after import)
@@ -33,7 +35,8 @@ services:
       - whoareyou
     restart: unless-stopped
 
-  # v2 (web/) with hot reload: http://<server>:${WEB_PORT:-7650}/v2/
+  # v2 (web/) with hot reload: http://whoareyou.local/v2/ (through the app's nginx)
+  # or directly at http://<server>:${WEB_PORT:-7650}/v2/
   # Vite proxies everything outside /v2 (v1, /api, /uploads) to the app service,
   # so v1 and v2 share one origin and one login here, like in prod.
   # node_modules live in named volumes: Linux binaries must not mix with the
@@ -53,10 +56,60 @@ services:
       - contracts_node_modules:/src/shared/contracts/node_modules
     environment:
       - DEV_PROXY_TARGET=http://app:80
+      # Host names Vite accepts besides IPs (whoareyou.local goes through the app's nginx)
+      - DEV_ALLOWED_HOSTS=whoareyou.local
       - TZ=Europe/Oslo
     networks:
       - whoareyou
     restart: unless-stopped
+
+  # ── Tests (profile "test": not started by a plain `docker compose up`) ──
+  # docker compose --profile test run --rm backend-test            all backend tests
+  # docker compose --profile test run --rm backend-test npx vitest run --project api
+  # The database lives in RAM and is recreated by every API test run.
+  testdb:
+    image: mysql:8.0
+    container_name: whoareyou-testdb
+    profiles: [test]
+    environment:
+      - MYSQL_ROOT_PASSWORD=test
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ptest"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    networks:
+      - whoareyou
+    restart: unless-stopped
+
+  backend-test:
+    image: node:24-alpine
+    profiles: [test]
+    working_dir: /src/backend
+    # Reinstall only when package-lock.json has changed since the last run.
+    entrypoint: ["sh", "-c", "cmp -s package-lock.json node_modules/.installed-lock || { npm ci --no-audit --no-fund && cp package-lock.json node_modules/.installed-lock; } && exec \"$$@\"", "--"]
+    command: ["npx", "vitest", "run"]
+    volumes:
+      - ./backend:/src/backend
+      - ./shared:/src/shared
+      - ./tsconfig.base.json:/src/tsconfig.base.json:ro
+      - backend_test_node_modules:/src/backend/node_modules
+    environment:
+      - NODE_ENV=test
+      - DB_HOST=testdb
+      - DB_USER=root
+      - DB_PASSWORD=test
+      - DB_NAME=whoareyou_test
+      - JWT_SECRET=test-secret-not-for-real-use
+      - UPLOADS_DIR=/tmp/uploads
+      - TZ=Europe/Oslo
+    depends_on:
+      testdb:
+        condition: service_healthy
+    networks:
+      - whoareyou
 
 networks:
   whoareyou:
@@ -65,3 +118,4 @@ networks:
 volumes:
   web_node_modules:
   contracts_node_modules:
+  backend_test_node_modules:

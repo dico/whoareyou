@@ -40,8 +40,9 @@ COPY frontend /app/frontend
 # v2, built in stage 1. nginx serves /v2/ from here.
 COPY --from=web /src/web/build /app/web/v2
 
-# Nginx config
+# Nginx config (v2.conf: /v2 from the built files; dev mounts nginx.v2-dev.conf over it)
 COPY nginx.conf /etc/nginx/nginx.conf
+COPY nginx.v2.conf /etc/nginx/v2.conf
 
 # Uploads directory
 RUN mkdir -p /app/uploads

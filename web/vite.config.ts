@@ -30,6 +30,8 @@ export default defineConfig(({ mode }) => {
       }
     },
     server: {
+      // Dev host names besides localhost and IPs, e.g. whoareyou.local (DEV_ALLOWED_HOSTS, comma-separated).
+      allowedHosts: env.DEV_ALLOWED_HOSTS ? env.DEV_ALLOWED_HOSTS.split(',') : [],
       // shared/contracts lives outside web/.
       fs: { allow: ['..'] },
       // Everything outside /v2 (v1, /api, /uploads) goes to the running app, so v1 and v2

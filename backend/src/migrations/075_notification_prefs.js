@@ -43,7 +43,11 @@ export async function up(knex) {
       table.enum('mode', ['always', 'never']).notNullable();
       table.timestamp('created_at').defaultTo(knex.fn.now());
       table.timestamp('updated_at').defaultTo(knex.fn.now());
-      table.unique(['user_id', 'tenant_id', 'contact_id', 'type']);
+      // Explicit name: knex's generated one is 68 characters, over MySQL's 64.
+      // Databases migrated before this fix lack it; 089 adds it.
+      table.unique(['user_id', 'tenant_id', 'contact_id', 'type'], {
+        indexName: 'user_notification_overrides_unique',
+      });
       table.index(['user_id', 'tenant_id']);
       table.index(['contact_id']);
     });
