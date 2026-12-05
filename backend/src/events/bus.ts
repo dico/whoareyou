@@ -26,6 +26,8 @@ export type EventMap = {
   'notification.changed': { userId: number };
   /** A user's own account changed: name, e-mail, language (domain/auth). Only that user hears it. */
   'account.changed': { userId: number };
+  /** A group, who is in it, or whether it is followed changed (domain/groups). */
+  'group.changed': { uuid: string };
 };
 
 export type EventType = keyof EventMap;

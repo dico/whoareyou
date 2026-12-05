@@ -1,0 +1,171 @@
+import { z } from 'zod';
+import { Timestamp } from './common.ts';
+import { GroupRef, OptionalDate, OptionalText, PersonRef, Yes } from './contacts.ts';
+
+/** The kinds of group (the table is still called companies). */
+export const GROUP_TYPES = ['company', 'school', 'club', 'team', 'association', 'class', 'other'] as const;
+export type GroupType = (typeof GROUP_TYPES)[number];
+
+/** A known type, or nothing: v1 ignores a type it does not know, and so do these. */
+const KnownType = z.preprocess(
+  (v) => (GROUP_TYPES.includes(v as GroupType) ? v : undefined),
+  z.enum(GROUP_TYPES).optional()
+);
+
+/** A coordinate; '' and null mean none, as v1 sends them. */
+const OptionalCoordinate = (limit: number) =>
+  z.preprocess(
+    (v) => (v === '' || v === 0 || v === '0' ? null : v),
+    z.coerce.number().min(-limit).max(limit).nullable()
+  );
+
+// ── Reading (v2) ────────────────────────────────────────────────────────────
+
+/** One group in GET /api/companies/directory. */
+export const GroupSummary = z.object({
+  uuid: z.string(),
+  name: z.string(),
+  type: z.string(),
+  description: z.string().nullable(),
+  /** Logo path under /uploads. */
+  logo: z.string().nullable(),
+  parent: GroupRef.nullable(),
+  /** The groups above it, from the top: «Lilleby skole». */
+  path: z.array(z.string()),
+  /** Current members you can see, subgroups included. */
+  member_count: z.number().int(),
+  subgroup_count: z.number().int(),
+  is_followed: z.boolean(),
+  /** Your family among the members (you included): «Ella går her». */
+  yours: z.array(PersonRef.extend({ is_self: z.boolean() })),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable()
+});
+export type GroupSummary = z.infer<typeof GroupSummary>;
+
+/** GET /api/companies/directory: every group at once, for v2's group list and map. */
+export const GroupDirectory = z.object({ groups: z.array(GroupSummary) });
+export type GroupDirectory = z.infer<typeof GroupDirectory>;
+
+/** A current membership, here or in a subgroup (`group`, null when it is this one). */
+export const GroupMembership = z.object({
+  link_id: z.number().int(),
+  title: z.string().nullable(),
+  start_date: Timestamp.nullable(),
+  group: GroupRef.nullable()
+});
+export type GroupMembership = z.infer<typeof GroupMembership>;
+
+/** Someone on a group's page: a member, or the parent of a child who is one. */
+export const GroupPerson = PersonRef.extend({
+  avatar: z.string().nullable(),
+  birth_day: z.number().int().nullable(),
+  birth_month: z.number().int().nullable(),
+  birth_year: z.number().int().nullable(),
+  deceased: z.boolean(),
+  /** In your family (domain/contacts/closeness.ts). */
+  family: z.boolean(),
+  is_self: z.boolean(),
+  /** null for a parent who is not a member themselves. */
+  member: GroupMembership.nullable()
+});
+export type GroupPerson = z.infer<typeof GroupPerson>;
+
+/** A child in the group and their parents (uuids into `people`). */
+export const GroupFamily = z.object({ child: z.string(), parents: z.array(z.string()) });
+export type GroupFamily = z.infer<typeof GroupFamily>;
+
+/** GET /api/companies/:uuid/page: v2's group page. */
+export const GroupPage = z.object({
+  group: z.object({
+    uuid: z.string(),
+    name: z.string(),
+    type: z.string(),
+    description: z.string().nullable(),
+    notes: z.string().nullable(),
+    logo: z.string().nullable(),
+    is_followed: z.boolean(),
+    /** The groups above it, from the top. */
+    path: z.array(GroupRef),
+    children: z.array(GroupRef.extend({ type: z.string(), member_count: z.number().int() })),
+    address: z.string().nullable(),
+    latitude: z.number().nullable(),
+    longitude: z.number().nullable(),
+    website: z.string().nullable(),
+    phone: z.string().nullable(),
+    email: z.string().nullable()
+  }),
+  /** Members and the parents of children who are members, by first name. */
+  people: z.array(GroupPerson),
+  /**
+   * Children with their parents, when the group is about children (a class, a
+   * team, or a group where parents are members too); otherwise null.
+   */
+  families: z.array(GroupFamily).nullable(),
+  /** With families: members who are neither a child nor a child's parent (a teacher, a coach). */
+  others: z.array(z.string()),
+  /** People who were members before (end date set). */
+  former_count: z.number().int()
+});
+export type GroupPage = z.infer<typeof GroupPage>;
+
+// ── Writing ─────────────────────────────────────────────────────────────────
+
+/** POST /api/companies */
+export const GroupInput = z.object({
+  name: z.string().trim().min(1).max(255),
+  type: KnownType,
+  description: OptionalText(10_000).optional(),
+  parent_uuid: OptionalText(36).optional(),
+  industry: OptionalText(255).optional(),
+  website: OptionalText(500).optional(),
+  phone: OptionalText(100).optional(),
+  email: OptionalText(255).optional(),
+  notes: OptionalText(65_000).optional()
+});
+export type GroupInput = z.infer<typeof GroupInput>;
+
+/** PUT /api/companies/:uuid: only what is sent changes. `parent_uuid: null` moves it to the top. */
+export const GroupPatch = GroupInput.partial().extend({
+  org_number: OptionalText(50).optional(),
+  address: OptionalText(500).optional(),
+  latitude: OptionalCoordinate(90).optional(),
+  longitude: OptionalCoordinate(180).optional(),
+  /** «Følg»: members of a followed group count as close (domain/contacts/closeness.ts). */
+  is_followed: Yes.optional()
+});
+export type GroupPatch = z.infer<typeof GroupPatch>;
+
+/** POST /api/companies answers with the new group. */
+export const GroupCreated = z.object({
+  company: z.object({ id: z.number().int(), uuid: z.string(), name: z.string() })
+});
+export type GroupCreated = z.infer<typeof GroupCreated>;
+
+/** POST /api/companies/:uuid/employees: the person is a member (an end date makes it a past one). */
+export const MemberInput = z.object({
+  contact_uuid: z.string().min(1),
+  title: OptionalText(255).optional(),
+  start_date: OptionalDate.optional(),
+  end_date: OptionalDate.optional()
+});
+export type MemberInput = z.infer<typeof MemberInput>;
+
+/** PUT /api/companies/employees/:linkId */
+export const MemberPatch = MemberInput.omit({ contact_uuid: true });
+export type MemberPatch = z.infer<typeof MemberPatch>;
+
+/** POST /api/companies/:uuid/photos (multipart): what comes with the file. */
+export const GroupPhotoInput = z.object({
+  caption: OptionalText(255).optional(),
+  taken_at: OptionalDate.optional()
+});
+export type GroupPhotoInput = z.infer<typeof GroupPhotoInput>;
+
+/** POST /api/companies/import-from-label */
+export const GroupFromLabel = z.object({
+  label_id: z.coerce.number().int().positive(),
+  type: KnownType,
+  delete_label: Yes.optional()
+});
+export type GroupFromLabel = z.infer<typeof GroupFromLabel>;

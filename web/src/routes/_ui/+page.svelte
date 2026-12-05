@@ -50,6 +50,13 @@
   import Menu from '#lib/ui/Menu.svelte';
   import TreeCanvas from '#lib/ui/TreeCanvas.svelte';
   import TreeNode from '#lib/ui/TreeNode.svelte';
+  import MapView from '#lib/ui/MapView.svelte';
+  import type { MapMarker } from '#lib/ui/map.ts';
+  import IconTile from '#lib/ui/IconTile.svelte';
+  import DateBadge from '#lib/ui/DateBadge.svelte';
+  import School from '@lucide/svelte/icons/school';
+  import Building2 from '@lucide/svelte/icons/building-2';
+  import Trophy from '@lucide/svelte/icons/trophy';
   import Hand from '@lucide/svelte/icons/hand';
   import MousePointerClick from '@lucide/svelte/icons/mouse-pointer-click';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -197,6 +204,46 @@
     'ok',
     'warn',
     'bad'
+  ];
+
+  // MapView: a few homes in Trondheim, two close enough to be gathered when zoomed out.
+  let mapSelected = $state<string | null>(null);
+  const demoPins: MapMarker[] = [
+    {
+      id: 'a1',
+      lat: 63.4305,
+      lng: 10.3951,
+      label: 'Fjordgata 12: Marte og Thomas',
+      text: 'MH',
+      hue: 20,
+      count: 2
+    },
+    {
+      id: 'a2',
+      lat: 63.4241,
+      lng: 10.4402,
+      label: 'Lillebyveien 4: Kari og Ola',
+      text: 'KN',
+      hue: 28
+    },
+    { id: 'a3', lat: 63.4166, lng: 10.4049, label: 'Elgeseter gate 3: Ida', text: 'IB', hue: 285 },
+    {
+      id: 'a4',
+      lat: 63.4171,
+      lng: 10.4061,
+      label: 'Elgeseter gate 7: Sindre',
+      text: 'SL',
+      hue: 160
+    },
+    {
+      id: 'g1',
+      lat: 63.4389,
+      lng: 10.4188,
+      label: 'Lilleby skole',
+      text: 'LS',
+      hue: 230,
+      shape: 'square'
+    }
   ];
 </script>
 
@@ -492,6 +539,51 @@
     </div>
   </section>
 
+  <section data-section="map" aria-labelledby="s-map">
+    <h2 id="s-map">Kart og grupper</h2>
+    <div class="row-wrap">
+      <IconTile icon={School} size="xl" />
+      <IconTile icon={Building2} />
+      <IconTile icon={Trophy} size="sm" />
+      <IconTile icon={School} tone="grey" />
+      <DateBadge date={new Date(2026, 11, 17)} />
+      <DateBadge date={new Date(2027, 0, 9)} />
+    </div>
+    <div class="grid-2">
+      <Card pad tone="highlight">
+        <b>Ella Nordby</b>
+        <p class="muted">Din familie blant mange: «highlight»</p>
+      </Card>
+      <Card title="Bor">
+        <div class="mini">
+          <MapView
+            markers={[
+              {
+                id: 'home',
+                lat: 63.4305,
+                lng: 10.3951,
+                label: 'Fjordgata 12',
+                text: '',
+                shape: 'dot'
+              }
+            ]}
+            label="Fjordgata 12 på kartet"
+            interactive={false}
+          />
+        </div>
+      </Card>
+    </div>
+    <div class="map-demo">
+      <MapView
+        markers={demoPins}
+        selected={mapSelected}
+        onselect={(id: string) => (mapSelected = id)}
+        label="Eksempelkart"
+        zoom={13}
+      />
+    </div>
+  </section>
+
   <section data-section="overlays" aria-labelledby="s-overlays">
     <h2 id="s-overlays">Ark, meny, bekreftelse og kvittering</h2>
     <div class="row-wrap">
@@ -650,6 +742,18 @@
 
   .grow {
     flex: 1;
+  }
+
+  .map-demo {
+    display: grid;
+    height: 22rem;
+    overflow: hidden;
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+
+  .mini {
+    padding: 0 var(--card-pad) var(--card-pad);
   }
 
   .tree-demo {

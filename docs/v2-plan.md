@@ -178,12 +178,14 @@ Fra konsept A i `_design/a-oversikt`. **Før du lager en ny komponent:** sjekk d
 | `PhotoInput` | Kamera eller filvalg, forhåndsvisning og beskjæring | `media-picker.js`, `image-cropper.js` og fotofeltet i `swap-product.js` |
 | `Status`, `Tag`, `Chip` | Status med prikk og tekst, merkelapper og personbrikker | Badges |
 | `Progress`, `EmptyState`, `Skeleton` | Fremdrift, tom tilstand og lasting | Spinnere og ulike tomtekster |
-| `MapView` | Leaflet-kart | `map.js` |
+| `MapView` | Leaflet-kart med nåler (ansikt eller initialer, antall), samling av nåler som ligger tett, zoomknapper, og et lite stillbilde (`interactive={false}`) | `map.js`, minikartene i `contact-detail.js` og `company-detail.js` |
+| `IconTile` | Ikon på myk flate (gruppens type) eller logo, sm / md / xl | `.icon-tile` |
+| `DateBadge` | Dato som kalenderblad («17 DES») i lister | Ingen |
 | `SearchPalette` | Global søk (Ctrl K / søkeikonet) | Søket i navbaren |
 | `Toaster` + `toast()`, `confirmDialog()` | Vertene for kvitteringer og bekreftelser, én gang i layouten | `alert`, `confirm` |
 | `Skeleton`, tema (`theme.svelte.ts`) | Lasting uten blink (vises etter 300 ms), lys / mørk / auto | Ingen mørk modus i v1 |
 
-**Status (fase 3):** alt i tabellen finnes i `web/src/lib/ui` og vises på `/v2/_ui`, unntatt `PhotoInput` (fase 4) og `MapView` (fase 6). Fase 3 la til `TreeCanvas` med `TreeNode`, `SidePanel`, `ResizeHandle` og `FormError`; `FamilySummary`, `PersonPicker` og arkene for person, kontaktfelt, adresse og relasjon ligger i `lib/domain`.
+**Status (fase 3):** alt i tabellen finnes i `web/src/lib/ui` og vises på `/v2/_ui`, unntatt `PhotoInput` (fase 4). `MapView`, `IconTile`, `DateBadge` og `Card tone="highlight"` kom i fase 6 (seksjonen «Kart og grupper»), med `GroupRow`, `FamilyCard`, `MemberRow`, `GroupSheet` og `MemberSheet` i `lib/domain`. Fase 3 la til `TreeCanvas` med `TreeNode`, `SidePanel`, `ResizeHandle` og `FormError`; `FamilySummary`, `PersonPicker` og arkene for person, kontaktfelt, adresse og relasjon ligger i `lib/domain`.
 
 ### 4.6 Designsystem
 
@@ -309,8 +311,9 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - **Ferdig når:** julen kan planlegges i v2, og historikken svarer på «hva fikk han, og av hvem».
 
 ### Fase 6: Resten (3–5 økter)
-- [ ] Grupper som familier (utkast 07): barn med foreldre, kommende hendelser og notat. Gruppen kan følges.
-- [ ] Kart (`MapView`), varsler (samme «nær»-regel som tidslinjen), profil og innstillinger, inkludert AI-tilgang
+- [x] Grupper som familier (utkast 07): barn med foreldre, kommende hendelser og notat. Gruppen kan følges. `domain/groups` skriver gruppetabellene, og v1-rutene kaller tjenesten.
+- [x] Kart (`MapView`): hvor folk bor og hvor grupper holder til, med søk og «Nære», og et lite kart under «Bor» på personsiden
+- [x] Varsler (samme «nær»-regel som tidslinjen), profil og innstillinger, inkludert AI-tilgang
   - [x] `domain/notifications`: regler, innstillinger, overstyringer per person og push i én tjeneste. «Nær» som i tidslinjen, og sanntid bare til den som fikk varselet.
   - [x] Varsler i v2: listen med «Nære | Alle», ulest og lest, og tallet på bjella
   - [x] Varselinnstillinger i v2: hva du får varsel om, hvordan, og unntak per person
@@ -321,6 +324,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - [ ] Admin: flytt til v2 det som brukes, og ta bort resten. Avgjør og logg.
 - [ ] Portal, signage, offentlig ønskeliste og bok: flytt det som brukes, og ta bort resten
 - [ ] Egen innloggingsskjerm i v2. Vurder fornyelsestoken i httpOnly-cookie i stedet for localStorage.
+- **Ferdig når (grupper og kart):** gruppesiden kan brukes på telefonen, Følg og Slutt å følge vises med en gang og på en annen enhet uten oppdatering, og kartet viser folk og åpner en person.
 
 ### Fase 7: Bytte og opprydding (1 økt)
 - [ ] v2 på `/` i én deploy, og `frontend/` og døde ruter slettes i samme commit
@@ -421,3 +425,12 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Sikkerhet bruker v1 sine ruter uendret: passord (logger ut andre enheter), tofaktor med QR-kode og reservekoder, passnøkler (WebAuthn skrevet for hånd, kontrakten `PasskeyRegistrationOptions`, ingen ny avhengighet) og økter. Reservekoder og AI-nøkler vises én gang, og arket glemmer dem når det lukkes. | Ingen sikkerhetsregler er endret. Det som ser svakt ut i v1, står som åpne spørsmål i stedet for å endres stille. |
 | 2026-12-05 | AI-tilgang vises bare for administratorer, som serveren krever. Loggen viser metode, sti og status per kall, og «Trekk tilbake» spør først. Medlemmer ser en forklaring. | Samme regler som v1 |
 | 2026-12-05 | «Åpne i gamle versjonen» fra `/settings/security` går til v1 sin `/profile` (`V1_FALLBACK` sjekker hele stien først). Tid midt i en setning skrives med `formatAgoInline` («aktiv i dag», «brukt torsdag»). | Sikkerhet ligger under profilen i v1. `formatAgo` begynner med stor bokstav fordi den ofte står alene. |
+| 2026-12-05 | Grupper, medlemskap og gruppebilder skrives bare av `domain/groups` (eier av `companies`, `contact_companies` og `company_photos`). v1-rutene for grupper kaller tjenesten, og hver skriving sender `group.changed`. | Samme regler og hendelser for v1 og v2. Sperrehaken gikk fra 280 til 265. Sletting og sammenslåing av personer i `routes/contacts.js` skriver fortsatt `contact_companies` (tre advarsler) til de flyttes til `domain/contacts`. |
+| 2026-12-05 | Gruppesiden viser familier når gruppen er en klasse, skole, et lag eller en klubb, eller når en forelder til et medlem også er medlem. Et medlem er barn når det har foreldre, er under 18, eller (uten kjent alder) ikke har noen rolle. | Utkast 07 viser barn med foreldre. Regelen står ett sted (`domain/groups/families.ts`) og er testet. En arbeidsplass åpner på «Personer». |
+| 2026-12-05 | «Kommer» på gruppesiden viser bursdager de neste 60 dagene (barna i en familiegruppe, ellers medlemmene), og fanen Hendelser viser hele året. Egne gruppehendelser som «Juleavslutning» er ikke laget. | Bursdager finnes i dataene. Egne hendelser trenger en ny tabell, og det avgjør eieren (åpent spørsmål). |
+| 2026-12-05 | Gruppesiden: fanen Tidslinje og knappen «Innlegg» fra utkastet kommer med fase 4 | De trenger `domain/posts`, som personsiden |
+| 2026-12-05 | Du vises som «Deg» på egen rad i familiekortet, ikke «Deg og Ola» på én rad som i utkastet | Hver forelder får sin lenke, og det er ingen sammenslått tekst å oversette |
+| 2026-12-05 | Kartet bruker Leaflet 1.9.4 (BSD-2-Clause) fra npm, lastet først når et kart vises, og kartfliser fra OpenStreetMap som i v1 (`tile.openstreetmap.org` med kreditering). Mørkt tema demper flisene med et filter. Nåler som ligger tett, samles av en liten funksjon i `lib/ui/map.ts`, ikke av et tillegg. | Samme bibliotek og fliser som v1 (som hentet Leaflet fra unpkg), men pakket inn og bare på sidene som har kart. Ingen nøkkel eller konto. Testene svarer med en tom flis i stedet for OpenStreetMap. |
+| 2026-12-05 | `GET /api/addresses/map` viser bare personer den som spør kan se (`visibleContacts`) | Strengere enn v1, som viste alle adresser med koordinater. Samme regel som resten av v2. |
+| 2026-12-05 | Kartet: søk, «Nære», skjulte lag og valgt sted ligger i adressen (`?q=&show=close&hide=&at=`), og utsnittet huskes i `localStorage` som i v1. v1 sitt fotolag (bilder med GPS) kommer med fase 4. | Lenken fra personsidens lille kart åpner riktig sted. Bildene hører til `domain/posts`. |
+| 2026-12-05 | Ferdig når for grupper og kart: gruppesiden kan brukes på telefonen, Følg og Slutt å følge vises med en gang og på en annen enhet, og kartet viser folk og åpner en person | Testet i `web/e2e/groups.spec.ts` (bilder på telefon og desktop, `group.changed` over sanntid, trykk på nål og navn) |

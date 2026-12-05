@@ -23,8 +23,11 @@
     count?: number | string;
     level?: 2 | 3;
     pad?: boolean;
-    /** `accent`: a soft pink surface for the one thing that needs attention (Snart, a reminder). */
-    tone?: 'default' | 'accent' | 'sunken';
+    /**
+     * `accent`: a soft pink surface for the one thing that needs attention (Snart, a reminder).
+     * `highlight`: a primary border and ring, for yours among many (your family in a class).
+     */
+    tone?: 'default' | 'accent' | 'sunken' | 'highlight';
     action?: Snippet;
     footer?: Snippet;
     children?: Snippet;
@@ -58,6 +61,13 @@
     border-color: transparent;
     background: var(--surface-2);
     box-shadow: none;
+  }
+
+  .highlight {
+    border-color: var(--primary);
+    box-shadow:
+      0 0 0 2px var(--primary-subtle),
+      var(--shadow-sm);
   }
 
   .body.pad {

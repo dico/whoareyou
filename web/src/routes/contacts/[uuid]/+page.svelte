@@ -37,6 +37,7 @@
   import { groupIcon } from '#lib/domain/groups.ts';
   import { v2Path } from '#lib/domain/nav.ts';
   import { contextText, fullName } from '#lib/domain/people.ts';
+  import { addressPlaceId, pointOf } from '#lib/domain/places.ts';
   import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -45,6 +46,7 @@
   import { ageOn, formatAgo, formatLongDate, nextBirthday } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import List from '#lib/ui/List.svelte';
+  import MapView from '#lib/ui/MapView.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Row from '#lib/ui/Row.svelte';
@@ -115,6 +117,12 @@
     const value = field.type === 'phone' ? field.value.replace(/\s+/g, '') : field.value;
     return field.protocol.includes(':') ? `${field.protocol}${value}` : value;
   }
+
+  // A small still map under «Bor», when the home address has a position; it opens Kart.
+  const homePoint = $derived(home ? pointOf(home) : null);
+  const homeOnMap = $derived(
+    home ? resolve('/map') + `?at=${addressPlaceId(home.address_id)}` : resolve('/map')
+  );
 
   function addressText(a: ContactAddress): string {
     const place = [a.postal_code, a.city].filter(Boolean).join(' ');
@@ -339,6 +347,24 @@
               </Row>
             {/if}
           </List>
+          {#if home && homePoint && !editing}
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+            <a class="mini-map" href={homeOnMap} title={t('map.showOnMap')}>
+              <MapView
+                markers={[
+                  {
+                    id: addressPlaceId(home.address_id),
+                    ...homePoint,
+                    label: addressText(home),
+                    text: '',
+                    shape: 'dot'
+                  }
+                ]}
+                label={t('map.showOnMap')}
+                interactive={false}
+              />
+            </a>
+          {/if}
           {#if person.notes}
             <div class="note">
               <StickyNote />
@@ -491,6 +517,11 @@
     width: var(--icon-sm);
     height: var(--icon-sm);
     color: var(--text-3);
+  }
+
+  .mini-map {
+    display: block;
+    margin: var(--s1) var(--card-pad) var(--s3);
   }
 
   .met,

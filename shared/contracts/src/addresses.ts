@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { OptionalDate, OptionalText } from './contacts.ts';
+import { OptionalDate, OptionalText, PersonRef } from './contacts.ts';
 
 /** POST /api/addresses: a new address, linked to the person as where they live. */
 export const AddressInput = z.object({
@@ -41,3 +41,19 @@ export const AddressMoveOut = z.object({
   moved_out_at: OptionalDate.optional()
 });
 export type AddressMoveOut = z.infer<typeof AddressMoveOut>;
+
+/** One place on the map: an address with coordinates, and who you can see living there now. */
+export const MapAddress = z.object({
+  address_id: z.number().int(),
+  street: z.string().nullable(),
+  postal_code: z.string().nullable(),
+  city: z.string().nullable(),
+  latitude: z.number(),
+  longitude: z.number(),
+  contacts: z.array(PersonRef.extend({ label: z.string().nullable() }))
+});
+export type MapAddress = z.infer<typeof MapAddress>;
+
+/** GET /api/addresses/map */
+export const AddressMap = z.object({ addresses: z.array(MapAddress) });
+export type AddressMap = z.infer<typeof AddressMap>;

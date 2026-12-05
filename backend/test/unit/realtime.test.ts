@@ -77,6 +77,13 @@ describe('realtime subscriber', () => {
     expect(someoneElse).toEqual([]);
   });
 
+  it('refreshes the group list and pages, which live under people, for domain/groups', () => {
+    expect(keysFor(eventFor(systemCtx(1), 'group.changed', { uuid: 'g' }))).toEqual([
+      ['contacts'],
+      ['companies']
+    ]);
+  });
+
   it('forgets a connection when it closes', () => {
     const before = connectionCount();
     const remove = addConnection(3, () => {});

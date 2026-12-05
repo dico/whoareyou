@@ -6,6 +6,11 @@ import { db } from '../db.js';
 
 export async function loadGroupTree(tenantId) {
   const rows = await db('companies').where({ tenant_id: tenantId }).select('id', 'uuid', 'name', 'parent_id');
+  return buildGroupTree(rows);
+}
+
+/** The tree from rows already loaded: [{ id, uuid, name, parent_id, ... }]. */
+export function buildGroupTree(rows) {
   const byId = new Map(rows.map(r => [r.id, r]));
   const childrenOf = new Map();
   for (const r of rows) {

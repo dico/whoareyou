@@ -36,6 +36,9 @@ export function keysFor(event: AppEvent): QueryKey[] {
       return [['notifications']];
     case 'account.changed':
       return [['me'], ['account']];
+    case 'group.changed':
+      // The group list and pages are under ['contacts'] too: they show people.
+      return [['contacts'], ['companies']];
   }
 }
 
