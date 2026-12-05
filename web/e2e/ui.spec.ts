@@ -13,6 +13,7 @@ const SECTIONS = [
   'forms',
   'canvas',
   'map',
+  'tiles',
   'overlays',
   'photos'
 ];
