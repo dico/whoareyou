@@ -59,6 +59,7 @@ docker compose --profile test run --rm web-e2e npx playwright test --update-snap
 - **Screenshots** (`e2e/screenshots/`, committed): every section of the style guide (`/v2/_ui`) at phone and desktop width, the frame at 390, 900 and 1440 px, all in light and dark, and the open sheet, menu and search. A changed component shows up as changed PNGs in the diff. After a deliberate change, run with `--update-snapshots`, look at the new pictures, and commit them with the change.
 - **Behaviour** (`e2e/behaviour.spec.ts`): keyboard and focus in Sheet, Menu, Combobox, ConfirmDialog and search, and what happens without a login.
 - **Pages** (one spec per page, e.g. `e2e/people.spec.ts`): screenshots at each width, and that filters, search and actions work and end up in the URL. `e2e/tree.spec.ts` also covers phase 3's «done when»: find, open and edit a person on a phone, and add a parent from the tree.
+- **Warm-up:** before the tests, `e2e/global-setup.ts` opens every page in `src/routes` once, so a freshly started Vite has compiled the app before all workers ask at once. Checks wait up to 10 s (not Playwright's 5), since the dev server is shared with other runs.
 - The image (`mcr.microsoft.com/playwright`) must have the same version as `@playwright/test` in `web/package.json`. Change both together.
 - The container runs as root. Afterwards the entrypoint gives the screenshots and `test-results/` to the owner of the share, so they can be deleted from Windows.
 
