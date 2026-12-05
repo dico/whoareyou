@@ -364,7 +364,11 @@ export async function fakeGifts(page: Page, sent: Sent = []) {
         return route.fulfill({ json: { message: 'ok' } });
       }
       if (path === '/api/auth/household') return route.fulfill({ json: HOUSEHOLD });
-      if (path === '/api/gifts/planning') return route.fulfill({ json: PLANNING });
+      if (path === '/api/gifts/planning') {
+        // The plan of the occasion asked for (the same people), or the next one.
+        const occasion = PLANNING.occasions.find((o) => o.uuid === url.searchParams.get('event'));
+        return route.fulfill({ json: occasion ? { ...PLANNING, occasion } : PLANNING });
+      }
       if (path === '/api/gifts/events') return route.fulfill({ json: EVENTS });
       if (path === '/api/gifts/products') {
         const q = (url.searchParams.get('search') ?? '').toLowerCase();

@@ -7,8 +7,9 @@ import { db } from '../../db.js';
 import type { BirthdayGift, Upcoming, UpcomingItem, UpcomingQuery } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError } from '../../platform/errors.ts';
-import { requireMember } from '../contacts/access.ts';
+import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle } from '../contacts/queries.ts';
+import { selfContactId, visibleOrders } from '../gifts/access.ts';
 import { addDays, formatDay, parseDay } from '../posts/memories.ts';
 
 /**
@@ -24,21 +25,22 @@ export function nextOccurrence(month: number, day: number, from: Date, days: num
   return null;
 }
 
-/** Orders that count: not cancelled, and shared or your own. */
-function visibleOrders(userId: number) {
+/**
+ * Orders that count: not cancelled, and ones the caller may see by the gifts
+ * rule (domain/gifts/access.ts), so a surprise for you is not counted for you.
+ */
+function countedOrders(ctx: MemberCtx, selfId: number | null) {
   return (q: Knex.QueryBuilder) => {
-    q.whereNot('gift_orders.status', 'cancelled').where((w) => {
-      w.where('gift_orders.visibility', 'shared').orWhere('gift_orders.created_by', userId);
-    });
+    q.modify(visibleOrders(ctx, selfId)).whereNot('gift_orders.status', 'cancelled');
   };
 }
 
 const BOUGHT = new Set(['purchased', 'wrapped', 'given']);
 
 /** Birthday gift events in the window: honoree, day and what is on them. */
-async function birthdayGifts(tenantId: number, userId: number, from: Date, to: Date) {
+async function birthdayGifts(ctx: MemberCtx, selfId: number | null, from: Date, to: Date) {
   const events = (await db('gift_events')
-    .where({ tenant_id: tenantId, event_type: 'birthday' })
+    .where({ tenant_id: ctx.tenantId, event_type: 'birthday' })
     .where('event_date', '>=', addDays(from, -7))
     .where('event_date', '<', addDays(to, 7))
     .select('id', 'event_date', 'honoree_contact_id')) as {
@@ -53,9 +55,8 @@ async function birthdayGifts(tenantId: number, userId: number, from: Date, to: D
       { event_id: number; contact_id: number }[]
     >,
     db('gift_orders')
-      .where('tenant_id', tenantId)
       .whereIn('event_id', ids)
-      .modify(visibleOrders(userId))
+      .modify(countedOrders(ctx, selfId))
       .select('event_id', 'status') as Promise<{ event_id: number; status: string }[]>
   ]);
   return events.map((e) => {
@@ -77,6 +78,7 @@ export async function upcoming(anyCtx: Ctx, query: UpcomingQuery): Promise<Upcom
   if (!from) throw new AppError('Invalid from', 400);
   const { days } = query;
   const to = addDays(from, days);
+  const selfId = await selfContactId(ctx);
 
   const [circle, lifeEvents, giftEvents, gifts] = await Promise.all([
     loadCircle(ctx),
@@ -98,7 +100,7 @@ export async function upcoming(anyCtx: Ctx, query: UpcomingQuery): Promise<Upcom
       .select('id', 'uuid', 'name', 'event_type', 'event_date') as Promise<
       { id: number; uuid: string; name: string; event_type: string; event_date: Date }[]
     >,
-    birthdayGifts(ctx.tenantId, ctx.userId, from, to)
+    birthdayGifts(ctx, selfId, from, to)
   ]);
 
   const person = (id: number) => {
@@ -159,13 +161,12 @@ export async function upcoming(anyCtx: Ctx, query: UpcomingQuery): Promise<Upcom
   // Gift occasions (Christmas …): how many outgoing presents are bought
   if (giftEvents.length) {
     const orders = (await db('gift_orders')
-      .where('tenant_id', ctx.tenantId)
       .where('order_type', 'outgoing')
       .whereIn(
         'event_id',
         giftEvents.map((e) => e.id)
       )
-      .modify(visibleOrders(ctx.userId))
+      .modify(countedOrders(ctx, selfId))
       .select('event_id', 'status')) as { event_id: number; status: string }[];
     for (const e of giftEvents) {
       const on = orders.filter((o) => o.event_id === e.id);

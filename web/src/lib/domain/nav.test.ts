@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADD_ACTIONS, NAV, isCurrent, v1Href, v2Href, v2Path } from './nav.ts';
+import { ADD_ACTIONS, NAV, inBottomBar, isCurrent, v1Href, v2Href, v2Path } from './nav.ts';
 
 const item = (path: string) => {
   const found = NAV.find((n) => n.path === path);
@@ -20,6 +20,22 @@ describe('isCurrent', () => {
 
   it('does not match a section that only shares a prefix', () => {
     expect(isCurrent(item('/map'), '/mapping')).toBe(false);
+  });
+});
+
+describe('the bottom bar', () => {
+  const bar = (day: string) =>
+    NAV.filter((item) => inBottomBar(item, new Date(`${day}T12:00:00`))).map((item) => item.path);
+
+  it('has Minner for most of the year', () => {
+    expect(bar('2026-06-15')).toEqual(['/', '/contacts', '/memories']);
+    expect(bar('2026-10-31')).toEqual(['/', '/contacts', '/memories']);
+    expect(bar('2027-01-01')).toEqual(['/', '/contacts', '/memories']);
+  });
+
+  it('has Gaver instead of Minner in November and December', () => {
+    expect(bar('2026-11-01')).toEqual(['/', '/contacts', '/gifts']);
+    expect(bar('2026-12-31')).toEqual(['/', '/contacts', '/gifts']);
   });
 });
 
