@@ -1,0 +1,679 @@
+<!--
+  A group (draft 07): a class is families, not a flat list. The children with the parents you
+  actually talk to, yours first; birthdays coming up; a note («Bursdager: hele klassen …»);
+  and «Følg», which makes everyone in it close. Groups that are not about children (a
+  workplace) open on «Personer». Who is a child and whose parent comes from the backend
+  (domain/groups/families.ts); the words and order from lib/domain/groups.ts.
+-->
+<script lang="ts">
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Link2 from '@lucide/svelte/icons/link-2';
+  import LogOut from '@lucide/svelte/icons/log-out';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Search from '@lucide/svelte/icons/search';
+  import Star from '@lucide/svelte/icons/star';
+  import StickyNote from '@lucide/svelte/icons/sticky-note';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import UserPlus from '@lucide/svelte/icons/user-plus';
+  import UsersRound from '@lucide/svelte/icons/users-round';
+  import type { GroupPerson } from '#contracts';
+  import { ApiError } from '#lib/api/client.ts';
+  import { mediaUrl } from '#lib/api/media.ts';
+  import {
+    deleteGroup,
+    endMembership,
+    followThisGroup,
+    groupPageQuery
+  } from '#lib/api/queries/groups.ts';
+  import { graphQuery } from '#lib/api/queries/relationships.ts';
+  import FamilyCard from '#lib/domain/FamilyCard.svelte';
+  import GroupSheet from '#lib/domain/GroupSheet.svelte';
+  import {
+    familyCards,
+    findFamilies,
+    groupIcon,
+    hereText,
+    inDaysText,
+    isoToday,
+    isYours,
+    membersText,
+    parentsOf,
+    personLine,
+    sortPeople,
+    typeLabel,
+    upcomingBirthdays,
+    upcomingTitle,
+    yoursSince,
+    UPCOMING_DAYS
+  } from '#lib/domain/groups.ts';
+  import MemberRow from '#lib/domain/MemberRow.svelte';
+  import MemberSheet from '#lib/domain/MemberSheet.svelte';
+  import { fold, fullName, type PickPerson } from '#lib/domain/people.ts';
+  import RelationSheet from '#lib/domain/RelationSheet.svelte';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import Button from '#lib/ui/Button.svelte';
+  import Card from '#lib/ui/Card.svelte';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import DateBadge from '#lib/ui/DateBadge.svelte';
+  import EmptyState from '#lib/ui/EmptyState.svelte';
+  import { formatMonthYear } from '#lib/ui/format.ts';
+  import IconButton from '#lib/ui/IconButton.svelte';
+  import IconTile from '#lib/ui/IconTile.svelte';
+  import Input from '#lib/ui/Input.svelte';
+  import List from '#lib/ui/List.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
+  import type { MenuItem } from '#lib/ui/menu.ts';
+  import PageHeader from '#lib/ui/PageHeader.svelte';
+  import Row from '#lib/ui/Row.svelte';
+  import Skeleton from '#lib/ui/Skeleton.svelte';
+  import Tabs from '#lib/ui/Tabs.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
+
+  const uuid = $derived(page.params.uuid ?? '');
+  const query = createQuery(() => groupPageQuery(uuid));
+  const follow = createMutation(() => followThisGroup(uuid));
+  const remove = createMutation(() => deleteGroup);
+  const end = createMutation(() => endMembership);
+
+  const data = $derived(query.data);
+  const group = $derived(data?.group);
+  const back = $derived({ href: resolve('/groups'), label: t('groups.title') });
+  const notFound = $derived(query.error instanceof ApiError && query.error.status === 404);
+
+  /** «Klasse · Ella går her · Fra august 2024» */
+  const line = $derived.by(() => {
+    if (!data || !group) return '';
+    const members = data.people.filter((p) => isYours(p) && p.member && !p.member.group);
+    const since = yoursSince(data);
+    return [
+      typeLabel(group.type),
+      hereText(group.type, members),
+      since ? t('groups.page.since', { date: formatMonthYear(since) }) : ''
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  });
+
+  // Tabs live in the URL (?tab=); a group about children opens on its families.
+  type Tab = 'families' | 'people' | 'events';
+  const tab: Tab = $derived.by(() => {
+    const wanted = page.url.searchParams.get('tab');
+    if (wanted === 'people' || wanted === 'events') return wanted;
+    return data?.families ? 'families' : 'people';
+  });
+  const tabHref = (to: Tab) => `${resolve('/groups/[uuid]', { uuid })}?tab=${to}`;
+
+  const cards = $derived(data ? familyCards(data) : []);
+  const childrenOf = $derived(data ? parentsOf(data) : new Map<string, string[]>());
+  const people = $derived(data ? sortPeople(data.people) : []);
+  const coming = $derived(data ? upcomingBirthdays(data) : []);
+  const allBirthdays = $derived(data ? upcomingBirthdays(data, new Date(), 366, Infinity) : []);
+  const others = $derived(
+    data?.others
+      .map((u) => data.people.find((p) => p.uuid === u))
+      .filter((p): p is GroupPerson => Boolean(p)) ?? []
+  );
+
+  const tabs = $derived([
+    ...(data?.families
+      ? [
+          {
+            href: tabHref('families'),
+            label: t('groups.page.families'),
+            count: cards.length,
+            current: tab === 'families'
+          }
+        ]
+      : []),
+    {
+      href: tabHref('people'),
+      label: t('groups.page.people'),
+      count: people.length,
+      current: tab === 'people'
+    },
+    {
+      href: tabHref('events'),
+      label: t('groups.page.events'),
+      count: allBirthdays.length,
+      current: tab === 'events'
+    }
+  ]);
+
+  // «Finn barn eller forelder» and «Finn en person»: one box, for the tab that is open.
+  let find = $state('');
+  let showAll = $state(false);
+  $effect(() => {
+    void uuid;
+    find = '';
+    showAll = false;
+  });
+  const FIRST_CARDS = 12;
+  const foundCards = $derived(findFamilies(cards, find));
+  const shownCards = $derived(
+    showAll || find.trim() ? foundCards : foundCards.slice(0, FIRST_CARDS)
+  );
+  const foundPeople = $derived.by(() => {
+    const words = fold(find.trim()).split(/\s+/).filter(Boolean);
+    return people.filter((p) => words.every((w) => fold(fullName(p)).includes(w)));
+  });
+
+  const toPerson = (other: string) => resolve('/contacts/[uuid]', { uuid: other });
+
+  // Sheets
+  let sheetMode = $state<'edit' | 'note'>('edit');
+  let groupOpen = $state(false);
+  let memberOpen = $state(false);
+  let memberFamily = $state(false);
+  let relationOpen = $state(false);
+  let relationChild = $state<GroupPerson | null>(null);
+  let pickWanted = $state(false);
+  const graph = createQuery(() => ({ ...graphQuery(), enabled: pickWanted }));
+  const pickable: PickPerson[] = $derived(graph.data?.people ?? []);
+
+  function openGroup(mode: 'edit' | 'note') {
+    sheetMode = mode;
+    groupOpen = true;
+  }
+
+  function openMember(family: boolean) {
+    pickWanted = true;
+    memberFamily = family;
+    memberOpen = true;
+  }
+
+  function addParent(child: GroupPerson) {
+    pickWanted = true;
+    relationChild = child;
+    relationOpen = true;
+  }
+
+  function toggleFollow() {
+    if (!group) return;
+    const now = !group.is_followed;
+    const name = group.name;
+    follow.mutate(
+      { uuid: group.uuid, follow: now },
+      {
+        onSuccess: () =>
+          toast(t(now ? 'groups.followed' : 'groups.unfollowed', { name }), {
+            action: {
+              label: t('ui.undo'),
+              run: () => follow.mutate({ uuid, follow: !now })
+            }
+          })
+      }
+    );
+  }
+
+  async function removeGroup() {
+    if (!group) return;
+    const name = group.name;
+    const ok = await confirmDialog({
+      title: t('groups.page.deleteConfirm', { name }),
+      text: group.children.length
+        ? t('groups.deleteWithSubgroupsConfirm', { name, count: group.children.length })
+        : t('groups.page.deleteText'),
+      confirmLabel: t('groups.page.deleteOk'),
+      danger: true
+    });
+    if (!ok) return;
+    remove.mutate(
+      { uuid: group.uuid },
+      {
+        onSuccess: () => {
+          toast(t('groups.page.deleted', { name }), { tone: 'ok' });
+          void goto(resolve('/groups'));
+        }
+      }
+    );
+  }
+
+  function endFor(p: GroupPerson): MenuItem[] {
+    const link = p.member;
+    if (!link || !group) return [];
+    const groupName = link.group?.name ?? group.name;
+    return [
+      {
+        label: t('groups.endMembership'),
+        icon: LogOut,
+        onselect: () =>
+          end.mutate(
+            { linkId: link.link_id, today: isoToday() },
+            {
+              onSuccess: () =>
+                toast(t('groups.page.ended', { name: p.first_name, group: groupName }), {
+                  tone: 'ok'
+                })
+            }
+          )
+      }
+    ];
+  }
+
+  const menu: MenuItem[] = $derived([
+    { label: t('groups.page.edit'), icon: Pencil, onselect: () => openGroup('edit') },
+    { label: t('groups.addMember'), icon: UserPlus, onselect: () => openMember(false) },
+    ...(data?.families
+      ? [
+          {
+            label: t('groups.page.addFamily'),
+            icon: UsersRound,
+            onselect: () => openMember(true)
+          }
+        ]
+      : []),
+    { label: t('groups.page.noteAdd'), icon: StickyNote, onselect: () => openGroup('note') },
+    { separator: true },
+    { label: t('shell.v1.open'), icon: Link2, href: `/groups/${uuid}` },
+    { label: t('groups.page.delete'), icon: Trash2, danger: true, onselect: removeGroup }
+  ]);
+</script>
+
+{#snippet personRow(p: GroupPerson, withMenu: boolean)}
+  <MemberRow
+    person={p}
+    href={toPerson(p.uuid)}
+    sub={personLine(p, childrenOf.get(p.uuid))}
+    menu={withMenu ? endFor(p) : []}
+  />
+{/snippet}
+
+{#if group && data}
+  <PageHeader
+    title={group.name}
+    {back}
+    hero
+    eyebrow={group.path.map((g) => g.name).join(' › ') || undefined}
+  >
+    {#snippet lead()}
+      <IconTile icon={groupIcon(group.type)} src={mediaUrl(group.logo)} size="xl" />
+    {/snippet}
+    {#if line}<p class="line">{line}</p>{/if}
+    {#if group.description}<p class="desc">{group.description}</p>{/if}
+    {#snippet actions()}
+      <Button
+        icon={Star}
+        pressed={group.is_followed}
+        title={t('groups.followHint')}
+        onclick={toggleFollow}
+      >
+        {group.is_followed ? t('groups.following') : t('groups.follow')}
+      </Button>
+      <Menu label={t('groups.page.more', { name: group.name })} items={menu}>
+        {#snippet trigger(props)}
+          <IconButton
+            icon={Ellipsis}
+            label={t('groups.page.more', { name: group.name })}
+            {...props}
+          />
+        {/snippet}
+      </Menu>
+    {/snippet}
+  </PageHeader>
+
+  <div class="tabs"><Tabs label={t('groups.page.tabs')} items={tabs} /></div>
+
+  <div class="layout">
+    <div class="main">
+      {#if tab !== 'events'}
+        <div class="tools">
+          <div class="find">
+            <Input
+              label={tab === 'families' ? t('groups.page.find') : t('groups.page.findPerson')}
+              hideLabel
+              type="search"
+              icon={Search}
+              placeholder={tab === 'families' ? t('groups.page.find') : t('groups.page.findPerson')}
+              bind:value={find}
+            />
+          </div>
+          {#if tab === 'families'}
+            <Button size="sm" icon={UserPlus} onclick={() => openMember(true)}>
+              {t('groups.page.addFamily')}
+            </Button>
+          {:else}
+            <Button size="sm" icon={UserPlus} onclick={() => openMember(false)}>
+              {t('groups.addMember')}
+            </Button>
+          {/if}
+        </div>
+      {/if}
+
+      {#if tab === 'families'}
+        {#if cards.length === 0}
+          <Card>
+            <EmptyState
+              icon={UsersRound}
+              title={t('groups.page.noMembers')}
+              text={t('groups.page.noMembersText')}
+            />
+          </Card>
+        {:else if foundCards.length === 0}
+          <Card><EmptyState icon={Search} title={t('groups.page.noMatch', { q: find })} /></Card>
+        {:else}
+          <div class="fams">
+            {#each shownCards as card (card.child.uuid)}
+              <FamilyCard {card} hrefFor={toPerson} onaddparent={addParent} />
+            {/each}
+          </div>
+          {#if shownCards.length < foundCards.length}
+            <div class="more">
+              <Button variant="ghost" iconEnd={ChevronDown} onclick={() => (showAll = true)}>
+                {t('groups.page.showAllFamilies', { count: foundCards.length })}
+              </Button>
+            </div>
+          {/if}
+        {/if}
+        {#if others.length && !find.trim()}
+          <Card title={t('groups.page.others')} count={others.length}>
+            <ul class="rows">
+              {#each others as p (p.uuid)}{@render personRow(p, true)}{/each}
+            </ul>
+          </Card>
+        {/if}
+      {:else if tab === 'people'}
+        {#if people.length === 0}
+          <Card>
+            <EmptyState
+              icon={UsersRound}
+              title={t('groups.page.noMembers')}
+              text={t('groups.page.noMembersText')}
+            >
+              {#snippet action()}
+                <Button variant="primary" icon={UserPlus} onclick={() => openMember(false)}>
+                  {t('groups.addMember')}
+                </Button>
+              {/snippet}
+            </EmptyState>
+          </Card>
+        {:else if foundPeople.length === 0}
+          <Card><EmptyState icon={Search} title={t('groups.page.noMatch', { q: find })} /></Card>
+        {:else}
+          <div class="list">
+            <Card>
+              <ul class="rows" aria-label={t('groups.page.people')}>
+                {#each foundPeople as p (p.uuid)}{@render personRow(p, true)}{/each}
+              </ul>
+              {#snippet footer()}
+                <span class="quiet">
+                  {membersText(people.filter((p) => p.member).length)}{#if data.former_count}
+                    · {t('groups.page.former', { count: data.former_count })}{/if}
+                </span>
+              {/snippet}
+            </Card>
+          </div>
+        {/if}
+      {:else}
+        <Card title={t('groups.page.events')}>
+          {#if allBirthdays.length}
+            <List>
+              {#each allBirthdays as u (u.person.uuid)}
+                <Row
+                  title={upcomingTitle(u)}
+                  sub={inDaysText(u.inDays)}
+                  href={toPerson(u.person.uuid)}
+                >
+                  {#snippet start()}<DateBadge date={u.date} />{/snippet}
+                </Row>
+              {/each}
+            </List>
+          {:else}
+            <EmptyState compact title={t('groups.page.noBirthdays')} />
+          {/if}
+        </Card>
+      {/if}
+    </div>
+
+    <aside class="side">
+      <Card title={t('groups.page.upcoming')}>
+        {#if coming.length}
+          <List>
+            {#each coming as u (u.person.uuid)}
+              <Row
+                title={upcomingTitle(u)}
+                sub={inDaysText(u.inDays)}
+                href={toPerson(u.person.uuid)}
+              >
+                {#snippet start()}<DateBadge date={u.date} />{/snippet}
+              </Row>
+            {/each}
+          </List>
+        {:else}
+          <p class="empty">{t('groups.page.noUpcoming', { days: UPCOMING_DAYS })}</p>
+        {/if}
+      </Card>
+      <Card title={t('groups.page.note')}>
+        {#snippet action()}
+          {#if group.notes}
+            <Button size="sm" variant="ghost" onclick={() => openGroup('note')}>
+              {t('groups.page.noteEdit')}
+            </Button>
+          {/if}
+        {/snippet}
+        {#if group.notes}
+          <p class="note">{group.notes}</p>
+        {:else}
+          <button type="button" class="note empty-note" onclick={() => openGroup('note')}>
+            <StickyNote />
+            <span>
+              <b>{t('groups.page.noteAdd')}</b>
+              <span>{t('groups.page.noteEmpty')}</span>
+            </span>
+          </button>
+        {/if}
+      </Card>
+      {#if group.children.length}
+        <Card title={t('groups.childGroups')} count={group.children.length}>
+          <List>
+            {#each group.children as child (child.uuid)}
+              <Row
+                title={child.name}
+                sub={membersText(child.member_count)}
+                href={resolve('/groups/[uuid]', { uuid: child.uuid })}
+                compact
+              >
+                {#snippet start()}<IconTile icon={groupIcon(child.type)} size="sm" />{/snippet}
+              </Row>
+            {/each}
+          </List>
+        </Card>
+      {/if}
+    </aside>
+  </div>
+
+  <GroupSheet bind:open={groupOpen} mode={sheetMode} {group} />
+  <MemberSheet
+    bind:open={memberOpen}
+    {group}
+    family={memberFamily}
+    people={pickable}
+    exclude={data.people.filter((p) => p.member).map((p) => p.uuid)}
+  />
+  {#if relationChild}
+    <RelationSheet
+      bind:open={relationOpen}
+      person={relationChild}
+      kind="parent"
+      people={pickable}
+      exclude={cards
+        .find((c) => c.child.uuid === relationChild?.uuid)
+        ?.parents.map((p) => p.uuid) ?? []}
+    />
+  {/if}
+{:else if notFound}
+  <PageHeader title={t('groups.page.notFound')} {back} />
+  <Card>
+    <EmptyState
+      icon={UsersRound}
+      title={t('groups.page.notFound')}
+      text={t('groups.page.notFoundText')}
+    >
+      {#snippet action()}
+        <Button href={back.href} icon={UsersRound}>{t('groups.title')}</Button>
+      {/snippet}
+    </EmptyState>
+  </Card>
+{:else if query.isError}
+  <PageHeader title={t('groups.title')} {back} />
+  <Card>
+    <EmptyState title={t('ui.failed', { message: query.error.message })}>
+      {#snippet action()}
+        <Button onclick={() => query.refetch()}>{t('ui.retry')}</Button>
+      {/snippet}
+    </EmptyState>
+  </Card>
+{:else}
+  <div class="loading" aria-busy="true">
+    <Skeleton shape="circle" size="var(--s16)" />
+    <Skeleton lines={2} width="40%" />
+  </div>
+{/if}
+
+<style>
+  .line {
+    color: var(--text-2);
+  }
+
+  .desc {
+    max-width: 40rem;
+    margin-top: var(--s2);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .tabs {
+    margin: calc(-1 * var(--s2)) 0 var(--s6);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+    gap: var(--s6);
+  }
+
+  .main,
+  .side {
+    display: grid;
+    gap: var(--s4);
+    min-width: 0;
+  }
+
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3);
+  }
+
+  .find {
+    flex: 1;
+    min-width: 14rem;
+  }
+
+  /* Families: three across, two on a tablet, one on a phone */
+  .fams {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s3);
+  }
+
+  .more {
+    margin-top: calc(-1 * var(--s1));
+  }
+
+  .rows {
+    margin: 0;
+    padding: 0 0 var(--s1);
+    list-style: none;
+  }
+
+  .quiet,
+  .empty {
+    color: var(--text-3);
+    font-size: var(--t-sm);
+  }
+
+  .empty {
+    padding: var(--s2) var(--card-pad) var(--card-pad);
+  }
+
+  .note {
+    margin: var(--s2) var(--card-pad) var(--card-pad);
+    padding: var(--s3) var(--s4);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    font-size: var(--t-sm);
+    line-height: var(--leading);
+    white-space: pre-line;
+  }
+
+  .empty-note {
+    display: flex;
+    gap: var(--s3);
+    width: calc(100% - 2 * var(--card-pad));
+    color: var(--text-2);
+    text-align: left;
+  }
+
+  .empty-note:hover {
+    color: var(--text);
+  }
+
+  .empty-note b {
+    display: block;
+    color: var(--primary);
+  }
+
+  .empty-note :global(svg) {
+    flex-shrink: 0;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    margin-top: calc(var(--s1) / 2);
+  }
+
+  .loading {
+    display: flex;
+    align-items: center;
+    gap: var(--s6);
+  }
+
+  @media (width <= 1099px) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Coming up and the note before the families, as in the draft */
+    .side {
+      order: -1;
+    }
+
+    .fams {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (width <= 767px) {
+    .tabs {
+      margin: 0 calc(-1 * var(--s4)) var(--s4);
+      padding: 0 var(--s2);
+    }
+
+    .fams {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s2);
+    }
+
+    .list :global(.card) {
+      margin: 0 calc(-1 * var(--s4));
+      border-right: 0;
+      border-left: 0;
+      border-radius: 0;
+    }
+  }
+</style>

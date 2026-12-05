@@ -69,6 +69,16 @@ export function formatDayMonth(date: Date): string {
   return dateFormat({ day: 'numeric', month: 'short' }).format(date);
 }
 
+/** «des», «jan»: a short month without the full stop, for a date badge. */
+export function formatMonthShort(date: Date): string {
+  return dateFormat({ month: 'short' }).format(date).replace(/\.$/, '');
+}
+
+/** august 2024 */
+export function formatMonthYear(date: Date): string {
+  return dateFormat({ month: 'long', year: 'numeric' }).format(date);
+}
+
 /** The next birthday on or after today, with the age then if the year is known. */
 export function nextBirthday(
   day: number,
