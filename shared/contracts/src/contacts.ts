@@ -234,3 +234,73 @@ export const ContactDetail = z.object({
   })
 });
 export type ContactDetail = z.infer<typeof ContactDetail>;
+
+/** Someone the person has a relationship with. `type` is what they are to the person. */
+export const ProfileRelation = z.object({
+  relationship_id: z.number().int(),
+  type: z.string(),
+  category: z.string(),
+  person: PersonRef.extend({
+    avatar: z.string().nullable(),
+    birth_year: z.number().int().nullable(),
+    deceased: z.boolean()
+  })
+});
+export type ProfileRelation = z.infer<typeof ProfileRelation>;
+
+/** A post about or tagging the person, cut short (the full card comes with the timeline). */
+export const ProfilePost = z.object({
+  uuid: z.string(),
+  body: z.string(),
+  post_date: Timestamp,
+  author: z.string().nullable()
+});
+export type ProfilePost = z.infer<typeof ProfilePost>;
+
+/**
+ * Which parts of the person page have something to show (domain/contacts/profile.ts),
+ * so the page never guesses and never shows empty cards.
+ */
+export const ProfileSections = z.object({
+  /** For people outside the family: the groups you share and how you met. */
+  how_we_know: z.boolean(),
+  /** Phone, e-mail and the like. */
+  contact: z.boolean(),
+  family: z.boolean(),
+  timeline: z.boolean(),
+  notes: z.boolean()
+});
+export type ProfileSections = z.infer<typeof ProfileSections>;
+
+/** GET /api/contacts/:uuid/profile: v2's person page. */
+export const ContactProfile = z.object({
+  person: z.object({
+    uuid: z.string(),
+    first_name: z.string(),
+    last_name: z.string().nullable(),
+    nickname: z.string().nullable(),
+    avatar: z.string().nullable(),
+    birth_day: z.number().int().nullable(),
+    birth_month: z.number().int().nullable(),
+    birth_year: z.number().int().nullable(),
+    deceased_date: Timestamp.nullable(),
+    how_we_met: z.string().nullable(),
+    notes: z.string().nullable(),
+    is_favorite: z.boolean(),
+    is_sensitive: z.boolean(),
+    visibility: Visibility,
+    is_self: z.boolean(),
+    family: z.boolean(),
+    followed: z.boolean(),
+    context: ContextLine.nullable()
+  }),
+  fields: z.array(ContactField),
+  addresses: z.array(ContactAddress),
+  groups: z.array(ContactGroupLink),
+  relations: z.array(ProfileRelation),
+  household: z.array(PersonRef.extend({ avatar: z.string().nullable() })),
+  recent_posts: z.array(ProfilePost),
+  counts: z.object({ posts: z.number().int(), photos: z.number().int() }),
+  sections: ProfileSections
+});
+export type ContactProfile = z.infer<typeof ContactProfile>;

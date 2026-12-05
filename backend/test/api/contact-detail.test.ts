@@ -4,6 +4,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ContactAddress,
   ContactDetail,
+  ContactProfile,
+  ContextLine,
+  ProfilePost,
+  ProfileRelation,
   ContactField,
   ContactGroupLink,
   ContactLabel,
@@ -18,6 +22,7 @@ let kari: Member;
 let jonas: string;
 let mia: string;
 let hidden: string;
+let lise: string;
 
 const strict = ContactDetail.extend({
   contact: ContactDetail.shape.contact
@@ -90,6 +95,12 @@ beforeAll(async () => {
   const label = (await as(ola).post('/api/labels').send({ name: 'Nabo' }).expect(201)).body.label;
   await as(ola).post(`/api/labels/${label.id}/contacts`).send({ contact_uuid: jonas });
 
+  lise = await create({ first_name: 'Lise', how_we_met: 'Foreldremøtet i 1. klasse' });
+  await as(ola)
+    .post('/api/posts')
+    .send({ body: 'Jonas bygde snøhule hele ettermiddagen', contact_uuids: [jonas] })
+    .expect(201);
+
   const group = (await as(ola).post('/api/companies').send({ name: 'Lilleby skole', type: 'school' }).expect(201))
     .body.company.uuid as string;
   await as(ola).post(`/api/companies/${group}/employees`).send({ contact_uuid: jonas, title: '4A' }).expect(201);
@@ -149,5 +160,59 @@ describe('GET /api/contacts/:uuid', () => {
     const asKari = ContactDetail.parse((await as(kari).get(`/api/contacts/${jonas}`)).body);
     expect(asKari.contact.uuid).toBe(jonas);
     await as(ola).get(`/api/contacts/${hidden}`).expect(404);
+  });
+});
+
+describe('GET /api/contacts/:uuid/profile', () => {
+  const strictProfile = ContactProfile.extend({
+    person: ContactProfile.shape.person.strict(),
+    fields: ContactField.strict().array(),
+    addresses: ContactAddress.strict().array(),
+    groups: ContactGroupLink.strict().array(),
+    relations: ProfileRelation.extend({ person: ProfileRelation.shape.person.strict() }).strict().array(),
+    household: ContactProfile.shape.household.element.strict().array(),
+    recent_posts: ProfilePost.strict().array(),
+    counts: ContactProfile.shape.counts.strict(),
+    sections: ContactProfile.shape.sections.strict()
+  }).strict();
+
+  it('sends a family member with the sections that have something in them', async () => {
+    const res = await as(ola).get(`/api/contacts/${jonas}/profile`).expect(200);
+    const profile = strictProfile.parse(res.body);
+    const context = ContextLine.options.find((o) => o.shape.kind.value === res.body.person.context.kind);
+    context?.strict().parse(res.body.person.context);
+
+    expect(profile.person).toMatchObject({
+      first_name: 'Jonas',
+      family: true,
+      is_self: false,
+      context: { kind: 'relation', type: 'child' }
+    });
+    expect(profile.relations.map((r) => [r.person.first_name, r.type])).toEqual([
+      ['Ola', 'parent'],
+      ['Mia', 'sibling']
+    ]);
+    expect(profile.household.map((h) => h.first_name)).toEqual(['Mia']);
+    expect(profile.recent_posts).toEqual([
+      expect.objectContaining({ body: 'Jonas bygde snøhule hele ettermiddagen', author: 'Ola' })
+    ]);
+    expect(profile.counts).toEqual({ posts: 1, photos: 0 });
+    expect(profile.sections).toEqual({
+      how_we_know: false,
+      contact: true,
+      family: true,
+      timeline: true,
+      notes: true
+    });
+  });
+
+  it('explains how you know an acquaintance', async () => {
+    const profile = ContactProfile.parse((await as(ola).get(`/api/contacts/${lise}/profile`)).body);
+    expect(profile.person.family).toBe(false);
+    expect(profile.sections).toMatchObject({ how_we_know: true, family: false, contact: false });
+  });
+
+  it('is 404 for a person you may not see', async () => {
+    await as(ola).get(`/api/contacts/${hidden}/profile`).expect(404);
   });
 });

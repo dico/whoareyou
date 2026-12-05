@@ -117,14 +117,16 @@ async function lastMentioned(ctx: MemberCtx): Promise<Map<number, string>> {
   return new Map(rows.map((r) => [r.contact_id, toIso(r.last)]));
 }
 
-function toIso(value: Date | string): string {
+export function toIso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : value;
 }
 
-/** GET /api/contacts/directory */
-export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
-  const ctx = requireMember(anyCtx);
-  const [contacts, groups, mentions] = await Promise.all([
+/**
+ * Everyone the caller can see, the groups, and how close each person is to them.
+ * The person list uses all of it; a person page picks out one person.
+ */
+export async function loadCircle(ctx: MemberCtx) {
+  const [contacts, groups] = await Promise.all([
     db('contacts')
       .modify(visibleContacts(ctx))
       .select(
@@ -144,13 +146,29 @@ export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
       .orderBy(['contacts.first_name', 'contacts.last_name']) as Promise<ContactRow[]>,
     db('companies')
       .where('tenant_id', ctx.tenantId)
-      .select('id', 'uuid', 'name', 'type', 'is_followed') as Promise<GroupRow[]>,
-    lastMentioned(ctx)
+      .select('id', 'uuid', 'name', 'type', 'is_followed') as Promise<GroupRow[]>
   ]);
-
   const { selfId, closeness, memberships } = await loadCloseness(ctx, contacts, groups);
   const people = new Map(contacts.map((c) => [c.id, c]));
   const groupById = new Map(groups.map((g) => [g.id, g]));
+  return {
+    contacts,
+    groups,
+    selfId,
+    closeness,
+    memberships,
+    people,
+    groupById,
+    /** The context line for one person, with names on it. */
+    contextOf: (id: number) => describe(closeness.context(id), people, groupById)
+  };
+}
+
+/** GET /api/contacts/directory */
+export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
+  const ctx = requireMember(anyCtx);
+  const [circle, mentions] = await Promise.all([loadCircle(ctx), lastMentioned(ctx)]);
+  const { contacts, groups, selfId, closeness, memberships, people, groupById } = circle;
 
   const groupsOf = new Map<number, string[]>();
   const used = new Set<number>();
@@ -178,7 +196,7 @@ export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
         is_favorite: Boolean(c.is_favorite),
         family: closeness.family.has(c.id),
         followed: closeness.followed.has(c.id),
-        context: describe(closeness.context(c.id), people, groupById),
+        context: circle.contextOf(c.id),
         groups: groupsOf.get(c.id) ?? [],
         last_mentioned_at: mentions.get(c.id) ?? null,
         has_how_we_met: Boolean(c.how_we_met?.trim())
