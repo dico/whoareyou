@@ -1,6 +1,6 @@
 # WhoareYou v2: plan
 
-> **Status:** fase 0–5 ferdige 5. desember 2026, og i fase 6 grupper, kart, varsler, profil og innstillinger. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2/more` viser «Sanntid: Tilkoblet»). Gjenstår i fase 6: admin, de fire egne sidene, gavebudsjett, gruppedatoer og egen innloggingsskjerm. Brukeren valgte 5. desember å beholde alt. Planen ble skrevet 3. desember 2026.
+> **Status:** fase 0–5 ferdige 5. desember 2026, og i fase 6 grupper, kart, varsler, profil og innstillinger. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2/more` viser «Sanntid: Tilkoblet»). Gjenstår i fase 6, i denne rekkefølgen: husstand og medlemmer, offentlig ønskeliste med delingslenke, og så resten av admin, infoskjerm, gavebudsjett, gruppedatoer og egen innloggingsskjerm. Familieportal, fotobok og MomentGarden-import er flyttet til fase 8. Planen ble skrevet 3. desember 2026.
 > **Design:** konsept A «Oversikt» med Klar-utseendet. Se [_design/a-oversikt/](../_design/a-oversikt/) og [_design/README.md](../_design/README.md).
 > **Les hele dokumentet før du starter en oppgave.** Kryss av oppgaver og før beslutninger inn i loggen nederst etter hvert.
 
@@ -324,12 +324,12 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
   - [x] Sikkerhet: passord, tofaktor, passnøkler og økter
   - [x] AI-tilgang: nøkler med tilgang og varighet, logg og tilbakekalling
   - **Ferdig når (varsler, profil og innstillinger):** et varsel som lages hvor som helst, dukker opp i v2 uten oppdatering og kan åpnes og merkes som lest på telefonen. Innstillinger lagres og virker uten ny innlasting. En AI-nøkkel kan lages, avgrenses og trekkes tilbake i v2.
-- [ ] Admin i v2, alt sammen (brukeren bruker alt):
-  - [ ] Husstand og medlemmer: navn, medlemmer, invitasjoner, sikkerhet (klarerte nettverk) og papirkurv
-  - [ ] Opprydding: duplikate kontakter og adresser, manglende familiekoblinger og relasjonskonsistens
-  - [ ] Import og eksport: MomentGarden-import og sikkerhetskopi av alle data
-  - [ ] Kretser og merkelapper
-- [ ] De fire egne sidene i v2, alle fire: familieportal, infoskjerm, offentlig ønskeliste og fotobok
+- [ ] **Først:** husstand og medlemmer: navn, medlemmer, invitasjoner, roller, sikkerhet (klarerte nettverk) og papirkurv. Kjernen i systemet.
+- [ ] **Først:** offentlig ønskeliste: delingslenke laget i v2, og den offentlige siden i v2, så en ønskeliste kan sendes til besteforeldre
+- [ ] Opprydding: duplikate kontakter og adresser, manglende familiekoblinger og relasjonskonsistens
+- [ ] Eksport: sikkerhetskopi av alle data
+- [ ] Kretser og merkelapper
+- [ ] Infoskjerm
 - [ ] Gavebudsjett per anledning: «Brukt 648 kr av 9 000 kr» som i utkast 03
 - [ ] Egne datoer på grupper («Juleavslutning», «Foreldremøte»): under «Kommer» og i fanen Hendelser
 - [ ] Egen innloggingsskjerm i v2. Vurder fornyelsestoken i httpOnly-cookie i stedet for localStorage.
@@ -338,6 +338,12 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 ### Fase 7: Bytte og opprydding (1 økt)
 - [ ] v2 på `/` i én deploy, og `frontend/` og døde ruter slettes i samme commit
 - [ ] Oppdater `docs/` (architecture, frontend, design-guidelines)
+
+### Fase 8: Senere (ikke nå)
+Brukeren vil ha disse, men ikke nå (5. desember). De kommer etter byttet i fase 7. v1-sidene for dem forsvinner ved byttet, men dataene og API-et blir stående til de er laget i v2.
+- [ ] Familieportal: gjester (f.eks. besteforeldre) med innlogging eller delelenke ser en delt tidslinje
+- [ ] Fotobok: trykkeklar bok (PDF) av innlegg fra tidslinjen
+- [ ] Import fra MomentGarden (ZIP)
 
 ## 8. Slik jobber en økt
 
@@ -480,3 +486,4 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Ingenting tas bort: alt i admin (husstand og medlemmer, opprydding, import og eksport, kretser og merkelapper) og alle fire egne sider (familieportal, infoskjerm, offentlig ønskeliste og fotobok) flyttes til v2 | Brukeren bruker alt (svar 5. desember). Planens «ta bort resten» gjelder ikke noe her. |
 | 2026-12-05 | Gaver får budsjett per anledning, og planen viser brukt og hva som er igjen | Brukeren vil ha det. Budsjettet lagres i en ny kolonne eller tabell (bare tillegg). |
 | 2026-12-05 | Grupper får egne datoer (for eksempel «Juleavslutning»), vist under «Kommer» og i fanen Hendelser | Brukeren vil ha det. Datoene lagres i en ny tabell (bare tillegg). |
+| 2026-12-05 | Rekkefølgen i resten av fase 6: husstand og medlemmer først, så offentlig ønskeliste med delingslenke. Familieportal, fotobok og MomentGarden-import flyttes til fase 8 (etter byttet). | Brukeren: husstand og medlemmer er kjernen, og ønskelisten skal kunne sendes til besteforeldre nå. Portal, bok og import haster ikke. Dataene og API-et deres slettes ikke ved byttet. |
