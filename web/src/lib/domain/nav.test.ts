@@ -32,5 +32,7 @@ describe('v1Href', () => {
   it('sends v2-only pages to the nearest v1 page', () => {
     expect(v1Href('/tree')).toBe('/contacts');
     expect(v1Href('/more')).toBe('/');
+    expect(v1Href('/settings/security')).toBe('/profile');
+    expect(v1Href('/settings/ai-access')).toBe('/settings/ai-access');
   });
 });

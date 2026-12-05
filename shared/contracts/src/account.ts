@@ -116,6 +116,19 @@ export type Passkey = z.infer<typeof Passkey>;
 export const Passkeys = z.object({ passkeys: z.array(Passkey) });
 export type Passkeys = z.infer<typeof Passkeys>;
 
+/**
+ * POST /api/auth/passkey/register-options: WebAuthn's PublicKeyCredentialCreationOptionsJSON.
+ * Binary fields are base64url; the rest is passed to the browser as it is.
+ */
+export const PasskeyRegistrationOptions = z.looseObject({
+  challenge: z.string(),
+  user: z.looseObject({ id: z.string(), name: z.string(), displayName: z.string() }),
+  excludeCredentials: z
+    .array(z.looseObject({ id: z.string(), type: z.literal('public-key') }))
+    .optional()
+});
+export type PasskeyRegistrationOptions = z.infer<typeof PasskeyRegistrationOptions>;
+
 /** GET /api/auth/my-tenants: the households the user belongs to. */
 export const MyTenants = z.object({
   tenants: z.array(

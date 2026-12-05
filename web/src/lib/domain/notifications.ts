@@ -9,7 +9,7 @@ import Flower2 from '@lucide/svelte/icons/flower-2';
 import History from '@lucide/svelte/icons/history';
 import MessageCircle from '@lucide/svelte/icons/message-circle';
 import MessageSquareText from '@lucide/svelte/icons/message-square-text';
-import type { NotificationItem } from '#contracts';
+import type { NotificationItem, NotificationOverride } from '#contracts';
 import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
 import { daysBetween } from '#lib/ui/format.ts';
 
@@ -28,6 +28,40 @@ const ICONS: Record<string, Component> = {
   family_post: MessageSquareText,
   family_comment: MessageCircle
 };
+
+/** The types, in the order the settings show them (backend domain/notifications/rules.ts). */
+export const NOTIFICATION_TYPES = [
+  'birthday',
+  'anniversary',
+  'reminder',
+  'memory',
+  'family_post',
+  'family_comment'
+] as const;
+
+export function notificationIcon(type: string): Component {
+  return ICONS[type] ?? Bell;
+}
+
+const camel = (type: string) => type.replace(/_(.)/g, (_, c: string) => c.toUpperCase());
+
+/** «Bursdag», «Nytt innlegg» … (v1's words). */
+export function typeLabel(type: string): string {
+  const key = `notifications.types.${camel(type)}`;
+  return hasMessage(key) ? t(key) : type;
+}
+
+/** «Når en kontakt har bursdag i dag» … */
+export function typeDescription(type: string): string {
+  const key = `notifications.descriptions.${camel(type)}`;
+  return hasMessage(key) ? t(key) : '';
+}
+
+/** A scope in words; «favorites» is shown as «Familie og de du følger». */
+export function scopeLabel(scope: string): string {
+  const key = `notifications.scope.${scope}`;
+  return hasMessage(key) ? t(key) : scope;
+}
 
 const parts = (body: string | null) => (body ?? '').split('|');
 
@@ -114,4 +148,27 @@ export function groupByDay<T extends { created_at: string }>(
   return (['today', 'yesterday', 'earlier'] as const)
     .map((day) => ({ day, items: groups[day] }))
     .filter((g) => g.items.length > 0);
+}
+
+export type PersonOverrides = {
+  uuid: string;
+  name: string;
+  avatar: string | null;
+  list: NotificationOverride[];
+};
+
+/** The overrides as one entry per person, by name. */
+export function overridesByPerson(overrides: readonly NotificationOverride[]): PersonOverrides[] {
+  const byPerson = new Map<string, PersonOverrides>();
+  for (const o of overrides) {
+    const entry = byPerson.get(o.contact_uuid) ?? {
+      uuid: o.contact_uuid,
+      name: o.last_name ? `${o.first_name} ${o.last_name}` : o.first_name,
+      avatar: o.avatar,
+      list: []
+    };
+    entry.list.push(o);
+    byPerson.set(o.contact_uuid, entry);
+  }
+  return [...byPerson.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

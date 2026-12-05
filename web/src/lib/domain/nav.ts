@@ -69,13 +69,14 @@ const V1_FALLBACK: Record<string, string> = {
   '/tree': '/contacts',
   '/more': '/',
   '/notifications': '/',
+  '/settings/security': '/profile',
   '/_ui': '/'
 };
 
 /** Same page in v1. Only works while v1 is at / (until the switch in phase 7). */
 export function v1Href(path: string): string {
   const first = '/' + (path.split('/')[1] ?? '');
-  return V1_FALLBACK[first] ?? path;
+  return V1_FALLBACK[path] ?? V1_FALLBACK[first] ?? path;
 }
 
 /**

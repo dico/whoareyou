@@ -313,10 +313,10 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - [ ] Kart (`MapView`), varsler (samme «nær»-regel som tidslinjen), profil og innstillinger, inkludert AI-tilgang
   - [x] `domain/notifications`: regler, innstillinger, overstyringer per person og push i én tjeneste. «Nær» som i tidslinjen, og sanntid bare til den som fikk varselet.
   - [x] Varsler i v2: listen med «Nære | Alle», ulest og lest, og tallet på bjella
-  - [ ] Varselinnstillinger i v2: hva du får varsel om, hvordan, og unntak per person
-  - [ ] Profil: navn, e-post, språk, tema, sensitiv modus og husholdninger
-  - [ ] Sikkerhet: passord, tofaktor, passnøkler og økter
-  - [ ] AI-tilgang: nøkler med tilgang og varighet, logg og tilbakekalling
+  - [x] Varselinnstillinger i v2: hva du får varsel om, hvordan, og unntak per person
+  - [x] Profil: navn, e-post, språk, tema, sensitiv modus og husholdninger
+  - [x] Sikkerhet: passord, tofaktor, passnøkler og økter
+  - [x] AI-tilgang: nøkler med tilgang og varighet, logg og tilbakekalling
   - **Ferdig når (varsler, profil og innstillinger):** et varsel som lages hvor som helst, dukker opp i v2 uten oppdatering og kan åpnes og merkes som lest på telefonen. Innstillinger lagres og virker uten ny innlasting. En AI-nøkkel kan lages, avgrenses og trekkes tilbake i v2.
 - [ ] Admin: flytt til v2 det som brukes, og ta bort resten. Avgjør og logg.
 - [ ] Portal, signage, offentlig ønskeliste og bok: flytt det som brukes, og ta bort resten
@@ -411,3 +411,13 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Navn, e-post, språk, sensitiv modus og AI-nøkler skrives av `domain/auth` (`account.ts`, `api-tokens.ts`), som v1-rutene kaller. Innlogging, tofaktor, passnøkler og økter blir i `routes/auth.js` til v2 får egen innloggingsskjerm. | Det v2 sine innstillinger skriver, går gjennom én tjeneste med kontrakter og tester. Sikkerhetsflytene flyttes samlet, ikke bit for bit. Sperrehaken gikk fra 269 til 264. |
 | 2026-12-05 | Strengere enn v1: fornavnet kan ikke lagres tomt | v1 godtok tom tekst og viste da et navnløst medlem. Ingen andre regler for profil eller AI-nøkler er endret. |
 | 2026-12-05 | Endret navn, språk og AI-nøkler sendes som `account.changed` til brukerens andre skjermer. Sensitiv modus sender ingenting. | Språket byttes på telefonen når det endres på PCen. Sensitiv modus gjelder bare økten (enheten) den slås på i. |
+| 2026-12-05 | Innstillinger i v2 er fire sider: Profil (`/profile`), Varsler, Sikkerhet og AI-tilgang (`/settings/…`). På telefon er `/settings` en oversikt med lenker. På PC står seksjonene som en meny ved siden av siden, og menyen kan dras bredere (`ResizeHandle`, `settings-menu`). | Én ting per side på telefon og rask veksling på PC, som resten av v2. `/profile` er der navnet nederst i menyen allerede peker. |
+| 2026-12-05 | Administrasjon (medlemmer, invitasjoner, familieportal, sirkler, betrodde IP-er og verktøy) blir i v1 til «Admin» i fase 6. Oversikten og menyen i innstillinger lenker dit for administratorer. | Det er en egen oppgave i planen. Ingenting er tatt bort. |
+| 2026-12-05 | `SettingRow` (etikett, hint og kontroll, stables når kortet er smalere enn 34rem) og `ToggleGroup` (flere av/på-knapper, brukt for app, push og e-post) ligger i `lib/ui` | Alle innstillingssidene bruker samme rad. De er ikke lagt inn i stilguiden `/_ui` ennå, for å unngå konflikter mens flere jobber i den. |
+| 2026-12-05 | Varselinnstillingene har én rad per type med hvem (nedtrekk) og hvordan (app, push, e-post). Kanalene skjules når typen står på «Ingen». Unntak legges til med personvelgeren og redigeres i et ark med «Regel \| Alltid \| Aldri» per type. Alt lagres med en gang. | Tabellen fra v1 passer ikke på telefon. Uten «Lagre»-knapp kan ingen endring glemmes. |
+| 2026-12-05 | Push på denne enheten registrerer v1 sin `/sw.js` (bare push) med scope `/` | Én service worker for begge versjonene, så et abonnement virker uansett hvilken versjon som er åpen. v2 får egen service worker først når den trenger å virke uten nett. |
+| 2026-12-05 | Profil: språket lagres på brukeren og byttes med en gang, temaet gjelder enheten. Sensitivt innhold slås på for valgt tid (4 timer, til midnatt, en uke, til jeg slår av), som i v1. Bilde byttes på personsiden. Å bytte husholdning laster appen på nytt. | Alt fra kontosiden i v1 er med. Ny innlasting ved bytte gjør at ingenting fra den forrige familien blir liggende i hurtigbufferen. |
+| 2026-12-05 | «Logg ut» i v2 avslutter økten på serveren (`POST /api/auth/logout`) og tømmer hurtigbufferen | Som i v1, og ingen data blir liggende i minnet etter utlogging |
+| 2026-12-05 | Sikkerhet bruker v1 sine ruter uendret: passord (logger ut andre enheter), tofaktor med QR-kode og reservekoder, passnøkler (WebAuthn skrevet for hånd, kontrakten `PasskeyRegistrationOptions`, ingen ny avhengighet) og økter. Reservekoder og AI-nøkler vises én gang, og arket glemmer dem når det lukkes. | Ingen sikkerhetsregler er endret. Det som ser svakt ut i v1, står som åpne spørsmål i stedet for å endres stille. |
+| 2026-12-05 | AI-tilgang vises bare for administratorer, som serveren krever. Loggen viser metode, sti og status per kall, og «Trekk tilbake» spør først. Medlemmer ser en forklaring. | Samme regler som v1 |
+| 2026-12-05 | «Åpne i gamle versjonen» fra `/settings/security` går til v1 sin `/profile` (`V1_FALLBACK` sjekker hele stien først). Tid midt i en setning skrives med `formatAgoInline` («aktiv i dag», «brukt torsdag»). | Sikkerhet ligger under profilen i v1. `formatAgo` begynner med stor bokstav fordi den ofte står alene. |

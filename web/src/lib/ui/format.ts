@@ -58,11 +58,16 @@ const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.s
  * 22. nov., 2019. Recent days by weekday, older dates by date, other years by year.
  */
 export function formatAgo(at: Date | string, now: Date = new Date()): string {
+  return capitalize(formatAgoInline(at, now));
+}
+
+/** formatAgo for the middle of a sentence: «aktiv i dag», «brukt torsdag» (en: «Thursday»). */
+export function formatAgoInline(at: Date | string, now: Date = new Date()): string {
   const date = typeof at === 'string' ? new Date(at) : at;
   const days = daysBetween(date, now);
-  if (days <= 1) return capitalize(relativeFormat().format(-Math.max(days, 0), 'day'));
-  if (days < 7) return capitalize(dateFormat({ weekday: 'long' }).format(date));
-  if (days < 28) return capitalize(relativeFormat().format(-Math.round(days / 7), 'week'));
+  if (days <= 1) return relativeFormat().format(-Math.max(days, 0), 'day');
+  if (days < 7) return dateFormat({ weekday: 'long' }).format(date);
+  if (days < 28) return relativeFormat().format(-Math.round(days / 7), 'week');
   if (date.getFullYear() === now.getFullYear()) return formatDayMonth(date);
   return String(date.getFullYear());
 }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { describeNotification, groupByDay, notificationTarget } from './notifications.ts';
+import {
+  describeNotification,
+  groupByDay,
+  notificationTarget,
+  overridesByPerson,
+  scopeLabel,
+  typeLabel
+} from './notifications.ts';
 
 const n = (type: string, title: string, body: string | null = null) => ({ type, title, body });
 
@@ -62,6 +69,38 @@ describe('groupByDay', () => {
     expect(groupByDay(items, now)).toEqual([
       { day: 'today', items: [items[0], items[2]] },
       { day: 'earlier', items: [items[1]] }
+    ]);
+  });
+});
+
+describe('typeLabel and scopeLabel', () => {
+  it('use v1’s words, and «Nære» for favorites', () => {
+    expect(typeLabel('family_post')).toBe('Nytt innlegg');
+    expect(typeLabel('birthday')).toBe('Bursdag');
+    expect(typeLabel('something_new')).toBe('something_new');
+    expect(scopeLabel('favorites')).toBe('Familie og de du følger');
+  });
+});
+
+describe('overridesByPerson', () => {
+  it('gives one entry per person, by name', () => {
+    const o = (id: number, uuid: string, first_name: string, type: string) => ({
+      id,
+      type,
+      mode: 'never' as const,
+      contact_uuid: uuid,
+      first_name,
+      last_name: 'Nordby',
+      avatar: null
+    });
+    const people = overridesByPerson([
+      o(1, 'p-ola', 'Ola', 'birthday'),
+      o(2, 'p-ella', 'Ella', 'family_post'),
+      o(3, 'p-ola', 'Ola', 'family_post')
+    ]);
+    expect(people.map((p) => [p.name, p.list.map((x) => x.id)])).toEqual([
+      ['Ella Nordby', [2]],
+      ['Ola Nordby', [1, 3]]
     ]);
   });
 });

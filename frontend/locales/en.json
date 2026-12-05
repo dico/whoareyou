@@ -875,6 +875,79 @@
       "emptyText": "Birthdays, memories and new posts show up here."
     }
   },
+  "account": {
+    "save": "Save",
+    "done": "Done",
+    "failed": "That did not work: {message}",
+    "sections": {
+      "label": "Settings",
+      "profile": "Profile",
+      "profileDesc": "Name, e-mail, language, theme and sensitive content",
+      "notifications": "Notifications",
+      "notificationsDesc": "What you are notified about, and how",
+      "security": "Security",
+      "securityDesc": "Password, two-factor, passkeys and signed-in devices",
+      "admin": "Administration",
+      "adminDesc": "Members, family portal and tools (in the old version)"
+    },
+    "profile": {
+      "appearance": "Language and appearance",
+      "languageHint": "Applies on all your devices",
+      "themeHint": "Applies on this device",
+      "photo": "Change photo on your person page",
+      "roleAdmin": "Administrator",
+      "roleMember": "Member",
+      "saved": "Profile saved",
+      "firstNameRequired": "Enter your first name",
+      "emailHint": "You sign in with this",
+      "emailTaken": "Another user has this e-mail address",
+      "sensitiveOff": "Hidden on this device",
+      "sensitiveFor": "For how long when you turn it on",
+      "logoutHint": "Signs out on this device, in the old version too"
+    },
+    "notifications": {
+      "pushTitle": "Push on this device",
+      "rulesTitle": "What you are notified about",
+      "scopeFor": "Who you are notified about: {type}",
+      "channelsFor": "How you are notified: {type}",
+      "app": "App",
+      "push": "Push",
+      "email": "E-mail",
+      "overridesTitle": "Exceptions for people",
+      "addPerson": "Add person",
+      "pickPerson": "Choose person",
+      "always": "Always",
+      "never": "Never",
+      "overridesSaved": "Notifications about {name} saved",
+      "testSent": "Test notification sent"
+    },
+    "security": {
+      "on": "On",
+      "off": "Off",
+      "passwordHint": "Other devices are signed out when you change it",
+      "passwordSheetHint": "All other devices will be signed out.",
+      "repeatPassword": "Repeat new password",
+      "required": "Required",
+      "tooShort": "At least 8 characters",
+      "mismatch": "The passwords do not match",
+      "wrongPassword": "Wrong password",
+      "wrongCode": "Wrong code. Try the next code the app shows.",
+      "passwordChanged": "Password changed. Other devices are signed out.",
+      "qrAlt": "QR code for the authenticator app",
+      "twoFactorOn": "Two-factor is on",
+      "twoFactorOff": "Two-factor is off",
+      "passkeyAdded": "Passkey added",
+      "passkeyCreated": "Added {created}",
+      "passkeyUsed": "Added {created} · used {used}",
+      "lastActive": "active {when}",
+      "signOutOthers": "Sign out others"
+    },
+    "ai": {
+      "adminOnly": "Administrators only",
+      "adminOnlyText": "Ask an administrator in the family to make a key.",
+      "logTitle": "Log: {name}"
+    }
+  },
   "common": {
     "save": "Save",
     "cancel": "Cancel",
