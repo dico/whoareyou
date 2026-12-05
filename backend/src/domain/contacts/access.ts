@@ -1,0 +1,32 @@
+// Who may see which people (docs/v2-plan.md §5.1: the one place for contact
+// visibility). Services and queries in every area use these modifiers instead
+// of writing their own WHERE clauses.
+import type { Knex } from 'knex';
+import type { Ctx } from '../../platform/ctx.ts';
+import { ForbiddenError } from '../../platform/errors.ts';
+
+/** A ctx acting for a member of the family: a signed-in user or their API token. */
+export type MemberCtx = Ctx & { readonly userId: number };
+
+/** People are for members only; portal guests and timed jobs get their own doors. */
+export function requireMember(ctx: Ctx): MemberCtx {
+  if (ctx.userId === null || (ctx.actor !== 'user' && ctx.actor !== 'apiToken')) {
+    throw new ForbiddenError();
+  }
+  return ctx as MemberCtx;
+}
+
+/**
+ * Contacts the caller may see: the tenant's, not deleted, shared or created by
+ * the caller, and sensitive ones only in sensitive mode.
+ */
+export function visibleContacts(ctx: Ctx, table = 'contacts') {
+  return (query: Knex.QueryBuilder) => {
+    query.where(`${table}.tenant_id`, ctx.tenantId).whereNull(`${table}.deleted_at`);
+    query.where((w) => {
+      w.where(`${table}.visibility`, 'shared');
+      if (ctx.userId !== null) w.orWhere(`${table}.created_by`, ctx.userId);
+    });
+    if (!ctx.showSensitive) query.where(`${table}.is_sensitive`, false);
+  };
+}

@@ -4,6 +4,7 @@ import { eventFor, publish } from '../../src/events/bus.ts';
 import {
   addConnection,
   connectionCount,
+  keysFor,
   subscribeRealtime
 } from '../../src/events/subscribers/realtime.ts';
 import { areaOf } from '../../src/events/v1-bridge.ts';
@@ -33,6 +34,13 @@ describe('realtime subscriber', () => {
     expect(family).toEqual(expected);
     expect(otherDevice).toEqual(expected);
     expect(stranger).toEqual([]);
+  });
+
+  it('also refreshes screens that show data from the changed area', () => {
+    const keys = (area: string) => keysFor(eventFor(systemCtx(1), 'v1.changed', { area }));
+    expect(keys('relationships')).toEqual([['relationships'], ['contacts']]);
+    expect(keys('posts')).toEqual([['posts'], ['contacts', 'directory']]);
+    expect(keys('gifts')).toEqual([['gifts']]);
   });
 
   it('forgets a connection when it closes', () => {

@@ -36,6 +36,7 @@ import publicWishlistRoutes from './routes/public-wishlists.js';
 import apiTokenRoutes from './routes/api-tokens.js';
 import { filterVisiblePosts } from './utils/visibility.js';
 import { eventsRoute } from './http/routes/events.ts';
+import { contactDirectoryRoute } from './http/routes/contacts.ts';
 import { startSubscribers } from './events/subscribers/index.ts';
 import { v1Bridge } from './events/v1-bridge.ts';
 
@@ -150,6 +151,9 @@ app.use('/api', v1Bridge);
 
 // Server-Sent Events for v2: tells open screens what changed
 app.get('/api/events', authenticate, tenantScope, eventsRoute);
+
+// v2 routes that sit inside a v1 area go before that area's router
+app.get('/api/contacts/directory', authenticate, tenantScope, contactDirectoryRoute);
 
 // Protected routes (require auth + tenant scope)
 app.use('/api/contacts', authenticate, tenantScope, contactRoutes);

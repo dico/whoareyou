@@ -8,11 +8,22 @@ type Send = (message: RealtimeMessage) => void;
 
 const byTenant = new Map<number, Set<Send>>();
 
+/**
+ * Other areas whose screens show data from a v1 area: the person list has
+ * context lines from relationships and groups, and when someone was last
+ * mentioned in a post.
+ */
+const ALSO_SHOWN_IN: Readonly<Record<string, QueryKey[]>> = {
+  relationships: [['contacts']],
+  companies: [['contacts']],
+  posts: [['contacts', 'directory']]
+};
+
 /** The query keys a client should refetch after this event. */
 export function keysFor(event: AppEvent): QueryKey[] {
   switch (event.type) {
     case 'v1.changed':
-      return [[event.data.area]];
+      return [[event.data.area], ...(ALSO_SHOWN_IN[event.data.area] ?? [])];
   }
 }
 

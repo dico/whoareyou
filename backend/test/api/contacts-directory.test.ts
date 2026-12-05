@@ -1,0 +1,130 @@
+// GET /api/contacts/directory: the contract, and the rules that matter for who
+// sees whom (closeness itself is unit tested in test/unit/closeness.test.ts).
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  ContactDirectory,
+  ContextLine,
+  DirectoryGroup,
+  DirectoryPerson
+} from '../../../shared/contracts/src/index.ts';
+import { as, createFamily, db, type Member } from './helpers.ts';
+
+let ola: Member;
+let kari: Member;
+const uuids: Record<string, string> = {};
+
+async function person(by: Member, first_name: string, extra: Record<string, unknown> = {}) {
+  const res = await as(by).post('/api/contacts').send({ first_name, ...extra }).expect(201);
+  uuids[first_name] = res.body.contact.uuid as string;
+  return uuids[first_name];
+}
+
+async function relate(contact: string, type: string, related: string) {
+  const types = (await as(ola).get('/api/relationships/types').expect(200)).body.types as {
+    id: number;
+    name: string;
+  }[];
+  const id = types.find((t) => t.name === type)?.id;
+  await as(ola)
+    .post('/api/relationships')
+    .send({ contact_uuid: contact, related_contact_uuid: related, relationship_type_id: id })
+    .expect(201);
+}
+
+const strict = ContactDirectory.extend({
+  people: DirectoryPerson.strict().array(),
+  groups: DirectoryGroup.strict().array()
+}).strict();
+
+/** Each context variant strictly, so a field the API adds but the contract lacks fails. */
+function strictContext(raw: unknown) {
+  if (raw === null) return;
+  const kind = (raw as { kind: string }).kind;
+  const option = ContextLine.options.find((o) => o.shape.kind.value === kind);
+  expect(option, `context kind ${kind}`).toBeDefined();
+  option?.strict().parse(raw);
+}
+
+beforeAll(async () => {
+  [ola, kari] = (await createFamily(['Ola', 'Kari'])).members as [Member, Member];
+  // Ola's spouse is Kari (her own contact); Kari's mother; a colleague with a group.
+  await relate(ola.contactUuid, 'spouse', kari.contactUuid);
+  await relate(kari.contactUuid, 'parent', await person(ola, 'Gerd'));
+  await relate(ola.contactUuid, 'colleague', await person(ola, 'Lise', { how_we_met: 'Jobben' }));
+  const group = await as(ola).post('/api/companies').send({ name: 'Fosen IKT', type: 'company' }).expect(201);
+  uuids.group = group.body.company.uuid as string;
+  await as(ola)
+    .post(`/api/companies/${uuids.group}/employees`)
+    .send({ contact_uuid: uuids.Lise, title: 'Prosjektleder' })
+    .expect(201);
+  await person(ola, 'Mona', { is_favorite: true, how_we_met: 'Naboen i Fjordgata\nFlyttet hit i 2019' });
+  await person(ola, 'Hemmelig', { is_sensitive: true });
+  await person(kari, 'Karis egen', { visibility: 'private' });
+  await as(ola)
+    .post('/api/posts')
+    .send({ body: 'Middag med Gerd', contact_uuids: [uuids.Gerd], post_date: '2026-11-20' })
+    .expect(201);
+});
+
+afterAll(async () => {
+  await db.destroy();
+});
+
+describe('GET /api/contacts/directory', () => {
+  it('matches the contract and leaves yourself out', async () => {
+    const res = await as(ola).get('/api/contacts/directory').expect(200);
+    const dir = strict.parse(res.body);
+    for (const p of res.body.people as { context: unknown }[]) strictContext(p.context);
+    expect(dir.self_uuid).toBe(ola.contactUuid);
+    expect(dir.people.map((p) => p.uuid)).not.toContain(ola.contactUuid);
+  });
+
+  it('marks family, following and how you know each other', async () => {
+    const dir = ContactDirectory.parse((await as(ola).get('/api/contacts/directory')).body);
+    const by = (name: string) => dir.people.find((p) => p.first_name === name);
+
+    expect(by('Kari')).toMatchObject({
+      family: true,
+      context: { kind: 'relation', type: 'spouse' }
+    });
+    expect(by('Gerd')).toMatchObject({
+      family: true,
+      followed: false,
+      context: { kind: 'via', type: 'parent', person: { uuid: kari.contactUuid }, group: null }
+    });
+    expect(by('Gerd')?.last_mentioned_at).toMatch(/^2026-11-(19|20)/);
+    expect(by('Lise')).toMatchObject({
+      family: false,
+      context: { kind: 'relation', type: 'colleague' },
+      groups: [uuids.group],
+      has_how_we_met: true
+    });
+    expect(by('Mona')).toMatchObject({
+      is_favorite: true,
+      followed: true,
+      family: false,
+      context: { kind: 'note', text: 'Naboen i Fjordgata' }
+    });
+    expect(dir.groups).toEqual([
+      { uuid: uuids.group, name: 'Fosen IKT', type: 'company', is_followed: false }
+    ]);
+  });
+
+  it('hides sensitive people and other members’ private ones', async () => {
+    const names = (await as(ola).get('/api/contacts/directory')).body.people.map(
+      (p: { first_name: string }) => p.first_name
+    );
+    expect(names).not.toContain('Hemmelig');
+    expect(names).not.toContain('Karis egen');
+
+    const karis = (await as(kari).get('/api/contacts/directory')).body.people.map(
+      (p: { first_name: string }) => p.first_name
+    );
+    expect(karis).toContain('Karis egen');
+    // From Kari's side, Ola is her spouse and Gerd her parent.
+    const gerd = (await as(kari).get('/api/contacts/directory')).body.people.find(
+      (p: { first_name: string }) => p.first_name === 'Gerd'
+    );
+    expect(gerd.context).toEqual({ kind: 'relation', type: 'parent' });
+  });
+});
