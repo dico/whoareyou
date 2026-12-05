@@ -63,6 +63,10 @@
   --toast-w: 380px;
   --z-bar: 40;
   --z-toast: 100;
+
+  /* Labels on photos («For 4 år siden», «+5»): the same in both themes, they sit on the picture */
+  --photo-scrim: rgb(20 16 10 / 55%);
+  --on-photo: #fff;
 }
 
 :root,

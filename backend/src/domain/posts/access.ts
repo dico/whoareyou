@@ -1,19 +1,171 @@
-// Which posts the caller may see. Until domain/posts is built (phase 4) this
-// wraps v1's filters (utils/visibility.js and utils/sensitive.js) so code that
-// takes a ctx can use them; phase 4 moves the rules here.
+// Which posts the caller may see and touch: the one place for post visibility
+// (docs/v2-plan.md §5.1). Members follow v1's rules (utils/visibility.js and
+// utils/sensitive.js, wrapped here so code that takes a ctx can use them);
+// portal guests see shared posts about the people they were given.
 import type { Knex } from 'knex';
-import type { MemberCtx } from '../contacts/access.ts';
+import { db } from '../../db.js';
+import type { PostVisibility } from '../../contracts.ts';
+import type { Ctx } from '../../platform/ctx.ts';
+import { AppError, ForbiddenError, NotFoundError } from '../../platform/errors.ts';
 import { filterSensitivePosts } from '../../utils/sensitive.js';
-import { filterVisiblePosts } from '../../utils/visibility.js';
+import { filterVisiblePosts, userCircleIds } from '../../utils/visibility.js';
+import type { MemberCtx } from '../contacts/access.ts';
 
-export function visiblePosts(ctx: MemberCtx, table = 'posts') {
-  const req = {
+/** The columns of a post row the services use. */
+export type PostRow = {
+  id: number;
+  uuid: string;
+  tenant_id: number;
+  body: string;
+  post_date: Date;
+  contact_id: number | null;
+  company_id: number | null;
+  visibility: PostVisibility;
+  circle_id: number | null;
+  is_sensitive: number | boolean;
+  created_by: number | null;
+  portal_guest_id: number | null;
+  author_contact_id: number | null;
+  deleted_at: Date | null;
+};
+
+/** v1's request shape, for the helpers in utils/ that still take one. */
+function viewer(ctx: MemberCtx) {
+  return {
     user: { id: ctx.userId, tenantId: ctx.tenantId },
     tenantId: ctx.tenantId,
     showSensitive: ctx.showSensitive
   };
+}
+
+/** Posts the caller may see: the tenant's, not deleted, by visibility and sensitive mode. */
+export function visiblePosts(ctx: MemberCtx, table = 'posts') {
+  const req = viewer(ctx);
   return (query: Knex.QueryBuilder) => {
     query.where(`${table}.tenant_id`, ctx.tenantId).whereNull(`${table}.deleted_at`);
     query.modify(filterVisiblePosts(req, table)).modify(filterSensitivePosts(req, table));
   };
+}
+
+/**
+ * One post the member may see, or 404. Like v1's loadVisiblePost: the
+ * sensitive filter only where asked (reading), so a post can still be edited
+ * after sensitive mode ends. `inBin` finds a post in the bin instead.
+ */
+export async function findVisiblePost(
+  ctx: MemberCtx,
+  uuid: string,
+  { sensitive = false, inBin = false } = {}
+): Promise<PostRow> {
+  const req = viewer(ctx);
+  const post = (await db('posts')
+    .where({ uuid, tenant_id: ctx.tenantId })
+    .modify((q) => (inBin ? q.whereNotNull('deleted_at') : q.whereNull('deleted_at')))
+    .modify(filterVisiblePosts(req))
+    .modify((q) => {
+      if (sensitive) q.modify(filterSensitivePosts(req));
+    })
+    .first()) as PostRow | undefined;
+  if (!post) throw new NotFoundError('Post not found');
+  return post;
+}
+
+/**
+ * The visibility and circle to store for a new or changed post. A circle must
+ * be the tenant's and the writer must be in it (no posting into a circle you
+ * cannot see). Unknown values were made 'shared' by the contract.
+ */
+export async function resolveAudience(
+  ctx: MemberCtx,
+  visibility: PostVisibility | undefined,
+  circleUuid: string | null | undefined
+): Promise<{ visibility: PostVisibility; circle_id: number | null }> {
+  if (visibility !== 'circle') return { visibility: visibility ?? 'shared', circle_id: null };
+  if (!circleUuid) throw new AppError('circle_uuid is required for circle visibility', 400);
+  const circle = (await db('visibility_circles')
+    .where({ uuid: circleUuid, tenant_id: ctx.tenantId })
+    .whereIn('id', userCircleIds(ctx.userId, ctx.tenantId))
+    .first('id')) as { id: number } | undefined;
+  if (!circle) throw new AppError('Circle not found', 400);
+  return { visibility: 'circle', circle_id: circle.id };
+}
+
+// ── Portal guests ───────────────────────────────────────────────────────────
+
+/** A ctx acting for a portal guest. */
+export type GuestCtx = Ctx & { readonly guestId: number };
+
+export function requireGuest(ctx: Ctx): GuestCtx {
+  if (ctx.actor !== 'portalGuest' || ctx.guestId === null) throw new ForbiddenError();
+  return ctx as GuestCtx;
+}
+
+export type Guest = { id: number; display_name: string; linked_contact_id: number | null };
+
+export async function loadGuest(ctx: GuestCtx): Promise<Guest> {
+  const guest = (await db('portal_guests')
+    .where({ id: ctx.guestId, tenant_id: ctx.tenantId })
+    .first('id', 'display_name', 'linked_contact_id')) as Guest | undefined;
+  if (!guest) throw new NotFoundError('Guest not found');
+  return guest;
+}
+
+/** The people a guest was given (portal_guest_contacts), as the portal middleware loads them. */
+export async function guestContactIds(ctx: GuestCtx): Promise<number[]> {
+  const rows = (await db('portal_guest_contacts')
+    .join('contacts', 'portal_guest_contacts.contact_id', 'contacts.id')
+    .where('portal_guest_contacts.portal_guest_id', ctx.guestId)
+    .whereNull('contacts.deleted_at')
+    .select('contacts.id')) as { id: number }[];
+  return rows.map((r) => r.id);
+}
+
+/**
+ * A post as the portal may touch it, or 404 (v1's checks in routes/portal.js):
+ * - 'own': the guest's own post, for changing or adding photos (`withDeleted`
+ *   also finds it in the bin, as v1's media upload did).
+ * - 'react': shared, about or tagging someone the guest was given.
+ * - 'comment': the same, and neither the post nor anyone on it sensitive.
+ */
+export async function findGuestPost(
+  ctx: GuestCtx,
+  uuid: string,
+  mode: 'own' | 'react' | 'comment',
+  { withDeleted = false } = {}
+): Promise<PostRow> {
+  const base = db('posts').where({ uuid, tenant_id: ctx.tenantId });
+  if (!withDeleted) base.whereNull('deleted_at');
+  if (mode === 'own') {
+    const own = (await base.where('portal_guest_id', ctx.guestId).first()) as PostRow | undefined;
+    if (!own) throw new NotFoundError(withDeleted ? 'Post not found' : 'Post not found or not yours');
+    return own;
+  }
+  base.where('visibility', 'shared');
+  if (mode === 'comment') base.where('is_sensitive', false);
+  const post = (await base.first()) as PostRow | undefined;
+  if (!post) throw new NotFoundError('Post not found');
+
+  const contactIds = await guestContactIds(ctx);
+  const isAbout = post.contact_id !== null && contactIds.includes(post.contact_id);
+  const isTagged = await db('post_contacts')
+    .where('post_id', post.id)
+    .whereIn('contact_id', contactIds)
+    .first('contact_id');
+  if (!isAbout && !isTagged) throw new NotFoundError('Post not found');
+
+  if (mode === 'comment') {
+    const sensitiveTag = await db('post_contacts')
+      .join('contacts', 'post_contacts.contact_id', 'contacts.id')
+      .where('post_contacts.post_id', post.id)
+      .where('contacts.is_sensitive', true)
+      .first('contacts.id');
+    if (sensitiveTag) throw new NotFoundError('Post not found');
+    if (post.contact_id !== null) {
+      const subject = (await db('contacts').where({ id: post.contact_id }).first('is_sensitive')) as
+        | { is_sensitive: number | boolean }
+        | undefined;
+      if (subject?.is_sensitive) throw new NotFoundError('Post not found');
+    }
+  }
+  return post;
 }

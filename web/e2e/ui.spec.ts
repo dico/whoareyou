@@ -13,7 +13,8 @@ const SECTIONS = [
   'forms',
   'canvas',
   'map',
-  'overlays'
+  'overlays',
+  'photos'
 ];
 
 for (const theme of ['light', 'dark'] as const) {

@@ -1,0 +1,481 @@
+// Reading posts for v2: the timeline (home and a person's Tidslinje tab) and
+// memories. Writing goes through service.ts. Who may see a post is decided in
+// access.ts; who is close is decided in contacts/closeness.ts.
+import type { Knex } from 'knex';
+import { db } from '../../db.js';
+import type {
+  HiddenPosts,
+  MemoryDay,
+  MemoryDayQuery,
+  PostPerson,
+  TimelinePage,
+  TimelinePost,
+  TimelineQuery
+} from '../../contracts.ts';
+import type { Ctx } from '../../platform/ctx.ts';
+import { AppError, NotFoundError } from '../../platform/errors.ts';
+import { requireMember, type MemberCtx } from '../contacts/access.ts';
+import { loadCircle, toIso } from '../contacts/queries.ts';
+import { visiblePosts } from './access.ts';
+import {
+  addDays,
+  anniversaries,
+  formatDay,
+  parseDay,
+  pickHighlight,
+  yearsAgo,
+  type Anniversary,
+  type Candidate
+} from './memories.ts';
+
+type Circle = Awaited<ReturnType<typeof loadCircle>>;
+
+type Row = {
+  id: number;
+  uuid: string;
+  body: string | null;
+  post_date: Date | string;
+  place: string | null;
+  visibility: TimelinePost['visibility'];
+  is_sensitive: number | boolean;
+  contact_id: number | null;
+  company_id: number | null;
+  author_contact_id: number | null;
+  portal_guest_id: number | null;
+  created_by: number | null;
+};
+
+const COLUMNS = [
+  'posts.id',
+  'posts.uuid',
+  'posts.body',
+  'posts.post_date',
+  'posts.place',
+  'posts.visibility',
+  'posts.is_sensitive',
+  'posts.contact_id',
+  'posts.company_id',
+  'posts.author_contact_id',
+  'posts.portal_guest_id',
+  'posts.created_by'
+];
+
+/** How many hidden people «2 innlegg om andre» names. */
+const HIDDEN_NAMES = 3;
+
+/** post id → tagged contact ids (in a fixed order: the table keeps no other). */
+async function tagsOf(postIds: readonly number[]): Promise<Map<number, number[]>> {
+  const map = new Map<number, number[]>();
+  if (!postIds.length) return map;
+  const rows = (await db('post_contacts')
+    .whereIn('post_id', postIds)
+    .orderBy(['post_id', 'contact_id'])
+    .select('post_id', 'contact_id')) as { post_id: number; contact_id: number }[];
+  for (const r of rows) map.set(r.post_id, [...(map.get(r.post_id) ?? []), r.contact_id]);
+  return map;
+}
+
+/**
+ * Shown under «Nære»: about or tagging someone close, in a group you follow,
+ * or about nobody in particular (a note, a photo of the day). Who wrote it does
+ * not matter: Kari's post about her colleague is about her colleague.
+ */
+function isClosePost(circle: Circle, post: Row, tags: readonly number[]): boolean {
+  const people = post.contact_id === null ? tags : [post.contact_id, ...tags];
+  if (people.some((id) => circle.people.has(id) && circle.closeness.isClose(id))) return true;
+  if (post.company_id !== null) return Boolean(circle.groupById.get(post.company_id)?.is_followed);
+  return people.length === 0;
+}
+
+function personOf(circle: Circle, id: number | null): PostPerson | null {
+  const c = id === null ? undefined : circle.people.get(id);
+  if (!c) return null;
+  return {
+    uuid: c.uuid,
+    first_name: c.first_name,
+    last_name: c.last_name,
+    avatar: c.avatar,
+    close: circle.closeness.isClose(c.id)
+  };
+}
+
+const fullName = (first: string | null, last: string | null) =>
+  [first, last].filter(Boolean).join(' ');
+
+/** Posts with their people, photos, link, author, counts and reactions, in the order given. */
+async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): Promise<TimelinePost[]> {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const authorIds = [...new Set(rows.map((r) => r.author_contact_id).filter((id) => id !== null))];
+  const guestIds = [...new Set(rows.map((r) => r.portal_guest_id).filter((id) => id !== null))];
+  const userIds = [...new Set(rows.map((r) => r.created_by).filter((id) => id !== null))];
+  const groupIds = [...new Set(rows.map((r) => r.company_id).filter((id) => id !== null))];
+
+  const [tags, media, links, comments, reactions, authors, guests, users, groups] = await Promise.all([
+    tagsOf(ids),
+    db('post_media')
+      .whereIn('post_id', ids)
+      .orderBy(['sort_order', 'id'])
+      .select('id', 'post_id', 'file_path', 'medium_path', 'thumbnail_path', 'file_type', 'original_name') as Promise<
+      {
+        id: number;
+        post_id: number;
+        file_path: string;
+        medium_path: string | null;
+        thumbnail_path: string | null;
+        file_type: string;
+        original_name: string | null;
+      }[]
+    >,
+    db('post_link_previews')
+      .whereIn('post_id', ids)
+      .select('post_id', 'url', 'title', 'description', 'image_url', 'site_name') as Promise<
+      {
+        post_id: number;
+        url: string;
+        title: string | null;
+        description: string | null;
+        image_url: string | null;
+        site_name: string | null;
+      }[]
+    >,
+    db('post_comments').whereIn('post_id', ids).groupBy('post_id').select('post_id').count('id as n') as Promise<
+      { post_id: number; n: number | string }[]
+    >,
+    db('post_reactions')
+      .whereIn('post_reactions.post_id', ids)
+      .leftJoin('users', 'post_reactions.user_id', 'users.id')
+      .leftJoin('contacts as rc', 'post_reactions.contact_id', 'rc.id')
+      .leftJoin('contacts as uc', 'users.linked_contact_id', 'uc.id')
+      .leftJoin('portal_guests', 'post_reactions.portal_guest_id', 'portal_guests.id')
+      .orderBy('post_reactions.id')
+      .select(
+        'post_reactions.post_id',
+        'post_reactions.user_id',
+        'post_reactions.contact_id',
+        'rc.first_name as contact_first',
+        'portal_guests.display_name as guest_name',
+        'uc.first_name as linked_first',
+        'users.first_name as user_first'
+      ) as Promise<
+      {
+        post_id: number;
+        user_id: number | null;
+        contact_id: number | null;
+        contact_first: string | null;
+        guest_name: string | null;
+        linked_first: string | null;
+        user_first: string | null;
+      }[]
+    >,
+    authorIds.length
+      ? (db('contacts')
+          .whereIn('id', authorIds)
+          .select(
+            'id',
+            'uuid',
+            'first_name',
+            'last_name',
+            db.raw(
+              `(SELECT cp.thumbnail_path FROM contact_photos cp
+                WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`
+            )
+          ) as Promise<
+          { id: number; uuid: string; first_name: string; last_name: string | null; avatar: string | null }[]
+        >)
+      : [],
+    guestIds.length
+      ? (db('portal_guests').whereIn('id', guestIds).select('id', 'display_name') as Promise<
+          { id: number; display_name: string }[]
+        >)
+      : [],
+    userIds.length
+      ? (db('users').whereIn('id', userIds).select('id', 'first_name', 'last_name') as Promise<
+          { id: number; first_name: string; last_name: string | null }[]
+        >)
+      : [],
+    groupIds.length
+      ? (db('companies').whereIn('id', groupIds).select('id', 'uuid', 'name') as Promise<
+          { id: number; uuid: string; name: string }[]
+        >)
+      : []
+  ]);
+
+  const mediaOf = new Map<number, TimelinePost['media']>();
+  for (const { post_id, ...m } of media) mediaOf.set(post_id, [...(mediaOf.get(post_id) ?? []), m]);
+  const linkOf = new Map<number, TimelinePost['link_preview']>();
+  for (const { post_id, ...l } of links) if (!linkOf.has(post_id)) linkOf.set(post_id, l);
+  const commentsOf = new Map(comments.map((c) => [c.post_id, Number(c.n)]));
+  const authorOf = new Map(authors.map((a) => [a.id, a]));
+  const guestOf = new Map(guests.map((g) => [g.id, g.display_name]));
+  const userOf = new Map(users.map((u) => [u.id, u]));
+  const groupOf = new Map(groups.map((g) => [g.id, { uuid: g.uuid, name: g.name }]));
+
+  const reactionsOf = new Map<number, { count: number; reacted: boolean; names: string[] }>();
+  for (const r of reactions) {
+    const entry = reactionsOf.get(r.post_id) ?? { count: 0, reacted: false, names: [] };
+    entry.count++;
+    if (r.user_id === ctx.userId || (circle.selfId !== null && r.contact_id === circle.selfId)) {
+      entry.reacted = true;
+    }
+    const name = r.contact_first ?? r.guest_name ?? r.linked_first ?? r.user_first;
+    if (name && entry.names.length < 3) entry.names.push(name);
+    reactionsOf.set(r.post_id, entry);
+  }
+
+  return rows.map((p): TimelinePost => {
+    const tagged = tags.get(p.id) ?? [];
+    const contact = p.author_contact_id === null ? undefined : authorOf.get(p.author_contact_id);
+    const user = p.created_by === null ? undefined : userOf.get(p.created_by);
+    const guest = p.portal_guest_id === null ? undefined : guestOf.get(p.portal_guest_id);
+    const author = contact
+      ? {
+          uuid: circle.people.has(contact.id) ? contact.uuid : null,
+          name: fullName(contact.first_name, contact.last_name),
+          avatar: contact.avatar
+        }
+      : guest
+        ? { uuid: null, name: guest, avatar: null }
+        : user
+          ? { uuid: null, name: fullName(user.first_name, user.last_name), avatar: null }
+          : null;
+    const reaction = reactionsOf.get(p.id);
+    return {
+      uuid: p.uuid,
+      body: p.body ?? '',
+      post_date: toIso(p.post_date),
+      place: p.place,
+      visibility: p.visibility,
+      is_sensitive: Boolean(p.is_sensitive),
+      author,
+      about: personOf(circle, p.contact_id),
+      group: p.company_id === null ? null : (groupOf.get(p.company_id) ?? null),
+      people: tagged
+        .filter((id) => id !== p.contact_id)
+        .map((id) => personOf(circle, id))
+        .filter((person) => person !== null),
+      media: mediaOf.get(p.id) ?? [],
+      link_preview: linkOf.get(p.id) ?? null,
+      comment_count: commentsOf.get(p.id) ?? 0,
+      reaction_count: reaction?.count ?? 0,
+      reacted: reaction?.reacted ?? false,
+      reaction_names: reaction?.names ?? [],
+      close: isClosePost(circle, p, tagged)
+    };
+  });
+}
+
+// ── Timeline ────────────────────────────────────────────────────────────────
+
+type Cursor = { date: Date; id: number };
+
+function encodeCursor(row: Row): string {
+  return Buffer.from(`${toIso(row.post_date)}~${row.id}`).toString('base64url');
+}
+
+function decodeCursor(text: string): Cursor {
+  const [date, id] = Buffer.from(text, 'base64url').toString().split('~');
+  const cursor = { date: new Date(date ?? ''), id: Number(id) };
+  if (Number.isNaN(cursor.date.getTime()) || !Number.isInteger(cursor.id)) {
+    throw new AppError('Invalid cursor', 400);
+  }
+  return cursor;
+}
+
+/** Older than the cursor, newest first (post_date, then id, so equal dates page right). */
+function after(cursor: Cursor | null) {
+  return (q: Knex.QueryBuilder) => {
+    if (!cursor) return;
+    q.where((w) => {
+      w.where('posts.post_date', '<', cursor.date).orWhere((same) => {
+        same.where('posts.post_date', '=', cursor.date).andWhere('posts.id', '<', cursor.id);
+      });
+    });
+  };
+}
+
+/** About or tagging the person. */
+function aboutPerson(contactId: number) {
+  return (q: Knex.QueryBuilder) => {
+    q.where((w) => {
+      w.where('posts.contact_id', contactId).orWhereExists(
+        db('post_contacts').whereRaw('post_contacts.post_id = posts.id').where('post_contacts.contact_id', contactId)
+      );
+    });
+  };
+}
+
+/**
+ * GET /api/posts/timeline. With scope=close the posts about others are left
+ * out here, so a page is always full, and `others` says what was left out
+ * between the newest and the oldest post on the page (to the end, on the last
+ * page), with the first few people they are about.
+ */
+export async function timeline(anyCtx: Ctx, query: TimelineQuery): Promise<TimelinePage> {
+  const ctx = requireMember(anyCtx);
+  const circle = await loadCircle(ctx);
+  const person = query.contact ? circle.contacts.find((c) => c.uuid === query.contact) : undefined;
+  if (query.contact && !person) throw new NotFoundError('Contact not found');
+
+  const { limit } = query;
+  const onlyClose = query.scope === 'close';
+  let batch = onlyClose ? limit * 3 : limit + 1;
+  const shown: Row[] = [];
+  const hidden: { row: Row; tags: number[]; afterLast: boolean }[] = [];
+  let cursor = query.cursor ? decodeCursor(query.cursor) : null;
+  let more = false;
+
+  scan: for (;;) {
+    const rows = (await db('posts')
+      .modify(visiblePosts(ctx))
+      .modify((q) => {
+        if (person) q.modify(aboutPerson(person.id));
+      })
+      .modify(after(cursor))
+      .orderBy([
+        { column: 'posts.post_date', order: 'desc' },
+        { column: 'posts.id', order: 'desc' }
+      ])
+      .limit(batch)
+      .select(COLUMNS)) as Row[];
+    const tags = onlyClose ? await tagsOf(rows.map((r) => r.id)) : new Map<number, number[]>();
+    for (const row of rows) {
+      const rowTags = tags.get(row.id) ?? [];
+      if (onlyClose && !isClosePost(circle, row, rowTags)) {
+        hidden.push({ row, tags: rowTags, afterLast: shown.length === limit });
+        continue;
+      }
+      if (shown.length === limit) {
+        more = true;
+        break scan;
+      }
+      shown.push(row);
+    }
+    const last = rows[rows.length - 1];
+    if (rows.length < batch || !last) break;
+    cursor = { date: new Date(toIso(last.post_date)), id: last.id };
+    // Few close posts far back: take bigger steps
+    batch = Math.min(batch * 2, 500);
+  }
+
+  const lastShown = shown[shown.length - 1];
+  return {
+    posts: await assemble(ctx, circle, shown),
+    next: more && lastShown ? encodeCursor(lastShown) : null,
+    // Up to the last post shown; the next page counts the rest
+    others: hiddenSummary(
+      circle,
+      hidden.filter((h) => !more || !h.afterLast)
+    )
+  };
+}
+
+function hiddenSummary(circle: Circle, hidden: readonly { row: Row; tags: number[] }[]): HiddenPosts {
+  const people: HiddenPosts['people'] = [];
+  const seen = new Set<number>();
+  for (const { row, tags } of hidden) {
+    for (const id of row.contact_id === null ? tags : [row.contact_id, ...tags]) {
+      const p = circle.people.get(id);
+      if (!p || seen.has(id) || people.length >= HIDDEN_NAMES) continue;
+      seen.add(id);
+      people.push({ uuid: p.uuid, first_name: p.first_name, last_name: p.last_name, avatar: p.avatar });
+    }
+  }
+  return { count: hidden.length, people };
+}
+
+// ── Memories ────────────────────────────────────────────────────────────────
+
+/** Most posts on one memory page; a family with years of posts has far fewer per day. */
+const MEMORY_MAX = 300;
+
+/** Visible posts on the given days in earlier years that the user has not hidden. */
+function onDays(ctx: MemberCtx, days: readonly Anniversary[]) {
+  return db('posts')
+    .modify(visiblePosts(ctx))
+    .whereNotExists(
+      db('memory_hidden').whereRaw('memory_hidden.post_id = posts.id').where('memory_hidden.user_id', ctx.userId)
+    )
+    .where((w) => {
+      for (const a of days) {
+        w.orWhere((d) => {
+          d.whereRaw('MONTH(posts.post_date) = ?', [a.month])
+            .whereRaw('DAY(posts.post_date) = ?', [a.day])
+            .whereRaw('YEAR(posts.post_date) < ?', [a.year]);
+        });
+      }
+    });
+}
+
+/** Image counts per post. */
+async function photoCounts(postIds: readonly number[]): Promise<Map<number, number>> {
+  if (!postIds.length) return new Map();
+  const rows = (await db('post_media')
+    .whereIn('post_id', postIds)
+    .where('file_type', 'like', 'image/%')
+    .groupBy('post_id')
+    .select('post_id')
+    .count('id as n')) as { post_id: number; n: number | string }[];
+  return new Map(rows.map((r) => [r.post_id, Number(r.n)]));
+}
+
+/** Yesterday's highlight, worked out the same way, so today can avoid it. */
+async function yesterdaysPick(ctx: MemberCtx, circle: Circle, date: Date) {
+  const yesterday = addDays(date, -1);
+  const rows = (await onDays(ctx, anniversaries(yesterday, 1))
+    .limit(MEMORY_MAX)
+    .select(COLUMNS)) as Row[];
+  const ids = rows.map((r) => r.id);
+  const [tags, photos] = await Promise.all([tagsOf(ids), photoCounts(ids)]);
+  const candidates = rows.map(
+    (r): Candidate => ({
+      uuid: r.uuid,
+      year: new Date(toIso(r.post_date)).getFullYear(),
+      photos: photos.get(r.id) ?? 0,
+      close: isClosePost(circle, r, tags.get(r.id) ?? []),
+      text: (r.body ?? '').trim().length
+    })
+  );
+  const uuid = pickHighlight(candidates, formatDay(yesterday));
+  const pick = candidates.find((c) => c.uuid === uuid);
+  return pick ? { uuid: pick.uuid, year: pick.year } : null;
+}
+
+/**
+ * GET /api/posts/memories/day: posts from this day (or the week around it) in
+ * earlier years, newest first, and the day's highlight among them.
+ */
+export async function memoryDay(anyCtx: Ctx, query: MemoryDayQuery): Promise<MemoryDay> {
+  const ctx = requireMember(anyCtx);
+  const today = new Date();
+  const date = query.date ? parseDay(query.date) : new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (!date) throw new AppError('Invalid date', 400);
+  const days = anniversaries(date, query.days);
+
+  const circle = await loadCircle(ctx);
+  const rows = (await onDays(ctx, days)
+    .orderBy([
+      { column: 'posts.post_date', order: 'desc' },
+      { column: 'posts.id', order: 'desc' }
+    ])
+    .limit(MEMORY_MAX)
+    .select(COLUMNS)) as Row[];
+  const [posts, previous] = await Promise.all([assemble(ctx, circle, rows), yesterdaysPick(ctx, circle, date)]);
+
+  const memories = posts.map((p) => ({ ...p, years_ago: yearsAgo(new Date(p.post_date), days) }));
+  const candidates = memories.map(
+    (p): Candidate => ({
+      uuid: p.uuid,
+      year: new Date(p.post_date).getFullYear(),
+      photos: p.media.filter((m) => m.file_type.startsWith('image/')).length,
+      close: p.close,
+      text: p.body.trim().length
+    })
+  );
+  return {
+    date: formatDay(date),
+    days: query.days,
+    highlight: pickHighlight(candidates, formatDay(date), previous),
+    posts: memories
+  };
+}

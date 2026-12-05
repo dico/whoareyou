@@ -1,8 +1,15 @@
-// Current behaviour of family_post and family_comment notifications (v1, December 2026).
-// Written before the posts service moves (plan phase 4): when it moves, these must stay green,
-// or the change in behaviour must be deliberate and written down in docs/v2-plan.md §10.
+// family_post and family_comment notifications. The first part was written before the posts
+// service moved (plan phase 4) and stays green; the last part is the rule for each source
+// (events/subscribers/notifications.ts): app, API token, portal, import and system.
+// A change in behaviour must be deliberate and written down in docs/v2-plan.md §10.
+import jwt from 'jsonwebtoken';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { as, createFamily, db, notificationsFor, settle, type Family, type Member } from './helpers.ts';
+import { config } from '../../src/config/index.js';
+import { createPost, importComment } from '../../src/domain/posts/service.ts';
+import { on, type AppEvent } from '../../src/events/bus.ts';
+import { asSource, type Ctx } from '../../src/platform/ctx.ts';
+import { app, as, createFamily, db, notificationsFor, settle, type Family, type Member } from './helpers.ts';
 
 let fam: Family;
 let ola: Member, kari: Member, per: Member;
@@ -140,5 +147,158 @@ describe('family_comment', () => {
     expect((await notificationsFor(per)).map((n) => n.body)).toEqual([`${persPost.uuid}|Til Per`]);
     expect(await notificationsFor(ola)).toHaveLength(2);
     await as(per).put('/api/notifications/prefs/family_comment').send({ scope: 'all_posts' }).expect(200);
+  });
+});
+
+// ── One rule per source ────────────────────────────────────────────────────
+
+/** A ctx for a member, as the routes build it. */
+function memberCtx(m: Member, extra: Partial<Ctx> = {}): Ctx {
+  return {
+    tenantId: fam.tenantId,
+    actor: 'user',
+    userId: m.id,
+    guestId: null,
+    source: 'ui',
+    showSensitive: false,
+    ...extra
+  };
+}
+
+/** A portal guest who was given `contactUuid`, and requests with a portal token for them. */
+async function portalGuest(name: string, contactUuid: string) {
+  await db('tenants').where({ id: fam.tenantId }).update({ portal_enabled: true });
+  const res = await as(ola)
+    .post('/api/portal-admin/guests')
+    .send({ display_name: name, contact_uuids: [contactUuid] });
+  expect(res.status).toBe(201);
+  const guest = await db('portal_guests').where({ uuid: res.body.uuid }).first();
+  const token = jwt.sign(
+    { portalGuestId: guest.id, tenantId: fam.tenantId, type: 'portal' },
+    config.jwt.secret,
+    { expiresIn: '15m' }
+  );
+  return {
+    post: (url: string) => request(app).post(url).set('Authorization', `Bearer ${token}`)
+  };
+}
+
+describe('the rule for each source', () => {
+  const heard: AppEvent[] = [];
+  let stop: () => void;
+  let jonas: string;
+
+  beforeAll(async () => {
+    stop = on('*', (e) => {
+      heard.push(e);
+    });
+    const res = await as(ola).post('/api/contacts').send({ first_name: 'Jonas', last_name: 'Kilde' });
+    expect(res.status).toBe(201);
+    jonas = res.body.contact.uuid as string;
+  });
+  afterAll(() => stop());
+
+  const created = () => heard.filter((e) => e.type === 'post.created').map((e) => e.source);
+
+  it('ui: everyone else who can see the post, as a member (more above)', async () => {
+    await clearNotifications();
+    heard.length = 0;
+    await post(ola, { body: 'Fra appen' });
+    expect(created()).toEqual(['ui']);
+    expect(await notificationsFor(kari, 'family_post')).toHaveLength(1);
+    expect(await notificationsFor(per, 'family_post')).toHaveLength(1);
+    expect(await notificationsFor(ola)).toEqual([]);
+  });
+
+  it('api-token: the same as the app', async () => {
+    await clearNotifications();
+    heard.length = 0;
+    const p = await createPost(memberCtx(ola, { actor: 'apiToken', source: 'api-token' }), {
+      body: 'Fra en AI-nøkkel'
+    });
+    await settle();
+    expect(created()).toEqual(['api-token']);
+    for (const m of [kari, per]) {
+      expect(await notificationsFor(m)).toEqual([
+        {
+          type: 'family_post',
+          title: 'Ola Test',
+          body: `${p.uuid}||Fra en AI-nøkkel`,
+          link: `/?post=${p.uuid}`
+        }
+      ]);
+    }
+    expect(await notificationsFor(ola)).toEqual([]);
+  });
+
+  it('portal: the whole family, as a guest (settings can leave guests out)', async () => {
+    const guest = await portalGuest('Bestemor Guri', jonas);
+    await as(per).put('/api/notifications/prefs/family_post').send({ scope: 'family' }).expect(200);
+    await clearNotifications();
+    heard.length = 0;
+    const res = await guest.post('/api/portal/posts').send({ body: 'Hilsen fra portalen', contact_uuid: jonas });
+    expect(res.status).toBe(201);
+    await settle();
+
+    expect(created()).toEqual(['portal']);
+    const uuid = res.body.post.uuid as string;
+    const expected = {
+      type: 'family_post',
+      title: 'Bestemor Guri',
+      body: `${uuid}||Hilsen fra portalen`,
+      link: `/contacts/${jonas}?post=${uuid}`
+    };
+    expect(await notificationsFor(ola)).toEqual([expected]);
+    expect(await notificationsFor(kari)).toEqual([expected]);
+    expect(await notificationsFor(per)).toEqual([]); // Per wants posts from the family only
+    await as(per).put('/api/notifications/prefs/family_post').send({ scope: 'both' }).expect(200);
+
+    // A guest's comment goes to the family too
+    const p = await post(ola, { body: 'Jonas på ski', about_contact_uuid: jonas });
+    await clearNotifications();
+    const comment = await guest.post(`/api/portal/posts/${p.uuid}/comments`).send({ body: 'Så flink!' });
+    expect(comment.status).toBe(201);
+    await settle();
+    expect((await notificationsFor(ola)).map((n) => [n.type, n.title, n.body])).toEqual([
+      ['family_comment', 'Bestemor Guri', `${p.uuid}|Så flink!`]
+    ]);
+  });
+
+  it('import: nobody, but open screens still hear about it', async () => {
+    await clearNotifications();
+    heard.length = 0;
+    const res = await as(ola).post('/api/import/momentgarden/manual').send({
+      contact_uuid: jonas,
+      author_contact_uuid: kari.contactUuid,
+      body: 'Fra MomentGarden',
+      post_date: '2019-05-03'
+    });
+    expect(res.status).toBe(201);
+    await settle();
+
+    expect(created()).toEqual(['import']);
+    for (const m of [ola, kari, per]) expect(await notificationsFor(m)).toEqual([]);
+    const row = await db('posts').where({ uuid: res.body.uuid }).first();
+    const kariContact = await db('contacts').where({ uuid: kari.contactUuid }).first();
+    expect(row.author_contact_id).toBe(kariContact.id);
+
+    // Imported comments are quiet as well
+    await importComment(asSource(memberCtx(ola), 'import'), row.id, {
+      body: 'Gammel kommentar',
+      contactId: null,
+      nickname: 'Mormor',
+      createdAt: null
+    });
+    await settle();
+    for (const m of [ola, kari, per]) expect(await notificationsFor(m)).toEqual([]);
+  });
+
+  it('system: nobody', async () => {
+    await clearNotifications();
+    heard.length = 0;
+    await createPost(asSource(memberCtx(ola), 'system'), { body: 'Fra en jobb' });
+    await settle();
+    expect(created()).toEqual(['system']);
+    for (const m of [ola, kari, per]) expect(await notificationsFor(m)).toEqual([]);
   });
 });

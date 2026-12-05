@@ -25,6 +25,7 @@
     SETTINGS_PATH,
     STYLE_GUIDE_PATH,
     isCurrent,
+    v2Href,
     v2Path,
     withoutBase
   } from '#lib/domain/nav.ts';
@@ -104,10 +105,10 @@
   // Until v2 has the forms, the + sheet opens the place in v1 where it is done.
   const actions: ShellAction[] = $derived(
     ADD_ACTIONS.map((action) => ({
-      href: action.v1,
+      href: action.v2 ? v2Href(action.v2) : action.v1,
       label: t(action.label),
       icon: action.icon,
-      external: true
+      external: !action.v2
     }))
   );
 

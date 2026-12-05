@@ -7,6 +7,8 @@ import { AppError } from '../utils/errors.js';
 import { processImage, extractImageMetadata, rotateImage } from '../services/image.js';
 import { config } from '../config/index.js';
 import { loadVisiblePost } from '../utils/visibility.js';
+import { ctxFromRequest } from '../platform/ctx.ts';
+import { addMedia, removeMedia } from '../domain/posts/service.ts';
 
 const router = Router();
 
@@ -204,10 +206,7 @@ router.post('/posts/:uuid/media', uploadMedia.array('media', 50), async (req, re
     if (!req.files?.length) throw new AppError('No files uploaded', 400);
 
     const post = await loadVisiblePost(req, req.params.uuid);
-
-    const [{ maxSort }] = await db('post_media')
-      .where({ post_id: post.id })
-      .max('sort_order as maxSort');
+    const ctx = ctxFromRequest(req);
 
     const results = [];
     const imageDates = [];
@@ -250,20 +249,18 @@ router.post('/posts/:uuid/media', uploadMedia.array('media', 50), async (req, re
         fileType = file.mimetype;
       }
 
-      const [mediaId] = await db('post_media').insert({
-        post_id: post.id,
-        tenant_id: req.tenantId,
+      // Saved one by one, as each file is ready (the service puts it last)
+      const [mediaId] = await addMedia(ctx, post.uuid, [{
         file_path: filePath,
         medium_path: mediumPath || null,
         thumbnail_path: thumbnailPath,
         file_type: fileType,
         file_size: file.size,
         original_name: file.originalname || null,
-        sort_order: (maxSort || 0) + i + 1,
         taken_at: takenAt,
         latitude: mediaLat,
         longitude: mediaLng,
-      });
+      }]);
 
       results.push({
         id: mediaId, file_path: filePath, medium_path: mediumPath || null,
@@ -304,25 +301,7 @@ router.post('/posts/:uuid/media', uploadMedia.array('media', 50), async (req, re
 // DELETE /api/posts/:uuid/media/:mediaId — remove a media item from a post
 router.delete('/posts/:uuid/media/:mediaId', async (req, res, next) => {
   try {
-    const post = await loadVisiblePost(req, req.params.uuid);
-
-    const media = await db('post_media')
-      .where({ id: req.params.mediaId, post_id: post.id })
-      .first();
-    if (!media) throw new AppError('Media not found', 404);
-
-    // Delete files from disk (with path traversal protection)
-    const uploadsDir = path.resolve(config.uploads.dir);
-    for (const p of [media.file_path, media.thumbnail_path]) {
-      if (p) {
-        const absPath = path.resolve(uploadsDir, p.replace(/^\/uploads\//, ''));
-        if (absPath.startsWith(uploadsDir)) {
-          try { await fs.unlink(absPath); } catch {}
-        }
-      }
-    }
-
-    await db('post_media').where({ id: media.id }).del();
+    await removeMedia(ctxFromRequest(req), req.params.uuid, Number(req.params.mediaId));
     res.json({ message: 'Media deleted' });
   } catch (err) { next(err); }
 });

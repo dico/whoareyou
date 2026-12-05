@@ -1,0 +1,87 @@
+<!--
+  The photos on a post: one large, two side by side, or one large and two small with «+N»
+  for the rest. Each photo opens its full size when it has `href`.
+  Design: _design/a-oversikt 01-hjem ".photos".
+-->
+<script lang="ts">
+  import Photo from './Photo.svelte';
+
+  type Item = { src: string | null; href?: string | null; alt?: string };
+
+  let { photos, label }: { photos: Item[]; label?: (n: number, count: number) => string } =
+    $props();
+
+  const shown = $derived(photos.slice(0, 3));
+  const rest = $derived(photos.length - shown.length);
+</script>
+
+<div class="grid n{shown.length}">
+  {#each shown as photo, i (i)}
+    {@const more = i === shown.length - 1 && rest > 0 ? rest : undefined}
+    {#if photo.href}
+      <a
+        class="cell"
+        href={photo.href}
+        target="_blank"
+        rel="noopener"
+        aria-label={label?.(i + 1, photos.length)}
+      >
+        <Photo src={photo.src} alt={photo.alt} {more} />
+      </a>
+    {:else}
+      <div class="cell"><Photo src={photo.src} alt={photo.alt} {more} /></div>
+    {/if}
+  {/each}
+</div>
+
+<style>
+  .grid {
+    display: grid;
+    gap: 4px;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+  }
+
+  .cell {
+    display: block;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .n1 {
+    grid-template-rows: minmax(0, 360px);
+  }
+
+  .n1 .cell {
+    aspect-ratio: 4 / 3;
+    max-height: 360px;
+  }
+
+  .n2 {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 220px;
+  }
+
+  .n3 {
+    grid-template-columns: 2fr 1fr;
+    grid-template-rows: 150px 150px;
+  }
+
+  .n3 .cell:first-child {
+    grid-row: span 2;
+  }
+
+  a.cell:focus-visible {
+    outline-offset: -3px;
+  }
+
+  @media (width <= 767px) {
+    .n2 {
+      grid-template-rows: 160px;
+    }
+
+    .n3 {
+      grid-template-rows: 110px 110px;
+    }
+  }
+</style>

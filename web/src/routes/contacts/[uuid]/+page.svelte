@@ -16,6 +16,7 @@
   import Mail from '@lucide/svelte/icons/mail';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
   import Network from '@lucide/svelte/icons/network';
+  import PenLine from '@lucide/svelte/icons/pen-line';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Phone from '@lucide/svelte/icons/phone';
   import Plus from '@lucide/svelte/icons/plus';
@@ -27,14 +28,18 @@
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { followPerson, profileQuery } from '#lib/api/queries/contacts.ts';
+  import { galleryQuery } from '#lib/api/queries/posts.ts';
   import { graphQuery } from '#lib/api/queries/relationships.ts';
   import AddressSheet from '#lib/domain/AddressSheet.svelte';
+  import Composer from '#lib/domain/Composer.svelte';
+  import ComposerPrompt from '#lib/domain/ComposerPrompt.svelte';
   import ContactFieldSheet from '#lib/domain/ContactFieldSheet.svelte';
   import FamilySummary from '#lib/domain/FamilySummary.svelte';
   import PersonGifts from '#lib/domain/PersonGifts.svelte';
   import PersonSheet from '#lib/domain/PersonSheet.svelte';
   import type { PickPerson } from '#lib/domain/people.ts';
   import RelationSheet from '#lib/domain/RelationSheet.svelte';
+  import Timeline from '#lib/domain/Timeline.svelte';
   import { groupIcon } from '#lib/domain/groups.ts';
   import { v2Path } from '#lib/domain/nav.ts';
   import { contextText, fullName } from '#lib/domain/people.ts';
@@ -50,8 +55,10 @@
   import MapView from '#lib/ui/MapView.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
+  import Photo from '#lib/ui/Photo.svelte';
   import Row from '#lib/ui/Row.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
+  import Tabs from '#lib/ui/Tabs.svelte';
 
   const uuid = $derived(page.params.uuid ?? '');
   const profile = createQuery(() => profileQuery(uuid));
@@ -170,6 +177,49 @@
   // Who can be picked as a relative: everyone, yourself included. Loaded on first use.
   const graph = createQuery(() => ({ ...graphQuery(), enabled: relationsWanted }));
   const pickable: PickPerson[] = $derived(graph.data?.people ?? []);
+  // Tabs (draft 02): only those with something in them. The tab is in the URL (?tab=).
+  const gallery = createQuery(() => galleryQuery(uuid));
+  const images = $derived(gallery.data?.images ?? []);
+  type Tab = 'overview' | 'timeline' | 'photos';
+  const tab: Tab = $derived.by(() => {
+    const wanted = page.url.searchParams.get('tab');
+    return wanted === 'timeline' || wanted === 'photos' ? wanted : 'overview';
+  });
+  const tabHref = (to: Tab) =>
+    resolve('/contacts/[uuid]', { uuid }) + (to === 'overview' ? '' : `?tab=${to}`);
+  type TabLink = { href: string; label: string; count?: number; current: boolean };
+  const tabs: TabLink[] = $derived.by(() => {
+    if (!data) return [];
+    const items: TabLink[] = [
+      { href: tabHref('overview'), label: t('timeline.tabs.overview'), current: tab === 'overview' }
+    ];
+    if (data.counts.posts > 0 || tab === 'timeline') {
+      items.push({
+        href: tabHref('timeline'),
+        label: t('timeline.tabs.timeline'),
+        count: data.counts.posts,
+        current: tab === 'timeline'
+      });
+    }
+    if (images.length > 0 || tab === 'photos') {
+      items.push({
+        href: tabHref('photos'),
+        label: t('timeline.tabs.photos'),
+        count: images.length,
+        current: tab === 'photos'
+      });
+    }
+    return items;
+  });
+
+  // A post about them: from «Innlegg», the ⋯ menu or the Tidslinje tab.
+  let composing = $state(false);
+  let photosFirst = $state(false);
+  function compose(photos = false) {
+    photosFirst = photos;
+    composing = true;
+  }
+
   const PARTNER_TYPES = ['spouse', 'partner', 'cohabitant', 'boyfriend_girlfriend'];
   const partners: PickPerson[] = $derived(
     data?.relations.filter((r) => PARTNER_TYPES.includes(r.type)).map((r) => r.person) ?? []
@@ -184,6 +234,11 @@
     {#if line}<p class="line">{line}</p>{/if}
     {#if birthday}<p class="next"><Cake />{birthday}</p>{/if}
     {#snippet actions()}
+      {#if person.family || person.is_self}
+        <Button variant="tinted" icon={PenLine} onclick={() => compose()}>
+          {t('timeline.composer.button')}
+        </Button>
+      {/if}
       {#if !person.family && !person.is_self}
         {#if phone}
           <Button href={fieldHref(phone)} icon={Phone}>{t('people.profile.call')}</Button>
@@ -204,6 +259,7 @@
       <Menu
         label={t('people.profile.more', { name })}
         items={[
+          { label: t('timeline.composer.title'), icon: PenLine, onselect: () => compose() },
           { label: t('people.profile.edit'), icon: Pencil, onselect: () => (personOpen = true) },
           { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() },
           { label: t('people.edit.addAddress'), icon: House, onselect: () => openAddress() },
@@ -219,206 +275,245 @@
     {/snippet}
   </PageHeader>
 
-  <div class="layout">
-    <div class="main">
-      {#if data.sections.how_we_know}
-        <Card title={t('people.profile.howWeKnow')}>
-          {#if currentGroups.length}
+  {#if tabs.length > 1}
+    <div class="tabs">
+      <Tabs items={tabs} label={t('timeline.tabs.label', { name })} />
+    </div>
+  {/if}
+
+  {#if tab === 'timeline'}
+    <div class="tab-body">
+      <Timeline contact={person.uuid} scope="all" showScope={false}>
+        {#snippet composer()}
+          <ComposerPrompt
+            onopen={compose}
+            text={t('timeline.composer.titleAbout', { name: person.first_name })}
+          />
+        {/snippet}
+      </Timeline>
+    </div>
+  {:else if tab === 'photos'}
+    {#if images.length}
+      <ul class="gallery">
+        {#each images as image (image.file_path)}
+          <li>
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a photo file -->
+            <a href={mediaUrl(image.file_path)} target="_blank" rel="noopener">
+              <Photo
+                src={mediaUrl(image.thumbnail_path ?? image.file_path)}
+                alt={image.post_body ? image.post_body.slice(0, 120) : ''}
+                ratio="1 / 1"
+              />
+            </a>
+          </li>
+        {/each}
+      </ul>
+    {:else if gallery.isSuccess}
+      <EmptyState title={t('timeline.photosEmpty')} />
+    {/if}
+  {:else}
+    <div class="layout">
+      <div class="main">
+        {#if data.sections.how_we_know}
+          <Card title={t('people.profile.howWeKnow')}>
+            {#if currentGroups.length}
+              <List>
+                {#each currentGroups as group (group.link_id)}
+                  {@const Icon = groupIcon(group.company_type)}
+                  <Row
+                    title={group.company_name}
+                    sub={group.title ?? undefined}
+                    href={v2Path(`/groups/${group.company_uuid}`)}
+                  >
+                    {#snippet start()}<span class="tile"><Icon /></span>{/snippet}
+                  </Row>
+                {/each}
+              </List>
+            {/if}
+            {#if person.how_we_met}
+              <p class="met"><Handshake />{person.how_we_met}</p>
+            {/if}
+          </Card>
+        {/if}
+
+        {#if data.sections.timeline}
+          <Card
+            title={person.family || person.is_self
+              ? t('people.profile.recent')
+              : t('people.profile.mentioned')}
+            count={data.counts.posts}
+          >
+            {#snippet action()}
+              <Button size="sm" variant="ghost" href={tabHref('timeline')}>
+                {t('people.profile.all', { count: data.counts.posts })}
+              </Button>
+            {/snippet}
             <List>
-              {#each currentGroups as group (group.link_id)}
-                {@const Icon = groupIcon(group.company_type)}
-                <Row
-                  title={group.company_name}
-                  sub={group.title ?? undefined}
-                  href={v2Path(`/groups/${group.company_uuid}`)}
-                >
-                  {#snippet start()}<span class="tile"><Icon /></span>{/snippet}
+              {#each data.recent_posts as post (post.uuid)}
+                <Row href={tabHref('timeline')}>
+                  <span class="post">{post.body}</span>
+                  <span class="post-meta">
+                    {[formatAgo(post.post_date), post.author].filter(Boolean).join(' · ')}
+                  </span>
                 </Row>
               {/each}
             </List>
-          {/if}
-          {#if person.how_we_met}
-            <p class="met"><Handshake />{person.how_we_met}</p>
-          {/if}
-        </Card>
-      {/if}
+          </Card>
+        {/if}
 
-      {#if data.sections.timeline}
-        <Card
-          title={person.family || person.is_self
-            ? t('people.profile.recent')
-            : t('people.profile.mentioned')}
-          count={data.counts.posts}
-        >
-          {#snippet action()}
-            <Button size="sm" variant="ghost" href={v1Page} data-sveltekit-reload>
-              {t('people.profile.all', { count: data.counts.posts })}
-            </Button>
-          {/snippet}
-          <List>
-            {#each data.recent_posts as post (post.uuid)}
-              <Row>
-                <span class="post">{post.body}</span>
-                <span class="post-meta">
-                  {[formatAgo(post.post_date), post.author].filter(Boolean).join(' · ')}
-                </span>
-              </Row>
-            {/each}
-          </List>
-        </Card>
-      {/if}
+        {#if data.sections.gifts}
+          <PersonGifts {uuid} />
+        {/if}
 
-      {#if data.sections.gifts}
-        <PersonGifts {uuid} />
-      {/if}
-
-      {#if editing || birthdayText || home || currentGroups.length || data.fields.length || person.notes}
-        <Card title={t('people.profile.about', { name: person.first_name })}>
-          {#snippet action()}
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={editing ? undefined : Pencil}
-              pressed={editing}
-              onclick={() => (editing = !editing)}
-            >
-              {editing ? t('people.edit.done') : t('people.edit.edit')}
-            </Button>
-          {/snippet}
-          <List>
-            {#if birthdayText || editing}
-              <Row
-                title={birthdayText ?? t('people.edit.birthday')}
-                sub={birthdayText ? t('people.profile.birthday') : undefined}
-                onclick={editing ? () => (personOpen = true) : undefined}
+        {#if editing || birthdayText || home || currentGroups.length || data.fields.length || person.notes}
+          <Card title={t('people.profile.about', { name: person.first_name })}>
+            {#snippet action()}
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={editing ? undefined : Pencil}
+                pressed={editing}
+                onclick={() => (editing = !editing)}
               >
-                {#snippet start()}<span class="tile grey"><Cake /></span>{/snippet}
-                {#snippet end()}{#if editing}<Pencil class="edit-mark" />{/if}{/snippet}
-              </Row>
-            {/if}
-            {#if editing}
-              {#each currentAddresses as address (address.address_id)}
+                {editing ? t('people.edit.done') : t('people.edit.edit')}
+              </Button>
+            {/snippet}
+            <List>
+              {#if birthdayText || editing}
                 <Row
-                  title={addressText(address)}
-                  sub={t('people.profile.lives')}
-                  onclick={() => openAddress(address)}
+                  title={birthdayText ?? t('people.edit.birthday')}
+                  sub={birthdayText ? t('people.profile.birthday') : undefined}
+                  onclick={editing ? () => (personOpen = true) : undefined}
                 >
+                  {#snippet start()}<span class="tile grey"><Cake /></span>{/snippet}
+                  {#snippet end()}{#if editing}<Pencil class="edit-mark" />{/if}{/snippet}
+                </Row>
+              {/if}
+              {#if editing}
+                {#each currentAddresses as address (address.address_id)}
+                  <Row
+                    title={addressText(address)}
+                    sub={t('people.profile.lives')}
+                    onclick={() => openAddress(address)}
+                  >
+                    {#snippet start()}<span class="tile grey"><House /></span>{/snippet}
+                    {#snippet end()}<Pencil class="edit-mark" />{/snippet}
+                  </Row>
+                {/each}
+              {:else if home}
+                <Row title={addressText(home)} sub={t('people.profile.lives')}>
                   {#snippet start()}<span class="tile grey"><House /></span>{/snippet}
-                  {#snippet end()}<Pencil class="edit-mark" />{/snippet}
                 </Row>
-              {/each}
-            {:else if home}
-              <Row title={addressText(home)} sub={t('people.profile.lives')}>
-                {#snippet start()}<span class="tile grey"><House /></span>{/snippet}
-              </Row>
-            {/if}
-            {#if !data.sections.how_we_know}
-              {#each currentGroups as group (group.link_id)}
-                {@const Icon = groupIcon(group.company_type)}
+              {/if}
+              {#if !data.sections.how_we_know}
+                {#each currentGroups as group (group.link_id)}
+                  {@const Icon = groupIcon(group.company_type)}
+                  <Row
+                    title={group.company_name}
+                    sub={group.title ?? undefined}
+                    href={v2Path(`/groups/${group.company_uuid}`)}
+                  >
+                    {#snippet start()}<span class="tile grey"><Icon /></span>{/snippet}
+                  </Row>
+                {/each}
+              {/if}
+              {#each data.fields as field (field.id)}
                 <Row
-                  title={group.company_name}
-                  sub={group.title ?? undefined}
-                  href={v2Path(`/groups/${group.company_uuid}`)}
+                  title={field.value}
+                  sub={fieldLabel(field)}
+                  href={editing ? undefined : fieldHref(field)}
+                  onclick={editing ? () => openField(field) : undefined}
                 >
-                  {#snippet start()}<span class="tile grey"><Icon /></span>{/snippet}
+                  {#snippet start()}
+                    <span class="tile grey">
+                      {#if field.type === 'phone'}<Phone />{:else if field.type === 'email'}<Mail
+                        />{:else}<Link2 />{/if}
+                    </span>
+                  {/snippet}
+                  {#snippet end()}{#if editing}<Pencil class="edit-mark" />{/if}{/snippet}
                 </Row>
               {/each}
+              {#if editing}
+                <Row title={t('people.edit.addField')} onclick={() => openField()}>
+                  {#snippet start()}<span class="tile"><Plus /></span>{/snippet}
+                </Row>
+                <Row title={t('people.edit.addAddress')} onclick={() => openAddress()}>
+                  {#snippet start()}<span class="tile"><Plus /></span>{/snippet}
+                </Row>
+                <Row title={t('people.profile.edit')} onclick={() => (personOpen = true)}>
+                  {#snippet start()}<span class="tile"><Pencil /></span>{/snippet}
+                </Row>
+              {/if}
+            </List>
+            {#if home && homePoint && !editing}
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+              <a class="mini-map" href={homeOnMap} title={t('map.showOnMap')}>
+                <MapView
+                  markers={[
+                    {
+                      id: addressPlaceId(home.address_id),
+                      ...homePoint,
+                      label: addressText(home),
+                      text: '',
+                      shape: 'dot'
+                    }
+                  ]}
+                  label={t('map.showOnMap')}
+                  interactive={false}
+                />
+              </a>
             {/if}
-            {#each data.fields as field (field.id)}
-              <Row
-                title={field.value}
-                sub={fieldLabel(field)}
-                href={editing ? undefined : fieldHref(field)}
-                onclick={editing ? () => openField(field) : undefined}
-              >
-                {#snippet start()}
-                  <span class="tile grey">
-                    {#if field.type === 'phone'}<Phone />{:else if field.type === 'email'}<Mail
-                      />{:else}<Link2 />{/if}
-                  </span>
-                {/snippet}
-                {#snippet end()}{#if editing}<Pencil class="edit-mark" />{/if}{/snippet}
-              </Row>
-            {/each}
-            {#if editing}
-              <Row title={t('people.edit.addField')} onclick={() => openField()}>
-                {#snippet start()}<span class="tile"><Plus /></span>{/snippet}
-              </Row>
-              <Row title={t('people.edit.addAddress')} onclick={() => openAddress()}>
-                {#snippet start()}<span class="tile"><Plus /></span>{/snippet}
-              </Row>
-              <Row title={t('people.profile.edit')} onclick={() => (personOpen = true)}>
-                {#snippet start()}<span class="tile"><Pencil /></span>{/snippet}
-              </Row>
+            {#if person.notes}
+              <div class="note">
+                <StickyNote />
+                <p>{person.notes}</p>
+              </div>
             {/if}
-          </List>
-          {#if home && homePoint && !editing}
-            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-            <a class="mini-map" href={homeOnMap} title={t('map.showOnMap')}>
-              <MapView
-                markers={[
-                  {
-                    id: addressPlaceId(home.address_id),
-                    ...homePoint,
-                    label: addressText(home),
-                    text: '',
-                    shape: 'dot'
-                  }
-                ]}
-                label={t('map.showOnMap')}
-                interactive={false}
-              />
-            </a>
-          {/if}
-          {#if person.notes}
-            <div class="note">
-              <StickyNote />
-              <p>{person.notes}</p>
-            </div>
-          {/if}
-        </Card>
-      {/if}
-    </div>
+          </Card>
+        {/if}
+      </div>
 
-    <aside class="side">
-      {#if data.sections.family}
-        <Card title={t('people.profile.family')} count={familyRelations.length}>
-          {#snippet action()}
-            <IconButton
-              icon={Plus}
-              label={t('people.relation.add')}
-              size="sm"
-              variant="ghost"
-              onclick={openRelation}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={Network}
-              href={resolve('/tree') + `?person=${person.uuid}`}
-            >
-              {t('people.tree')}
-            </Button>
-          {/snippet}
-          <FamilySummary relations={familyRelations} hrefFor={toPerson} />
-        </Card>
-      {/if}
-      {#if data.household.length}
-        <Card title={t('people.profile.livesWith')}>
-          <List>
-            {#each data.household as other (other.uuid)}
-              <Row title={fullName(other)} href={toPerson(other.uuid)} compact>
-                {#snippet start()}
-                  <Avatar name={fullName(other)} src={mediaUrl(other.avatar)} size="sm" />
-                {/snippet}
-              </Row>
-            {/each}
-          </List>
-        </Card>
-      {/if}
-    </aside>
-  </div>
+      <aside class="side">
+        {#if data.sections.family}
+          <Card title={t('people.profile.family')} count={familyRelations.length}>
+            {#snippet action()}
+              <IconButton
+                icon={Plus}
+                label={t('people.relation.add')}
+                size="sm"
+                variant="ghost"
+                onclick={openRelation}
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={Network}
+                href={resolve('/tree') + `?person=${person.uuid}`}
+              >
+                {t('people.tree')}
+              </Button>
+            {/snippet}
+            <FamilySummary relations={familyRelations} hrefFor={toPerson} />
+          </Card>
+        {/if}
+        {#if data.household.length}
+          <Card title={t('people.profile.livesWith')}>
+            <List>
+              {#each data.household as other (other.uuid)}
+                <Row title={fullName(other)} href={toPerson(other.uuid)} compact>
+                  {#snippet start()}
+                    <Avatar name={fullName(other)} src={mediaUrl(other.avatar)} size="sm" />
+                  {/snippet}
+                </Row>
+              {/each}
+            </List>
+          </Card>
+        {/if}
+      </aside>
+    </div>
+  {/if}
   <PersonSheet bind:open={personOpen} {person} />
+  <Composer bind:open={composing} {photosFirst} about={person} />
   <ContactFieldSheet bind:open={fieldOpen} uuid={person.uuid} field={editField} />
   <AddressSheet
     bind:open={addressOpen}
@@ -564,9 +659,48 @@
     gap: var(--s6);
   }
 
+  .tabs {
+    margin-bottom: var(--s6);
+  }
+
+  .tab-body {
+    max-width: 42rem;
+  }
+
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: var(--s2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .gallery a {
+    display: block;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+  }
+
+  .gallery a:hover {
+    opacity: 0.9;
+  }
+
   @media (width <= 1099px) {
     .layout {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (width <= 767px) {
+    .tabs {
+      margin: 0 calc(-1 * var(--s4)) var(--s4);
+      padding: 0 var(--s2);
+    }
+
+    .gallery {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--s1);
     }
   }
 </style>

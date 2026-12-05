@@ -429,6 +429,163 @@
     "yearsAgo": "{n} years ago ({year})",
     "empty": "No memories from today — come back another day!"
   },
+  "home": {
+    "today": "Today",
+    "greeting": {
+      "named": "{greeting}, {name}",
+      "night": "Good night",
+      "morning": "Good morning",
+      "forenoon": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "uploadPhotos": "Upload photos",
+    "newPost": "New post",
+    "soon": {
+      "title": "Coming up",
+      "window": "the next three weeks",
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "onDay": "on {day}",
+      "inDays": "in {days} days",
+      "birthday": "{name}'s birthday",
+      "turns": "{name} turns {age}",
+      "anniversary": "{names}, {years} years",
+      "giftBought": "Gift bought",
+      "giftIdea": "Only ideas so far",
+      "giftNone": "No gift yet",
+      "giftsReady": "{ready} of {total} gifts ready",
+      "giftsNone": "No gifts yet",
+      "empty": "No birthdays or occasions in the next three weeks.",
+      "events": {
+        "married": "Wedding anniversary",
+        "engaged": "Engagement anniversary",
+        "passed_away": "Day of remembrance",
+        "other": "Anniversary"
+      }
+    },
+    "reminders": {
+      "title": "Reminders",
+      "done": "Mark «{title}» as done",
+      "dueToday": "Today",
+      "dueTomorrow": "Tomorrow",
+      "overdue": "Overdue"
+    },
+    "onThisDay": {
+      "title": "On this day",
+      "all": "All {count}",
+      "ago": "{years} years ago",
+      "agoOne": "1 year ago",
+      "more": "{count} more from {years}",
+      "noTitle": "A memory"
+    },
+    "recent": "Recently viewed",
+    "missingBirthdays": {
+      "title": "{count} in the family have no birthday",
+      "text": "Among them {names}. With a date they show up under «Coming up».",
+      "fill": "Fill in"
+    }
+  },
+  "timeline": {
+    "title": "Timeline",
+    "scope": {
+      "label": "Show",
+      "close": "Close",
+      "all": "All",
+      "closeText": "Family and {count} you follow",
+      "closeTextFamily": "Family and the people you follow",
+      "allText": "Everything you can see",
+      "change": "Change"
+    },
+    "prompt": "What happened? Type @ to mention someone",
+    "addPhotos": "Add photos",
+    "addPlace": "Add place",
+    "hidden": "{count} posts about others: {names}",
+    "hiddenNoNames": "{count} posts about others",
+    "loadMore": "Show more",
+    "empty": {
+      "title": "No posts yet",
+      "text": "What you and your family write shows up here.",
+      "close": "No posts about the people close to you yet"
+    },
+    "post": {
+      "with": "with",
+      "about": "about",
+      "mentioned": "mentioned",
+      "menu": "Post options",
+      "openV1": "Open in the old version",
+      "delete": "Delete post",
+      "deleteConfirm": "Delete the post?",
+      "deleteText": "It goes to the bin, and can be restored from there.",
+      "deleted": "The post is deleted",
+      "like": "Like",
+      "likes": "{names} like this",
+      "comments": "{count} comments",
+      "comment": "1 comment",
+      "commentInV1": "Comment in the old version",
+      "private": "Only you",
+      "photo": "Photo {n} of {count}",
+      "more": "{count} more photos"
+    },
+    "composer": {
+      "button": "Post",
+      "title": "New post",
+      "titleAbout": "Post about {name}",
+      "text": "What happened?",
+      "textHint": "Type @ to mention someone",
+      "suggestions": "People to mention",
+      "mentioned": "Mentioned",
+      "about": "About {name}",
+      "removeAbout": "Not about {name}",
+      "photos": "Photos",
+      "place": "Place",
+      "placeHint": "For example The cabin, Oppdal",
+      "private": "Only for me",
+      "privateHint": "Nobody else in the family sees the post",
+      "share": "Share",
+      "shared": "The post is shared",
+      "empty": "Write something or add photos",
+      "failed": "Could not share the post: {message}",
+      "photosFailed": "The post is shared, but the photos did not come along: {message}"
+    },
+    "tabs": {
+      "label": "About {name}",
+      "overview": "Overview",
+      "timeline": "Timeline",
+      "photos": "Photos"
+    },
+    "photosEmpty": "No photos yet",
+    "memories": {
+      "title": "Memories",
+      "period": "Period",
+      "today": "Today",
+      "week": "This week",
+      "pick": "Pick a date",
+      "date": "Date",
+      "summary": "{count} memories from {date}",
+      "summaryOne": "1 memory from {date}",
+      "summaryWeek": "{count} memories from the week around {date}",
+      "summaryHidden": "{count} about others are hidden",
+      "highlight": "Today's memory",
+      "agoYear": "{years} years ago · {year}",
+      "agoYearOne": "1 year ago · {year}",
+      "yearHead": "{years} years ago · {count}",
+      "yearHeadOne": "1 year ago · {count}",
+      "older": "{year} and earlier",
+      "hide": "Don't show again",
+      "hidden": "The memory won't be shown again",
+      "open": "Open the post",
+      "you": "you",
+      "photos": "{count} photos",
+      "hiddenNote": "{count} memories about others are hidden: {names}",
+      "hiddenNoteNoNames": "{count} memories about others are hidden",
+      "hiddenNoteOne": "1 memory about others is hidden: {names}",
+      "hiddenNoteOneNoNames": "1 memory about others is hidden",
+      "andMore": "{count} more",
+      "empty": "No memories from this day",
+      "emptyText": "Posts from the same day in earlier years show up here."
+    }
+  },
   "sidebar": {
     "howWeMet": "How we met",
     "notes": "Notes",
@@ -1910,7 +2067,7 @@
       "person": "Person",
       "reminder": "Reminder",
       "event": "Event",
-      "inV1": "Opens in the old version until the form exists here."
+      "inV1": "What is not here yet opens in the old version."
     },
     "search": {
       "open": "Search",
@@ -1952,6 +2109,13 @@
     }
   },
   "ui": {
+    "photoInput": {
+      "choose": "Choose photos",
+      "camera": "Take a photo",
+      "drop": "or drop them here",
+      "remove": "Remove {name}",
+      "chosen": "{count} chosen"
+    },
     "close": "Close",
     "cancel": "Cancel",
     "undo": "Undo",

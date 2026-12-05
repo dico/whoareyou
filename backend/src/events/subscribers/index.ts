@@ -1,5 +1,7 @@
 // Every subscriber, started once when the app is created (app.js).
-// notifications, push, email and audit move here from the routes in phase 4.
+// Push and e-mail digests are still started by the notifications subscriber
+// (utils/notification-prefs.js and services/); audit moves here later.
+import { subscribeNotifications } from './notifications.ts';
 import { subscribeRealtime } from './realtime.ts';
 
 let started = false;
@@ -8,4 +10,5 @@ export function startSubscribers(): void {
   if (started) return;
   started = true;
   subscribeRealtime();
+  subscribeNotifications();
 }

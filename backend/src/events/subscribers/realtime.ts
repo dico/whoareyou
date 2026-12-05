@@ -11,13 +11,16 @@ const byTenant = new Map<number, Set<Connection>>();
 
 /**
  * Other areas whose screens show data from a v1 area: the person list and
- * person pages show relationships, groups and the latest posts.
+ * person pages show relationships, groups and the latest posts, and «Snart»
+ * on the home page shows gift status and yearly life events.
  */
 const ALSO_SHOWN_IN: Readonly<Record<string, QueryKey[]>> = {
   relationships: [['contacts']],
   companies: [['contacts']],
   addresses: [['contacts']],
-  posts: [['contacts']]
+  posts: [['contacts']],
+  gifts: [['contacts', 'upcoming']],
+  'life-events': [['contacts', 'upcoming']]
 };
 
 /** The query keys a client should refetch after this event. */
@@ -41,13 +44,26 @@ export function keysFor(event: AppEvent): QueryKey[] {
       return [['contacts'], ['companies']];
     // Whether a person page shows the gift card depends on their gifts and the occasions.
     case 'gift.order.changed':
-      return [['gifts'], ...event.data.contacts.map((uuid) => ['contacts', uuid, 'profile'])];
+      // «Snart» on Hjem (['contacts', 'upcoming']) shows how many gifts are ready.
+      return [
+        ['gifts'],
+        ['contacts', 'upcoming'],
+        ...event.data.contacts.map((uuid) => ['contacts', uuid, 'profile'])
+      ];
     case 'gift.event.changed':
       return [['gifts'], ['contacts']];
     case 'gift.product.changed':
     case 'gift.wishlist.changed':
     case 'gift.share.changed':
       return [['gifts']];
+    // People show when they were last mentioned, and person pages the newest posts
+    case 'post.created':
+    case 'post.updated':
+    case 'post.deleted':
+      return [['posts'], ['contacts']];
+    case 'comment.created':
+    case 'post.reactions.changed':
+      return [['posts']];
   }
 }
 

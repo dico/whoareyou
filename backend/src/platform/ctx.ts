@@ -67,3 +67,21 @@ export function systemCtx(tenantId: number): Ctx {
     showSensitive: false
   };
 }
+
+/**
+ * The same caller, through another door: v1's import routes act for the
+ * signed-in user but are source 'import', so the notification rules can tell
+ * them apart. Events sent for the copy also count for `ctx` (platform/tx.ts).
+ */
+export function asSource(ctx: Ctx, source: Source): Ctx {
+  const copy: Ctx = { ...ctx, source };
+  parents.set(copy, ctx);
+  return copy;
+}
+
+const parents = new WeakMap<Ctx, Ctx>();
+
+/** The ctx a copy was made from with asSource, if any. */
+export function parentOf(ctx: Ctx): Ctx | undefined {
+  return parents.get(ctx);
+}

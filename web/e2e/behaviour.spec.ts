@@ -133,6 +133,6 @@ test.describe('without a login', () => {
       localStorage.setItem('refreshToken', 'fake');
     }, FAKE_TOKEN);
     await expect(page.getByRole('heading', { name: 'Du er logget ut' })).toBeHidden();
-    await expect(page.getByText('Kari Nordby, Familien Nordby')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /, Kari$/ })).toBeVisible();
   });
 });

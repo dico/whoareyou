@@ -40,7 +40,9 @@ describe('realtime subscriber', () => {
     const keys = (area: string) => keysFor(eventFor(systemCtx(1), 'v1.changed', { area }));
     expect(keys('relationships')).toEqual([['relationships'], ['contacts']]);
     expect(keys('posts')).toEqual([['posts'], ['contacts']]);
-    expect(keys('gifts')).toEqual([['gifts']]);
+    expect(keys('gifts')).toEqual([['gifts'], ['contacts', 'upcoming']]);
+    expect(keys('life-events')).toEqual([['life-events'], ['contacts', 'upcoming']]);
+    expect(keys('reminders')).toEqual([['reminders']]);
   });
 
   it('refreshes people for the events from domain/contacts, relationships and addresses', () => {
@@ -84,10 +86,11 @@ describe('realtime subscriber', () => {
     ]);
   });
 
-  it('refreshes gifts, and the pages of the people on a changed gift', () => {
+  it('refreshes gifts, «Snart», and the pages of the people on a changed gift', () => {
     const ctx = systemCtx(1);
     expect(keysFor(eventFor(ctx, 'gift.order.changed', { uuids: ['g'], contacts: ['a', 'b'] }))).toEqual([
       ['gifts'],
+      ['contacts', 'upcoming'],
       ['contacts', 'a', 'profile'],
       ['contacts', 'b', 'profile']
     ]);
@@ -120,5 +123,15 @@ describe('v1 bridge', () => {
     ]) {
       expect(areaOf(url)).toBeNull();
     }
+  });
+
+  it('refreshes posts, and people (last mentioned), for the events from domain/posts', () => {
+    const ctx = systemCtx(1);
+    expect(keysFor(eventFor(ctx, 'post.created', { uuid: 'p' }))).toEqual([['posts'], ['contacts']]);
+    expect(keysFor(eventFor(ctx, 'post.updated', { uuid: 'p', audienceChanged: false }))).toEqual([
+      ['posts'],
+      ['contacts']
+    ]);
+    expect(keysFor(eventFor(ctx, 'comment.created', { postUuid: 'p', commentId: 1 }))).toEqual([['posts']]);
   });
 });

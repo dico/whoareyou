@@ -162,3 +162,12 @@ export function recordView(ctx: MemberCtx, contactId: number): void {
     [ctx.userId, contactId, ctx.tenantId]
   ).catch((err: Error) => console.error('contact_views upsert failed:', err.message));
 }
+
+/**
+ * Marks people as in touch now (contacts.last_contacted_at), when a post tags
+ * them or is imported about them. Runs in the caller's transaction.
+ */
+export async function markMentioned(tx: Knex | Knex.Transaction, contactIds: readonly number[]): Promise<void> {
+  if (!contactIds.length) return;
+  await tx('contacts').whereIn('id', contactIds).update({ last_contacted_at: tx.fn.now() });
+}

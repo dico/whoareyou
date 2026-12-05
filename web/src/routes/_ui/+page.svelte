@@ -46,6 +46,10 @@
   import DateInput from '#lib/ui/DateInput.svelte';
   import Toggle from '#lib/ui/Toggle.svelte';
   import Combobox from '#lib/ui/Combobox.svelte';
+  import Photo from '#lib/ui/Photo.svelte';
+  import PhotoGrid from '#lib/ui/PhotoGrid.svelte';
+  import PhotoInput from '#lib/ui/PhotoInput.svelte';
+  import Tile from '#lib/ui/Tile.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import TreeCanvas from '#lib/ui/TreeCanvas.svelte';
@@ -116,6 +120,19 @@
   );
 
   let sheetOpen = $state(false);
+
+  // Stand-in photos: a gradient each, so the page needs no files.
+  const photo = (from: string, to: string) =>
+    'data:image/svg+xml,' +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/></svg>`
+    );
+  const snow = photo('#e4edf5', '#93acc4');
+  const forest = photo('#7a9c6e', '#2f4a3a');
+  const sunset = photo('#f6c27b', '#c0587e');
+  const fjord = photo('#7fb0d0', '#2c4f6b');
+  const photoLabel = (n: number, count: number) => `Bilde ${n} av ${count}`;
+  let demoFiles = $state<File[]>([]);
 
   // A small tree: TreeCanvas places the cards, TreeNode draws each one (the tree page works
   // out positions and lines in lib/domain/tree.ts).
@@ -609,6 +626,48 @@
     </div>
     <Menu items={menuItems} label="Valg for Jonas" bind:at />
   </section>
+
+  <section data-section="photos" aria-labelledby="s-photos">
+    <h2 id="s-photos">Bilder</h2>
+    <div class="grid-2">
+      <div class="stack">
+        <PhotoGrid photos={[{ src: snow }]} label={photoLabel} />
+        <PhotoGrid photos={[{ src: forest }, { src: sunset }]} label={photoLabel} />
+        <PhotoGrid
+          photos={[{ src: snow }, { src: forest }, { src: fjord }, { src: sunset }, { src: snow }]}
+          label={photoLabel}
+        />
+      </div>
+      <div class="stack">
+        <div class="photo-demo">
+          <Photo src={snow} badge="For 4 år siden · 2022" count={8} />
+        </div>
+        <div class="tiles-demo">
+          <Tile href={here} image={sunset} count={6}>
+            <b>Pepperkakebaking hos Line</b>
+            <span class="muted">Ingrid og Jonas</span>
+          </Tile>
+          <Tile href={here} image={null} hasImage>
+            <b>Bildet lastes</b>
+            <span class="muted">Plassen holdes</span>
+          </Tile>
+          <Tile href={here}>
+            <q>Ola fant endelig julelysene. De lå i boksen merket «Sommerklær».</q>
+            <span class="muted">Ola</span>
+          </Tile>
+        </div>
+        <Tile href={here} roomy>
+          <b>Tile med roomy, som kortene under «Snart»</b>
+          <span class="muted">Mer luft rundt teksten</span>
+        </Tile>
+        <PhotoInput
+          label="Bilder"
+          hint="Velg flere på en gang, eller dra dem hit"
+          bind:files={demoFiles}
+        />
+      </div>
+    </div>
+  </section>
 </div>
 
 <Sheet bind:open={sheetOpen} title="Rediger Kari" description="Endringene vises for hele familien.">
@@ -673,6 +732,23 @@
   .stack {
     display: grid;
     gap: var(--s4);
+  }
+
+  .photo-demo {
+    overflow: hidden;
+    height: 12rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .tiles-demo {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: var(--s3);
+  }
+
+  .tiles-demo q::before,
+  .tiles-demo q::after {
+    content: none;
   }
 
   .swatches {

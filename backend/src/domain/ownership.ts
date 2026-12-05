@@ -40,6 +40,7 @@ export const OWNERS = {
   post_comments: 'domain/posts',
   post_reactions: 'domain/posts',
   post_link_previews: 'domain/posts',
+  memory_hidden: 'domain/posts',
 
   // visibility circles (who a post is shared with)
   visibility_circles: 'domain/circles',

@@ -41,6 +41,19 @@ export type EventMap = {
   'gift.wishlist.changed': { uuid: string; contact: string };
   /** A public wishlist link was made, changed or revoked (domain/gifts). */
   'gift.share.changed': { uuid: string };
+  /** A post was written (domain/posts). Notifications are decided from `source`. */
+  'post.created': { uuid: string };
+  /**
+   * A post's text, people, date, media or audience changed, or it came back
+   * from the bin. `audienceChanged`: who may see it changed.
+   */
+  'post.updated': { uuid: string; audienceChanged: boolean };
+  /** A post went to the bin or was deleted for good. */
+  'post.deleted': { uuid: string };
+  /** Someone commented on a post. */
+  'comment.created': { postUuid: string; commentId: number };
+  /** A comment was removed, or a reaction added or taken back. */
+  'post.reactions.changed': { postUuid: string };
 };
 
 export type EventType = keyof EventMap;
