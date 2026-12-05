@@ -1,7 +1,7 @@
 <!--
-  Profil: who you are (name, e-mail, picture from your own person page), language and theme,
-  sensitive content on this device, the households you belong to, and «Logg ut».
-  Everything saves at once; language and theme change without a reload.
+  Profil: who you are (name, e-mail, picture from your own person page) with «Logg ut» beside
+  «Rediger profil», language and theme, sensitive content on this device, and the households
+  you belong to. Everything saves at once; language and theme change without a reload.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -121,6 +121,16 @@
             {t('account.profile.photo')}
           </Button>
         {/if}
+        <span class="out">
+          <Button
+            icon={LogOut}
+            loading={leaving}
+            title={t('account.profile.logoutHint')}
+            onclick={logOut}
+          >
+            {t('nav.logout')}
+          </Button>
+        </span>
       </div>
     {:else}
       <div class="me" aria-hidden="true">
@@ -176,14 +186,6 @@
       {/each}
     </Card>
   {/if}
-
-  <Card>
-    <SettingRow label={t('nav.logout')} hint={t('account.profile.logoutHint')}>
-      {#snippet control()}
-        <Button icon={LogOut} loading={leaving} onclick={logOut}>{t('nav.logout')}</Button>
-      {/snippet}
-    </SettingRow>
-  </Card>
 </div>
 
 {#if user}
@@ -230,6 +232,10 @@
     flex-wrap: wrap;
     gap: var(--s2);
     padding: 0 var(--card-pad) var(--card-pad);
+  }
+
+  .out {
+    margin-left: auto;
   }
 
   .stack {

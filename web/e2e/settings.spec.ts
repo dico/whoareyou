@@ -1,7 +1,7 @@
 // Profile and settings with a faked account: pictures on a phone and a desktop, the hub's
-// tiles and quick settings, and that changes save at once and apply without a reload
-// (language, theme), notification rules and exceptions, two-factor, sessions, and AI keys
-// (made, shown once, logged and revoked).
+// tiles and quick settings, «Logg ut» on Profil, and that changes save at once and apply
+// without a reload (language, theme), notification rules and exceptions, two-factor,
+// sessions, and AI keys (made, shown once, logged and revoked).
 import type { Page } from '@playwright/test';
 import { ME, test, expect } from './fixtures.ts';
 
@@ -275,6 +275,8 @@ test('the hub has a tile per section, and admins get administration in v1', asyn
     /Administrasjon/
   ]);
   await expect(tiles.filter({ hasText: 'Administrasjon' })).toHaveAttribute('href', '/settings');
+  // «Logg ut» is on Profil, not here
+  await expect(page.getByRole('button', { name: 'Logg ut' })).toHaveCount(0);
   await tiles.filter({ hasText: 'Sikkerhet' }).click();
   await expect(page).toHaveURL(/\/v2\/settings\/security$/);
 });
@@ -303,6 +305,17 @@ test('quick settings on the hub change theme and language at once', async ({ pag
     path: '/auth/language',
     body: { language: 'en' }
   });
+});
+
+test('«Logg ut» is at the top of Profil on a phone, and signs out', async ({ page }) => {
+  const { sent } = await fakeAccount(page);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/v2/profile');
+  const logOut = page.getByRole('button', { name: 'Logg ut' });
+  await expect(logOut).toBeInViewport();
+  await logOut.click();
+  await expect(page.getByRole('heading', { name: 'Du er logget ut' })).toBeVisible();
+  expect(sent.map((s) => s.path)).toContain('/auth/logout');
 });
 
 test('the name saves at once, and the language changes without a reload', async ({ page }) => {
