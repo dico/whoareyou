@@ -177,13 +177,14 @@ Fra konsept A i `_design/a-oversikt`. **Før du lager en ny komponent:** sjekk d
 | `Combobox` | Søkbar velger, grunnlaget for `PersonPicker`, `ProductPicker` og `GroupPicker` | `contact-search.js`, `product-picker.js`, `group-picker.js` |
 | `PhotoInput` | Kamera eller filvalg, forhåndsvisning og beskjæring | `media-picker.js`, `image-cropper.js` og fotofeltet i `swap-product.js` |
 | `Status`, `Tag`, `Chip` | Status med prikk og tekst, merkelapper og personbrikker | Badges |
+| `Thumb` | Lite kvadratisk bilde av en ting (produkt, gave), eller et stille ikon når det mangler | `thumb`-CSS på gavesidene |
 | `Progress`, `EmptyState`, `Skeleton` | Fremdrift, tom tilstand og lasting | Spinnere og ulike tomtekster |
 | `MapView` | Leaflet-kart | `map.js` |
 | `SearchPalette` | Global søk (Ctrl K / søkeikonet) | Søket i navbaren |
 | `Toaster` + `toast()`, `confirmDialog()` | Vertene for kvitteringer og bekreftelser, én gang i layouten | `alert`, `confirm` |
 | `Skeleton`, tema (`theme.svelte.ts`) | Lasting uten blink (vises etter 300 ms), lys / mørk / auto | Ingen mørk modus i v1 |
 
-**Status (fase 3):** alt i tabellen finnes i `web/src/lib/ui` og vises på `/v2/_ui`, unntatt `PhotoInput` (fase 4) og `MapView` (fase 6). Fase 3 la til `TreeCanvas` med `TreeNode`, `SidePanel`, `ResizeHandle` og `FormError`; `FamilySummary`, `PersonPicker` og arkene for person, kontaktfelt, adresse og relasjon ligger i `lib/domain`.
+**Status (fase 3):** alt i tabellen finnes i `web/src/lib/ui` og vises på `/v2/_ui`, unntatt `PhotoInput` (fase 4) og `MapView` (fase 6). Fase 3 la til `TreeCanvas` med `TreeNode`, `SidePanel`, `ResizeHandle` og `FormError`; `FamilySummary`, `PersonPicker` og arkene for person, kontaktfelt, adresse og relasjon ligger i `lib/domain`. Fase 5 la til `Thumb` og `nav` på `Segmented`; `GiftRow`, `GiftStatus`, `GiftHistory`, `ProductPicker`, `PersonGifts`, `WishlistCard`, `GiftsNav` og arkene for gave, «Bytt produkt», anledning, ønske og produkt ligger i `lib/domain`. `Thumb` vises ikke på `/v2/_ui` ennå.
 
 ### 4.6 Designsystem
 
@@ -305,7 +306,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 
 ### Fase 5: Gaver (2 økter)
 - [x] `domain/gifts`: tjeneste, kontrakter og hendelser
-- [ ] Planlegging med historikkpanel, hendelser, produkter (inkludert «Bytt produkt» med kamera) og ønskelister
+- [x] Planlegging med historikkpanel, hendelser, produkter (inkludert «Bytt produkt» med kamera) og ønskelister
 - **Ferdig når:** julen kan planlegges i v2, og historikken svarer på «hva fikk han, og av hvem».
 
 ### Fase 6: Resten (3–5 økter)
@@ -402,3 +403,12 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | «Dere» er familiens medlemmer (`tenant_members`, også barn uten innlogging). En gave er «fra dere» når den er utgående, eller når et medlem står som giver. | Samme husstand som v1 bruker for «Legg til husstand» |
 | 2026-12-05 | Gavekortet på personsiden (`sections.gifts`): «gir gaver til» betyr en gave fra familien de siste tre årene. Anledninger er jul (hvis de har fått julegave før), bursdag (hvis de har fått bursdagsgave før) og anledninger der de er hedret eller har en gave planlagt. Kortet vises når anledningen er under 42 dager unna. Innholdet hentes fra `GET /api/gifts/history/:uuid`. | Profilen sier bare om kortet skal vises, så personsiden henter ikke gavedata for de 90 % som ikke har kort |
 | 2026-12-05 | Innsikten i gavehistorikken sendes som data, ikke tekst: et ord som går igjen i familiens gaver ved samme slags anledning flere ganger på rad («Lego», tre jular), og antall åpne ønsker. Ønsker som ligner noe personen alt har fått (felles langt ord, også inni sammensatte ord), merkes. Appen setter ord på det. | Reglene testes uten nettleser, og teksten følger språket |
+| 2026-12-05 | Gavesiden i v2 viser planen for én anledning (`/gifts?event=`, ellers den neste), og valgt person står i adressen (`?person=`). Historikken står ved siden av planen fra 980 px og kan dras bredere (320–640 px). På mindre skjermer er den et ark. På bred skjerm vises den første på planen når ingen er valgt. | Lenker og tilbakeknappen virker, og panelet er aldri tomt på desktop (utkast 03) |
+| 2026-12-05 | «Brukt» vises uten budsjett («av 9 000» i utkastet) | Det finnes ikke noe budsjett i datamodellen. Om det skal lages, er et åpent spørsmål. |
+| 2026-12-05 | Nye gaver i v2 er private som i v1, med bryteren «Del med familien» i arket. Gitte gaver deles alltid. | Samme standard som v1. Om v2 skal dele som standard, så begge foreldrene ser planen, er et åpent spørsmål. |
+| 2026-12-05 | En gave dere gir, er fra familiens medlemmer til du endrer det. Bytter du til «Vi får», bytter sidene plass. Grupper (firma) som giver eller mottaker beholdes når en gave endres, men kan ikke legges til i v2 ennå. | Som regel gir hele familien. Firmagaver er sjeldne og finnes mest i importerte data. |
+| 2026-12-05 | `ProductPicker` (lib/domain) finner et produkt på serveren, lager et produkt av en innlimt butikklenke (siden leses), eller bruker det som ble skrevet som tittel uten produkt. «Bytt produkt» bruker den samme, og kan lage et nytt produkt med bilde fra kameraet. | De samme tre veiene som v1s produktvelger, i én Combobox |
+| 2026-12-05 | Kamera og bildevalg i «Bytt produkt» og produktarket er en enkel `<input type="file" capture>` | `PhotoInput` lages i fase 4 samtidig. Byttes til `PhotoInput` når fase 4 er slått sammen. |
+| 2026-12-05 | v1-adressene `/gifts/events/:uuid` og `/gifts/planning` sender videre til planen i v2. Deling av ønskelister med lenke gjøres fortsatt i v1 (lenke fra Ønskelister), og den offentlige ønskelistesiden er uendret. | Planen erstatter hendelsessiden og idélisten. Delingen flyttes sammen med den offentlige ønskelisten i fase 6. |
+| 2026-12-05 | Statusnavnene fra v1 brukes («Pakket inn», ikke «Pakket» som i utkastet) | Samme ord i v1 og v2 frem til byttet |
+| 2026-12-05 | `PageHeader` fikk `phoneTitle`, og `Segmented` fikk `nav`: piller som rulles sideveis på telefon, og vanlige lenker med `aria-current="page"`. Ny `Thumb` i `lib/ui` for små produktbilder. | Gavesidene har anledningen som tittel på desktop og «Gaver» i toppfeltet på telefon (utkast 03) |

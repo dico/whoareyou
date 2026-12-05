@@ -51,6 +51,8 @@ type OrderRow = {
   status: GiftStatus;
   order_type: 'outgoing' | 'incoming';
   price: string | null;
+  notes: string | null;
+  visibility: GiftCard['visibility'];
   created_at: Date | string;
   event_id: number | null;
   product_uuid: string | null;
@@ -67,6 +69,8 @@ const ORDER_COLUMNS = [
   'gift_orders.status',
   'gift_orders.order_type',
   'gift_orders.price',
+  'gift_orders.notes',
+  'gift_orders.visibility',
   'gift_orders.created_at',
   'gift_orders.event_id',
   'gift_products.uuid as product_uuid',
@@ -130,6 +134,8 @@ function toCard(g: Gift, family: ReadonlySet<number>): GiftCard {
     event_uuid: g.event?.uuid ?? null,
     from_wishlist: g.chosen,
     ours: g.order_type === 'outgoing' || g.people.giverIds.some((id) => family.has(id)),
+    notes: g.notes,
+    visibility: g.visibility,
     givers: g.people.givers,
     recipients: g.people.recipients
   };

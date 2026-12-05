@@ -9,6 +9,8 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import {
+  FamilyMember,
+  FamilyMembers,
   GiftEventDetail,
   GiftEventList,
   GiftEventSummary,
@@ -553,6 +555,8 @@ describe('contracts', () => {
     WishlistShareList.strict().parse(await get('/api/gifts/wishlist-shares'));
     const created = await as(ola).post('/api/gifts/products').send({ name: 'Ny' }).expect(201);
     GiftProductCreated.extend({ product: GiftProductCreated.shape.product.strict() }).strict().parse(created.body);
+    // The family, for «fra dere» in v2's gift forms.
+    FamilyMembers.extend({ members: FamilyMember.strict().array() }).strict().parse(await get('/api/auth/household'));
   });
 
   it('a value the database does not know is a 400 with the field, not a 500', async () => {

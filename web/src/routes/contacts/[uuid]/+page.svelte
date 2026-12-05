@@ -31,6 +31,7 @@
   import AddressSheet from '#lib/domain/AddressSheet.svelte';
   import ContactFieldSheet from '#lib/domain/ContactFieldSheet.svelte';
   import FamilySummary from '#lib/domain/FamilySummary.svelte';
+  import PersonGifts from '#lib/domain/PersonGifts.svelte';
   import PersonSheet from '#lib/domain/PersonSheet.svelte';
   import type { PickPerson } from '#lib/domain/people.ts';
   import RelationSheet from '#lib/domain/RelationSheet.svelte';
@@ -257,6 +258,10 @@
             {/each}
           </List>
         </Card>
+      {/if}
+
+      {#if data.sections.gifts}
+        <PersonGifts {uuid} />
       {/if}
 
       {#if editing || birthdayText || home || currentGroups.length || data.fields.length || person.notes}

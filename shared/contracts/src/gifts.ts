@@ -384,9 +384,47 @@ export const WishlistShareList = z.object({
 });
 export type WishlistShareList = z.infer<typeof WishlistShareList>;
 
+/** POST /api/gifts/orders, /events and /wishlists answer with the new uuid. */
+export const GiftCreated = z.object({ uuid: z.string() });
+export type GiftCreated = z.infer<typeof GiftCreated>;
+
+/** POST of a wish or a shop link answers with its id. */
+export const GiftIdCreated = z.object({ id: z.number().int() });
+export type GiftIdCreated = z.infer<typeof GiftIdCreated>;
+
+/** POST /api/gifts/products/:uuid/image */
+export const GiftImageSaved = z.object({ image_url: z.string() });
+export type GiftImageSaved = z.infer<typeof GiftImageSaved>;
+
+/** GET /api/gifts/products/scrape?url: what a shop's page says about the product. */
+export const ProductScrape = z.object({
+  url: z.string(),
+  title: z.string(),
+  image_url: z.string(),
+  price: z.number().nullable(),
+  description: z.string().optional(),
+  /** The shop showed a bot check instead of the page. */
+  blocked: z.boolean().optional()
+});
+export type ProductScrape = z.infer<typeof ProductScrape>;
+
 /** POST /api/gifts/wishlist-shares */
 export const WishlistShareCreated = z.object({ uuid: z.string(), token: z.string() });
 export type WishlistShareCreated = z.infer<typeof WishlistShareCreated>;
+
+/** One member in GET /api/auth/household: the family, for «fra dere» in the gift forms. */
+export const FamilyMember = z.object({
+  uuid: z.string(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  linked_contact_uuid: z.string().nullable(),
+  avatar: z.string().nullable()
+});
+export type FamilyMember = z.infer<typeof FamilyMember>;
+
+/** GET /api/auth/household */
+export const FamilyMembers = z.object({ members: z.array(FamilyMember) });
+export type FamilyMembers = z.infer<typeof FamilyMembers>;
 
 // ── v2: planning and history (domain/gifts/planning.ts) ─────────────────────
 // Dates here are calendar days, YYYY-MM-DD.
@@ -417,6 +455,8 @@ export const GiftCard = z.object({
   from_wishlist: z.boolean(),
   /** Given by the family («fra dere»): outgoing, or a family member among the givers. */
   ours: z.boolean(),
+  notes: z.string().nullable(),
+  visibility: Visibility,
   ...people
 });
 export type GiftCard = z.infer<typeof GiftCard>;
