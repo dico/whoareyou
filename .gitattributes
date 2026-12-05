@@ -1,0 +1,4 @@
+# Files that Linux containers run or read keep LF, also in checkouts on Windows (autocrlf).
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf

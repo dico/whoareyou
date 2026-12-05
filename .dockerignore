@@ -12,3 +12,4 @@ _tmp/
 _design/
 web/.svelte-kit/
 web/build/
+.claude/

@@ -62,6 +62,19 @@ docker compose --profile test run --rm web-e2e npx playwright test --update-snap
 - The image (`mcr.microsoft.com/playwright`) must have the same version as `@playwright/test` in `web/package.json`. Change both together.
 - The container runs as root. Afterwards the entrypoint gives the screenshots and `test-results/` to the owner of the share, so they can be deleted from Windows.
 
+## Several checkouts at once (worktrees)
+
+The compose services above test the repo itself, against the running dev server. A git worktree (a second checkout, e.g. one per agent working in parallel) is tested with `scripts/isolated-test.sh` instead. It runs everything in containers of its own (`way-<name>-*`, its own network, MySQL and Vite), so checkouts do not touch the dev containers or each other:
+
+```sh
+sh <checkout>/scripts/isolated-test.sh <name> web-check              # svelte-check, lint, unit tests
+sh <checkout>/scripts/isolated-test.sh <name> backend                # tsc, lint and all backend tests
+sh <checkout>/scripts/isolated-test.sh <name> e2e e2e/tree.spec.ts   # Playwright (args go to playwright test)
+sh <checkout>/scripts/isolated-test.sh <name> down                   # remove its network and volumes
+```
+
+The first run of each kind installs packages into the checkout's own volumes (about a minute); later runs install only when a lockfile changed. `.gitattributes` keeps `*.sh` with LF line endings, so the entrypoints also run from a checkout made on Windows.
+
 ## Backend unit tests and lint
 
 ```sh
