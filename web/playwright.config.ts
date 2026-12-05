@@ -7,6 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'e2e',
+  globalSetup: './e2e/global-setup.ts',
   // Screenshots live next to the specs, named without the platform (the image is fixed).
   snapshotPathTemplate: '{testDir}/screenshots/{arg}{ext}',
   outputDir: 'test-results',
@@ -15,6 +16,9 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   expect: {
+    // The dev server is shared (other test runs, the dev containers): heavy pages such as the
+    // style guide can take more than the default 5 s to show when it is busy.
+    timeout: 10_000,
     toHaveScreenshot: { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.002 }
   },
   use: {
