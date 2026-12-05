@@ -56,6 +56,16 @@ export const Upcoming = z.object({
 });
 export type Upcoming = z.infer<typeof Upcoming>;
 
+/** The query string of GET /api/calendar/upcoming; from today, three weeks, when left out. */
+export const UpcomingQuery = z.object({
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD')
+    .optional(),
+  days: z.coerce.number().int().min(1).max(62).catch(21)
+});
+export type UpcomingQuery = z.infer<typeof UpcomingQuery>;
+
 /** One row in GET /api/reminders (v1). */
 export const Reminder = z.object({
   id: z.number().int(),

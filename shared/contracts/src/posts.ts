@@ -66,6 +66,19 @@ export type TimelinePost = z.infer<typeof TimelinePost>;
 export const TimelineScope = z.enum(['close', 'all']);
 export type TimelineScope = z.infer<typeof TimelineScope>;
 
+/** A calendar date, YYYY-MM-DD. */
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
+
+/** The query string of GET /api/posts/timeline. */
+export const TimelineQuery = z.object({
+  scope: TimelineScope.catch('all'),
+  /** Only posts about or tagging this person (their Tidslinje tab). */
+  contact: z.string().trim().min(1).optional(),
+  cursor: z.string().trim().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(50).catch(20)
+});
+export type TimelineQuery = z.infer<typeof TimelineQuery>;
+
 /** Posts about others that «Nære» left out, folded into one line («2 innlegg om andre»). */
 export const HiddenPosts = z.object({
   count: z.number().int(),
@@ -104,6 +117,16 @@ export const MemoryDay = z.object({
   posts: z.array(MemoryPost)
 });
 export type MemoryDay = z.infer<typeof MemoryDay>;
+
+/** The query string of GET /api/posts/memories/day; today and one day when left out. */
+export const MemoryDayQuery = z.object({
+  date: Day.optional(),
+  days: z.coerce
+    .number()
+    .pipe(z.union([z.literal(1), z.literal(7)]))
+    .catch(1)
+});
+export type MemoryDayQuery = z.infer<typeof MemoryDayQuery>;
 
 /** GET /api/posts/gallery?contact=<uuid> (v1): every photo on posts about or tagging someone. */
 export const GalleryImage = z.object({
