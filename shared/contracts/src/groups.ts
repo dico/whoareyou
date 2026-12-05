@@ -105,7 +105,9 @@ export const GroupPage = z.object({
   /** With families: members who are neither a child nor a child's parent (a teacher, a coach). */
   others: z.array(z.string()),
   /** People who were members before (end date set). */
-  former_count: z.number().int()
+  former_count: z.number().int(),
+  /** Posts in the group and the groups under it that you can see (its Tidslinje tab). */
+  post_count: z.number().int()
 });
 export type GroupPage = z.infer<typeof GroupPage>;
 

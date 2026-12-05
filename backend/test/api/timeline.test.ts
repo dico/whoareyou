@@ -1,11 +1,12 @@
 // v2's reading of posts and «Snart»: GET /api/posts/timeline, GET /api/posts/memories/day,
-// hide-memory and GET /api/calendar/upcoming. Strict contracts, so a field the API adds
+// hide-memory, GET /api/calendar/upcoming, and the circles the composer offers. Strict contracts, so a field the API adds
 // but the contract lacks fails here. Who is close is unit tested in closeness.test.ts.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   HiddenPosts,
   MemoryDay,
   MemoryPost,
+  MyCircles,
   PostMedia,
   PostPerson,
   TimelinePage,
@@ -179,6 +180,43 @@ describe('GET /api/posts/timeline', () => {
       reacted: false,
       reaction_names: ['Kari']
     });
+  });
+
+  it('shows a group’s posts, with the groups under it, for its Tidslinje tab', async () => {
+    const girls = await as(ola)
+      .post('/api/companies')
+      .send({ name: '3B jentene', type: 'club', parent_uuid: ids['3B'] })
+      .expect(201);
+    const girlsUuid = girls.body.company.uuid as string;
+    await post(kari, 'girls', { body: 'Jentekveld', post_date: '2026-10-01', company_uuid: girlsUuid });
+    await post(kari, 'class-private', {
+      body: 'Bare Kari ser',
+      post_date: '2026-10-02',
+      company_uuid: ids['3B'],
+      visibility: 'private'
+    });
+
+    const klass = strictPage.parse(
+      (await as(ola).get(`/api/posts/timeline?scope=all&group=${ids['3B']}`).expect(200)).body
+    );
+    expect(klass.posts.map((p) => p.uuid)).toEqual([ids.class, ids.girls]);
+    expect(klass.posts[1]?.group).toEqual({ uuid: girlsUuid, name: '3B jentene' });
+
+    const choir = strictPage.parse(
+      (await as(ola).get(`/api/posts/timeline?scope=all&group=${ids.Koret}`).expect(200)).body
+    );
+    expect(choir.posts.map((p) => p.uuid)).toEqual([ids.choir]);
+    await as(ola).get('/api/posts/timeline?group=nobody').expect(404);
+  });
+});
+
+describe('GET /api/circles/mine', () => {
+  it('lists the circles you are in, for who may see a post', async () => {
+    await as(ola).post('/api/circles').send({ name: 'Foreldre', user_uuids: [ola.uuid, kari.uuid] }).expect(201);
+    await as(ola).post('/api/circles').send({ name: 'Bare Kari', user_uuids: [kari.uuid] }).expect(201);
+    const strictCircles = MyCircles.extend({ circles: MyCircles.shape.circles.element.strict().array() }).strict();
+    const mine = strictCircles.parse((await as(ola).get('/api/circles/mine').expect(200)).body);
+    expect(mine.circles.map((c) => c.name)).toEqual(['Foreldre']);
   });
 });
 

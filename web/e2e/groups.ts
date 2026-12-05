@@ -145,7 +145,9 @@ export const CLASS_PAGE = {
     { child: 'p-vilde', parents: ['p-kjetil'] }
   ],
   others: ['p-turid'],
-  former_count: 2
+  former_count: 2,
+  /** t-hall and the two in CLASS_POSTS (./posts.ts) */
+  post_count: 3
 };
 
 /** Fosen IKT: a workplace, so no families; it opens on «Personer». */
@@ -164,7 +166,8 @@ export const WORK_PAGE = {
   ],
   families: null,
   others: [],
-  former_count: 0
+  former_count: 0,
+  post_count: 0
 };
 
 const at = (uuid: string, first_name: string, last_name: string, label: string | null = null) => ({
