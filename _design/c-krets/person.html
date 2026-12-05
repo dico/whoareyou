@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="nb" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>C Krets · Jonas Nordby — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;650;700;750&display=swap">
+<link rel="stylesheet" href="../shared/klar.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="shell.js"></script>
+<script src="../shared/conceptbar.js"></script>
+</head>
+<body data-concept="c" data-page="person" data-selected="jonas">
+<main class="main" style="position: relative">
+  <div class="cover" style="--h:210"></div>
+  <a class="back-float" href="hjem.html" aria-label="Tilbake"><i data-lucide="chevron-left"></i></a>
+  <div class="profile-id">
+    <span class="ring"><span class="avatar photo ph-portrait"></span></span>
+    <div style="padding-bottom: var(--s2)">
+      <h1>Jonas Nordby</h1>
+      <div class="tags"><span class="rel">Nevø</span><span>9 år</span><span>Trondheim</span></div>
+    </div>
+  </div>
+
+  <div class="quick">
+    <a href="#" class="primary"><span class="c"><i data-lucide="pen-line"></i></span>Innlegg</a>
+    <a href="#"><span class="c"><i data-lucide="gift"></i></span>Gave</a>
+    <a href="#"><span class="c"><i data-lucide="camera"></i></span>Bilde</a>
+    <a href="#"><span class="c"><i data-lucide="bell-plus"></i></span>Påminn</a>
+    <a href="#"><span class="c"><i data-lucide="ellipsis"></i></span>Mer</a>
+  </div>
+
+  <div class="bento profile">
+    <section class="tile">
+      <div class="tile-head"><i data-lucide="cake"></i><h3>Bursdag</h3></div>
+      <div class="big">101</div>
+      <p class="muted" style="margin-top: var(--s1)">dager til han fyller 10</p>
+      <p class="muted" style="margin-top: auto; padding-top: var(--s3)">14. mars 2017</p>
+    </section>
+
+    <!-- Where Jonas sits in the family, and how he is related to you -->
+    <section class="tile w2">
+      <div class="tile-head"><i data-lucide="network"></i><h3>Familie</h3><a class="more" href="#">Slektstre</a></div>
+      <svg class="relmap" viewBox="0 0 440 190" role="img" aria-label="Jonas med foreldre, søster, besteforeldre og deg">
+        <line x1="220" y1="92" x2="72" y2="46"/><line x1="220" y1="92" x2="72" y2="142"/>
+        <line x1="220" y1="92" x2="368" y2="46"/><line x1="220" y1="92" x2="368" y2="142"/>
+        <line x1="72" y1="142" x2="220" y2="168" stroke-dasharray="4 4"/>
+        <g class="n" style="--h:110"><circle cx="72" cy="46" r="20"/><text class="i" x="72" y="46">LN</text><text class="l" x="72" y="80">Line</text><text class="r" x="72" y="93">mor</text></g>
+        <g class="n" style="--h:170"><circle cx="72" cy="142" r="20"/><text class="i" x="72" y="142">PN</text><text class="l" x="72" y="176">Per</text><text class="r" x="72" y="189">far</text></g>
+        <g class="n" style="--h:30"><circle cx="368" cy="46" r="20"/><text class="i" x="368" y="46">AL</text><text class="l" x="368" y="80">Aud og Leif</text><text class="r" x="368" y="93">besteforeldre</text></g>
+        <g class="n" style="--h:340"><circle cx="368" cy="142" r="20"/><text class="i" x="368" y="142">IN</text><text class="l" x="368" y="176">Ingrid</text><text class="r" x="368" y="189">søster, 6 år</text></g>
+        <g class="n me"><circle cx="220" cy="92" r="28"/><text class="i" x="220" y="92">JN</text></g>
+        <g class="n you"><circle cx="220" cy="168" r="14"/><text class="i" x="220" y="168" style="font-size:10px">Du</text></g>
+        <text x="242" y="172" style="fill: var(--text-3); font: 500 10px var(--font)">tante, via Per</text>
+      </svg>
+    </section>
+
+    <section class="tile w2">
+      <div class="tile-head"><i data-lucide="gift"></i><h3>Gaver</h3><span class="muted" style="font-size: var(--t-sm); color: var(--text-3)">31 siden 2017</span><a class="more" href="#">Alle</a></div>
+      <div class="bars" aria-hidden="true">
+        <div><i class="ours" style="height:20%"></i><i style="height:30%"></i></div>
+        <div><i class="ours" style="height:25%"></i><i style="height:35%"></i></div>
+        <div><i class="ours" style="height:20%"></i><i style="height:45%"></i></div>
+        <div><i class="ours" style="height:30%"></i><i style="height:40%"></i></div>
+        <div><i class="ours" style="height:25%"></i><i style="height:55%"></i></div>
+        <div><i class="ours" style="height:30%"></i><i style="height:50%"></i></div>
+        <div><i class="ours" style="height:30%"></i><i style="height:70%"></i></div>
+      </div>
+      <div class="bars-x"><span>2019</span><span>2020</span><span>2021</span><span>2022</span><span>2023</span><span>2024</span><span>2025</span></div>
+      <div class="legend"><span><i style="background: var(--primary)"></i>fra dere</span><span><i style="background: var(--surface-2); outline: 1px solid var(--border)"></i>fra andre</span></div>
+      <ul class="last">
+        <li><span class="t ph ph-lego"></span>Lego Technic Monster Jam<span class="from ours">dere · jul 2025</span></li>
+        <li><span class="t ph ph-pyjamas"></span>Pysjamas med dinosaurer<span class="from">Aud og Leif</span></li>
+        <li><span class="t ph ph-book"></span>Store dinosaurleksikon<span class="from">Mats og Sara</span></li>
+      </ul>
+    </section>
+
+    <section class="tile">
+      <div class="tile-head"><i data-lucide="list-checks"></i><h3>Ønsker seg</h3></div>
+      <ul class="wishlist">
+        <li><span class="t ph ph-lego"></span>Lego Minecraft Grotten</li>
+        <li><span class="t ph ph-snow"></span>Akebrett</li>
+        <li><span class="t ph ph-book"></span>Dinosaur-puslespill</li>
+      </ul>
+    </section>
+
+    <section class="tile w2">
+      <div class="tile-head"><i data-lucide="images"></i><h3>Bilder</h3><span style="font-size: var(--t-sm); color: var(--text-3)">126</span><a class="more" href="#">Alle</a></div>
+      <div class="mosaic"><span class="ph ph-snow"></span><span class="ph ph-beach"></span><span class="ph ph-forest"></span></div>
+    </section>
+
+    <section class="tile note">
+      <div class="tile-head"><i data-lucide="sticky-note"></i><h3>Notat</h3></div>
+      <p>Allergisk mot nøtter. Vil helst ikke ha klær i gave, sier Line.</p>
+      <small>Oppdatert i oktober</small>
+    </section>
+
+    <section class="tile">
+      <div class="tile-head"><i data-lucide="map-pin"></i><h3>Bor</h3></div>
+      <p style="font-size: var(--t-sm); font-weight: 550">Fjordgata 12, Trondheim</p>
+      <div class="minimap"></div>
+    </section>
+
+    <section class="tile w2">
+      <div class="tile-head"><i data-lucide="message-circle"></i><h3>Siste innlegg</h3><a class="more" href="#">Alle 48</a></div>
+      <div style="display: grid; gap: var(--s3)">
+        <a class="mini" href="#"><span class="ph ph-snow"></span><div><p>Første ordentlige snøen i år! Jonas bygde snøhule hele ettermiddagen.</p><small>Kari · i går</small></div></a>
+        <a class="mini" href="#"><span class="ph ph-beach"></span><div><p>Svømte helt ut til flåten for første gang. Stolt som en hane.</p><small>Line · juli</small></div></a>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

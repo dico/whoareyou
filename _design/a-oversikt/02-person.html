@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="nb" data-dir="klar" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jonas Nordby — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/person.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="assets/proto.js"></script>
+<style>
+  /* Gifts, compact: only shown for people you give to, and only near an occasion */
+  .gift-insight { display: flex; gap: var(--s2); align-items: flex-start; margin: 0 var(--card-pad) var(--card-pad); padding: var(--s3) var(--s4); border-radius: var(--radius-md); background: var(--primary-subtle); color: var(--text); font-size: var(--t-sm); line-height: 1.5; }
+  .gift-insight .lucide { width: 16px; height: 16px; color: var(--primary); margin-top: 2px; }
+</style>
+</head>
+<body data-page="personer" data-title="" data-back="06-personer.html">
+<main class="page">
+  <a class="crumb" href="06-personer.html"><i data-lucide="chevron-left"></i>Personer</a>
+
+  <section class="hero">
+    <span class="avatar xl photo ph-portrait" aria-label="Profilbilde"></span>
+    <div class="hero-id">
+      <h1>Jonas Nordby</h1>
+      <div class="hero-line"><span>Nevø</span><span class="sep">·</span><span>9 år</span><span class="sep">·</span><span>Trondheim</span></div>
+      <div class="hero-tags">
+        <span class="hero-next"><i data-lucide="cake"></i>Fyller 10 om 101 dager</span>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <button class="btn btn-tinted"><i data-lucide="pen-line"></i>Innlegg</button>
+      <button class="btn btn-toggle" aria-pressed="true" title="Familie følges automatisk"><i data-lucide="star"></i>Følger</button>
+      <button class="icon-btn" aria-label="Mer"><i data-lucide="ellipsis"></i></button>
+    </div>
+  </section>
+
+  <nav class="tabs person-tabs">
+    <a href="#" aria-current="page">Oversikt</a>
+    <a href="#">Tidslinje<span class="n">48</span></a>
+    <a href="#">Bilder<span class="n">126</span></a>
+    <a href="#">Familie<span class="n">15</span></a>
+    <a href="#">Gaver<span class="n">31</span></a>
+    <a href="#">Notater</a>
+  </nav>
+
+  <div class="ov">
+    <div class="ov-main">
+      <section class="card" style="--o:2">
+        <div class="card-head"><h3>Siste fra tidslinjen</h3><a class="link" href="#">Alle 48<i data-lucide="chevron-right"></i></a></div>
+        <div style="padding: var(--s2) 0">
+          <a class="mini-post" href="#">
+            <span class="thumb ph ph-snow"></span>
+            <div><p>Første ordentlige snøen i år! Jonas bygde snøhule hele ettermiddagen, og Ella insisterte på at hulen måtte ha vindu.</p><span class="small faint">I går · Kari</span></div>
+          </a>
+          <a class="mini-post" href="#">
+            <span class="thumb ph ph-fjord"></span>
+            <div><p>Jonas og Ingrid på skøyter på Theisendammen. Ingrid holdt seg på beina, Jonas mente isen var ujevn.</p><span class="small faint">22. november · Line</span></div>
+          </a>
+          <a class="mini-post" href="#">
+            <span class="thumb ph ph-beach"></span>
+            <div><p>Jonas svømte helt ut til flåten for første gang. Stolt som en hane resten av dagen.</p><span class="small faint">Juli · Line</span></div>
+          </a>
+        </div>
+      </section>
+
+      <!-- Shown because Jonas is someone you give gifts to AND Christmas is less than six weeks away.
+           The rest of the year this card is gone; the Gaver tab stays. -->
+      <section class="card" style="--o:3">
+        <div class="card-head"><h3>Gaver</h3><span class="tag">Jul om 21 dager</span><a class="link" href="03-gaver.html">Historikk 31<i data-lucide="chevron-right"></i></a></div>
+        <div class="rows" style="padding: var(--s2) 0 var(--s3)">
+          <a class="row" href="03-gaver.html">
+            <span class="thumb ph ph-lego"></span>
+            <div class="grow"><div class="title">Lego Minecraft Grotten</div><div class="sub">Idé til jul · fra ønskelisten</div></div>
+            <span class="status status-idea end">Idé</span>
+          </a>
+          <a class="row" href="03-gaver.html">
+            <span class="thumb ph ph-book"></span>
+            <div class="grow"><div class="title">Lego Technic Monster Jam</div><div class="sub">Fra dere, jul 2025 · 449 kr</div></div>
+          </a>
+        </div>
+        <p class="gift-insight"><i data-lucide="sparkles"></i><span>Dere har gitt Lego tre jular på rad. Ønskelisten har to ting til.</span></p>
+      </section>
+    </div>
+
+    <div class="ov-side">
+      <section class="card" style="--o:1">
+        <div class="card-head"><h3>Om Jonas</h3><a class="link" href="#">Endre</a></div>
+        <div class="facts">
+          <i data-lucide="cake"></i>
+          <div><div class="k">Bursdag</div><div class="v">14. mars 2017</div></div>
+          <i data-lucide="house"></i>
+          <div><div class="k">Bor</div><div class="v">Fjordgata 12, 7010 Trondheim</div><div class="mini-map" aria-hidden="true"></div></div>
+          <i data-lucide="school"></i>
+          <div><div class="k">Skole</div><div class="v">Lilleby skole, 4A</div></div>
+          <i data-lucide="heart"></i>
+          <div><div class="k">Liker</div><div class="v">Dinosaurer, Minecraft, ski</div></div>
+        </div>
+        <div class="note">Allergisk mot nøtter. Vil helst ikke ha klær i gave, sier Line.<span class="faint">Notat · oppdatert i oktober</span></div>
+      </section>
+
+      <!-- Family: closest as faces, the rest as groups. Works the same for 3 or 40 relatives. -->
+      <section class="card" style="--o:4">
+        <div class="card-head"><h3>Familie</h3><a class="link" href="05-slektstre.html">Slektstre<i data-lucide="chevron-right"></i></a></div>
+        <div class="kin">
+          <a href="#"><span class="avatar md" style="--h:110">LN</span><span class="name">Line</span><span class="rel">Mor</span></a>
+          <a href="#"><span class="avatar md" style="--h:170">PN</span><span class="name">Per</span><span class="rel">Far</span></a>
+          <a href="#"><span class="avatar md" style="--h:340">IN</span><span class="name">Ingrid</span><span class="rel">Søster</span></a>
+        </div>
+        <div class="rows kin-groups">
+          <a class="row" href="#"><span class="avatar-stack"><span class="avatar" style="--h:30">AN</span><span class="avatar" style="--h:150">LN</span><span class="avatar" style="--h:60">RL</span></span><div class="grow"><div class="title">Besteforeldre</div><div class="sub">Aud, Leif, Randi og Tor</div></div><span class="n">4</span><i data-lucide="chevron-right"></i></a>
+          <a class="row" href="#"><span class="avatar-stack"><span class="avatar" style="--h:28">KN</span><span class="avatar" style="--h:250">ON</span><span class="avatar" style="--h:300">HL</span></span><div class="grow"><div class="title">Tanter og onkler</div><div class="sub">Du, Ola, Hanne og Sverre</div></div><span class="n">4</span><i data-lucide="chevron-right"></i></a>
+          <a class="row" href="#"><span class="avatar-stack"><span class="avatar" style="--h:320">EN</span><span class="avatar" style="--h:190">EN</span><span class="avatar" style="--h:10">MM</span></span><div class="grow"><div class="title">Søskenbarn</div><div class="sub">Ella, Emil, Mia og Oskar</div></div><span class="n">4</span><i data-lucide="chevron-right"></i></a>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

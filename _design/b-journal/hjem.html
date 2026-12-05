@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="nb" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>B Journal · I dag — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="../shared/klar.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="../shared/conceptbar.js"></script>
+</head>
+<body data-concept="b" data-page="hjem">
+<header class="mast">
+  <a class="logo" href="hjem.html"><img src="../../frontend/img/logo-v3-people-circle.svg" alt="">WhoareYou</a>
+  <nav>
+    <a href="hjem.html" aria-current="page">I dag</a>
+    <a href="person.html">Personer</a>
+    <a href="#">Minner</a>
+    <a href="#">Gaver</a>
+    <a href="#">Kart</a>
+  </nav>
+  <div class="tools">
+    <button class="search-btn"><i data-lucide="search"></i><span>Søk</span><kbd>Ctrl K</kbd></button>
+    <button class="write-btn"><i data-lucide="pen-line"></i>Skriv</button>
+    <span class="avatar" style="--h:28;--size:32px">KN</span>
+  </div>
+</header>
+
+<main class="paper">
+  <!-- The day, in one paragraph: the app tells you what matters before you scroll -->
+  <section class="dateline">
+    <div class="label">Torsdag · uke 49</div>
+    <h1>3. desember</h1>
+    <p class="brief"><b>Ingrid fyller sju på lørdag</b>, og kaken er ikke bestilt ennå. Mats fyller 40 lørdagen etter, og dere har <b>ingen gave til ham</b>. Det er tre uker til jul, og 14 av 22 gaver er klare.</p>
+  </section>
+
+  <section class="block">
+    <span class="label">De neste tre ukene</span>
+    <ol class="ledger">
+      <li><time><b>5</b><span>lør</span></time><div class="what"><a class="pl" href="person.html">Ingrid</a> fyller 7<span class="sub">Niese</span></div><span class="state ok">Gave kjøpt</span></li>
+      <li><time><b>12</b><span>lør</span></time><div class="what"><a class="pl" href="#">Mats</a> fyller 40<span class="sub">Svoger · ønsker seg 3 ting</span></div><span class="state warn">Ingen gave</span></li>
+      <li><time><b>19</b><span>lør</span></time><div class="what"><a class="pl" href="#">Aud og Leif</a>, 50 år gift<span class="sub">Svigerforeldre · gullbryllup</span></div><span class="state idea">2 ideer</span></li>
+      <li><time><b>24</b><span>tor</span></time><div class="what">Julaften<span class="sub">22 personer på listen</span></div><span class="state">14 av 22 klare</span></li>
+    </ol>
+  </section>
+
+  <aside class="side" style="--phone-order: 1">
+    <section>
+      <span class="label">Husk</span>
+      <ul class="todo">
+        <li><span class="box"></span><div><b>Ring Aud om juleselskapet</b><span class="today">I dag</span></div></li>
+        <li><span class="box"></span><div><b>Bestill kake til Ingrid</b>Fredag</div></li>
+        <li><span class="box"></span><div><b>Send hyttebildene til Line</b>Neste uke</div></li>
+      </ul>
+    </section>
+    <section>
+      <span class="label">Nylig åpnet</span>
+      <div class="people-inline">
+        <a href="person.html"><span class="avatar" style="--h:210">JN</span>Jonas Nordby <span class="r">nevø</span></a>
+        <a href="#"><span class="avatar" style="--h:200">MB</span>Mats Berg <span class="r">svoger</span></a>
+        <a href="#"><span class="avatar" style="--h:110">LN</span>Line Nordby <span class="r">svigerinne</span></a>
+      </div>
+    </section>
+    <section>
+      <span class="label">Hull i arkivet</span>
+      <p>Ni personer mangler bursdag, blant dem Per og Line. <a class="link" href="#">Fyll inn</a></p>
+    </section>
+  </aside>
+
+  <figure class="memory" style="--phone-order: 2">
+    <div class="photo ph ph-snow"></div>
+    <figcaption>
+      <span class="label">For fire år siden i dag</span>
+      <p>Første skitur med <a class="pl" href="person.html">Jonas</a>. «Han falt elleve ganger og ville bare fortsette. Leif hadde med kakao på termos.»<span class="sub">3. desember 2022 · Oppdal · Kari</span></p>
+    </figcaption>
+  </figure>
+
+  <section class="block" style="--phone-order: 2">
+    <span class="label">Dagbok</span>
+    <div class="composer-line"><span class="avatar" style="--h:28">KN</span>Hva skjedde i dag?<i data-lucide="image"></i></div>
+
+    <div class="day">
+      <h3>I går <span>onsdag 2. desember</span></h3>
+      <article class="entry">
+        <p class="who"><span class="avatar" style="--h:28">KN</span><b>Kari</b> · Hytta, Oppdal</p>
+        <p class="text">Første ordentlige snøen i år! <a class="pl" href="person.html">Jonas</a> bygde snøhule hele ettermiddagen, og <a class="pl" href="#">Ella</a> insisterte på at hulen måtte ha vindu.</p>
+        <div class="photos"><div class="ph ph-snow"></div><div class="ph ph-forest"></div></div>
+      </article>
+    </div>
+
+    <div class="day">
+      <h3>Søndag <span>29. november</span></h3>
+      <article class="entry">
+        <p class="who"><span class="avatar" style="--h:250">ON</span><b>Ola</b> · hos Aud og Leif</p>
+        <p class="text">Middag på Oppdal. <a class="pl" href="#">Leif</a> fortalte endelig hele historien om da han kjørte Volvoen ut på isen i 1974. <a class="pl" href="#">Aud</a> korrigerte ham fire ganger.</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <a href="hjem.html" aria-current="page">I dag</a>
+  <a href="person.html">Personer</a>
+  <a href="#" class="write" aria-label="Skriv"><i data-lucide="pen-line"></i></a>
+  <a href="#">Minner</a>
+  <a href="#">Gaver</a>
+</nav>
+</body>
+</html>

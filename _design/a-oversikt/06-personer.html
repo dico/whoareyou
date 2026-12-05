@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="nb" data-dir="klar" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Personer — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/app.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="assets/proto.js"></script>
+<style>
+  .controls { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s4); }
+  .controls .search { flex: 1; min-width: 260px; max-width: 460px; }
+  .controls .spacer { flex: 1; }
+  .seg-n { color: var(--text-3); font-weight: 500; margin-left: 4px; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--s6); align-items: start; }
+
+  /* List: who they are to you, the groups that explain it, when they were last mentioned */
+  .plist { overflow: hidden; }
+  .letter { position: sticky; top: 0; z-index: 1; padding: 6px var(--card-pad); background: var(--surface-2); font-size: var(--t-xs); font-weight: 650; color: var(--text-2); letter-spacing: .04em; }
+  .prow { display: grid; grid-template-columns: 40px minmax(0, 1.4fr) minmax(0, 1fr) 110px 34px; align-items: center; gap: var(--s3); padding: 10px var(--card-pad); }
+  .prow + .prow { border-top: 1px solid var(--border); }
+  .prow:hover { background: var(--surface-hover); }
+  .prow .avatar { --size: 40px; }
+  .prow .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow .ctx { font-size: var(--t-sm); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow .groups { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; }
+  .prow .groups .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow .tag.fam { background: var(--accent-subtle); color: var(--accent); }
+  .prow .last { font-size: var(--t-sm); color: var(--text-3); text-align: right; white-space: nowrap; }
+  .prow .soon { color: var(--accent); font-weight: 600; }
+  .star { width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--radius-md); color: var(--text-3); }
+  .star:hover { background: var(--surface-2); }
+  .star[aria-pressed="true"] { color: var(--primary); }
+  .star[aria-pressed="true"] .lucide { fill: currentColor; }
+  .prow.dead .name { color: var(--text-2); }
+  .prow.dead .avatar { filter: grayscale(1); opacity: .65; }
+
+  /* Facets */
+  .facets { display: flex; flex-direction: column; gap: var(--s4); position: sticky; top: var(--s6); }
+  .facet .rows { padding: var(--s2) 0; }
+  .facet .row { padding-top: 7px; padding-bottom: 7px; }
+  .facet .row .n { font-size: var(--t-sm); color: var(--text-3); font-variant-numeric: tabular-nums; margin-left: auto; }
+  .facet .icon-tile { width: 30px; height: 30px; border-radius: 8px; }
+  .facet .icon-tile .lucide { width: 16px; height: 16px; }
+  .chips { display: none; }
+
+  @media (max-width: 1099px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .facets { display: none; }
+    .prow { grid-template-columns: 40px minmax(0, 1fr) 90px 34px; }
+    .prow .groups { display: none; }
+  }
+  @media (max-width: 767px) {
+    .controls { margin-bottom: var(--s3); }
+    .controls .search { min-width: 0; max-width: none; flex-basis: 100%; }
+    .controls .segmented, .controls .desk { display: none; }
+    .chips { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--s4)) var(--s3); padding: 0 var(--s4); }
+    .chips .chip { white-space: nowrap; padding: 6px 12px; border: 1px solid var(--border); background: var(--surface); }
+    .chips .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .plist { margin: 0 calc(-1 * var(--s4)); border-radius: 0; border-left: 0; border-right: 0; }
+    .prow { grid-template-columns: 40px minmax(0, 1fr) 34px; padding: 9px var(--s4); }
+    .prow .last { display: none; }
+    .letter { padding: 5px var(--s4); }
+  }
+</style>
+</head>
+<body data-page="personer" data-title="Personer">
+<main class="page">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">412 personer · 38 i familien</div>
+      <h1>Personer</h1>
+    </div>
+    <div class="actions">
+      <a class="btn" href="05-slektstre.html"><i data-lucide="network"></i>Slektstre</a>
+      <button class="btn btn-primary"><i data-lucide="user-plus"></i>Ny person</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="search"><i data-lucide="search"></i><span>Søk på navn, jobb, gruppe eller «mor til Sofie»</span><kbd class="xs faint">/</kbd></div>
+    <div class="segmented"><button aria-pressed="true">Alle<span class="seg-n">412</span></button><button>Familie<span class="seg-n">38</span></button><button>Følger<span class="seg-n">6</span></button></div>
+    <span class="spacer desk"></span>
+    <button class="btn btn-sm desk"><i data-lucide="arrow-down-up"></i>Navn</button>
+  </div>
+  <div class="chips">
+    <button class="chip" aria-pressed="true">Alle 412</button>
+    <button class="chip">Familie 38</button>
+    <button class="chip">Følger 6</button>
+    <button class="chip">3B, Lilleby</button>
+    <button class="chip">Byåsen J2018</button>
+    <button class="chip">Mangler bursdag</button>
+  </div>
+
+  <div class="layout">
+    <div class="card plist">
+      <div class="letter">L</div>
+      <a class="prow" href="#"><span class="avatar" style="--h:75">LØ</span><div><div class="name">Lars Ødegård</div><div class="ctx">Trener for Ellas fotballag</div></div><div class="groups"><span class="tag">Byåsen J2018</span></div><span class="last">2 uker siden</span><button class="star" aria-pressed="false" aria-label="Følg"><i data-lucide="star"></i></button></a>
+      <a class="prow" href="#"><span class="avatar" style="--h:150">LN</span><div><div class="name">Leif Nordby</div><div class="ctx">Svigerfar · Oppdal</div></div><div class="groups"><span class="tag fam">Familie</span></div><span class="last">Søndag</span><button class="star" aria-pressed="true" aria-label="Følger (familie)"><i data-lucide="star"></i></button></a>
+      <a class="prow" href="#"><span class="avatar" style="--h:110">LN</span><div><div class="name">Line Nordby</div><div class="ctx">Svigerinne · mor til Jonas og Ingrid</div></div><div class="groups"><span class="tag fam">Familie</span></div><span class="last">22. nov.</span><button class="star" aria-pressed="true" aria-label="Følger (familie)"><i data-lucide="star"></i></button></a>
+      <a class="prow" href="#"><span class="avatar" style="--h:265">LA</span><div><div class="name">Lise Aune</div><div class="ctx">Kollega · prosjektleder</div></div><div class="groups"><span class="tag">Jobb</span></div><span class="last">3 uker siden</span><button class="star" aria-pressed="true" aria-label="Følger"><i data-lucide="star"></i></button></a>
+      <a class="prow" href="#"><span class="avatar" style="--h:135">LS</span><div><div class="name">Live Strand</div><div class="ctx">Datter til Mona Strand, naboen</div></div><div class="groups"><span class="tag">Nabolaget</span></div><span class="last">I sommer</span><button class="star" aria-pressed="false" aria-label="Følg"><i data-lucide="star"></i></button></a>
+
+      <div class="letter">M</div>
+      <a class="prow dead" href="#"><span class="avatar" style="--h:5">MN</span><div><div class="name">Marit Nordby</div><div class="ctx">Olas farmor · 1925–2015</div></div><div class="groups"><span class="tag fam">Familie</span></div><span class="last">2019</span><button class="star" aria-pressed="true" aria-label="Følger (familie)"><i data-lucide="star"></i></button></a>
+      <a class="prow" href="02b-person-bekjent.html"><span class="avatar" style="--h:20">MH</span><div><div class="name">Marte Haugen</div><div class="ctx">Mor til Sofie i Ellas klasse</div></div><div class="groups"><span class="tag">3B, Lilleby</span><span class="tag">Byåsen J2018</span></div><span class="last">I går</span><button class="star" aria-pressed="false" aria-label="Følg"><i data-lucide="star"></i></button></a>
+      <a class="prow" href="#"><span class="avatar" style="--h:200">MB</span><div><div class="name">Mats Berg</div><div class="ctx">Svoger · Bergen</div></div><div class="groups"><span class="tag fam">Familie</span></div><span class="last soon">40 år 12. des.</span><button class="star" aria-pressed="true" aria-label="Følger (familie)"><i data-lucide="star"></i></button></a>
+      <a class="prow" href="#"><span class="avatar" style="--h:10">MM</span><div><div class="name">Mia Moe</div><div class="ctx">Jonas' kusine · Lines niese</div></div><div class="groups"><span class="tag fam">Familie</span></div><span class="last">Oktober</span><button class="star" aria-pressed="true" aria-label="Følger (familie)"><i data-lucide="star"></i></button></a>
+      <a class="prow" href="#"><span class="avatar" style="--h:45">MS</span><div><div class="name">Mona Strand</div><div class="ctx">Nabo · Fjordgata 14</div></div><div class="groups"><span class="tag">Nabolaget</span></div><span class="last">August</span><button class="star" aria-pressed="false" aria-label="Følg"><i data-lucide="star"></i></button></a>
+    </div>
+
+    <aside class="facets">
+      <section class="card facet">
+        <div class="card-head"><h3>Grupper</h3><a class="link" href="07-gruppe.html">Alle</a></div>
+        <div class="rows">
+          <a class="row" href="07-gruppe.html"><span class="icon-tile"><i data-lucide="school"></i></span><div class="grow"><div class="title">3B, Lilleby skole</div></div><span class="n">61</span></a>
+          <a class="row" href="#"><span class="icon-tile"><i data-lucide="volleyball"></i></span><div class="grow"><div class="title">Byåsen J2018</div></div><span class="n">38</span></a>
+          <a class="row" href="#"><span class="icon-tile"><i data-lucide="briefcase"></i></span><div class="grow"><div class="title">Jobb</div></div><span class="n">54</span></a>
+          <a class="row" href="#"><span class="icon-tile"><i data-lucide="house"></i></span><div class="grow"><div class="title">Nabolaget</div></div><span class="n">17</span></a>
+          <a class="row" href="#"><span class="icon-tile grey"><i data-lucide="circle-dashed"></i></span><div class="grow"><div class="title">Uten gruppe</div></div><span class="n">96</span></a>
+        </div>
+      </section>
+      <section class="card facet">
+        <div class="card-head"><h3>Mangler</h3></div>
+        <div class="rows">
+          <a class="row" href="#"><span class="icon-tile grey"><i data-lucide="cake"></i></span><div class="grow"><div class="title">Bursdag, i familien</div></div><span class="n">9</span></a>
+          <a class="row" href="#"><span class="icon-tile grey"><i data-lucide="image"></i></span><div class="grow"><div class="title">Profilbilde</div></div><span class="n">140</span></a>
+          <a class="row" href="#"><span class="icon-tile grey"><i data-lucide="link"></i></span><div class="grow"><div class="title">Hvordan dere kjenner hverandre</div></div><span class="n">96</span></a>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

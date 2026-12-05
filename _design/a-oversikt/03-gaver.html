@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="nb" data-dir="klar" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gaver — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/app.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="assets/proto.js"></script>
+<style>
+  .event-pick { display: inline-flex; align-items: center; gap: var(--s2); }
+  .event-pick .lucide { color: var(--text-3); }
+  .sub-nav { margin-bottom: var(--s5); }
+  .phone-event { display: none; }
+
+  /* Summary */
+  .summary { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: var(--s5); padding: var(--s5) var(--card-pad); align-items: center; }
+  .summary .k { font-size: var(--t-xs); color: var(--text-3); font-weight: 550; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .summary .v { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: var(--t-xl); font-variant-numeric: tabular-nums; }
+  .summary .v small { font-family: var(--font-body); font-size: var(--t-sm); font-weight: 500; color: var(--text-2); letter-spacing: 0; }
+  .summary .progress { margin-top: var(--s2); height: 8px; }
+
+  /* List + history panel */
+  .plan { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--s6); align-items: start; margin-top: var(--s6); }
+  .group + .group { margin-top: var(--s6); }
+  .group-head { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+  .group-head h2 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: var(--t-lg); }
+  .group-head .tag { font-variant-numeric: tabular-nums; }
+  .group-head .link { margin-left: auto; }
+  .p-row { cursor: pointer; padding-top: var(--s3); padding-bottom: var(--s3); }
+  .p-row.selected { background: var(--primary-subtle); }
+  .p-row .hint { display: flex; align-items: center; gap: 5px; font-size: var(--t-sm); color: var(--text-2); margin-top: 2px; min-width: 0; }
+  .p-row .hint span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-row .hint .lucide { width: 14px; height: 14px; color: var(--text-3); }
+  .p-row .end { display: flex; align-items: center; gap: var(--s3); }
+  .mini-thumb { width: 18px; height: 18px; border-radius: 5px; flex-shrink: 0; }
+  .thumb { width: 40px; height: 40px; border-radius: var(--radius-md); flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+
+  .history { position: sticky; top: var(--s6); overflow: hidden; }
+  .history-head { display: flex; align-items: center; gap: var(--s3); padding: var(--s4) var(--card-pad); border-bottom: 1px solid var(--border); }
+  .history-head h3 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: var(--t-lg); }
+  .history-head .close { margin-left: auto; }
+  .history-body { max-height: calc(100dvh - 180px); overflow: auto; scrollbar-width: thin; padding-bottom: var(--s3); }
+  .insight { display: flex; gap: var(--s3); margin: var(--s4) var(--card-pad) var(--s2); padding: var(--s3) var(--s4); border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--t-sm); line-height: 1.5; }
+  .insight .lucide { color: var(--primary); margin-top: 1px; }
+  .h-tools { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--card-pad) 0; }
+  .h-group-label { display: flex; align-items: baseline; gap: var(--s2); padding: var(--s4) var(--card-pad) var(--s1); }
+  .h-group-label b { font-weight: 650; }
+  .h-group-label span { font-size: var(--t-xs); color: var(--text-3); }
+  .h-row { padding-top: var(--s2); padding-bottom: var(--s2); }
+  .h-row .from { font-size: var(--t-sm); color: var(--text-2); }
+  .h-row .from b { color: var(--text); font-weight: 550; }
+  .h-row.ours .from b { color: var(--primary); }
+  .wish-row .btn { flex-shrink: 0; }
+  .dupe { font-size: var(--t-xs); color: var(--warn); font-weight: 550; display: inline-flex; align-items: center; gap: 4px; }
+  .dupe .lucide { width: 13px; height: 13px; }
+  .grabber { display: none; }
+
+  @media (max-width: 979px) {
+    .plan { grid-template-columns: minmax(0, 1fr); }
+    .history {
+      position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; top: auto;
+      max-height: 86dvh; border-radius: var(--radius-xl) var(--radius-xl) 0 0; border: 0;
+      box-shadow: var(--shadow-lg); transform: translateY(105%); transition: transform var(--base);
+      display: flex; flex-direction: column;
+    }
+    .history.open { transform: none; }
+    .history.open ~ .hscrim { opacity: 1; pointer-events: auto; }
+    .history-body { max-height: none; flex: 1; padding-bottom: calc(var(--s6) + env(safe-area-inset-bottom)); }
+    .grabber { display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: var(--s2) auto 0; }
+    .p-row.selected { background: transparent; }
+  }
+  @media (min-width: 980px) { .history .close { display: none; } }
+  @media (max-width: 767px) {
+    .phone-event { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin: var(--s1) 0 var(--s3); }
+    .phone-event b { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: var(--t-2xl); display: block; line-height: 1.1; }
+    .sub-nav { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--s4)) var(--s4); padding: 0 var(--s4); background: none; }
+    .sub-nav.segmented { padding: 0 var(--s4); gap: var(--s2); }
+    .sub-nav.segmented a { background: var(--surface-2); border-radius: 999px; padding: 7px 14px; }
+    .sub-nav.segmented a[aria-current="page"] { background: var(--text); color: var(--bg); box-shadow: none; }
+    .summary { grid-template-columns: 1fr 1fr; gap: var(--s4); padding: var(--s4); }
+    .summary > :first-child { grid-column: 1 / -1; }
+    .plan { margin-top: var(--s5); }
+    .p-row .end .price { display: none; }
+    .p-row .end .btn span { display: none; }
+  }
+</style>
+</head>
+<body data-page="gaver" data-title="Gaver">
+<main class="page">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">Gaver</div>
+      <h1>Jul 2026</h1>
+    </div>
+    <div class="actions">
+      <button class="btn event-pick"><i data-lucide="snowflake"></i>Jul 2026 · 24. des<i data-lucide="chevron-down"></i></button>
+      <button class="btn btn-primary"><i data-lucide="plus"></i>Gave</button>
+    </div>
+  </div>
+
+  <div class="phone-event">
+    <div><b>Jul 2026</b><span class="small muted">24. desember · om 21 dager</span></div>
+    <button class="btn btn-sm"><i data-lucide="repeat"></i>Bytt</button>
+  </div>
+
+  <nav class="segmented sub-nav">
+    <a href="#" aria-current="page">Planlegging</a>
+    <a href="#">Hendelser</a>
+    <a href="#">Ønskelister</a>
+    <a href="#">Produkter</a>
+  </nav>
+
+  <section class="card summary">
+    <div>
+      <div class="k">Klare</div>
+      <div class="v">14 av 22 <small>personer har gave</small></div>
+      <div class="progress"><span style="width:64%"></span></div>
+    </div>
+    <div>
+      <div class="k">Brukt</div>
+      <div class="v">6 480 kr <small>av 9 000</small></div>
+    </div>
+    <div>
+      <div class="k">Gjenstår</div>
+      <div class="v">6 <small>uten noe · 2 ideer</small></div>
+    </div>
+  </section>
+
+  <div class="plan">
+    <div>
+      <section class="group">
+        <div class="group-head"><h2>Mangler gave</h2><span class="tag">6</span><a class="link" href="#">Vis alle<i data-lucide="chevron-right"></i></a></div>
+        <div class="card rows">
+          <div class="row p-row" data-person>
+            <span class="avatar md" style="--h:200">MB</span>
+            <div class="grow"><div class="title">Mats Berg</div><div class="hint"><i data-lucide="history"></i><span>I fjor: Kaffekvern fra dere</span></div></div>
+            <div class="end"><span class="tag hide-phone">3 ønsker</span><button class="btn btn-sm"><i data-lucide="plus"></i><span>Legg til</span></button></div>
+          </div>
+          <div class="row p-row" data-person>
+            <span class="avatar md" style="--h:60">SB</span>
+            <div class="grow"><div class="title">Sara Berg</div><div class="hint"><i data-lucide="history"></i><span>I fjor: Gavekort, Ark</span></div></div>
+            <div class="end"><button class="btn btn-sm"><i data-lucide="plus"></i><span>Legg til</span></button></div>
+          </div>
+          <div class="row p-row" data-person>
+            <span class="avatar md" style="--h:170">PN</span>
+            <div class="grow"><div class="title">Per Nordby</div><div class="hint"><i data-lucide="history"></i><span>I fjor: Hodelykt</span></div></div>
+            <div class="end"><span class="tag hide-phone">1 ønske</span><button class="btn btn-sm"><i data-lucide="plus"></i><span>Legg til</span></button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-head"><h2>Har idé</h2><span class="tag">2</span></div>
+        <div class="card rows">
+          <div class="row p-row selected" data-person>
+            <span class="avatar md photo ph-portrait"></span>
+            <div class="grow"><div class="title">Jonas Nordby</div><div class="hint"><span class="mini-thumb ph ph-lego"></span><span>Lego Minecraft Grotten · fra ønskelisten</span></div></div>
+            <div class="end"><span class="status status-idea">Idé</span></div>
+          </div>
+          <div class="row p-row" data-person>
+            <span class="avatar md" style="--h:340">IN</span>
+            <div class="grow"><div class="title">Ingrid Nordby</div><div class="hint"><span class="mini-thumb ph ph-knit"></span><span>Strikkesett for barn</span></div></div>
+            <div class="end"><span class="status status-idea">Idé</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-head"><h2>Klar</h2><span class="tag">14</span><a class="link" href="#">Vis alle<i data-lucide="chevron-right"></i></a></div>
+        <div class="card rows">
+          <div class="row p-row" data-person>
+            <span class="avatar md" style="--h:30">AN</span>
+            <div class="grow"><div class="title">Aud Nordby</div><div class="hint"><span class="mini-thumb ph ph-book"></span><span>Kokebok: Norsk jul · Tanum</span></div></div>
+            <div class="end"><span class="price num">399 kr</span><span class="status status-ok">Kjøpt</span></div>
+          </div>
+          <div class="row p-row" data-person>
+            <span class="avatar md" style="--h:150">LN</span>
+            <div class="grow"><div class="title">Leif Nordby</div><div class="hint"><span class="mini-thumb ph ph-knit"></span><span>Ullsokker</span></div></div>
+            <div class="end"><span class="price num">249 kr</span><span class="status status-ok">Pakket</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Who got what, from whom: the question this page must answer in one glance -->
+    <aside class="card history" id="history" aria-label="Gavehistorikk">
+      <div class="grabber"></div>
+      <div class="history-head">
+        <span class="avatar md photo ph-portrait"></span>
+        <div><h3>Jonas Nordby</h3><div class="small muted">Nevø · 9 år · 31 gaver siden 2017</div></div>
+        <button class="icon-btn close" aria-label="Lukk"><i data-lucide="x"></i></button>
+      </div>
+      <div class="history-body">
+        <div class="insight"><i data-lucide="sparkles"></i><div>Dere har gitt <b>Lego</b> de tre siste julene. Ønskelisten har ett Lego-sett og to andre ting.</div></div>
+
+        <div class="h-tools">
+          <div class="segmented"><button aria-pressed="true">Fikk</button><button aria-pressed="false">Ga</button></div>
+        </div>
+
+        <div class="h-group-label"><b>Ønskeliste</b><span>3 ønsker</span></div>
+        <div class="rows">
+          <div class="row h-row wish-row"><span class="thumb ph ph-lego"></span><div class="grow"><div class="title">Lego Minecraft Grotten</div><div class="from">Valgt som idé</div></div><span class="status status-idea">Idé</span></div>
+          <div class="row h-row wish-row"><span class="thumb ph ph-snow"></span><div class="grow"><div class="title">Akebrett</div><div class="from">Lagt til av Line</div></div><button class="btn btn-sm">Velg</button></div>
+          <div class="row h-row wish-row"><span class="thumb ph ph-book"></span><div class="grow"><div class="title">Dinosaur-puslespill</div><div class="dupe"><i data-lucide="triangle-alert"></i>Ligner Store dinosaurleksikon (jul 2025)</div></div><button class="btn btn-sm">Velg</button></div>
+        </div>
+
+        <div class="h-group-label"><b>Jul 2025</b><span>24. desember</span></div>
+        <div class="rows">
+          <div class="row h-row ours"><span class="thumb ph ph-lego"></span><div class="grow"><div class="title">Lego Technic Monster Jam</div><div class="from">fra <b>dere</b></div></div><span class="small muted num">449 kr</span></div>
+          <div class="row h-row"><span class="thumb ph ph-pyjamas"></span><div class="grow"><div class="title">Pysjamas med dinosaurer</div><div class="from">fra <b>Aud og Leif</b></div></div></div>
+          <div class="row h-row"><span class="thumb ph ph-book"></span><div class="grow"><div class="title">Store dinosaurleksikon</div><div class="from">fra <b>Mats og Sara</b></div></div></div>
+          <div class="row h-row"><span class="thumb ph ph-money"></span><div class="grow"><div class="title">Penger</div><div class="from">fra <b>Gudmor Hanne</b></div></div><span class="small muted num">300 kr</span></div>
+        </div>
+
+        <div class="h-group-label"><b>Bursdag, 9 år</b><span>14. mars 2025</span></div>
+        <div class="rows">
+          <div class="row h-row ours"><span class="thumb ph ph-forest"></span><div class="grow"><div class="title">Hodelykt og sovepose</div><div class="from">fra <b>dere</b></div></div><span class="small muted num">890 kr</span></div>
+          <div class="row h-row"><span class="thumb ph ph-money"></span><div class="grow"><div class="title">Penger</div><div class="from">fra <b>Aud og Leif</b></div></div><span class="small muted num">500 kr</span></div>
+        </div>
+
+        <div class="h-group-label"><b>Jul 2024</b><span>24. desember</span></div>
+        <div class="rows">
+          <div class="row h-row ours"><span class="thumb ph ph-lego"></span><div class="grow"><div class="title">Lego City Brannstasjon</div><div class="from">fra <b>dere</b></div></div><span class="small muted num">599 kr</span></div>
+          <div class="row h-row"><span class="thumb ph ph-knit"></span><div class="grow"><div class="title">Lue og votter</div><div class="from">fra <b>Aud og Leif</b></div></div></div>
+        </div>
+      </div>
+    </aside>
+    <div class="scrim hscrim"></div>
+  </div>
+</main>
+<script>
+  document.addEventListener('proto-ready', () => {
+    const panel = document.getElementById('history');
+    const scrim = document.querySelector('.hscrim');
+    document.querySelectorAll('[data-person]').forEach(row => row.addEventListener('click', e => {
+      if (e.target.closest('button')) return;
+      document.querySelectorAll('.p-row.selected').forEach(r => r.classList.remove('selected'));
+      row.classList.add('selected');
+      panel.classList.add('open');
+    }));
+    const close = () => panel.classList.remove('open');
+    panel.querySelector('.close').addEventListener('click', close);
+    scrim.addEventListener('click', close);
+    if (new URLSearchParams(location.search).get('panel') === '1') panel.classList.add('open');
+  });
+</script>
+</body>
+</html>

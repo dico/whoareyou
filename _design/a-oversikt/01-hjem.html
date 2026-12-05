@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="nb" data-dir="klar" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hjem — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/app.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="assets/proto.js"></script>
+<style>
+  /* Desktop: what's coming + the timeline in the main column; reminders and one memory on the side.
+     Phone: Snart, reminders, memory, timeline. */
+  .home {
+    display: grid; gap: var(--s8);
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-areas: "soon side" "feed side";
+    align-items: start;
+  }
+  .home > .soon-wrap { grid-area: soon; }
+  .home > .feed-wrap { grid-area: feed; }
+  .home > .home-side { grid-area: side; display: flex; flex-direction: column; gap: var(--s4); }
+
+  /* Coming up */
+  .soon { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
+  .soon-card { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4); transition: transform var(--fast), box-shadow var(--fast); }
+  .soon-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .soon-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); }
+  .when { text-align: center; line-height: 1; padding: 6px 8px; border-radius: var(--radius-md); background: var(--accent-subtle); color: var(--accent); min-width: 46px; }
+  .when b { display: block; font-size: var(--t-xl); font-family: var(--font-display); font-weight: var(--display-weight); }
+  .when span { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .when.plain { background: var(--surface-2); color: var(--text-2); }
+  .soon-what { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: var(--t-lg); line-height: 1.15; }
+  .soon-meta { font-size: var(--t-sm); color: var(--text-2); }
+  .soon-card .status { align-self: flex-start; margin-top: auto; }
+  .soon-card .icon-tile { width: 56px; height: 56px; border-radius: 16px; }
+  .soon-card .icon-tile .lucide { width: 26px; height: 26px; }
+  .soon-card .progress { margin-top: auto; }
+
+  /* Feed */
+  .composer { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s3) var(--s3) var(--s4); }
+  .composer .fake-input { flex: 1; min-width: 0; padding: 10px var(--s4); border-radius: 999px; background: var(--surface-2); color: var(--text-3); font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .post { margin-top: var(--s3); padding: var(--card-pad); }
+  .post-head { display: flex; align-items: center; gap: var(--s3); }
+  .post-head .who { flex: 1; min-width: 0; }
+  .post-head .who a { font-weight: 600; }
+  .post-head .who .with { color: var(--text-2); }
+  .post-head .meta { font-size: var(--t-sm); color: var(--text-3); display: flex; align-items: center; gap: 4px; }
+  .post-head .meta .lucide { width: 14px; height: 14px; }
+  .post-text { margin: var(--s3) 0 0; line-height: 1.6; }
+  .post-text a { color: var(--primary); font-weight: 550; }
+  .photos { margin-top: var(--s3); display: grid; gap: 4px; grid-template-columns: 2fr 1fr; grid-template-rows: 150px 150px; border-radius: var(--radius-md); overflow: hidden; }
+  .photos .ph:first-child { grid-row: span 2; }
+  .photos .more { display: grid; place-items: center; color: #fff; font-weight: 650; font-size: var(--t-lg); background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.35)), var(--ph); }
+  .post-foot { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); flex-wrap: wrap; }
+  .linkcard { display: grid; grid-template-columns: 96px minmax(0, 1fr); margin-top: var(--s3); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+  .linkcard .ph { min-height: 76px; }
+  .linkcard div { padding: var(--s3) var(--s4); display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+  .linkcard small { font-size: var(--t-xs); color: var(--text-3); font-weight: 550; text-transform: uppercase; letter-spacing: .04em; }
+  .linkcard b { font-weight: 600; line-height: 1.35; }
+
+  /* Nære = family + people you follow. Posts about others fold into one line at the end. */
+  .feed[data-scope="nare"] .post.other { display: none; }
+  .feed[data-scope="alle"] .hidden-note { display: none; }
+
+  /* Side */
+  .check { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border-strong); flex-shrink: 0; }
+  .due { font-size: var(--t-xs); font-weight: 600; }
+  .due.today { color: var(--accent); }
+  .hint-card { display: flex; gap: var(--s3); padding: var(--s4); background: var(--primary-subtle); border-color: transparent; box-shadow: none; }
+  .hint-card > .lucide { color: var(--primary); margin-top: 2px; }
+  .hint-card b { display: block; margin-bottom: 2px; }
+  .hint-card p { margin-bottom: var(--s2); }
+
+  /* Memory highlight: one picked memory; the rest are one tap away in Minner */
+  .mem-main { display: block; padding: var(--s3) var(--card-pad) var(--s4); }
+  .mem-photo { position: relative; height: 150px; border-radius: var(--radius-md); margin-bottom: var(--s3); }
+  .mem-ago { position: absolute; left: var(--s2); top: var(--s2); padding: 3px 9px; border-radius: 999px; background: rgba(20, 16, 10, .55); color: #fff; font-size: var(--t-xs); font-weight: 600; backdrop-filter: blur(6px); }
+  .mem-main b { display: block; font-weight: 600; }
+  .mem-main q { display: block; margin-top: 2px; color: var(--text-2); font-size: var(--t-sm); line-height: 1.5; }
+  .mem-main q::before, .mem-main q::after { content: none; }
+  .mem-more { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--card-pad); border-top: 1px solid var(--border); font-size: var(--t-sm); color: var(--text-2); }
+  .mem-more:hover { background: var(--surface-hover); }
+  .mem-thumbs { display: inline-flex; }
+  .mem-thumbs span { width: 28px; height: 28px; border-radius: 7px; box-shadow: 0 0 0 2px var(--surface); }
+  .mem-thumbs span + span { margin-left: -6px; }
+  .mem-more .lucide { margin-left: auto; width: 16px; height: 16px; color: var(--text-3); }
+
+  @media (max-width: 1099px) {
+    .home { grid-template-columns: minmax(0, 1fr); grid-template-areas: "soon" "side" "feed"; }
+    .soon { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 767px) {
+    .home { gap: var(--s6); }
+    .home-side { gap: var(--s3) !important; }
+    .soon { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--s4); scrollbar-width: none; margin: 0 calc(-1 * var(--s4)); padding: 2px var(--s4) var(--s2); }
+    .soon-card { flex: 0 0 68%; scroll-snap-align: start; }
+    .photos { grid-template-rows: 110px 110px; }
+    .phone-date { color: var(--text-2); font-size: var(--t-sm); margin: 0 0 var(--s4); }
+    .rem .row.later { display: none; }
+    /* Memory: photo left, text right, so the timeline stays close */
+    .mem-main { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: var(--s3); align-items: center; }
+    .mem-photo { height: 88px; margin: 0; }
+    .mem-ago { left: 4px; top: 4px; padding: 2px 6px; font-size: 10px; }
+  }
+</style>
+</head>
+<body data-page="hjem" data-title="I dag">
+<main class="page">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">Torsdag 3. desember</div>
+      <h1>God ettermiddag, Kari</h1>
+    </div>
+    <div class="actions">
+      <button class="btn"><i data-lucide="camera"></i>Last opp bilder</button>
+      <button class="btn btn-primary" data-open="add"><i data-lucide="pen-line"></i>Nytt innlegg</button>
+    </div>
+  </div>
+  <p class="phone-date only-phone">Torsdag 3. desember</p>
+
+  <div class="home">
+    <section class="soon-wrap">
+      <div class="section-head"><h2>Snart</h2><span class="muted small hide-phone">de neste tre ukene</span><a class="link" href="#">Kalender<i data-lucide="chevron-right"></i></a></div>
+      <div class="soon">
+        <a class="card soon-card" href="02-person.html">
+          <div class="soon-top"><span class="avatar lg" style="--h:340">IN</span><span class="when"><b>5</b><span>des</span></span></div>
+          <div><div class="soon-what">Ingrid fyller 7</div><div class="soon-meta">Niese · på lørdag</div></div>
+          <span class="status status-ok">Gave kjøpt</span>
+        </a>
+        <a class="card soon-card" href="#">
+          <div class="soon-top"><span class="avatar lg" style="--h:200">MB</span><span class="when"><b>12</b><span>des</span></span></div>
+          <div><div class="soon-what">Mats fyller 40</div><div class="soon-meta">Svoger · om 9 dager</div></div>
+          <span class="status status-warn">Ingen gave ennå</span>
+        </a>
+        <a class="card soon-card" href="07-gruppe.html">
+          <div class="soon-top"><span class="icon-tile"><i data-lucide="school"></i></span><span class="when plain"><b>17</b><span>des</span></span></div>
+          <div><div class="soon-what">Juleavslutning</div><div class="soon-meta">Ellas klasse, 3B · kl. 17</div></div>
+          <span class="status status-none">Ta med kake</span>
+        </a>
+        <a class="card soon-card" href="03-gaver.html">
+          <div class="soon-top"><span class="icon-tile"><i data-lucide="snowflake"></i></span><span class="when"><b>24</b><span>des</span></span></div>
+          <div><div class="soon-what">Jul 2026</div><div class="soon-meta">om 21 dager · 14 av 22 gaver klare</div></div>
+          <div class="progress"><span style="width:64%"></span></div>
+        </a>
+      </div>
+    </section>
+
+    <aside class="home-side">
+      <div class="card rem">
+        <div class="card-head"><h3>Påminnelser</h3><span class="tag">3</span><a class="link" href="#">Alle</a></div>
+        <div class="rows" style="padding-top: var(--s2)">
+          <div class="row"><span class="check"></span><div class="grow"><div class="title">Ring Aud om juleselskapet</div><div class="due today">I dag</div></div></div>
+          <div class="row later"><span class="check"></span><div class="grow"><div class="title">Bestill kake til Ingrid</div><div class="due faint">Fredag</div></div></div>
+          <div class="row later"><span class="check"></span><div class="grow"><div class="title">Send hyttebildene til Line</div><div class="due faint">Neste uke</div></div></div>
+        </div>
+      </div>
+
+      <section class="card mem-hl">
+        <div class="card-head"><h3>På denne dagen</h3><a class="link" href="04-minner.html">Alle 12<i data-lucide="chevron-right"></i></a></div>
+        <a class="mem-main" href="04-minner.html">
+          <div class="mem-photo ph ph-snow"><span class="mem-ago">For 4 år siden</span></div>
+          <div><b>Første skitur med Jonas</b><q>Han falt elleve ganger og ville bare fortsette. Leif hadde med kakao.</q></div>
+        </a>
+        <a class="mem-more" href="04-minner.html">
+          <span class="mem-thumbs"><span class="ph ph-cake"></span><span class="ph ph-sunset"></span><span class="ph ph-knit"></span></span>
+          <span>11 til fra 2021–2025</span><i data-lucide="chevron-right"></i>
+        </a>
+      </section>
+
+      <div class="card hide-phone">
+        <div class="card-head"><h3>Nylig sett</h3></div>
+        <div class="rows" style="padding: var(--s2) 0">
+          <a class="row" href="02-person.html"><span class="avatar" style="--h:210">JN</span><div class="grow"><div class="title">Jonas Nordby</div><div class="sub">Nevø · 9 år</div></div></a>
+          <a class="row" href="02b-person-bekjent.html"><span class="avatar" style="--h:20">MH</span><div class="grow"><div class="title">Marte Haugen</div><div class="sub">Mor til Sofie i 3B</div></div></a>
+          <a class="row" href="#"><span class="avatar" style="--h:200">MB</span><div class="grow"><div class="title">Mats Berg</div><div class="sub">Svoger · Bergen</div></div></a>
+        </div>
+      </div>
+      <div class="card hint-card hide-phone">
+        <i data-lucide="sparkles"></i>
+        <div>
+          <b>9 i familien mangler bursdag</b>
+          <p class="small muted">Blant dem Per og Line Nordby. Med dato kommer de med under «Snart».</p>
+          <a class="link" href="#">Fyll inn<i data-lucide="chevron-right"></i></a>
+        </div>
+      </div>
+    </aside>
+
+    <section class="feed-wrap">
+      <div class="section-head"><h2>Tidslinje</h2><a class="link" href="#">Søk i tidslinjen<i data-lucide="chevron-right"></i></a></div>
+      <div class="scope">
+        <div class="segmented" role="group" aria-label="Vis"><button data-scope="nare" aria-pressed="true">Nære</button><button data-scope="alle" aria-pressed="false">Alle</button></div>
+        <span class="what">Familien og 6 du følger · <a href="#">Endre</a></span>
+      </div>
+      <div class="card composer">
+        <span class="avatar" style="--h:28">KN</span>
+        <span class="fake-input">Hva har skjedd? Skriv @ for å nevne noen</span>
+        <button class="icon-btn" aria-label="Bilder"><i data-lucide="image"></i></button>
+        <button class="icon-btn hide-phone" aria-label="Sted"><i data-lucide="map-pin"></i></button>
+      </div>
+
+      <div class="feed" data-scope="nare">
+        <article class="card post">
+          <header class="post-head">
+            <span class="avatar md" style="--h:28">KN</span>
+            <div class="who">
+              <div><a href="#">Kari</a> <span class="with">med</span> <a href="02-person.html">Jonas</a> <span class="with">og</span> <a href="#">Ella</a></div>
+              <div class="meta">I går <span>·</span><i data-lucide="map-pin"></i>Hytta, Oppdal</div>
+            </div>
+            <button class="icon-btn" aria-label="Mer"><i data-lucide="ellipsis"></i></button>
+          </header>
+          <p class="post-text">Første ordentlige snøen i år! Jonas bygde snøhule hele ettermiddagen, og <a href="#">Ella</a> insisterte på at hulen måtte ha vindu.</p>
+          <div class="photos"><div class="ph ph-snow"></div><div class="ph ph-forest"></div><div class="ph ph-portrait more">+5</div></div>
+        </article>
+
+        <article class="card post other">
+          <header class="post-head">
+            <span class="avatar md" style="--h:250">ON</span>
+            <div class="who">
+              <div><a href="#">Ola</a> <span class="with">nevnte</span> <a href="02b-person-bekjent.html">Marte Haugen</a></div>
+              <div class="meta">I går · 3B, Lilleby skole</div>
+            </div>
+            <button class="icon-btn" aria-label="Mer"><i data-lucide="ellipsis"></i></button>
+          </header>
+          <a class="linkcard" href="#"><span class="ph ph-fjord"></span><div><small>adressa.no</small><b>Lilleby får ny flerbrukshall etter tre års kamp</b></div></a>
+        </article>
+
+        <article class="card post other">
+          <header class="post-head">
+            <span class="avatar md" style="--h:28">KN</span>
+            <div class="who">
+              <div><a href="#">Kari</a> <span class="with">om</span> <a href="#">Kjetil Ås</a></div>
+              <div class="meta">Tirsdag · 3B, Lilleby skole</div>
+            </div>
+            <button class="icon-btn" aria-label="Mer"><i data-lucide="ellipsis"></i></button>
+          </header>
+          <p class="post-text">Foreldremøte i 3B. Kjetil tar over som klassekontakt etter jul, og juleavslutningen blir 17. desember.</p>
+        </article>
+
+        <article class="card post">
+          <header class="post-head">
+            <span class="avatar md" style="--h:250">ON</span>
+            <div class="who">
+              <div><a href="#">Ola</a> <span class="with">hos</span> <a href="#">Aud og Leif</a></div>
+              <div class="meta">Søndag</div>
+            </div>
+            <button class="icon-btn" aria-label="Mer"><i data-lucide="ellipsis"></i></button>
+          </header>
+          <p class="post-text">Middag på Oppdal. Leif fortalte endelig hele historien om da han kjørte Volvoen ut på isen i 1974. Aud korrigerte ham fire ganger.</p>
+          <div class="post-foot">
+            <span class="chip"><span class="avatar" style="--h:30">AN</span>Aud</span>
+            <span class="chip"><span class="avatar" style="--h:150">LN</span>Leif</span>
+            <span class="tag"><i data-lucide="tag" style="width:12px;height:12px"></i>Familiehistorie</span>
+          </div>
+        </article>
+
+        <div class="hidden-note">
+          <span class="avatar-stack"><span class="avatar sm" style="--h:20">MH</span><span class="avatar sm" style="--h:95">KÅ</span></span>
+          <span class="grow">2 innlegg om andre denne uken: Marte Haugen og Kjetil Ås</span>
+          <button class="btn btn-sm" data-scope="alle">Vis</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+  // Prototype: Nære / Alle. ?scope=alle opens with everything shown.
+  (() => {
+    const feed = document.querySelector('.feed');
+    const set = s => {
+      feed.dataset.scope = s;
+      document.querySelectorAll('.segmented [data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === s)));
+    };
+    document.addEventListener('click', e => { const b = e.target.closest('button[data-scope]'); if (b) set(b.dataset.scope); });
+    if (new URLSearchParams(location.search).get('scope') === 'alle') set('alle');
+  })();
+</script>
+</body>
+</html>

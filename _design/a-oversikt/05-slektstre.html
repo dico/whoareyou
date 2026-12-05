@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="nb" data-dir="klar" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Slektstre — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/app.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="assets/proto.js"></script>
+<style>
+  /* Full-bleed work surface: toolbar on top, canvas, inspector for the selected person */
+  .page.tree-page { max-width: none; padding: 0; height: 100dvh; display: flex; flex-direction: column; }
+  html:not([data-bar="0"]) .page.tree-page { height: calc(100dvh - 30px); }
+
+  .tb { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .tb .spacer { flex: 1; }
+  .tb-person { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px 3px 3px; border-radius: 999px; border: 1px solid var(--border); font-weight: 600; font-size: var(--t-sm); white-space: nowrap; }
+  .tb-person .avatar { --size: 28px; }
+  .tb-person .lucide { width: 15px; height: 15px; color: var(--text-3); }
+  .stepper { display: inline-flex; align-items: center; height: 34px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); white-space: nowrap; }
+  .stepper button { width: 32px; height: 100%; display: grid; place-items: center; color: var(--text-2); }
+  .stepper button:hover { color: var(--text); background: var(--surface-2); }
+  .stepper .lucide { width: 16px; height: 16px; }
+  .stepper span { padding: 0 4px; font-size: var(--t-sm); color: var(--text-2); }
+  .stepper span b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--primary); color: var(--on-primary); font-size: 11px; font-weight: 650; }
+  .tb .btn { min-height: 34px; }
+
+  .tree-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+
+  /* Canvas */
+  .canvas { position: relative; overflow: hidden; cursor: grab; touch-action: none;
+    background-color: var(--bg);
+    background-image: radial-gradient(color-mix(in srgb, var(--text-3) 35%, transparent) 1px, transparent 1.2px);
+    background-size: 22px 22px; }
+  .canvas.panning { cursor: grabbing; }
+  .stage { --px: 15px; --py: 70px; --z: .95;
+    position: absolute; left: 0; top: 0; width: 864px; height: 646px; transform-origin: 0 0;
+    transform: translate(var(--px), var(--py)) scale(var(--z)); }
+  .links { position: absolute; inset: 0; overflow: visible; }
+  .links path { fill: none; stroke: var(--border-strong); stroke-width: 1.6; }
+  .links .partner { stroke-width: 2.4; }
+  .links .ghost { stroke-dasharray: 4 4; }
+  .links .lineage { stroke: var(--primary); stroke-width: 2.6; }
+
+  /* Portrait node: face, name, relation to the person in the middle */
+  .node { position: absolute; width: 112px; height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 6px; text-align: center;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); cursor: pointer; user-select: none; }
+  .node:hover { border-color: var(--border-strong); }
+  .node .avatar { --size: 40px; font-size: 14px; margin-bottom: 4px; }
+  .node b { max-width: 100%; font-size: 12.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node small { max-width: 100%; font-size: 11px; line-height: 1.25; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node.center { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-subtle), var(--shadow-sm); }
+  .node.sel { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-subtle), var(--shadow-md); }
+  .node.dead { background: var(--surface-2); box-shadow: none; }
+  .node.dead b { color: var(--text-2); }
+  .node.dead .avatar { filter: grayscale(1); opacity: .65; }
+  .node.ghost { background: transparent; border: 1.5px dashed var(--border-strong); box-shadow: none; color: var(--text-2); font-size: 12px; font-weight: 550; gap: 6px; }
+  .node.ghost .lucide { width: 18px; height: 18px; }
+  .node .flag { position: absolute; top: -9px; right: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 650; background: var(--primary); color: var(--on-primary); }
+  .node.center .flag { background: var(--accent); }
+  .handle { position: absolute; left: 46px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); box-shadow: 0 0 0 3px var(--bg); }
+  .handle .lucide { width: 12px; height: 12px; stroke-width: 2.6; }
+  .handle.up { top: -12px; } .handle.down { bottom: -12px; }
+
+  /* Right-click menu (phone: long-press opens the same actions in the sheet) */
+  .ctx { position: absolute; z-index: 5; left: 426px; top: 412px; }
+  .ctx[hidden] { display: none; }
+
+  .minimap { position: absolute; right: var(--s4); bottom: var(--s4); width: 168px; height: 96px; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
+  .minimap svg { width: 100%; height: 100%; }
+  .minimap rect.n { fill: var(--border-strong); }
+  .minimap rect.c { fill: var(--accent); }
+  .minimap rect.v { fill: color-mix(in srgb, var(--primary) 10%, transparent); stroke: var(--primary); stroke-width: 14; }
+  .hint { position: absolute; left: var(--s4); bottom: var(--s4); display: flex; gap: var(--s4); padding: 7px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: var(--t-xs); color: var(--text-2); box-shadow: var(--shadow-sm); }
+  .hint span { display: inline-flex; align-items: center; gap: 5px; }
+  .hint .lucide { width: 14px; height: 14px; color: var(--text-3); }
+  .zoom-fab { display: none; }
+
+  /* Inspector */
+  .insp { border-left: 1px solid var(--border); background: var(--surface); overflow: auto; padding: var(--s5); display: flex; flex-direction: column; gap: var(--s5); }
+  .insp-head { display: flex; gap: var(--s3); align-items: center; }
+  .insp-head h2 { font-size: var(--t-lg); font-weight: 650; }
+  .insp-head > div { flex: 1; min-width: 0; }
+  .insp-head .icon-btn { align-self: flex-start; margin: -6px -8px 0 0; }
+  .insp-actions { display: flex; gap: var(--s2); }
+  .insp-actions .btn { flex: 1; }
+  .insp-label { font-size: var(--t-xs); color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: var(--s2); }
+  .rel { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: var(--s2); padding: 6px 0; }
+  .rel + .rel { border-top: 1px solid var(--border); }
+  .rel .k { font-size: var(--t-sm); color: var(--text-2); }
+  .rel .v { display: flex; gap: 6px; flex-wrap: wrap; }
+  .add4 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+  .add4 button { display: flex; align-items: center; gap: var(--s2); padding: 9px 12px; border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--t-sm); font-weight: 550; }
+  .add4 button:hover { background: var(--primary-subtle); color: var(--primary); }
+  .add4 .lucide { width: 16px; height: 16px; color: var(--primary); }
+  .miss { display: flex; align-items: center; gap: var(--s3); padding: 6px 0; font-size: var(--t-sm); }
+  .miss + .miss { border-top: 1px solid var(--border); }
+  .miss .lucide { width: 16px; height: 16px; color: var(--warn); }
+  .miss .grow { flex: 1; min-width: 0; }
+  .miss .grow span { display: block; font-size: var(--t-xs); color: var(--text-3); }
+  .only-sheet { display: none; }
+
+  @media (max-width: 1279px) { .tree-body { grid-template-columns: minmax(0, 1fr) 300px; } }
+
+  /* Phone: canvas fills the screen, chips scroll, the inspector becomes a sheet that peeks */
+  @media (max-width: 767px) {
+    .page.tree-page, html:not([data-bar="0"]) .page.tree-page { height: calc(100dvh - 58px - var(--bottomnav-h)); padding: 0; }
+    .tb { overflow-x: auto; scrollbar-width: none; padding: var(--s2) var(--s4); background: var(--bg); border-bottom-color: var(--border); }
+    .tb .desk { display: none; }
+    .tree-body { grid-template-columns: minmax(0, 1fr); position: relative; }
+    .stage { --px: -64px; --py: 24px; --z: .7; }
+    .ctx, .hint, .minimap { display: none !important; }
+    .zoom-fab { display: flex; flex-direction: column; position: absolute; right: var(--s3); top: var(--s3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
+    .zoom-fab button { width: 40px; height: 40px; display: grid; place-items: center; color: var(--text-2); }
+    .zoom-fab button + button { border-top: 1px solid var(--border); }
+    .insp { position: absolute; left: 0; right: 0; bottom: 0; border-left: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-lg); padding: var(--s3) var(--s4) var(--s4); gap: var(--s3); overflow: hidden; }
+    .insp > section { display: none; }
+    .insp .grabber { display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: 0 auto var(--s1); }
+    .only-sheet { display: inline-flex; }
+  }
+</style>
+</head>
+<body data-page="slektstre" data-title="Slektstre">
+<main class="page tree-page">
+  <div class="tb">
+    <button class="tb-person" title="Bytt person i midten"><span class="avatar photo ph-portrait"></span>Jonas Nordby<i data-lucide="chevron-down"></i></button>
+    <div class="segmented" role="group" aria-label="Visning">
+      <button aria-pressed="true">Familie</button><button>Aner</button><button>Etterkommere</button><button>Nettverk</button>
+    </div>
+    <div class="stepper" title="Hvor mange generasjoner som vises">
+      <button aria-label="Færre"><i data-lucide="minus"></i></button><span><b>4</b> generasjoner</span><button aria-label="Flere"><i data-lucide="plus"></i></button>
+    </div>
+    <button class="btn btn-sm"><i data-lucide="sliders-horizontal"></i>Filter<span class="badge">2</span></button>
+    <span class="spacer desk"></span>
+    <button class="icon-btn desk" aria-label="Finn i treet"><i data-lucide="search"></i></button>
+    <button class="btn btn-sm btn-toggle desk" aria-pressed="true"><i data-lucide="pencil"></i>Rediger</button>
+    <div class="stepper desk"><button aria-label="Zoom ut" data-zoom="-1"><i data-lucide="minus"></i></button><span id="zoom-label">95 %</span><button aria-label="Zoom inn" data-zoom="1"><i data-lucide="plus"></i></button></div>
+    <button class="icon-btn desk" aria-label="Tilpass til skjermen" data-zoom="0"><i data-lucide="scan"></i></button>
+  </div>
+
+  <div class="tree-body">
+    <div class="canvas" id="canvas">
+      <div class="stage" id="stage">
+        <svg class="links" width="864" height="646" viewBox="0 0 864 646" aria-hidden="true">
+          <!-- partners -->
+          <path class="partner" d="M346,88 H358 M284,248 H296 M568,248 H580 M142,408 H154 M426,408 H438 M710,408 H722"/>
+          <!-- parents → children -->
+          <path class="ghost" d="M148,136 V168 H228 V200"/>
+          <path d="M352,88 V200"/>
+          <path d="M290,248 V328 M210,328 H370 M210,328 V360 M370,328 V360"/>
+          <path d="M574,248 V328 M494,328 H654 M494,328 V360 M654,328 V360"/>
+          <path d="M148,408 V488 M86,488 H210 M86,488 V520 M210,488 V520"/>
+          <path d="M432,408 V488 M370,488 H494 M370,488 V520 M494,488 V520"/>
+          <path d="M716,408 V488 M654,488 H778 M654,488 V520 M778,488 V520"/>
+          <!-- selected person → centre person -->
+          <path class="lineage" d="M432,408 V488 H370 V520"/>
+        </svg>
+        <button class="node ghost" style="left:92px;top:40px"><i data-lucide="plus"></i>Auds foreldre</button>
+        <a class="node dead" style="left:234px;top:40px"><span class="avatar" style="--h:40">JN</span><b>Johan Nordby</b><small>Oldefar · † 2004</small></a>
+        <a class="node dead" style="left:358px;top:40px"><span class="avatar" style="--h:5">MN</span><b>Marit Nordby</b><small>Oldemor · † 2015</small></a>
+        <a class="node" style="left:172px;top:200px"><span class="avatar" style="--h:30">AN</span><b>Aud Nordby</b><small>Farmor · 75</small></a>
+        <a class="node" style="left:296px;top:200px"><span class="avatar" style="--h:150">LN</span><b>Leif Nordby</b><small>Farfar · 77</small></a>
+        <a class="node" style="left:456px;top:200px"><span class="avatar" style="--h:60">RL</span><b>Randi Lie</b><small>Mormor · 73</small></a>
+        <a class="node dead" style="left:580px;top:200px"><span class="avatar" style="--h:95">TL</span><b>Tor Lie</b><small>Morfar · † 2021</small></a>
+        <a class="node" style="left:30px;top:360px"><span class="flag">Du</span><span class="avatar" style="--h:28">KN</span><b>Kari Nordby</b><small>Tante · 43</small></a>
+        <a class="node" style="left:154px;top:360px"><span class="avatar" style="--h:250">ON</span><b>Ola Nordby</b><small>Onkel · 45</small></a>
+        <a class="node sel" style="left:314px;top:360px" data-sub="Far til Jonas · Olas bror"><span class="handle up" title="Legg til forelder"><i data-lucide="plus"></i></span><span class="handle down" title="Legg til barn"><i data-lucide="plus"></i></span><span class="avatar" style="--h:170">PN</span><b>Per Nordby</b><small>Far · 42</small></a>
+        <a class="node" style="left:438px;top:360px"><span class="avatar" style="--h:110">LN</span><b>Line Nordby</b><small>Mor · 41</small></a>
+        <a class="node" style="left:598px;top:360px"><span class="avatar" style="--h:300">HL</span><b>Hanne Lie</b><small>Tante · 38</small></a>
+        <a class="node" style="left:722px;top:360px"><span class="avatar" style="--h:230">SM</span><b>Sverre Moe</b><small>Onkel · 40</small></a>
+        <a class="node" style="left:30px;top:520px"><span class="avatar" style="--h:320">EN</span><b>Ella Nordby</b><small>Kusine · 8</small></a>
+        <a class="node" style="left:154px;top:520px"><span class="avatar" style="--h:190">EN</span><b>Emil Nordby</b><small>Fetter · 5</small></a>
+        <a class="node center" style="left:314px;top:520px" href="02-person.html"><span class="flag">Midten</span><span class="avatar photo ph-portrait"></span><b>Jonas Nordby</b><small>9 år</small></a>
+        <a class="node" style="left:438px;top:520px"><span class="avatar" style="--h:340">IN</span><b>Ingrid Nordby</b><small>Søster · 6</small></a>
+        <a class="node" style="left:598px;top:520px"><span class="avatar" style="--h:10">MM</span><b>Mia Moe</b><small>Kusine · 10</small></a>
+        <a class="node" style="left:722px;top:520px"><span class="avatar" style="--h:270">OM</span><b>Oskar Moe</b><small>Fetter · 6</small></a>
+      </div>
+
+      <div class="menu ctx" id="ctx" role="menu">
+        <div class="menu-label">Per Nordby</div>
+        <a href="#"><i data-lucide="user"></i>Åpne profil</a>
+        <button><i data-lucide="crosshair"></i>Sentrer på Per</button>
+        <hr>
+        <div class="menu-label">Legg til</div>
+        <button><i data-lucide="arrow-up"></i>Forelder</button>
+        <button><i data-lucide="heart"></i>Partner</button>
+        <button><i data-lucide="arrow-down"></i>Barn</button>
+        <button><i data-lucide="users"></i>Søsken</button>
+        <button><i data-lucide="link"></i>Koble til en som finnes …</button>
+        <hr>
+        <button><i data-lucide="pencil"></i>Endre relasjon …</button>
+        <button><i data-lucide="eye-off"></i>Skjul denne grenen</button>
+        <button class="danger"><i data-lucide="unlink"></i>Fjern relasjon …</button>
+      </div>
+
+      <div class="hint">
+        <span><i data-lucide="mouse-pointer-click"></i>Høyreklikk for å legge til</span>
+        <span><i data-lucide="hand"></i>Dra for å flytte</span>
+        <span><i data-lucide="search"></i>Ctrl + rull for å zoome</span>
+      </div>
+
+      <div class="minimap" aria-label="Oversikt">
+        <svg viewBox="0 0 864 646" preserveAspectRatio="none"><rect class="n" x="234" y="40" width="112" height="96" rx="12"/><rect class="n" x="358" y="40" width="112" height="96" rx="12"/><rect class="n" x="172" y="200" width="112" height="96" rx="12"/><rect class="n" x="296" y="200" width="112" height="96" rx="12"/><rect class="n" x="456" y="200" width="112" height="96" rx="12"/><rect class="n" x="580" y="200" width="112" height="96" rx="12"/><rect class="n" x="30" y="360" width="112" height="96" rx="12"/><rect class="n" x="154" y="360" width="112" height="96" rx="12"/><rect class="n" x="314" y="360" width="112" height="96" rx="12"/><rect class="n" x="438" y="360" width="112" height="96" rx="12"/><rect class="n" x="598" y="360" width="112" height="96" rx="12"/><rect class="n" x="722" y="360" width="112" height="96" rx="12"/><rect class="n" x="30" y="520" width="112" height="96" rx="12"/><rect class="n" x="154" y="520" width="112" height="96" rx="12"/><rect class="c" x="314" y="520" width="112" height="96" rx="12"/><rect class="n" x="438" y="520" width="112" height="96" rx="12"/><rect class="n" x="598" y="520" width="112" height="96" rx="12"/><rect class="n" x="722" y="520" width="112" height="96" rx="12"/><rect class="v" x="8" y="8" width="848" height="630" rx="16"/></svg>
+      </div>
+
+      <div class="zoom-fab">
+        <button aria-label="Zoom inn" data-zoom="1"><i data-lucide="plus"></i></button>
+        <button aria-label="Zoom ut" data-zoom="-1"><i data-lucide="minus"></i></button>
+        <button aria-label="Tilpass" data-zoom="0"><i data-lucide="scan"></i></button>
+      </div>
+    </div>
+
+    <aside class="insp" aria-label="Valgt person">
+      <span class="grabber only-sheet"></span>
+      <div class="insp-head">
+        <span class="avatar lg" style="--h:170">PN</span>
+        <div><h2 id="insp-name">Per Nordby</h2><div class="small muted" id="insp-sub">Far til Jonas · Olas bror</div></div>
+        <button class="icon-btn" aria-label="Lukk"><i data-lucide="x"></i></button>
+      </div>
+      <div class="insp-actions">
+        <a class="btn btn-sm" href="02-person.html"><i data-lucide="user"></i>Profil</a>
+        <button class="btn btn-sm"><i data-lucide="crosshair"></i>Sentrer</button>
+        <button class="btn btn-sm btn-primary only-sheet"><i data-lucide="plus"></i>Legg til</button>
+      </div>
+
+      <section>
+        <h3 class="insp-label">Relasjoner</h3>
+        <div class="rel"><span class="k">Partner</span><span class="v"><span class="chip"><span class="avatar" style="--h:110">LN</span>Line</span></span></div>
+        <div class="rel"><span class="k">Barn</span><span class="v"><span class="chip"><span class="avatar photo ph-portrait"></span>Jonas</span><span class="chip"><span class="avatar" style="--h:340">IN</span>Ingrid</span></span></div>
+        <div class="rel"><span class="k">Foreldre</span><span class="v"><span class="chip"><span class="avatar" style="--h:30">AN</span>Aud</span><span class="chip"><span class="avatar" style="--h:150">LN</span>Leif</span></span></div>
+        <div class="rel"><span class="k">Søsken</span><span class="v"><span class="chip"><span class="avatar" style="--h:250">ON</span>Ola</span></span></div>
+      </section>
+
+      <section>
+        <h3 class="insp-label">Legg til</h3>
+        <div class="add4">
+          <button><i data-lucide="arrow-up"></i>Forelder</button>
+          <button><i data-lucide="heart"></i>Partner</button>
+          <button><i data-lucide="arrow-down"></i>Barn</button>
+          <button><i data-lucide="users"></i>Søsken</button>
+        </div>
+      </section>
+
+      <section>
+        <h3 class="insp-label">Mangler</h3>
+        <div class="miss"><i data-lucide="cake"></i><div class="grow">Bursdag<span>Bare året (1984) er kjent</span></div><button class="btn btn-sm">Legg til</button></div>
+        <div class="miss"><i data-lucide="image"></i><div class="grow">Profilbilde<span>Velg fra 34 bilder der Per er med</span></div><button class="btn btn-sm">Velg</button></div>
+      </section>
+    </aside>
+  </div>
+</main>
+<script>
+  // Prototype: select, right-click menu, pan (drag), zoom (buttons, Ctrl + wheel). ?menu=0 hides the menu.
+  (() => {
+    const canvas = document.getElementById('canvas');
+    const stage = document.getElementById('stage');
+    const ctx = document.getElementById('ctx');
+    const label = document.getElementById('zoom-label');
+    const css = getComputedStyle(stage);
+    const start = { x: parseFloat(css.getPropertyValue('--px')), y: parseFloat(css.getPropertyValue('--py')), z: parseFloat(css.getPropertyValue('--z')) };
+    const v = { ...start };
+    const apply = () => {
+      stage.style.setProperty('--px', v.x + 'px'); stage.style.setProperty('--py', v.y + 'px'); stage.style.setProperty('--z', v.z);
+      if (label) label.textContent = Math.round(v.z * 100) + ' %';
+    };
+    const zoom = (f, cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2) => {
+      const nz = Math.min(2, Math.max(.3, v.z * f));
+      v.x = cx - (cx - v.x) * (nz / v.z); v.y = cy - (cy - v.y) * (nz / v.z); v.z = nz; apply();
+    };
+    if (new URLSearchParams(location.search).get('menu') === '0') ctx.hidden = true;
+
+    const select = node => {
+      document.querySelectorAll('.node.sel').forEach(n => n.classList.remove('sel'));
+      node.classList.add('sel');
+      document.getElementById('insp-name').textContent = node.querySelector('b').textContent;
+      document.getElementById('insp-sub').textContent = node.dataset.sub || node.querySelector('small').textContent;
+      ctx.querySelector('.menu-label').textContent = node.querySelector('b').textContent;
+    };
+    stage.addEventListener('click', e => { const n = e.target.closest('.node:not(.ghost)'); if (n) { e.preventDefault(); select(n); } });
+    canvas.addEventListener('contextmenu', e => {
+      const n = e.target.closest('.node:not(.ghost)'); if (!n) return;
+      e.preventDefault(); select(n);
+      const r = canvas.getBoundingClientRect();
+      ctx.style.left = Math.min(e.clientX - r.left, r.width - 240) + 'px';
+      ctx.style.top = Math.min(e.clientY - r.top, r.height - 420) + 'px';
+      ctx.hidden = false;
+    });
+    document.addEventListener('click', e => { if (!e.target.closest('#ctx')) ctx.hidden = true; });
+    document.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => {
+      const d = Number(b.dataset.zoom); if (d === 0) { Object.assign(v, start); apply(); } else zoom(d > 0 ? 1.15 : 1 / 1.15);
+    }));
+    canvas.addEventListener('wheel', e => {
+      const r = canvas.getBoundingClientRect();
+      if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX - r.left, e.clientY - r.top); }
+      else { e.preventDefault(); v.x -= e.deltaX; v.y -= e.deltaY; apply(); }
+    }, { passive: false });
+    let drag = null;
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('.node, .menu, .minimap, .zoom-fab, .hint')) return;
+      drag = { x: e.clientX - v.x, y: e.clientY - v.y }; canvas.classList.add('panning'); canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', e => { if (drag) { v.x = e.clientX - drag.x; v.y = e.clientY - drag.y; apply(); } });
+    canvas.addEventListener('pointerup', () => { drag = null; canvas.classList.remove('panning'); });
+  })();
+</script>
+</body>
+</html>

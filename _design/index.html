@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="nb" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhoareYou v2 — designutkast</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;650;700;750&display=swap">
+<link rel="stylesheet" href="shared/klar.css">
+<script>
+  (() => {
+    const t = localStorage.getItem('way2-theme') || 'auto';
+    const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  })();
+</script>
+<style>
+  .wrap { max-width: 1160px; margin: 0 auto; padding: var(--s12) var(--s6) var(--s16); }
+  header { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s5); }
+  header img { width: 44px; height: 44px; }
+  header h1 { font-size: var(--t-3xl); font-weight: 750; letter-spacing: -0.03em; }
+  .lead { max-width: 720px; color: var(--text-2); font-size: var(--t-lg); line-height: 1.55; margin-bottom: var(--s10); }
+  .concepts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s5); }
+  .concept { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; }
+  .concept .shot { aspect-ratio: 3 / 2; background-size: cover; background-position: top left; border-bottom: 1px solid var(--border); }
+  .concept .body { padding: var(--s5); display: flex; flex-direction: column; gap: var(--s3); flex: 1; }
+  .concept .letter { font-size: var(--t-xs); font-weight: 700; letter-spacing: .08em; color: var(--primary); text-transform: uppercase; }
+  .concept h2 { font-size: var(--t-xl); font-weight: 700; letter-spacing: -0.02em; }
+  .concept p { color: var(--text-2); font-size: var(--t-sm); line-height: 1.55; }
+  .concept ul { display: grid; gap: 6px; font-size: var(--t-sm); }
+  .concept li { display: flex; gap: var(--s2); }
+  .concept li::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); margin-top: 8px; flex-shrink: 0; }
+  .links { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: auto; padding-top: var(--s2); }
+  .links a { padding: 6px 12px; border-radius: 999px; background: var(--surface-2); font-size: var(--t-sm); font-weight: 600; }
+  .links a:first-child { background: var(--primary); color: var(--on-primary); }
+  .note { margin-top: var(--s8); color: var(--text-3); font-size: var(--t-sm); }
+  @media (max-width: 960px) { .concepts { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="../frontend/img/logo-v3-people-circle.svg" alt="">
+    <h1>WhoareYou v2</h1>
+  </header>
+  <p class="lead">Tre konsepter med samme skrift og farger (Klar: Inter, kjølig grått, indigo). A er valgt og videreutviklet i runde 2. B og C ligger her til sammenligning. Linjen øverst på hver side bytter konsept, side og lys/mørk. Gjør vinduet smalt, eller åpne på telefonen, for mobilvisning.</p>
+
+  <div class="concepts">
+    <article class="concept">
+      <div class="shot" style="background-image:url('skjermbilder/a-oversikt-01-hjem-desktop.png')"></div>
+      <div class="body">
+        <span class="letter">Konsept A · valgt · runde 2</span>
+        <h2>Oversikt</h2>
+        <p>Klassisk app med sidemeny og kort. Forsiden har «Snart», ett minne og tidslinjen med «Nære | Alle». Personsiden tilpasser seg: familie, bekjent eller gruppe.</p>
+        <ul>
+          <li>Sidemeny med tekst, bunnmeny med + og Minner på mobil</li>
+          <li>Slektstre som arbeidsflate med verktøylinje og høyreklikk</li>
+          <li>Grupper som familier: barn med foreldre</li>
+        </ul>
+        <div class="links"><a href="a-oversikt/01-hjem.html">Hjem</a><a href="a-oversikt/06-personer.html">Personer</a><a href="a-oversikt/02-person.html">Jonas</a><a href="a-oversikt/02b-person-bekjent.html">Marte</a><a href="a-oversikt/07-gruppe.html">Gruppe</a><a href="a-oversikt/05-slektstre.html">Slektstre</a><a href="a-oversikt/04-minner.html">Minner</a><a href="a-oversikt/03-gaver.html">Gaver</a></div>
+      </div>
+    </article>
+
+    <article class="concept">
+      <div class="shot" style="background-image:url('skjermbilder/b-journal-hjem-desktop.png')"></div>
+      <div class="body">
+        <span class="letter">Konsept B</span>
+        <h2>Journal</h2>
+        <p>Én lesekolonne og en smal marg, ingen kort. Appen skriver dagen som et kort avsnitt og lister det som kommer.</p>
+        <ul>
+          <li>Toppmeny med tekst, tekstfaner nederst på mobil</li>
+          <li>Personsiden er en biografi: livet i rekkefølge, med gaver, minner og milepæler sammen</li>
+          <li>Rolig og personlig, best til å lese og huske</li>
+        </ul>
+        <div class="links"><a href="b-journal/hjem.html">Hjem</a><a href="b-journal/person.html">Person</a></div>
+      </div>
+    </article>
+
+    <article class="concept">
+      <div class="shot" style="background-image:url('skjermbilder/c-krets-hjem-desktop.png')"></div>
+      <div class="body">
+        <span class="letter">Konsept C</span>
+        <h2>Krets</h2>
+        <p>Personene er alltid synlige i en egen kolonne. Ringer rundt ansikter viser at noe nærmer seg. Innhold vises som fliser.</p>
+        <ul>
+          <li>Ikonskinne og personkolonne, flytende bunnmeny på mobil</li>
+          <li>Personsiden er en profil med relasjonskart, gavediagram og fliser</li>
+          <li>Visuelt og raskt å hoppe mellom personer</li>
+        </ul>
+        <div class="links"><a href="c-krets/hjem.html">Hjem</a><a href="c-krets/person.html">Person</a></div>
+      </div>
+    </article>
+  </div>
+
+  <p class="note">Begrunnelse, prinsipper og teknologianbefaling står i README.md. Alle navn og data er oppdiktet. Fonter og ikoner hentes fra nettet.</p>
+</div>
+</body>
+</html>

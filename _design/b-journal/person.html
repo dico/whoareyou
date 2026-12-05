@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="nb" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>B Journal · Jonas Nordby — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="../shared/klar.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="../shared/conceptbar.js"></script>
+</head>
+<body data-concept="b" data-page="person">
+<header class="mast">
+  <a class="logo" href="hjem.html"><img src="../../frontend/img/logo-v3-people-circle.svg" alt="">WhoareYou</a>
+  <nav>
+    <a href="hjem.html">I dag</a>
+    <a href="person.html" aria-current="page">Personer</a>
+    <a href="#">Minner</a>
+    <a href="#">Gaver</a>
+    <a href="#">Kart</a>
+  </nav>
+  <div class="tools">
+    <button class="search-btn"><i data-lucide="search"></i><span>Søk</span><kbd>Ctrl K</kbd></button>
+    <button class="write-btn"><i data-lucide="pen-line"></i>Skriv</button>
+    <span class="avatar" style="--h:28;--size:32px">KN</span>
+  </div>
+</header>
+
+<main class="paper">
+  <!-- A person reads like a short biography: who they are in one paragraph, then their life in order -->
+  <header class="bio-head">
+    <div class="portrait ph ph-portrait"></div>
+    <div>
+      <div class="label">Nevø · 9 år</div>
+      <h1>Jonas Nordby</h1>
+      <p class="brief">Sønn av <a class="pl" href="#">Line</a> og <a class="pl" href="#">Per</a>, storebror til <a class="pl" href="#">Ingrid</a>. Bor i Fjordgata i Trondheim og går i fjerde klasse på Lilleby skole. Fyller 10 om 101 dager.</p>
+      <div class="bio-actions">
+        <a href="#"><i data-lucide="pen-line"></i>Skriv om Jonas</a>
+        <a href="#"><i data-lucide="gift"></i>Legg til gave</a>
+        <a href="#"><i data-lucide="pencil"></i>Endre</a>
+      </div>
+    </div>
+  </header>
+
+  <aside class="side" style="--phone-order: 1">
+    <section>
+      <span class="label">Fakta</span>
+      <dl class="facts">
+        <div><dt>Bursdag</dt><dd>14. mars 2017</dd></div>
+        <div><dt>Adresse</dt><dd>Fjordgata 12, 7010 Trondheim</dd></div>
+        <div><dt>Skole</dt><dd>Lilleby skole, 4. trinn</dd></div>
+        <div><dt>Liker</dt><dd>Dinosaurer, Minecraft, ski</dd></div>
+      </dl>
+    </section>
+    <section>
+      <p class="callout">Allergisk mot nøtter. Vil helst ikke ha klær i gave.</p>
+    </section>
+    <section>
+      <span class="label">Ønsker seg</span>
+      <ul class="wishes">
+        <li><span class="t ph ph-lego"></span>Lego Minecraft Grotten</li>
+        <li><span class="t ph ph-snow"></span>Akebrett</li>
+        <li><span class="t ph ph-book"></span>Dinosaur-puslespill</li>
+      </ul>
+    </section>
+    <section>
+      <span class="label">Familie</span>
+      <div class="people-inline">
+        <a href="#"><span class="avatar" style="--h:110">LN</span>Line Nordby <span class="r">mor</span></a>
+        <a href="#"><span class="avatar" style="--h:170">PN</span>Per Nordby <span class="r">far</span></a>
+        <a href="#"><span class="avatar" style="--h:340">IN</span>Ingrid Nordby <span class="r">søster</span></a>
+        <a href="#"><span class="avatar" style="--h:30">AN</span>Aud og Leif <span class="r">farmor og farfar</span></a>
+      </div>
+    </section>
+  </aside>
+
+  <nav class="bio-tabs" style="--phone-order: 2">
+    <a href="#" aria-current="page">Livet</a>
+    <a href="#">Gaver<span class="n">31</span></a>
+    <a href="#">Bilder<span class="n">126</span></a>
+    <a href="#">Innlegg<span class="n">48</span></a>
+  </nav>
+
+  <section class="life" style="--phone-order: 2">
+    <div class="year now">
+      <span class="y">2027</span>
+      <div class="events">
+        <div class="ev ahead"><span class="when">14. mars · om 101 dager</span><p><b>Fyller 10.</b> Ønskelisten har tre ting. <a class="link" href="#">Planlegg gave</a></p></div>
+      </div>
+    </div>
+
+    <div class="year">
+      <span class="y">2025</span>
+      <div class="events">
+        <div class="ev gift">
+          <span class="when">24. desember · <span class="kind">Jul</span></span>
+          <p>Fikk fire gaver.</p>
+          <ul class="got">
+            <li><span class="t ph ph-lego"></span>Lego Technic Monster Jam<span class="from ours">fra dere · 449 kr</span></li>
+            <li><span class="t ph ph-pyjamas"></span>Pysjamas med dinosaurer<span class="from">fra Aud og Leif</span></li>
+            <li><span class="t ph ph-book"></span>Store dinosaurleksikon<span class="from">fra Mats og Sara</span></li>
+            <li><span class="t ph ph-money"></span>Penger, 300 kr<span class="from">fra gudmor Hanne</span></li>
+          </ul>
+        </div>
+        <div class="ev">
+          <span class="when">Juli · Line skrev</span>
+          <p>Svømte helt ut til flåten for første gang. Stolt som en hane resten av dagen.</p>
+          <div class="ph ph-beach"></div>
+        </div>
+        <div class="ev gift">
+          <span class="when">14. mars · <span class="kind">Fylte 9</span></span>
+          <ul class="got">
+            <li><span class="t ph ph-forest"></span>Hodelykt og sovepose<span class="from ours">fra dere · 890 kr</span></li>
+            <li><span class="t ph ph-money"></span>Penger, 500 kr<span class="from">fra Aud og Leif</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="year">
+      <span class="y">2023</span>
+      <div class="events">
+        <div class="ev milestone"><span class="when">August</span><p><b>Begynte på Lilleby skole.</b></p></div>
+      </div>
+    </div>
+
+    <div class="year">
+      <span class="y">2022</span>
+      <div class="events">
+        <div class="ev">
+          <span class="when">3. desember · Kari skrev</span>
+          <p>Første skitur. Han falt elleve ganger og ville bare fortsette.</p>
+          <div class="ph ph-snow"></div>
+        </div>
+      </div>
+    </div>
+    <a class="collapsed" href="#">Vis 2018–2021 (23 hendelser)</a>
+
+    <div class="year">
+      <span class="y">2017</span>
+      <div class="events">
+        <div class="ev milestone"><span class="when">14. mars</span><p><b>Født</b> på St. Olavs hospital i Trondheim.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <a href="hjem.html">I dag</a>
+  <a href="person.html" aria-current="page">Personer</a>
+  <a href="#" class="write" aria-label="Skriv"><i data-lucide="pen-line"></i></a>
+  <a href="#">Minner</a>
+  <a href="#">Gaver</a>
+</nav>
+</body>
+</html>

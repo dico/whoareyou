@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="nb" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>C Krets · I dag — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;650;700;750&display=swap">
+<link rel="stylesheet" href="../shared/klar.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="shell.js"></script>
+<script src="../shared/conceptbar.js"></script>
+</head>
+<body data-concept="c" data-page="hjem">
+<main class="main">
+  <div class="main-head">
+    <div>
+      <h1>Hei, Kari</h1>
+      <div class="sub">Torsdag 3. desember</div>
+    </div>
+    <div class="actions hide-phone">
+      <button class="btn"><i data-lucide="camera"></i>Bilder</button>
+      <button class="btn btn-primary"><i data-lucide="plus"></i>Ny</button>
+    </div>
+  </div>
+
+  <div class="phone-search"><i data-lucide="search"></i>Søk blant 412 personer</div>
+
+  <!-- Rings: someone has something coming up. Tap to open them. -->
+  <div class="stories">
+    <a class="story" href="#"><span class="ring"><span class="avatar" style="--h:340">IN</span></span><b>Ingrid</b><span>lør · 7 år</span><span class="gift-state ok">Gave</span></a>
+    <a class="story" href="#"><span class="ring"><span class="avatar" style="--h:200">MB</span></span><b>Mats</b><span>12. des · 40</span><span class="gift-state warn">Ingen gave</span></a>
+    <a class="story" href="#"><span class="ring"><span class="pair"><span class="avatar" style="--h:30">AN</span><span class="avatar" style="--h:150">LN</span></span></span><b>Aud og Leif</b><span>19. des · 50 år</span><span class="gift-state idea">2 ideer</span></a>
+    <a class="story" href="#"><span class="ring"><span class="icon-face"><i data-lucide="snowflake"></i></span></span><b>Jul</b><span>om 21 dager</span><span class="gift-state idea">14 av 22</span></a>
+    <a class="story" href="#"><span class="ring quiet"><span class="avatar" style="--h:60">SB</span></span><b>Sara</b><span>2. jan · 35</span></a>
+    <a class="story" href="#"><span class="ring quiet"><span class="avatar" style="--h:140">ES</span></span><b>Eirik</b><span>9. jan · 41</span></a>
+  </div>
+
+  <div class="bento">
+    <section class="tile w2 h2">
+      <div class="tile-head"><i data-lucide="snowflake"></i><h3>Jul 2026</h3><a class="more" href="#">Planlegg</a></div>
+      <div class="donut" style="--p:64"><div><div><b>14/22</b><span>gaver klare</span></div></div></div>
+      <p class="muted" style="margin-bottom: var(--s2)">Mangler gave til 6 personer</p>
+      <div class="faces"><span class="avatar" style="--h:200">MB</span><span class="avatar" style="--h:60">SB</span><span class="avatar" style="--h:170">PN</span><small>+3</small></div>
+    </section>
+
+    <section class="tile w2">
+      <div class="tile-head"><i data-lucide="list-checks"></i><h3>Påminnelser</h3><a class="more" href="#">Alle</a></div>
+      <ul class="checks">
+        <li><span class="c"></span>Ring Aud om juleselskapet<span class="when today">I dag</span></li>
+        <li><span class="c"></span>Bestill kake til Ingrid<span class="when">Fre</span></li>
+        <li><span class="c"></span>Send hyttebildene til Line<span class="when">Neste uke</span></li>
+      </ul>
+    </section>
+
+    <section class="tile photo ph ph-snow">
+      <span class="pill">For 4 år siden</span>
+      <div class="shade"><b>Første skitur med Jonas</b><span>Oppdal, 2022</span></div>
+    </section>
+
+    <section class="tile">
+      <div class="tile-head"><i data-lucide="cake"></i><h3>Mangler bursdag</h3></div>
+      <div class="big">9</div>
+      <p class="muted" style="margin: var(--s1) 0 var(--s3)">personer i familien</p>
+      <a class="more" style="color: var(--primary); font-weight: 600; font-size: var(--t-sm); margin-top: auto" href="#">Fyll inn</a>
+    </section>
+
+    <section class="tile w4">
+      <div class="tile-head"><i data-lucide="message-circle"></i><h3>Siste fra tidslinjen</h3><a class="more" href="#">Alle</a></div>
+      <div class="posts-strip">
+        <a class="mini" href="#"><span class="ph ph-snow"></span><div><p>Første ordentlige snøen i år! Jonas bygde snøhule hele ettermiddagen.</p><small>Kari · i går</small></div></a>
+        <a class="mini" href="#"><span class="ph ph-sunset"></span><div><p>Middag på Oppdal. Leif fortalte historien om Volvoen på isen.</p><small>Ola · søndag</small></div></a>
+        <a class="mini" href="#"><span class="ph ph-cake"></span><div><p>Sara bakte verdens beste gulrotkake til fredagskaffen.</p><small>Kari · 27. nov</small></div></a>
+      </div>
+    </section>
+  </div>
+
+  <!-- On phones there is no people column, so the circle itself is shown here -->
+  <div class="only-phone">
+    <h2 class="section-title">Familie</h2>
+    <div class="face-grid">
+      <a href="#"><span class="avatar" style="--h:250">ON</span><b>Ola</b>mann</a>
+      <a href="person.html"><span class="avatar" style="--h:210">JN</span><b>Jonas</b>nevø</a>
+      <a href="#"><span class="avatar" style="--h:110">LN</span><b>Line</b>svigerinne</a>
+      <a href="#"><span class="avatar" style="--h:170">PN</span><b>Per</b>svoger</a>
+      <a href="#"><span class="avatar" style="--h:30">AN</span><b>Aud</b>svigermor</a>
+      <a href="#"><span class="avatar" style="--h:150">LN</span><b>Leif</b>svigerfar</a>
+      <a href="#"><span class="avatar" style="--h:340">IN</span><b>Ingrid</b>niese</a>
+      <a href="#"><span class="avatar" style="--h:300">+7</span><b>Alle 14</b></a>
+    </div>
+  </div>
+</main>
+</body>
+</html>

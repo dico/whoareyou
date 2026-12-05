@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="nb" data-dir="klar" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marte Haugen — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/person.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="assets/proto.js"></script>
+<style>
+  /* «How you know each other»: the main thing for the 90 % who are not family */
+  .ctx .row { align-items: center; }
+  .ctx .tag { flex-shrink: 0; }
+  .met { display: flex; gap: var(--s3); padding: var(--s3) var(--card-pad) var(--card-pad); color: var(--text-2); font-size: var(--t-sm); line-height: 1.5; border-top: 1px solid var(--border); }
+  .met .lucide { width: 16px; height: 16px; color: var(--text-3); margin-top: 2px; }
+</style>
+</head>
+<body data-page="personer" data-title="" data-back="06-personer.html">
+<main class="page">
+  <a class="crumb" href="06-personer.html"><i data-lucide="chevron-left"></i>Personer</a>
+
+  <section class="hero">
+    <span class="avatar xl" style="--h:20">MH</span>
+    <div class="hero-id">
+      <h1>Marte Haugen</h1>
+      <div class="hero-line"><span>Mor til <a href="#">Sofie</a> i Ellas klasse</span><span class="sep">·</span><span>Lege</span><span class="sep">·</span><span>Byåsen</span></div>
+    </div>
+    <div class="hero-actions">
+      <button class="btn btn-tinted"><i data-lucide="phone"></i>Ring</button>
+      <button class="btn"><i data-lucide="message-circle"></i>SMS</button>
+      <button class="btn btn-toggle" aria-pressed="false" title="Følg for å se det som skrives om Marte under «Nære»"><i data-lucide="star"></i>Følg</button>
+      <button class="icon-btn" aria-label="Mer"><i data-lucide="ellipsis"></i></button>
+    </div>
+  </section>
+
+  <!-- No Gaver or Bilder tab: Marte has none. Tabs only exist when there is something in them. -->
+  <nav class="tabs person-tabs">
+    <a href="#" aria-current="page">Oversikt</a>
+    <a href="#">Tidslinje<span class="n">4</span></a>
+    <a href="#">Familie<span class="n">3</span></a>
+    <a href="#">Notater</a>
+  </nav>
+
+  <div class="ov">
+    <div class="ov-main">
+      <section class="card ctx" style="--o:1">
+        <div class="card-head"><h3>Slik kjenner dere hverandre</h3></div>
+        <div class="rows" style="padding: var(--s2) 0">
+          <a class="row" href="07-gruppe.html">
+            <span class="icon-tile"><i data-lucide="school"></i></span>
+            <div class="grow"><div class="title">3B, Lilleby skole</div><div class="sub">Foreldre · Sofie og Ella går i samme klasse</div></div>
+            <span class="tag">24 familier</span>
+          </a>
+          <a class="row" href="#">
+            <span class="icon-tile"><i data-lucide="volleyball"></i></span>
+            <div class="grow"><div class="title">Byåsen J2018, fotball</div><div class="sub">Lagleder · Ella spiller på laget</div></div>
+            <span class="tag">16 familier</span>
+          </a>
+        </div>
+        <div class="met"><i data-lucide="handshake"></i><span>Møttes på foreldremøtet i 1. klasse, august 2024. Kjørte sammen til cupen på Støren i juni.</span></div>
+      </section>
+
+      <section class="card" style="--o:3">
+        <div class="card-head"><h3>Nevnt i</h3><a class="link" href="#">Alle 4<i data-lucide="chevron-right"></i></a></div>
+        <div style="padding: var(--s2) 0">
+          <a class="mini-post" href="#">
+            <span class="thumb ph ph-fjord"></span>
+            <div><span class="src">adressa.no</span><p>Lilleby får ny flerbrukshall etter tre års kamp. Marte er intervjuet for FAU.</p><span class="small faint">I går · Ola delte en lenke</span></div>
+          </a>
+          <a class="mini-post" href="#">
+            <span class="thumb ph ph-cake"></span>
+            <div><p>Bursdag hos Sofie. Ella kom hjem med ansiktsmaling og tre godteposer.</p><span class="small faint">September · Kari</span></div>
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <div class="ov-side">
+      <!-- Same card as for Jonas. Contact first because that is what you need for an acquaintance.
+           No birthday row: unknown, and not nagged about for people you do not follow. -->
+      <section class="card" style="--o:2">
+        <div class="card-head"><h3>Om Marte</h3><a class="link" href="#">Endre</a></div>
+        <div class="facts">
+          <i data-lucide="phone"></i>
+          <div><div class="k">Telefon</div><div class="v"><a href="#">912 34 567</a></div></div>
+          <i data-lucide="mail"></i>
+          <div><div class="k">E-post</div><div class="v"><a href="#">marte.haugen@example.com</a></div></div>
+          <i data-lucide="house"></i>
+          <div><div class="k">Bor</div><div class="v">Lillebyveien 4, 7036 Trondheim</div><div class="mini-map" aria-hidden="true"></div></div>
+          <i data-lucide="briefcase"></i>
+          <div><div class="k">Jobb</div><div class="v">Lege, St. Olavs hospital</div></div>
+        </div>
+        <div class="note">Sofie tåler ikke egg. Marte kjører gjerne til bortekamper hvis vi spør.<span class="faint">Notat · oppdatert i september</span></div>
+      </section>
+
+      <section class="card" style="--o:4">
+        <div class="card-head"><h3>Familie</h3></div>
+        <div class="kin">
+          <a href="#"><span class="avatar md" style="--h:210">TH</span><span class="name">Thomas</span><span class="rel">Mann</span></a>
+          <a href="#"><span class="avatar md" style="--h:330">SH</span><span class="name">Sofie</span><span class="rel">Datter, 8</span></a>
+          <a href="#"><span class="avatar md" style="--h:180">JH</span><span class="name">Jakob</span><span class="rel">Sønn, 5</span></a>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

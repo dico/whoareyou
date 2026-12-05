@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="nb" data-dir="klar" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3B, Lilleby skole — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/person.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="assets/proto.js"></script>
+<style>
+  .hero .icon-tile.big { width: 96px; height: 96px; border-radius: 26px; }
+  .hero .icon-tile.big .lucide { width: 44px; height: 44px; stroke-width: 1.5; }
+
+  /* A class is families, not a flat list: the child, then the parents you actually talk to */
+  .fam-tools { display: flex; gap: var(--s3); align-items: center; margin-bottom: var(--s3); flex-wrap: wrap; }
+  .fam-tools .search { flex: 1; min-width: 220px; }
+  .fams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+  .fam { padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
+  .fam.mine { box-shadow: 0 0 0 2px var(--primary-subtle), var(--shadow-sm); border-color: var(--primary); }
+  .kid { display: flex; align-items: center; gap: var(--s3); }
+  .kid b { display: block; font-weight: 600; }
+  .kid span.small { color: var(--text-2); }
+  .parents { display: flex; flex-direction: column; gap: 6px; padding-top: var(--s3); border-top: 1px solid var(--border); }
+  .parents a { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-sm); }
+  .parents a:hover { color: var(--primary); }
+  .parents .avatar { --size: 24px; font-size: 9px; }
+  .parents .add { color: var(--text-3); }
+  .parents .add .plus { width: 24px; height: 24px; border-radius: 50%; border: 1.5px dashed var(--border-strong); display: grid; place-items: center; }
+  .parents .add .lucide { width: 12px; height: 12px; }
+  .parents .tag { margin-left: auto; }
+  .more-fams { margin-top: var(--s3); }
+  @media (max-width: 1099px) { .ov .fam-sec { order: var(--o); } }
+
+  .ev { display: flex; gap: var(--s3); align-items: center; }
+  .ev .when { text-align: center; line-height: 1; padding: 6px 8px; border-radius: var(--radius-md); background: var(--surface-2); min-width: 44px; }
+  .ev .when b { display: block; font-size: var(--t-lg); }
+  .ev .when span { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
+
+  @media (max-width: 1099px) { .fams { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 767px) {
+    .hero .icon-tile.big { width: 80px; height: 80px; border-radius: 22px; }
+    .fams { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+    .fam { padding: var(--s3) var(--s4); flex-direction: row; align-items: center; gap: var(--s3); }
+    .fam .kid { flex: 0 0 42%; min-width: 0; }
+    .fam .kid .avatar { --size: 36px; }
+    .fam .kid b { font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .parents { border-top: 0; border-left: 1px solid var(--border); padding: 0 0 0 var(--s3); flex: 1; min-width: 0; }
+    .parents a { white-space: nowrap; overflow: hidden; }
+    .parents .tag { display: none; }
+  }
+</style>
+</head>
+<body data-page="grupper" data-title="" data-back="06-personer.html">
+<main class="page">
+  <a class="crumb" href="#"><i data-lucide="chevron-left"></i>Grupper</a>
+
+  <section class="hero">
+    <span class="icon-tile big"><i data-lucide="school"></i></span>
+    <div class="hero-id">
+      <h1>3B, Lilleby skole</h1>
+      <div class="hero-line"><span>Skoleklasse</span><span class="sep">·</span><span>Ella går her</span><span class="sep">·</span><span>Fra august 2024</span></div>
+    </div>
+    <div class="hero-actions">
+      <button class="btn btn-tinted"><i data-lucide="pen-line"></i>Innlegg</button>
+      <button class="btn btn-toggle" aria-pressed="false" title="Følg gruppen for å se alt om medlemmene under «Nære»"><i data-lucide="star"></i>Følg</button>
+      <button class="icon-btn" aria-label="Mer"><i data-lucide="ellipsis"></i></button>
+    </div>
+  </section>
+
+  <nav class="tabs person-tabs">
+    <a href="#" aria-current="page">Familier<span class="n">22</span></a>
+    <a href="#">Personer<span class="n">61</span></a>
+    <a href="#">Tidslinje<span class="n">9</span></a>
+    <a href="#">Hendelser<span class="n">3</span></a>
+  </nav>
+
+  <div class="ov">
+    <div class="ov-main">
+      <section class="fam-sec" style="--o:3">
+          <div class="fam-tools">
+            <div class="search"><i data-lucide="search"></i><span>Finn barn eller forelder</span></div>
+            <button class="btn btn-sm"><i data-lucide="user-plus"></i>Legg til familie</button>
+          </div>
+          <div class="fams">
+            <div class="card fam mine">
+              <div class="kid"><span class="avatar md" style="--h:320">EN</span><div><b>Ella Nordby</b><span class="small">8 år · 2. april</span></div></div>
+              <div class="parents"><a href="#"><span class="avatar" style="--h:28">KN</span>Deg og Ola</a></div>
+            </div>
+            <div class="card fam">
+              <div class="kid"><span class="avatar md" style="--h:330">SH</span><div><b>Sofie Haugen</b><span class="small">8 år · 21. sep.</span></div></div>
+              <div class="parents"><a href="02b-person-bekjent.html"><span class="avatar" style="--h:20">MH</span>Marte Haugen</a><a href="#"><span class="avatar" style="--h:210">TH</span>Thomas Haugen</a></div>
+            </div>
+            <div class="card fam">
+              <div class="kid"><span class="avatar md" style="--h:55">VÅ</span><div><b>Vilde Ås</b><span class="small">8 år · 3. feb.</span></div></div>
+              <div class="parents"><a href="#"><span class="avatar" style="--h:95">KÅ</span>Kjetil Ås<span class="tag">Klassekontakt</span></a><a class="add" href="#"><span class="plus"><i data-lucide="plus"></i></span>Legg til forelder</a></div>
+            </div>
+            <div class="card fam">
+              <div class="kid"><span class="avatar md" style="--h:240">NB</span><div><b>Noah Berg</b><span class="small">7 år · 9. jan.</span></div></div>
+              <div class="parents"><a href="#"><span class="avatar" style="--h:285">IB</span>Ida Berg</a><a href="#"><span class="avatar" style="--h:160">SL</span>Sindre Lund</a></div>
+            </div>
+            <div class="card fam">
+              <div class="kid"><span class="avatar md" style="--h:125">AF</span><div><b>Aksel Fossum</b><span class="small">8 år</span></div></div>
+              <div class="parents"><a href="#"><span class="avatar" style="--h:350">TF</span>Trine Fossum</a><a href="#"><span class="avatar" style="--h:205">EF</span>Eirik Fossum</a></div>
+            </div>
+            <div class="card fam">
+              <div class="kid"><span class="avatar md" style="--h:15">NB</span><div><b>Nora Bakken</b><span class="small">8 år · 30. juni</span></div></div>
+              <div class="parents"><a href="#"><span class="avatar" style="--h:310">SB</span>Silje Bakken</a></div>
+            </div>
+          </div>
+          <a class="btn btn-ghost more-fams" href="#">Vis alle 22 familier<i data-lucide="chevron-down"></i></a>
+      </section>
+    </div>
+
+    <div class="ov-side">
+      <section class="card" style="--o:1">
+        <div class="card-head"><h3>Kommer</h3></div>
+        <div class="rows" style="padding: var(--s2) 0">
+          <div class="row ev"><span class="when"><b>17</b><span>des</span></span><div class="grow"><div class="title">Juleavslutning</div><div class="sub">Kl. 17 i gymsalen · ta med kake</div></div></div>
+          <div class="row ev"><span class="when"><b>9</b><span>jan</span></span><div class="grow"><div class="title">Noah fyller 8</div><div class="sub">Ella er invitert</div></div></div>
+        </div>
+      </section>
+      <section class="card" style="--o:2">
+        <div class="card-head"><h3>Notat</h3><a class="link" href="#">Endre</a></div>
+        <div class="note" style="margin-top: var(--s3)">Bursdager: hele klassen eller alle jentene. Gave rundt 150 kr. Sofie tåler ikke egg, Noah ikke nøtter.<span class="faint">Oppdatert i september</span></div>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

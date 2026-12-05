@@ -1,0 +1,75 @@
+/* Person page — one layout for everyone. What shows depends on the data and the relation:
+   empty sections are left out, gifts only appear for people you give gifts to, contact actions
+   only when there is a phone or e-mail. See README «Personsiden tilpasser seg». */
+
+.crumb { display: inline-flex; align-items: center; gap: 2px; color: var(--text-2); font-size: var(--t-sm); font-weight: 500; margin-bottom: var(--s4); }
+.crumb:hover { color: var(--text); }
+.crumb .lucide { width: 16px; height: 16px; }
+
+/* Hero */
+.hero { display: flex; align-items: center; gap: var(--s6); }
+.hero .avatar.xl { box-shadow: 0 0 0 4px var(--surface), var(--shadow-md); }
+.hero-id { flex: 1; min-width: 0; }
+.hero-id h1 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: var(--t-3xl); }
+.hero-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: var(--s2); color: var(--text-2); }
+.hero-line .sep { color: var(--text-3); }
+.hero-line a { color: var(--text); font-weight: 550; }
+.hero-tags { display: flex; gap: var(--s2); margin-top: var(--s3); flex-wrap: wrap; }
+.hero-next { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px; border-radius: 999px; background: var(--accent-subtle); color: var(--accent); font-size: var(--t-sm); font-weight: 600; }
+.hero-next .lucide { width: 16px; height: 16px; }
+.hero-actions { display: flex; gap: var(--s2); align-self: flex-start; }
+.person-tabs { margin: var(--s6) 0; }
+
+/* Overview: content left, «who is this» right. Phone: one column, order set per card with --o */
+.ov { display: grid; gap: var(--s6); grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+.ov-main, .ov-side { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+
+/* Facts */
+.facts { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--s3); padding: var(--s3) var(--card-pad) var(--card-pad); }
+.facts .lucide { color: var(--text-3); margin-top: 2px; }
+.facts .k { font-size: var(--t-xs); color: var(--text-3); font-weight: 550; text-transform: uppercase; letter-spacing: .04em; }
+.facts .v { margin-top: 1px; overflow-wrap: anywhere; }
+.facts .v a { color: var(--primary); font-weight: 500; }
+.mini-map { height: 92px; border-radius: var(--radius-md); margin-top: var(--s2); background:
+    radial-gradient(circle at 58% 46%, var(--accent) 0 5px, transparent 6px),
+    radial-gradient(circle at 58% 46%, color-mix(in srgb, var(--accent) 25%, transparent) 0 14px, transparent 15px),
+    linear-gradient(115deg, transparent 0 38%, var(--surface) 38% 40%, transparent 40%),
+    linear-gradient(20deg, transparent 0 55%, var(--surface) 55% 57%, transparent 57%),
+    linear-gradient(180deg, color-mix(in srgb, #7fb0d0 45%, var(--surface-2)) 0 30%, var(--surface-2) 30%); }
+.note { margin: 0 var(--card-pad) var(--card-pad); padding: var(--s3) var(--s4); border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--t-sm); line-height: 1.55; }
+.note .faint { display: block; margin-top: var(--s1); font-size: var(--t-xs); }
+
+/* Family: the closest as faces (max 8), everyone else as groups that open the Familie tab */
+.kin { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4) var(--s2); padding: var(--s4) var(--card-pad); }
+.kin a { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
+.kin .name { font-size: var(--t-sm); font-weight: 550; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+.kin .rel { font-size: var(--t-xs); color: var(--text-3); margin-top: -5px; }
+.kin-groups { border-top: 1px solid var(--border); padding: var(--s1) 0; }
+.kin-groups .row { padding-top: var(--s2); padding-bottom: var(--s2); }
+.kin-groups .avatar-stack { width: 72px; }
+.kin-groups .avatar-stack .avatar { --size: 28px; font-size: 10px; }
+.kin-groups .n { font-size: var(--t-sm); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.kin-groups .lucide { width: 16px; height: 16px; color: var(--text-3); }
+
+/* Posts in a card */
+.mini-post { display: flex; gap: var(--s3); padding: var(--s3) var(--card-pad); }
+.mini-post + .mini-post { border-top: 1px solid var(--border); }
+.mini-post .thumb { width: 64px; height: 64px; }
+.mini-post p { line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mini-post .src { display: block; font-size: var(--t-xs); color: var(--text-3); font-weight: 550; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+
+@media (max-width: 1099px) {
+  .ov { display: flex; flex-direction: column; align-items: stretch; gap: var(--s4); }
+  .ov-main, .ov-side { display: contents; }
+  .ov .card { order: var(--o, 5); }
+}
+@media (max-width: 767px) {
+  .crumb { display: none; }
+  .hero { flex-direction: column; text-align: center; gap: var(--s3); padding-top: var(--s2); }
+  .hero .avatar.xl { --size: 96px; }
+  .hero-id h1 { font-size: var(--t-2xl); }
+  .hero-line, .hero-tags { justify-content: center; }
+  .hero-actions { align-self: stretch; justify-content: center; }
+  .hero-actions .btn { flex: 1; max-width: 160px; padding: 0 var(--s3); }
+  .person-tabs { margin: var(--s5) calc(-1 * var(--s4)) var(--s4); padding: 0 var(--s2); }
+}

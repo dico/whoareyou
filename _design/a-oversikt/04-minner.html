@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="nb" data-dir="klar" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minner — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/app.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="assets/proto.js"></script>
+<style>
+  .bar { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s6); }
+  .bar .what { font-size: var(--t-sm); color: var(--text-2); }
+  .bar .spacer { flex: 1; }
+
+  /* The day's highlight: picked, not just the newest */
+  .hl { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); overflow: hidden; margin-bottom: var(--s8); }
+  .hl-photo { position: relative; min-height: 280px; }
+  .hl-photo .ago { position: absolute; left: var(--s3); top: var(--s3); padding: 4px 10px; border-radius: 999px; background: rgba(20, 16, 10, .55); color: #fff; font-size: var(--t-xs); font-weight: 600; backdrop-filter: blur(6px); }
+  .hl-photo .count { position: absolute; right: var(--s3); bottom: var(--s3); padding: 4px 10px; border-radius: 999px; background: rgba(20, 16, 10, .55); color: #fff; font-size: var(--t-xs); font-weight: 600; display: inline-flex; gap: 4px; align-items: center; }
+  .hl-photo .count .lucide { width: 14px; height: 14px; }
+  .hl-body { padding: var(--s6); display: flex; flex-direction: column; gap: var(--s3); }
+  .hl-body .eyebrow { font-size: var(--t-xs); font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  .hl-body h2 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: var(--t-2xl); line-height: 1.15; }
+  .hl-body p { color: var(--text-2); line-height: 1.6; }
+  .hl-body .foot { margin-top: auto; display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+
+  /* Year groups */
+  .year { margin-bottom: var(--s8); }
+  .year-head { display: flex; align-items: baseline; gap: var(--s3); margin-bottom: var(--s3); }
+  .year-head h2 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: var(--t-xl); }
+  .year-head span { color: var(--text-3); font-size: var(--t-sm); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--s3); }
+  .tile { display: flex; flex-direction: column; overflow: hidden; transition: transform var(--fast), box-shadow var(--fast); }
+  .tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .tile .img { height: 130px; position: relative; }
+  .tile .img .n { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(20,16,10,.55); color: #fff; font-size: 11px; font-weight: 600; }
+  .tile .body { padding: var(--s3) var(--s4) var(--s4); display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .tile b { font-weight: 600; line-height: 1.3; }
+  .tile .who { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: var(--s2); font-size: var(--t-xs); color: var(--text-3); }
+  .tile .who .avatar { --size: 20px; font-size: 8px; }
+  .tile.text .body { padding-top: var(--s4); }
+  .tile.text q { font-size: var(--t-md); line-height: 1.5; color: var(--text); }
+  .tile.text q::before, .tile.text q::after { content: none; }
+
+  @media (max-width: 767px) {
+    .bar { margin-bottom: var(--s4); }
+    .hl { grid-template-columns: 1fr; margin-bottom: var(--s6); }
+    .hl-photo { min-height: 200px; }
+    .hl-body { padding: var(--s4); }
+    .hl-body h2 { font-size: var(--t-xl); }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+    .tile .img { height: 104px; }
+    .tile .body { padding: var(--s2) var(--s3) var(--s3); }
+    .tile b { font-size: var(--t-sm); }
+    .tile.text q { font-size: var(--t-sm); }
+    .year { margin-bottom: var(--s6); }
+  }
+</style>
+</head>
+<body data-page="minner" data-title="Minner">
+<main class="page">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">Torsdag 3. desember</div>
+      <h1>Minner</h1>
+    </div>
+  </div>
+
+  <div class="bar">
+    <div class="segmented"><button aria-pressed="true">I dag</button><button>Denne uken</button><button>Velg dato</button></div>
+    <div class="segmented"><button aria-pressed="true">Nære</button><button>Alle</button></div>
+    <span class="what hide-phone">12 minner fra 3. desember · 5 om andre er skjult</span>
+  </div>
+
+  <!-- Highlight: photos + people you follow + spread over years. Never the same as yesterday. -->
+  <article class="card hl">
+    <div class="hl-photo ph ph-snow"><span class="ago">For 4 år siden · 2022</span><span class="count"><i data-lucide="images"></i>8</span></div>
+    <div class="hl-body">
+      <span class="eyebrow">Dagens minne</span>
+      <h2>Første skitur med Jonas</h2>
+      <p>«Han falt elleve ganger og ville bare fortsette. Leif hadde med kakao på termos, og vi ble sittende i solveggen til det ble mørkt.»</p>
+      <div class="foot">
+        <span class="avatar-stack"><span class="avatar sm" style="--h:210">JN</span><span class="avatar sm" style="--h:150">LN</span><span class="avatar sm" style="--h:28">KN</span></span>
+        <span class="small muted">Jonas, Leif og deg · Oppdal</span>
+      </div>
+      <div class="foot" style="margin-top: var(--s2)">
+        <button class="btn btn-sm"><i data-lucide="share-2"></i>Del med Line</button>
+        <button class="btn btn-sm btn-ghost"><i data-lucide="eye-off"></i>Ikke vis igjen</button>
+      </div>
+    </div>
+  </article>
+
+  <section class="year">
+    <div class="year-head"><h2>2025</h2><span>For 1 år siden · 3</span></div>
+    <div class="tiles">
+      <a class="card tile" href="#"><div class="img ph ph-cake"><span class="n">6</span></div><div class="body"><b>Pepperkakebaking hos Line</b><span class="who"><span class="avatar" style="--h:340">IN</span><span class="avatar" style="--h:210">JN</span>Ingrid og Jonas</span></div></a>
+      <a class="card tile" href="#"><div class="img ph ph-portrait2"><span class="n">2</span></div><div class="body"><b>Øving til luciatoget</b><span class="who"><span class="avatar" style="--h:320">EN</span>Ella</span></div></a>
+      <a class="card tile text" href="#"><div class="body"><q>Ola fant endelig julelysene. De lå i boksen merket «Sommerklær».</q><span class="who"><span class="avatar" style="--h:250">ON</span>Ola</span></div></a>
+    </div>
+  </section>
+
+  <section class="year">
+    <div class="year-head"><h2>2024</h2><span>For 2 år siden · 2</span></div>
+    <div class="tiles">
+      <a class="card tile" href="#"><div class="img ph ph-sunset"><span class="n">4</span></div><div class="body"><b>Mats og Sara forlovet seg</b><span class="who"><span class="avatar" style="--h:200">MB</span>Mats og Sara</span></div></a>
+      <a class="card tile" href="#"><div class="img ph ph-snow"></div><div class="body"><b>Første snøen på hytta</b><span class="who"><span class="avatar" style="--h:320">EN</span><span class="avatar" style="--h:190">EN</span>Ella og Emil</span></div></a>
+    </div>
+  </section>
+
+  <section class="year">
+    <div class="year-head"><h2>2023</h2><span>For 3 år siden · 2</span></div>
+    <div class="tiles">
+      <a class="card tile" href="#"><div class="img ph ph-knit"><span class="n">3</span></div><div class="body"><b>Juleverksted i barnehagen</b><span class="who"><span class="avatar" style="--h:320">EN</span>Ella</span></div></a>
+      <a class="card tile text" href="#"><div class="body"><q>«Er nissen pensjonist om sommeren?»</q><span class="who"><span class="avatar" style="--h:210">JN</span>Jonas, sitert av Line</span></div></a>
+    </div>
+  </section>
+
+  <section class="year">
+    <div class="year-head"><h2>2022 og eldre</h2><span>4</span></div>
+    <div class="tiles">
+      <a class="card tile" href="#"><div class="img ph ph-forest"><span class="n">3</span></div><div class="body"><b>Kakao i solveggen</b><span class="who"><span class="avatar" style="--h:150">LN</span>Leif · 2022</span></div></a>
+      <a class="card tile" href="#"><div class="img ph ph-fjord"></div><div class="body"><b>Tur langs Ladestien</b><span class="who"><span class="avatar" style="--h:250">ON</span>Ola · 2022</span></div></a>
+      <a class="card tile" href="#"><div class="img ph ph-portrait"><span class="n">5</span></div><div class="body"><b>Ella på skøyter for første gang</b><span class="who"><span class="avatar" style="--h:320">EN</span>Ella · 2021</span></div></a>
+      <a class="card tile text" href="#"><div class="body"><q>«Dinosauren har tolv bein, så den løper fort.»</q><span class="who"><span class="avatar" style="--h:210">JN</span>Jonas, 4 år · 2021</span></div></a>
+    </div>
+  </section>
+
+  <div class="hidden-note">
+    <span class="avatar-stack"><span class="avatar sm" style="--h:20">MH</span><span class="avatar sm" style="--h:95">KÅ</span><span class="avatar sm" style="--h:60">LØ</span></span>
+    <span class="grow">5 minner om andre er skjult: Marte Haugen, Kjetil Ås og 3 til</span>
+    <button class="btn btn-sm">Vis</button>
+  </div>
+</main>
+</body>
+</html>
