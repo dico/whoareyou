@@ -1,6 +1,6 @@
 # WhoareYou v2: plan
 
-> **Status:** fase 0–3 ferdige 5. desember 2026. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2` viser «Sanntid: Tilkoblet»). Neste: fase 4–6, som kan gå parallelt. Planen ble skrevet 3. desember 2026.
+> **Status:** fase 0–3 og 5 ferdige 5. desember 2026, og i fase 6 grupper, kart, varsler, profil og innstillinger. Fase 4 pågår. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2` viser «Sanntid: Tilkoblet»). Gjenstår i fase 6: admin, portal/skjerm/offentlig ønskeliste/bok og egen innloggingsskjerm, som venter på brukerens valg om hva som skal bort. Planen ble skrevet 3. desember 2026.
 > **Design:** konsept A «Oversikt» med Klar-utseendet. Se [_design/a-oversikt/](../_design/a-oversikt/) og [_design/README.md](../_design/README.md).
 > **Les hele dokumentet før du starter en oppgave.** Kryss av oppgaver og før beslutninger inn i loggen nederst etter hvert.
 
