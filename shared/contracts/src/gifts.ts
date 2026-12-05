@@ -465,7 +465,7 @@ export const HistoryGroup = z.object({
 });
 export type HistoryGroup = z.infer<typeof HistoryGroup>;
 
-/** A wish on the person's wishlists. */
+/** An open wish on the person's wishlists (fulfilled ones are left out). */
 export const HistoryWish = z.object({
   id: z.number().int(),
   wishlist_uuid: z.string(),
@@ -475,8 +475,7 @@ export const HistoryWish = z.object({
   image: z.string().nullable(),
   product_uuid: z.string().nullable(),
   price: Money.nullable(),
-  fulfilled: z.boolean(),
-  /** The gift chosen from this wish. */
+  /** The gift chosen from this wish, if the caller can see it. */
   chosen: z.string().nullable(),
   /** A gift they already got that looks like it. */
   similar: z.object({ title: z.string(), occasion: z.string().nullable(), date: z.string() }).nullable()

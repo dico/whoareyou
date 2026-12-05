@@ -268,7 +268,9 @@ export const ProfileSections = z.object({
   contact: z.boolean(),
   family: z.boolean(),
   timeline: z.boolean(),
-  notes: z.boolean()
+  notes: z.boolean(),
+  /** The gift card: for people the family gives to, when an occasion is under six weeks away. */
+  gifts: z.boolean()
 });
 export type ProfileSections = z.infer<typeof ProfileSections>;
 

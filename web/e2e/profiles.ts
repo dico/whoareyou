@@ -22,6 +22,7 @@ const sections = (extra = {}) => ({
   family: false,
   timeline: false,
   notes: false,
+  gifts: false,
   ...extra
 });
 
