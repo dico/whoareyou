@@ -33,6 +33,35 @@ services:
       - whoareyou
     restart: unless-stopped
 
+  # v2 (web/) with hot reload: http://<server>:${WEB_PORT:-7650}/v2/
+  # Vite proxies everything outside /v2 (v1, /api, /uploads) to the app service,
+  # so v1 and v2 share one origin and one login here, like in prod.
+  # node_modules live in named volumes: Linux binaries must not mix with the
+  # Windows ones in the shared folder.
+  web:
+    image: node:24-alpine
+    container_name: whoareyou-web
+    working_dir: /src/web
+    command: sh -c "npm ci --prefix /src/shared/contracts && npm ci && exec npx vite dev --host 0.0.0.0 --port 5173 --strictPort"
+    ports:
+      - "${WEB_PORT:-7650}:5173"
+    volumes:
+      - ./web:/src/web
+      - ./shared:/src/shared
+      - ./tsconfig.base.json:/src/tsconfig.base.json:ro
+      - web_node_modules:/src/web/node_modules
+      - contracts_node_modules:/src/shared/contracts/node_modules
+    environment:
+      - DEV_PROXY_TARGET=http://app:80
+      - TZ=Europe/Oslo
+    networks:
+      - whoareyou
+    restart: unless-stopped
+
 networks:
   whoareyou:
     name: whoareyou
+
+volumes:
+  web_node_modules:
+  contracts_node_modules:

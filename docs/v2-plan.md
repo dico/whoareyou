@@ -242,7 +242,7 @@ En oppgave er ikke ferdig før:
 - **Dev og prod.** Begge kjører på Krokenweb.
   - `whoareyou-app` (port 7600) er dev med hot reload via bind-mounts fra `/var/www/whoareyou`.
   - `whoareyou-prod` (port 7700) er prod, deployet via Pulse.
-  - v2 utvikles med Vite lokalt (proxy til 7600, se `web/README.md`). Neste steg er en `web`-tjeneste i `docker-compose.yml` med Vite og hot reload bak samme Nginx på `:7600/v2`, så v2 også kan testes på telefonen på hjemmenettet. Det krever at dev-containeren gjenskapes én gang.
+  - `whoareyou-web` (port 7650) er v2 med hot reload: tjenesten `web` i `docker-compose.yml` kjører Vite med proxy til `app`, så v1, API-et og v2 deler opphav. Den kan brukes fra telefonen på hjemmenettet. Se `web/README.md`.
 - **Område for område.** Når en v2-skjerm trenger et område, trekkes tjenesten ut først, med tester av dagens oppførsel. Deretter kaller både v1-rutene og v2 den samme tjenesten, så v1 fortsetter å virke og får rettelsene gratis.
 - **Byttet** skjer i én deploy, når v2 dekker det eieren bruker. v2 flytter fra `/v2` til `/` (`paths.base = ''`), og v1-filene for hovedappen slettes i samme commit.
   - **Ingen hensyn til gjester.** Portalen, signage, den offentlige ønskelisten og bokforhåndsvisningen trenger ikke virke uten opphold. Det eneste som er delt, er én ønskeliste, og den kan deles på nytt. Det som brukes, flyttes i fase 6. Resten tas bort.

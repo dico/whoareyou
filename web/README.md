@@ -4,6 +4,10 @@ SvelteKit 3 (Svelte 5, TypeScript) as a single-page app at `/v2`, in the same co
 
 ## Run it
 
+**On the dev server (easiest):** the `web` service in `docker-compose.yml` (container `whoareyou-web`) runs Vite with hot reload at **http://192.168.1.210:7650/v2/**. It proxies v1, `/api` and `/uploads` to the `app` service. Log in to v1 at `:7650/` once, then go to `/v2`. It also works from a phone on the home network. Start or restart it with `docker compose up -d web` in `/var/www/whoareyou`. `node_modules` live in named volumes, so the Linux binaries don't mix with the Windows ones in the shared folder.
+
+**Locally:**
+
 ```sh
 npm run setup            # from the repo root: npm ci in shared/contracts and web
 npm run dev:web          # Vite on http://localhost:5173/v2
