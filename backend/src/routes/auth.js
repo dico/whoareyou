@@ -15,6 +15,10 @@ import { sendEmail } from '../services/email.js';
 import { isTrustedIp, hasTrustedIpConfig, getClientIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
+import { LanguageInput, ProfilePatch, SensitiveModeInput } from '../contracts.ts';
+import { setLanguage, setSensitiveMode, updateProfile } from '../domain/auth/account.ts';
+import { parse } from '../http/parse.ts';
+import { ctxFromRequest } from '../platform/ctx.ts';
 import {
   generateRegistrationOptions, verifyRegistrationResponse,
   generateAuthenticationOptions, verifyAuthenticationResponse,
@@ -22,6 +26,12 @@ import {
 
 const router = Router();
 const SALT_ROUNDS = 12;
+
+// These routes run without tenantScope; the services take a Ctx like everywhere else.
+function ctxOf(req) {
+  req.tenantId ??= req.user.tenantId;
+  return ctxFromRequest(req);
+}
 
 // POST /api/auth/register
 // Creates a new tenant + admin user (first user in a household)
@@ -792,48 +802,14 @@ router.get('/me', authenticate, async (req, res, next) => {
 // "until I turn it off". Setting enabled=false clears the timestamp.
 router.post('/sensitive-mode', authenticate, async (req, res, next) => {
   try {
-    if (!req.user.sessionId) throw new AppError('No active session', 400);
-    const { enabled, durationMinutes } = req.body || {};
-    let until = null;
-    if (enabled) {
-      const minutes = Number.isFinite(durationMinutes) && durationMinutes > 0
-        ? Math.min(durationMinutes, 60 * 24 * 365 * 50) // hard cap 50 years
-        : 240;
-      until = new Date(Date.now() + minutes * 60 * 1000);
-    }
-    await db('sessions')
-      .where({ uuid: req.user.sessionId })
-      .update({ show_sensitive_until: until });
-    res.json({ show_sensitive: !!enabled, sensitive_until: until });
+    res.json(await setSensitiveMode(ctxOf(req), req.user.sessionId ?? null, parse(SensitiveModeInput, req.body ?? {})));
   } catch (err) { next(err); }
 });
 
 // PUT /api/auth/profile — update user profile
 router.put('/profile', authenticate, async (req, res, next) => {
   try {
-    const updates = {};
-    if (req.body.first_name !== undefined) updates.first_name = req.body.first_name.trim();
-    if (req.body.last_name !== undefined) updates.last_name = req.body.last_name.trim();
-    if (req.body.email !== undefined) {
-      const email = validateEmail(req.body.email);
-      const existing = await db('users').where({ email }).whereNot({ id: req.user.id }).first();
-      if (existing) throw new AppError('Email already in use', 409);
-      updates.email = email;
-    }
-
-    if (Object.keys(updates).length) {
-      await db('users').where({ id: req.user.id }).update(updates);
-    }
-
-    const user = await db('users')
-      .join('tenants', 'users.tenant_id', 'tenants.id')
-      .where('users.id', req.user.id)
-      .select('users.uuid', 'users.email', 'users.first_name', 'users.last_name',
-        'users.role', 'users.is_system_admin', 'users.language',
-        'tenants.name as tenant_name', 'tenants.uuid as tenant_uuid')
-      .first();
-
-    res.json({ user });
+    res.json(await updateProfile(ctxOf(req), parse(ProfilePatch, req.body)));
   } catch (err) {
     next(err);
   }
@@ -877,14 +853,7 @@ router.post('/change-password', authenticate, async (req, res, next) => {
 // PATCH /api/auth/language — update user language
 router.patch('/language', authenticate, async (req, res, next) => {
   try {
-    const { language } = req.body;
-    const allowedLanguages = ['en', 'nb'];
-    if (!language || !allowedLanguages.includes(language)) {
-      throw new AppError('Invalid language. Allowed: ' + allowedLanguages.join(', '));
-    }
-
-    await db('users').where({ id: req.user.id }).update({ language });
-    res.json({ language });
+    res.json(await setLanguage(ctxOf(req), parse(LanguageInput, req.body)));
   } catch (err) {
     next(err);
   }
