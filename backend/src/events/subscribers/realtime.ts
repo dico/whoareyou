@@ -24,6 +24,13 @@ export function keysFor(event: AppEvent): QueryKey[] {
   switch (event.type) {
     case 'v1.changed':
       return [[event.data.area], ...(ALSO_SHOWN_IN[event.data.area] ?? [])];
+    case 'contact.created':
+    case 'contact.updated':
+      return [['contacts']];
+    case 'relationship.changed':
+      return [['contacts'], ['relationships']];
+    case 'address.changed':
+      return [['contacts'], ['addresses']];
   }
 }
 

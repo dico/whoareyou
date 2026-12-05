@@ -35,10 +35,11 @@ export type ContactRow = {
   how_we_met: string | null;
   notes: string | null;
   is_favorite: number | boolean;
-  visibility: 'shared' | 'private';
+  visibility: 'shared' | 'family' | 'private';
   is_sensitive: number | boolean;
   last_contacted_at: Date | null;
   created_at: Date;
+  updated_at: Date;
 };
 
 type Row<T> = { [K in keyof T]: unknown };

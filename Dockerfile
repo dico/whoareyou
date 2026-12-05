@@ -37,19 +37,23 @@ FROM node:24-alpine
 # (openssl, zlib …) that are newer than the node:24-alpine tag itself.
 RUN apk upgrade --no-cache && apk add --no-cache nginx
 
-# Backend dependencies
+# Backend dependencies, and zod for the API contracts: backend/src/contracts.ts
+# imports ../../shared/contracts/src, so zod must sit next to it.
 WORKDIR /app/backend
 COPY backend/package*.json ./
+COPY shared/contracts/package.json shared/contracts/package-lock.json /app/shared/contracts/
 # npm is only needed to install; remove it afterwards so its own bundled
 # dependencies (pacote, sigstore, glob …) don't ship in the runtime image.
 # entrypoint.sh calls knex directly instead of via npx.
 RUN npm ci --omit=dev \
+  && npm ci --omit=dev --prefix /app/shared/contracts \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /root/.npm
 
 # Copy backend source (.js and .ts; Node runs the .ts files by stripping types)
 COPY --from=backend-check /src/backend-checked /tmp/backend-checked
 COPY backend/knexfile.js ./
 COPY backend/src ./src
+COPY shared/contracts/src /app/shared/contracts/src
 
 # Copy v1 frontend (static files, no build step)
 COPY frontend /app/frontend

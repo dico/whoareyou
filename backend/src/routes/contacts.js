@@ -1,16 +1,18 @@
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
 import fs from 'fs';
 import path from 'path';
 import { db } from '../db.js';
 import { loadGroupTree, descendantIds } from '../utils/group-tree.js';
 import { AppError } from '../utils/errors.js';
-import { validateRequired } from '../utils/validation.js';
 import { config } from '../config/index.js';
-import { filterSensitiveContacts, filterSensitivePosts, parseSensitiveFlag, stripSensitiveContacts } from '../utils/sensitive.js';
+import { filterSensitiveContacts, filterSensitivePosts, stripSensitiveContacts } from '../utils/sensitive.js';
 import { getLinkedContactId } from '../utils/tenant.js';
 import { filterVisibleContacts, filterVisiblePosts } from '../utils/visibility.js';
-import { contactDetailRoute } from '../http/routes/contacts.ts';
+import { parse } from '../http/parse.ts';
+import { ctxFromRequest } from '../platform/ctx.ts';
+import { ContactFieldInput, ContactFieldPatch, ContactInput, ContactPatch } from '../contracts.ts';
+import { addField, createContact, removeField, updateContact, updateField } from '../domain/contacts/service.ts';
+import { contactDetailRoute, savedContact } from '../http/routes/contacts.ts';
 
 const router = Router();
 
@@ -197,30 +199,13 @@ router.get('/mention-suggestions', async (req, res, next) => {
 // GET /api/contacts/:uuid — get single contact with all details (domain/contacts/detail.ts)
 router.get('/:uuid', contactDetailRoute);
 
-// POST /api/contacts — create contact
+// POST /api/contacts — create contact (domain/contacts/service.ts)
 router.post('/', async (req, res, next) => {
   try {
-    validateRequired(['first_name'], req.body);
+    const contact = await createContact(ctxFromRequest(req), parse(ContactInput, req.body));
 
-    const uuid = uuidv4();
-    const [id] = await db('contacts').insert({
-      uuid,
-      tenant_id: req.tenantId,
-      created_by: req.user.id,
-      first_name: req.body.first_name.trim(),
-      last_name: req.body.last_name?.trim() || null,
-      nickname: req.body.nickname?.trim() || null,
-      birth_day: req.body.birth_day || null,
-      birth_month: req.body.birth_month || null,
-      birth_year: req.body.birth_year || null,
-      how_we_met: req.body.how_we_met?.trim() || null,
-      notes: req.body.notes?.trim() || null,
-      is_favorite: !!req.body.is_favorite,
-      is_sensitive: parseSensitiveFlag(req.body.is_sensitive),
-      visibility: ['shared', 'family', 'private'].includes(req.body.visibility) ? req.body.visibility : 'shared',
-    });
-
-    // Add labels if provided (validate they belong to this tenant)
+    // Labels belong to domain/labels and stay here until that area moves
+    // (validate they belong to this tenant)
     if (req.body.labels?.length) {
       const validLabels = await db('labels')
         .whereIn('id', req.body.labels)
@@ -228,11 +213,9 @@ router.post('/', async (req, res, next) => {
         .select('id');
       const validIds = validLabels.map(l => l.id);
       if (validIds.length) {
-        await db('contact_labels').insert(validIds.map(labelId => ({ contact_id: id, label_id: labelId })));
+        await db('contact_labels').insert(validIds.map(labelId => ({ contact_id: contact.id, label_id: labelId })));
       }
     }
-
-    const contact = await db('contacts').where({ id }).first();
 
     res.status(201).json({
       contact: {
@@ -253,35 +236,14 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-// PUT /api/contacts/:uuid — update contact
+// PUT /api/contacts/:uuid — update contact (domain/contacts/service.ts)
 router.put('/:uuid', async (req, res, next) => {
   try {
-    const contact = await db('contacts')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .modify(filterVisibleContacts(req))
-      .first();
+    const updated = await updateContact(ctxFromRequest(req), req.params.uuid, parse(ContactPatch, req.body));
 
-    if (!contact) {
-      throw new AppError('Contact not found', 404);
-    }
-
-    const updates = {};
-    const allowed = ['first_name', 'last_name', 'nickname', 'birth_day', 'birth_month', 'birth_year', 'how_we_met', 'notes', 'is_favorite', 'visibility', 'deceased_date'];
-    for (const field of allowed) {
-      if (req.body[field] !== undefined) {
-        updates[field] = typeof req.body[field] === 'string' ? req.body[field].trim() : req.body[field];
-      }
-    }
-    if (req.body.is_sensitive !== undefined) updates.is_sensitive = parseSensitiveFlag(req.body.is_sensitive);
-
-    if (Object.keys(updates).length) {
-      await db('contacts').where({ id: contact.id }).update(updates);
-    }
-
-    // Update labels if provided (validate they belong to this tenant)
+    // Labels: see POST above
     if (req.body.labels !== undefined) {
-      await db('contact_labels').where({ contact_id: contact.id }).del();
+      await db('contact_labels').where({ contact_id: updated.id }).del();
       if (req.body.labels.length) {
         const validLabels = await db('labels')
           .whereIn('id', req.body.labels)
@@ -290,31 +252,13 @@ router.put('/:uuid', async (req, res, next) => {
         const validIds = validLabels.map(l => l.id);
         if (validIds.length) {
           await db('contact_labels').insert(
-            validIds.map((labelId) => ({ contact_id: contact.id, label_id: labelId }))
+            validIds.map((labelId) => ({ contact_id: updated.id, label_id: labelId }))
           );
         }
       }
     }
 
-    const updated = await db('contacts').where({ id: contact.id }).first();
-
-    res.json({
-      contact: {
-        uuid: updated.uuid,
-        first_name: updated.first_name,
-        last_name: updated.last_name,
-        nickname: updated.nickname,
-        birth_day: updated.birth_day,
-        birth_month: updated.birth_month,
-        birth_year: updated.birth_year,
-        how_we_met: updated.how_we_met,
-        notes: updated.notes,
-        is_favorite: !!updated.is_favorite,
-        visibility: updated.visibility,
-        created_at: updated.created_at,
-        updated_at: updated.updated_at,
-      },
-    });
+    res.json({ contact: savedContact(updated) });
   } catch (err) {
     next(err);
   }
@@ -505,56 +449,10 @@ router.get('/field-types/list', async (req, res, next) => {
   }
 });
 
-// POST /api/contacts/:uuid/fields — add contact field
+// POST /api/contacts/:uuid/fields — add contact field (domain/contacts/service.ts)
 router.post('/:uuid/fields', async (req, res, next) => {
   try {
-    validateRequired(['field_type_id', 'value'], req.body);
-
-    const contact = await db('contacts')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .modify(filterVisibleContacts(req))
-      .first();
-
-    if (!contact) {
-      throw new AppError('Contact not found', 404);
-    }
-
-    // Verify field type exists
-    const fieldType = await db('contact_field_types')
-      .where({ id: req.body.field_type_id })
-      .where(function () {
-        this.whereNull('tenant_id').orWhere('tenant_id', req.tenantId);
-      })
-      .first();
-
-    if (!fieldType) {
-      throw new AppError('Invalid field type', 400);
-    }
-
-    // Get max sort_order for this contact
-    const [{ maxSort }] = await db('contact_fields')
-      .where({ contact_id: contact.id })
-      .max('sort_order as maxSort');
-
-    const [id] = await db('contact_fields').insert({
-      contact_id: contact.id,
-      tenant_id: req.tenantId,
-      field_type_id: req.body.field_type_id,
-      value: req.body.value.trim(),
-      label: req.body.label?.trim() || null,
-      sort_order: (maxSort || 0) + 1,
-    });
-
-    const field = await db('contact_fields')
-      .join('contact_field_types', 'contact_fields.field_type_id', 'contact_field_types.id')
-      .where('contact_fields.id', id)
-      .select(
-        'contact_fields.id', 'contact_fields.value', 'contact_fields.label',
-        'contact_field_types.name as type', 'contact_field_types.icon', 'contact_field_types.protocol'
-      )
-      .first();
-
+    const field = await addField(ctxFromRequest(req), req.params.uuid, parse(ContactFieldInput, req.body));
     res.status(201).json({ field });
   } catch (err) {
     next(err);
@@ -564,43 +462,10 @@ router.post('/:uuid/fields', async (req, res, next) => {
 // PUT /api/contacts/:uuid/fields/:fieldId — update contact field
 router.put('/:uuid/fields/:fieldId', async (req, res, next) => {
   try {
-    const contact = await db('contacts')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .modify(filterVisibleContacts(req))
-      .first();
-
-    if (!contact) {
-      throw new AppError('Contact not found', 404);
-    }
-
-    const field = await db('contact_fields')
-      .where({ id: req.params.fieldId, contact_id: contact.id, tenant_id: req.tenantId })
-      .first();
-
-    if (!field) {
-      throw new AppError('Field not found', 404);
-    }
-
-    const updates = {};
-    if (req.body.value !== undefined) updates.value = req.body.value.trim();
-    if (req.body.label !== undefined) updates.label = req.body.label?.trim() || null;
-    if (req.body.field_type_id !== undefined) updates.field_type_id = req.body.field_type_id;
-
-    if (Object.keys(updates).length) {
-      await db('contact_fields').where({ id: field.id }).update(updates);
-    }
-
-    const updated = await db('contact_fields')
-      .join('contact_field_types', 'contact_fields.field_type_id', 'contact_field_types.id')
-      .where('contact_fields.id', field.id)
-      .select(
-        'contact_fields.id', 'contact_fields.value', 'contact_fields.label',
-        'contact_field_types.name as type', 'contact_field_types.icon', 'contact_field_types.protocol'
-      )
-      .first();
-
-    res.json({ field: updated });
+    const field = await updateField(
+      ctxFromRequest(req), req.params.uuid, Number(req.params.fieldId), parse(ContactFieldPatch, req.body)
+    );
+    res.json({ field });
   } catch (err) {
     next(err);
   }
@@ -609,24 +474,7 @@ router.put('/:uuid/fields/:fieldId', async (req, res, next) => {
 // DELETE /api/contacts/:uuid/fields/:fieldId — delete contact field
 router.delete('/:uuid/fields/:fieldId', async (req, res, next) => {
   try {
-    const contact = await db('contacts')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .modify(filterVisibleContacts(req))
-      .first();
-
-    if (!contact) {
-      throw new AppError('Contact not found', 404);
-    }
-
-    const deleted = await db('contact_fields')
-      .where({ id: req.params.fieldId, contact_id: contact.id, tenant_id: req.tenantId })
-      .del();
-
-    if (!deleted) {
-      throw new AppError('Field not found', 404);
-    }
-
+    await removeField(ctxFromRequest(req), req.params.uuid, Number(req.params.fieldId));
     res.json({ message: 'Field deleted' });
   } catch (err) {
     next(err);

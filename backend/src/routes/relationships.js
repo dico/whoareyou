@@ -2,6 +2,10 @@ import { Router } from 'express';
 import { findReversedRelationships } from '../utils/relationship-direction.js';
 import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
+import { parse } from '../http/parse.ts';
+import { ctxFromRequest } from '../platform/ctx.ts';
+import { RelationshipInput, RelationshipPatch } from '../contracts.ts';
+import { addRelationship, removeRelationship, updateRelationship } from '../domain/relationships/service.ts';
 
 const router = Router();
 
@@ -22,45 +26,10 @@ router.get('/types', async (req, res, next) => {
   }
 });
 
-// POST /api/relationships — create relationship between two contacts
+// POST /api/relationships — create relationship between two contacts (domain/relationships)
 router.post('/', async (req, res, next) => {
   try {
-    const { contact_uuid, related_contact_uuid, relationship_type_id, notes, start_date, end_date } = req.body;
-
-    if (!contact_uuid || !related_contact_uuid || !relationship_type_id) {
-      throw new AppError('contact_uuid, related_contact_uuid, and relationship_type_id are required');
-    }
-
-    const [contact, related] = await Promise.all([
-      db('contacts').where({ uuid: contact_uuid, tenant_id: req.tenantId }).whereNull('deleted_at').first(),
-      db('contacts').where({ uuid: related_contact_uuid, tenant_id: req.tenantId }).whereNull('deleted_at').first(),
-    ]);
-
-    if (!contact || !related) throw new AppError('Contact not found', 404);
-    if (contact.id === related.id) throw new AppError('Cannot create relationship with self');
-
-    // Check type exists
-    const type = await db('relationship_types').where({ id: relationship_type_id }).where(function () {
-      this.whereNull('tenant_id').orWhere('tenant_id', req.tenantId);
-    }).first();
-    if (!type) throw new AppError('Invalid relationship type', 400);
-
-    // Check for existing relationship
-    const existing = await db('relationships')
-      .where({ tenant_id: req.tenantId, contact_id: contact.id, related_contact_id: related.id })
-      .first();
-    if (existing) throw new AppError('Relationship already exists', 409);
-
-    await db('relationships').insert({
-      tenant_id: req.tenantId,
-      contact_id: contact.id,
-      related_contact_id: related.id,
-      relationship_type_id,
-      notes: notes || null,
-      start_date: start_date || null,
-      end_date: end_date || null,
-    });
-
+    await addRelationship(ctxFromRequest(req), parse(RelationshipInput, req.body));
     res.status(201).json({ message: 'Relationship created' });
   } catch (err) {
     next(err);
@@ -726,31 +695,10 @@ router.get('/tree/:contactUuid', async (req, res, next) => {
   }
 });
 
-// PUT /api/relationships/:id — update relationship
+// PUT /api/relationships/:id — update relationship (domain/relationships)
 router.put('/:id', async (req, res, next) => {
   try {
-    const rel = await db('relationships')
-      .where({ id: req.params.id, tenant_id: req.tenantId })
-      .first();
-
-    if (!rel) throw new AppError('Relationship not found', 404);
-
-    const updates = {};
-    if (req.body.relationship_type_id !== undefined) updates.relationship_type_id = req.body.relationship_type_id;
-    if (req.body.notes !== undefined) updates.notes = req.body.notes || null;
-    if (req.body.start_date !== undefined) updates.start_date = req.body.start_date || null;
-    if (req.body.end_date !== undefined) updates.end_date = req.body.end_date || null;
-
-    // Swap direction: contact_id ↔ related_contact_id
-    if (req.body.swap) {
-      updates.contact_id = rel.related_contact_id;
-      updates.related_contact_id = rel.contact_id;
-    }
-
-    if (Object.keys(updates).length) {
-      await db('relationships').where({ id: rel.id }).update(updates);
-    }
-
+    await updateRelationship(ctxFromRequest(req), Number(req.params.id), parse(RelationshipPatch, req.body));
     res.json({ message: 'Relationship updated' });
   } catch (err) {
     next(err);
@@ -760,13 +708,7 @@ router.put('/:id', async (req, res, next) => {
 // DELETE /api/relationships/:id
 router.delete('/:id', async (req, res, next) => {
   try {
-    const rel = await db('relationships')
-      .where({ id: req.params.id, tenant_id: req.tenantId })
-      .first();
-
-    if (!rel) throw new AppError('Relationship not found', 404);
-
-    await db('relationships').where({ id: rel.id }).del();
+    await removeRelationship(ctxFromRequest(req), Number(req.params.id));
     res.json({ message: 'Relationship deleted' });
   } catch (err) {
     next(err);

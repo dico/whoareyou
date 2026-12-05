@@ -6,4 +6,6 @@ export * from './system.ts';
 export * from './realtime.ts';
 export * from './auth.ts';
 export * from './contacts.ts';
+export * from './relationships.ts';
+export * from './addresses.ts';
 export * from './search.ts';

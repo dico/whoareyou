@@ -12,6 +12,15 @@ export type EventMap = {
    * service with its own events. Goes away with v1.
    */
   'v1.changed': { area: string };
+
+  /** A person was added (domain/contacts). */
+  'contact.created': { uuid: string };
+  /** A person's own fields or contact fields changed (domain/contacts). */
+  'contact.updated': { uuid: string };
+  /** A relationship between two people was added, changed or removed (domain/relationships). */
+  'relationship.changed': { uuids: readonly [string, string] };
+  /** An address, or who lives there, changed (domain/addresses). */
+  'address.changed': { addressId: number; uuids: readonly string[] };
 };
 
 export type EventType = keyof EventMap;

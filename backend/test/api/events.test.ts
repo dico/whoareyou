@@ -96,7 +96,7 @@ describe('GET /api/events', () => {
     s.close();
   });
 
-  it('tells the family, and only the family, when a v1 route changed something', async () => {
+  it('tells the family, and only the family, when something changed', async () => {
     const olaStream = await openStream(ola.token);
     const strangerStream = await openStream(stranger.token);
     await olaStream.waitFor(1);
@@ -104,15 +104,18 @@ describe('GET /api/events', () => {
 
     // A failed write sends nothing
     await as(kari).post('/api/contacts').send({}).expect(400);
-    // A successful one does
+    // A write through a service sends its own event, once (not also v1.changed)
     await as(kari).post('/api/contacts').send({ first_name: 'Ny', last_name: 'Person' }).expect(201);
+    // A v1 route without a service yet goes through the bridge
+    await as(kari).post('/api/labels').send({ name: 'Nabo' }).expect(201);
 
-    expect(await olaStream.waitFor(2)).toEqual([
+    expect(await olaStream.waitFor(3)).toEqual([
       { type: 'hello', keys: [] },
-      { type: 'v1.changed', keys: [['contacts']] }
+      { type: 'contact.created', keys: [['contacts']] },
+      { type: 'v1.changed', keys: [['labels']] }
     ]);
     await settle(200);
-    expect(olaStream.messages).toHaveLength(2);
+    expect(olaStream.messages).toHaveLength(3);
     expect(strangerStream.messages).toEqual([{ type: 'hello', keys: [] }]);
     olaStream.close();
     strangerStream.close();

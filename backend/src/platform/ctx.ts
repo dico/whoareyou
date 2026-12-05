@@ -22,7 +22,18 @@ export type Ctx = {
   readonly showSensitive: boolean;
 };
 
+/** One ctx per request, so the v1 bridge can see whether a service already sent events. */
+const perRequest = new WeakMap<Request, Ctx>();
+
 export function ctxFromRequest(req: Request): Ctx {
+  const known = perRequest.get(req);
+  if (known) return known;
+  const ctx = buildCtx(req);
+  perRequest.set(req, ctx);
+  return ctx;
+}
+
+function buildCtx(req: Request): Ctx {
   if (req.portal) {
     return {
       tenantId: req.portal.tenantId,

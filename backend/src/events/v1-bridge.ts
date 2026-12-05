@@ -5,9 +5,11 @@
 //
 // The area is the first path segment after /api: POST /api/contacts/:uuid/fields
 // → "contacts". Requests without a tenant (login, portal, public links) and
-// failed requests send nothing.
+// failed requests send nothing, and neither do requests where a service has
+// already sent its own events.
 import type { RequestHandler } from 'express';
 import { ctxFromRequest } from '../platform/ctx.ts';
+import { hasEmitted } from '../platform/tx.ts';
 import { eventFor, publish } from './bus.ts';
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -27,7 +29,9 @@ export const v1Bridge: RequestHandler = (req, res, next) => {
       if (res.statusCode >= 400 || !req.user || !req.tenantId) return;
       const area = areaOf(req.originalUrl);
       if (!area) return;
-      void publish(eventFor(ctxFromRequest(req), 'v1.changed', { area }));
+      const ctx = ctxFromRequest(req);
+      if (hasEmitted(ctx)) return;
+      void publish(eventFor(ctx, 'v1.changed', { area }));
     });
   }
   next();

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Flag, Pagination, Timestamp } from './common.ts';
 
-export const Visibility = z.enum(['shared', 'private']);
+export const Visibility = z.enum(['shared', 'family', 'private']);
 
 /** One row in GET /api/contacts. */
 export const ContactListItem = z.object({
@@ -304,3 +304,95 @@ export const ContactProfile = z.object({
   sections: ProfileSections
 });
 export type ContactProfile = z.infer<typeof ContactProfile>;
+
+// ── Writing ─────────────────────────────────────────────────────────────────
+// Lenient where v1 and API tokens are: text is trimmed and empty means none,
+// numbers may come as strings. What comes out is clean.
+
+/** Optional text: trimmed, and empty becomes null. */
+export const OptionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .transform((s) => s || null);
+
+const blankToNull = (v: unknown) => (v === '' ? null : v);
+
+/** An optional whole number in a range; '' and null mean none. */
+export const OptionalInt = (min: number, max: number) =>
+  z.preprocess(blankToNull, z.coerce.number().int().min(min).max(max).nullable());
+
+/** A calendar date, YYYY-MM-DD; '' and null mean none. */
+export const OptionalDate = z.preprocess(
+  blankToNull,
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+);
+
+/** A yes/no as v1 sends it: true, 1, '1' and 'true' are yes, anything else no. */
+export const Yes = z.preprocess((v) => v === true || v === 1 || v === '1' || v === 'true', z.boolean());
+
+/** POST /api/contacts */
+export const ContactInput = z.object({
+  first_name: z.string().trim().min(1).max(100),
+  last_name: OptionalText(100).optional(),
+  nickname: OptionalText(100).optional(),
+  birth_day: OptionalInt(1, 31).optional(),
+  birth_month: OptionalInt(1, 12).optional(),
+  birth_year: OptionalInt(1, 9999).optional(),
+  deceased_date: OptionalDate.optional(),
+  how_we_met: OptionalText(10_000).optional(),
+  notes: OptionalText(65_000).optional(),
+  is_favorite: Yes.optional(),
+  is_sensitive: Yes.optional(),
+  visibility: Visibility.optional()
+});
+export type ContactInput = z.infer<typeof ContactInput>;
+
+/** PUT /api/contacts/:uuid: only the fields that are sent change. */
+export const ContactPatch = ContactInput.partial();
+export type ContactPatch = z.infer<typeof ContactPatch>;
+
+/** The person as the write routes answer. */
+export const ContactSaved = z.object({
+  uuid: z.string(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  nickname: z.string().nullable(),
+  birth_day: z.number().int().nullable(),
+  birth_month: z.number().int().nullable(),
+  birth_year: z.number().int().nullable(),
+  how_we_met: z.string().nullable(),
+  notes: z.string().nullable(),
+  is_favorite: z.boolean(),
+  visibility: Visibility,
+  created_at: Timestamp,
+  updated_at: Timestamp
+});
+export type ContactSaved = z.infer<typeof ContactSaved>;
+
+/** POST /api/contacts/:uuid/fields */
+export const ContactFieldInput = z.object({
+  field_type_id: z.coerce.number().int().positive(),
+  value: z.string().trim().min(1).max(500),
+  label: OptionalText(100).optional()
+});
+export type ContactFieldInput = z.infer<typeof ContactFieldInput>;
+
+/** PUT /api/contacts/:uuid/fields/:fieldId */
+export const ContactFieldPatch = ContactFieldInput.partial();
+export type ContactFieldPatch = z.infer<typeof ContactFieldPatch>;
+
+/** GET /api/contacts/field-types/list */
+export const ContactFieldType = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  icon: z.string().nullable(),
+  protocol: z.string().nullable(),
+  is_system: Flag
+});
+export type ContactFieldType = z.infer<typeof ContactFieldType>;

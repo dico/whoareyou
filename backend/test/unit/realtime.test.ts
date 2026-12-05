@@ -43,6 +43,19 @@ describe('realtime subscriber', () => {
     expect(keys('gifts')).toEqual([['gifts']]);
   });
 
+  it('refreshes people for the events from domain/contacts, relationships and addresses', () => {
+    const ctx = systemCtx(1);
+    expect(keysFor(eventFor(ctx, 'contact.updated', { uuid: 'u' }))).toEqual([['contacts']]);
+    expect(keysFor(eventFor(ctx, 'relationship.changed', { uuids: ['a', 'b'] }))).toEqual([
+      ['contacts'],
+      ['relationships']
+    ]);
+    expect(keysFor(eventFor(ctx, 'address.changed', { addressId: 1, uuids: ['a'] }))).toEqual([
+      ['contacts'],
+      ['addresses']
+    ]);
+  });
+
   it('forgets a connection when it closes', () => {
     const before = connectionCount();
     const remove = addConnection(3, () => {});

@@ -58,7 +58,7 @@ beforeAll(async () => {
     notes: 'Allergisk mot nøtter'
   });
   mia = await create({ first_name: 'Mia' });
-  hidden = await create({ first_name: 'Skjult', is_sensitive: true });
+  hidden = await create({ first_name: 'Skjult' });
 
   // Jonas is Ola's child (row Jonas → Ola, parent: Ola is Jonas' parent), Mia is his sibling,
   // and a sensitive person is his friend.
@@ -72,6 +72,8 @@ beforeAll(async () => {
       .send({ contact_uuid: contact, related_contact_uuid: related, relationship_type_id: await typeId(type) })
       .expect(201);
   }
+  // Sensitive after the fact: people you cannot see cannot be linked (domain/relationships).
+  await as(ola).put(`/api/contacts/${hidden}`).send({ is_sensitive: true }).expect(200);
 
   const fieldTypes = (await as(ola).get('/api/contacts/field-types/list')).body.types as {
     id: number;

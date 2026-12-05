@@ -6,6 +6,8 @@
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 
 export async function geocodeAddress(street, postalCode, city, country) {
+  // Off in the tests (docker-compose.yml, backend-test), which must not call Nominatim
+  if (process.env.GEOCODING === 'off') return null;
   const query = [street, postalCode, city, country].filter(Boolean).join(', ');
   if (!query) return null;
 

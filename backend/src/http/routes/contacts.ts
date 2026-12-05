@@ -1,8 +1,9 @@
 // v2's routes for people. Thin: read the request, call the domain, answer.
 // Mounted in app.js before v1's contact routes, under authenticate + tenantScope.
 import type { RequestHandler } from 'express';
+import type { ContactSaved } from '../../contracts.ts';
 import { requireMember } from '../../domain/contacts/access.ts';
-import { contactDetail } from '../../domain/contacts/detail.ts';
+import { contactDetail, type ContactRow } from '../../domain/contacts/detail.ts';
 import { contactProfile } from '../../domain/contacts/profile.ts';
 import { directory } from '../../domain/contacts/queries.ts';
 import { recordView } from '../../domain/contacts/service.ts';
@@ -40,3 +41,22 @@ export const contactProfileRoute: RequestHandler<{ uuid: string }> = async (req,
     next(err);
   }
 };
+
+/** The person as POST and PUT /api/contacts answer (ContactSaved). */
+export function savedContact(c: ContactRow): ContactSaved {
+  return {
+    uuid: c.uuid,
+    first_name: c.first_name,
+    last_name: c.last_name,
+    nickname: c.nickname,
+    birth_day: c.birth_day,
+    birth_month: c.birth_month,
+    birth_year: c.birth_year,
+    how_we_met: c.how_we_met,
+    notes: c.notes,
+    is_favorite: Boolean(c.is_favorite),
+    visibility: c.visibility,
+    created_at: c.created_at.toISOString(),
+    updated_at: c.updated_at.toISOString()
+  };
+}

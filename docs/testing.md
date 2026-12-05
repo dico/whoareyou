@@ -25,6 +25,7 @@ docker compose --profile test run --rm backend-test npx vitest run test/api/even
 - **The database** is the `testdb` service: MySQL 8.0 in RAM (tmpfs), never the dev or prod database. `test/api/global-setup.ts` drops and recreates `whoareyou_test` and runs every migration on each run. It refuses to start unless `NODE_ENV=test` and the database name ends in `_test`.
 - **Dependencies** for `backend/` and `shared/contracts/` are installed in named volumes the first time, and again only when a `package-lock.json` changes (`test/docker-entrypoint.sh`).
 - **Files run one at a time** (one database), tests inside a file in order.
+- **No calls out.** `GEOCODING=off` in the service stops address writes from asking Nominatim for coordinates, so addresses get no coordinates in the tests.
 
 ### Writing one
 
@@ -33,6 +34,7 @@ Use the helpers in `test/api/helpers.ts`:
 - `createFamily(['Ola', 'Kari'])` registers a tenant through `/api/auth/register` and invites the rest with login, like the app does. Each member gets a token minted with the app's own `generateAccessToken`, which skips 2FA.
 - `as(member).post(url).send(body)`: a supertest request with that member's token.
 - `settle()`: waits for work the routes do after responding (notifications, events).
+- To see which events a write sent, subscribe with `on('*', …)` from `src/events/bus.ts` (`test/api/people-writes.test.ts` has an `eventsOf()` helper). A write through a service sends its own event and no `v1.changed`.
 - `notificationsFor(member, type?)`: the notifications a member got.
 
 Each file makes its own families, so files do not depend on each other. Close the pool in `afterAll` with `db.destroy()`.

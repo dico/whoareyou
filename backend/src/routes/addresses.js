@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
-import { geocodeAddress } from '../services/geocoding.js';
+import { parse } from '../http/parse.ts';
+import { ctxFromRequest } from '../platform/ctx.ts';
+import { AddressInput, AddressLink, AddressMoveOut, AddressPatch } from '../contracts.ts';
+import {
+  addAddress, linkAddress, moveIn, moveOut, unlinkAddress, updateAddress,
+} from '../domain/addresses/service.ts';
 
 const router = Router();
 
@@ -222,103 +227,20 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
-// POST /api/addresses — create address and link to contact
+// POST /api/addresses — create address and link to contact (domain/addresses)
 router.post('/', async (req, res, next) => {
   try {
-    const { contact_uuid, street, street2, postal_code, city, country, label } = req.body;
-    if (!contact_uuid || !street) {
-      throw new AppError('contact_uuid and street are required');
-    }
-
-    const contact = await db('contacts')
-      .where({ uuid: contact_uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .first();
-    if (!contact) throw new AppError('Contact not found', 404);
-
-    // Geocode in background
-    let latitude = null;
-    let longitude = null;
-    try {
-      const coords = await geocodeAddress(street, postal_code, city, country);
-      if (coords) {
-        latitude = coords.latitude;
-        longitude = coords.longitude;
-      }
-    } catch {}
-
-    const [addressId] = await db('addresses').insert({
-      tenant_id: req.tenantId,
-      street,
-      street2: street2 || null,
-      postal_code: postal_code || null,
-      city: city || null,
-      country: country || null,
-      latitude,
-      longitude,
-      geocoded_at: latitude ? db.fn.now() : null,
-    });
-
-    await db('contact_addresses').insert({
-      contact_id: contact.id,
-      address_id: addressId,
-      tenant_id: req.tenantId,
-      label: label || 'Home',
-      is_primary: true,
-    });
-
-    res.status(201).json({
-      address: { id: addressId, street, city, postal_code, latitude, longitude },
-    });
+    const address = await addAddress(ctxFromRequest(req), parse(AddressInput, req.body));
+    res.status(201).json({ address });
   } catch (err) {
     next(err);
   }
 });
 
-// PUT /api/addresses/:addressId — update address fields
+// PUT /api/addresses/:addressId — update address fields, and the person's label
 router.put('/:addressId', async (req, res, next) => {
   try {
-    const address = await db('addresses')
-      .where({ id: req.params.addressId, tenant_id: req.tenantId })
-      .first();
-    if (!address) throw new AppError('Address not found', 404);
-
-    const updates = {};
-    for (const field of ['street', 'street2', 'postal_code', 'city', 'country']) {
-      if (req.body[field] !== undefined) updates[field] = req.body[field] || null;
-    }
-
-    if (Object.keys(updates).length) {
-      await db('addresses').where({ id: address.id }).update(updates);
-
-      // Re-geocode if street/city/postal changed
-      if (updates.street || updates.city || updates.postal_code) {
-        try {
-          const a = { ...address, ...updates };
-          const coords = await geocodeAddress(a.street, a.postal_code, a.city, a.country);
-          if (coords) {
-            await db('addresses').where({ id: address.id }).update({
-              latitude: coords.latitude,
-              longitude: coords.longitude,
-              geocoded_at: db.fn.now(),
-            });
-          }
-        } catch {}
-      }
-    }
-
-    // Update label on contact_addresses if provided
-    if (req.body.label !== undefined && req.body.contact_uuid) {
-      const contact = await db('contacts')
-        .where({ uuid: req.body.contact_uuid, tenant_id: req.tenantId })
-        .first();
-      if (contact) {
-        await db('contact_addresses')
-          .where({ contact_id: contact.id, address_id: address.id, tenant_id: req.tenantId })
-          .update({ label: req.body.label });
-      }
-    }
-
+    await updateAddress(ctxFromRequest(req), Number(req.params.addressId), parse(AddressPatch, req.body));
     res.json({ message: 'Address updated' });
   } catch (err) {
     next(err);
@@ -328,46 +250,8 @@ router.put('/:addressId', async (req, res, next) => {
 // POST /api/addresses/link — link contact to existing address (same address as someone)
 router.post('/link', async (req, res, next) => {
   try {
-    const { contact_uuid, address_id, label } = req.body;
-    if (!contact_uuid || !address_id) {
-      throw new AppError('contact_uuid and address_id are required');
-    }
-
-    const contact = await db('contacts')
-      .where({ uuid: contact_uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .first();
-    if (!contact) throw new AppError('Contact not found', 404);
-
-    const address = await db('addresses')
-      .where({ id: address_id, tenant_id: req.tenantId })
-      .first();
-    if (!address) throw new AppError('Address not found', 404);
-
-    // Check if already linked
-    const existing = await db('contact_addresses')
-      .where({ contact_id: contact.id, address_id })
-      .whereNull('moved_out_at')
-      .first();
-    if (existing) throw new AppError('Contact already linked to this address', 409);
-
-    await db('contact_addresses').insert({
-      contact_id: contact.id,
-      address_id,
-      tenant_id: req.tenantId,
-      label: label || 'Home',
-      is_primary: true,
-    });
-
-    res.status(201).json({
-      address: {
-        street: address.street,
-        city: address.city,
-        postal_code: address.postal_code,
-        latitude: address.latitude,
-        longitude: address.longitude,
-      },
-    });
+    const address = await linkAddress(ctxFromRequest(req), parse(AddressLink, req.body));
+    res.status(201).json({ address });
   } catch (err) {
     next(err);
   }
@@ -376,17 +260,8 @@ router.post('/link', async (req, res, next) => {
 // PATCH /api/addresses/contact/:contactUuid/:addressId/move-out — mark as moved out
 router.patch('/contact/:contactUuid/:addressId/move-out', async (req, res, next) => {
   try {
-    const contact = await db('contacts')
-      .where({ uuid: req.params.contactUuid, tenant_id: req.tenantId })
-      .first();
-    if (!contact) throw new AppError('Contact not found', 404);
-
-    const updated = await db('contact_addresses')
-      .where({ contact_id: contact.id, address_id: req.params.addressId, tenant_id: req.tenantId })
-      .whereNull('moved_out_at')
-      .update({ moved_out_at: req.body.moved_out_at || db.fn.now() });
-
-    if (!updated) throw new AppError('Link not found or already moved out', 404);
+    const { moved_out_at } = parse(AddressMoveOut, req.body);
+    await moveOut(ctxFromRequest(req), req.params.contactUuid, Number(req.params.addressId), moved_out_at);
     res.json({ message: 'Marked as moved out' });
   } catch (err) {
     next(err);
@@ -396,17 +271,7 @@ router.patch('/contact/:contactUuid/:addressId/move-out', async (req, res, next)
 // PATCH /api/addresses/contact/:contactUuid/:addressId/move-in — undo move-out
 router.patch('/contact/:contactUuid/:addressId/move-in', async (req, res, next) => {
   try {
-    const contact = await db('contacts')
-      .where({ uuid: req.params.contactUuid, tenant_id: req.tenantId })
-      .first();
-    if (!contact) throw new AppError('Contact not found', 404);
-
-    const updated = await db('contact_addresses')
-      .where({ contact_id: contact.id, address_id: req.params.addressId, tenant_id: req.tenantId })
-      .whereNotNull('moved_out_at')
-      .update({ moved_out_at: null });
-
-    if (!updated) throw new AppError('Link not found or not moved out', 404);
+    await moveIn(ctxFromRequest(req), req.params.contactUuid, Number(req.params.addressId));
     res.json({ message: 'Moved back in' });
   } catch (err) {
     next(err);
@@ -416,16 +281,7 @@ router.patch('/contact/:contactUuid/:addressId/move-in', async (req, res, next) 
 // DELETE /api/addresses/contact/:contactUuid/:addressId — unlink contact from address
 router.delete('/contact/:contactUuid/:addressId', async (req, res, next) => {
   try {
-    const contact = await db('contacts')
-      .where({ uuid: req.params.contactUuid, tenant_id: req.tenantId })
-      .first();
-    if (!contact) throw new AppError('Contact not found', 404);
-
-    const deleted = await db('contact_addresses')
-      .where({ contact_id: contact.id, address_id: req.params.addressId, tenant_id: req.tenantId })
-      .del();
-
-    if (!deleted) throw new AppError('Link not found', 404);
+    await unlinkAddress(ctxFromRequest(req), req.params.contactUuid, Number(req.params.addressId));
     res.json({ message: 'Address unlinked' });
   } catch (err) {
     next(err);

@@ -17,14 +17,15 @@ export function requireMember(ctx: Ctx): MemberCtx {
 }
 
 /**
- * Contacts the caller may see: the tenant's, not deleted, shared or created by
- * the caller, and sensitive ones only in sensitive mode.
+ * Contacts the caller may see: the tenant's, not deleted, shared with the
+ * family ('shared' or 'family', as in v1) or created by the caller, and
+ * sensitive ones only in sensitive mode.
  */
 export function visibleContacts(ctx: Ctx, table = 'contacts') {
   return (query: Knex.QueryBuilder) => {
     query.where(`${table}.tenant_id`, ctx.tenantId).whereNull(`${table}.deleted_at`);
     query.where((w) => {
-      w.where(`${table}.visibility`, 'shared');
+      w.whereIn(`${table}.visibility`, ['shared', 'family']);
       if (ctx.userId !== null) w.orWhere(`${table}.created_by`, ctx.userId);
     });
     if (!ctx.showSensitive) query.where(`${table}.is_sensitive`, false);

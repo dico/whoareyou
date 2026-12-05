@@ -10,6 +10,8 @@ services:
       # Bind mounts for hot-reload during development
       - ./frontend:/app/frontend
       - ./backend/src:/app/backend/src
+      # The API contracts, read by backend/src/contracts.ts (zod is in the image)
+      - ./shared/contracts/src:/app/shared/contracts/src:ro
       # Nginx config. These are single-file mounts: an editor that saves by
       # replacing the file (as edits over the SMB share do) leaves the container
       # on the old copy. After editing, run `docker restart whoareyou-app`.
@@ -109,6 +111,8 @@ services:
       - DB_NAME=whoareyou_test
       - JWT_SECRET=test-secret-not-for-real-use
       - UPLOADS_DIR=/tmp/uploads
+      # No calls to Nominatim from the tests (services/geocoding.js)
+      - GEOCODING=off
       - TZ=Europe/Oslo
     depends_on:
       testdb:
