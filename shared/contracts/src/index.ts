@@ -9,3 +9,5 @@ export * from './contacts.ts';
 export * from './relationships.ts';
 export * from './addresses.ts';
 export * from './search.ts';
+export * from './notifications.ts';
+export * from './account.ts';

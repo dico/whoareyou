@@ -3,7 +3,7 @@
 // asks the user to sign in to v1. Signing in or out of v1 in another tab is
 // picked up through the storage event, without a reload.
 import type { QueryClient } from '@tanstack/svelte-query';
-import { hasLogin } from './auth.ts';
+import { endSession, hasLogin } from './auth.ts';
 
 /** Set from localStorage by watchSession, which the layout calls before the first render. */
 export const session = $state({ signedOut: false });
@@ -47,4 +47,11 @@ export function watchSession(queryClient: QueryClient): () => void {
   };
   window.addEventListener('storage', onStorage);
   return () => window.removeEventListener('storage', onStorage);
+}
+
+/** «Logg ut» in v2: ends the session, forgets all data and shows the sign-in message. */
+export async function signOut(queryClient: QueryClient): Promise<void> {
+  await endSession();
+  markSignedOut();
+  queryClient.clear();
 }

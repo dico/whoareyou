@@ -35,6 +35,7 @@
   import { startRealtime } from '#lib/api/realtime.svelte.ts';
   import { session, watchSession } from '#lib/api/session.svelte.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
+  import { feedQuery } from '#lib/api/queries/notifications.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { ApiError } from '#lib/api/client.ts';
   import { initialLocale, isLocale, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
@@ -44,6 +45,8 @@
   // Language: v1's saved choice first, then the user's setting once it is known.
   void setLocale(initialLocale());
   const me = createQuery(meQuery, () => queryClient);
+  // The bell's count: unread notifications about those close to you (the list's «Nære»).
+  const notifications = createQuery(feedQuery, () => queryClient);
   $effect(() => {
     const language = me.data?.user.language;
     if (isLocale(language)) void setLocale(language);
@@ -91,7 +94,10 @@
   ]);
 
   const secondaryLinks: ShellLink[] = $derived([
-    link(NOTIFICATIONS_PATH, t('shell.nav.notifications'), Bell),
+    {
+      ...link(NOTIFICATIONS_PATH, t('shell.nav.notifications'), Bell),
+      count: notifications.data?.unread
+    },
     link(SETTINGS_PATH, t('shell.nav.settings'), Settings)
   ]);
 

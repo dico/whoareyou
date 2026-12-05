@@ -8,8 +8,17 @@ import {
   ContactListResponse,
   GlobalSearchResponse,
   HealthResponse,
-  Me
+  Me,
+  NotificationFeed,
+  NotificationItem,
+  NotificationList,
+  NotificationOverride,
+  NotificationOverrides,
+  NotificationPref,
+  NotificationPrefSaved,
+  NotificationPrefs
 } from '../../../shared/contracts/src/index.ts';
+import { tryCreateNotification } from '../../src/utils/notification-prefs.js';
 import request from 'supertest';
 import { app, as, createFamily, db, type Member } from './helpers.ts';
 
@@ -80,6 +89,35 @@ describe('contracts match the API', () => {
 
     const short = await as(ola).get('/api/contacts/search/global?q=M').expect(200);
     expect(short.body).toEqual({ contacts: [], posts: [], companies: [] });
+  });
+
+  it('notifications: the list, the feed, rules and overrides', async () => {
+    const tenantId = (await db('users').where({ id: ola.id }).first('tenant_id')).tenant_id as number;
+    await tryCreateNotification(ola.id, tenantId, 'reminder', { title: 'Ring tannlegen', body: '', link: '/' });
+
+    const list = await as(ola).get('/api/notifications').expect(200);
+    NotificationList.extend({ notifications: NotificationItem.strict().array() }).strict().parse(list.body);
+    expect(list.body).toMatchObject({ unread_count: 1, notifications: [{ title: 'Ring tannlegen', is_read: false }] });
+
+    const feed = await as(ola).get('/api/notifications/feed').expect(200);
+    NotificationFeed.extend({
+      notifications: NotificationFeed.shape.notifications.element.strict().array()
+    })
+      .strict()
+      .parse(feed.body);
+
+    const prefs = await as(ola).get('/api/notifications/prefs').expect(200);
+    NotificationPrefs.extend({ prefs: NotificationPref.strict().array() }).strict().parse(prefs.body);
+    const saved = await as(ola).put('/api/notifications/prefs/birthday').send({ scope: 'all' }).expect(200);
+    NotificationPrefSaved.extend({ pref: NotificationPref.strict() }).strict().parse(saved.body);
+
+    const contact = await as(ola).post('/api/contacts').send({ first_name: 'Varsel', last_name: 'Person' }).expect(201);
+    await as(ola)
+      .post('/api/notifications/overrides')
+      .send({ contact_uuid: contact.body.contact.uuid, type: 'birthday', mode: 'never' })
+      .expect(201);
+    const overrides = await as(ola).get('/api/notifications/overrides').expect(200);
+    NotificationOverrides.extend({ overrides: NotificationOverride.strict().array() }).strict().parse(overrides.body);
   });
 
   it('error responses', async () => {

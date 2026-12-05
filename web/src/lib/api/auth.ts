@@ -72,3 +72,27 @@ export async function freshToken(): Promise<string> {
   if (!token && !localStorage.getItem(REFRESH_KEY)) throw new SignedOutError();
   return renewToken();
 }
+
+/** After switching household: the new access token, for v1 and v2 alike. */
+export function setAccessToken(token: string): void {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+/**
+ * Ends this session on the server and forgets the login here, as v1's «Logg ut» does (v1 in
+ * this browser is signed out too).
+ */
+export async function endSession(): Promise<void> {
+  const refreshToken = localStorage.getItem(REFRESH_KEY);
+  try {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken })
+    });
+  } catch {
+    // Offline: the login is forgotten here all the same.
+  }
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+}

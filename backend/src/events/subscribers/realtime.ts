@@ -5,8 +5,9 @@ import type { QueryKey, RealtimeMessage } from '../../contracts.ts';
 import { on, type AppEvent } from '../bus.ts';
 
 type Send = (message: RealtimeMessage) => void;
+type Connection = { readonly userId: number | null; readonly send: Send };
 
-const byTenant = new Map<number, Set<Send>>();
+const byTenant = new Map<number, Set<Connection>>();
 
 /**
  * Other areas whose screens show data from a v1 area: the person list and
@@ -31,16 +32,35 @@ export function keysFor(event: AppEvent): QueryKey[] {
       return [['contacts'], ['relationships']];
     case 'address.changed':
       return [['contacts'], ['addresses']];
+    case 'notification.changed':
+      return [['notifications']];
+    case 'account.changed':
+      return [['me'], ['account']];
   }
 }
 
-/** Register a connection. Returns the function that removes it. */
-export function addConnection(tenantId: number, send: Send): () => void {
+/** The one user an event is for, or null when the whole family may hear it. */
+export function onlyFor(event: AppEvent): number | null {
+  switch (event.type) {
+    case 'notification.changed':
+    case 'account.changed':
+      return event.data.userId;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Register a connection for a signed-in user (null: the tenant only, as in
+ * tests). Returns the function that removes it.
+ */
+export function addConnection(tenantId: number, send: Send, userId: number | null = null): () => void {
   const set = byTenant.get(tenantId) ?? new Set();
   byTenant.set(tenantId, set);
-  set.add(send);
+  const connection: Connection = { userId, send };
+  set.add(connection);
   return () => {
-    set.delete(send);
+    set.delete(connection);
     if (!set.size) byTenant.delete(tenantId);
   };
 }
@@ -56,6 +76,9 @@ export function subscribeRealtime(): () => void {
     const clients = byTenant.get(event.tenantId);
     if (!clients) return;
     const message: RealtimeMessage = { type: event.type, keys: keysFor(event) };
-    for (const send of clients) send(message);
+    const userId = onlyFor(event);
+    for (const client of clients) {
+      if (userId === null || client.userId === userId) client.send(message);
+    }
   });
 }

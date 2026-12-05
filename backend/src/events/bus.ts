@@ -21,6 +21,11 @@ export type EventMap = {
   'relationship.changed': { uuids: readonly [string, string] };
   /** An address, or who lives there, changed (domain/addresses). */
   'address.changed': { addressId: number; uuids: readonly string[] };
+
+  /** A user's notifications, rules or push devices changed (domain/notifications). Only that user hears it. */
+  'notification.changed': { userId: number };
+  /** A user's own account changed: name, e-mail, language (domain/auth). Only that user hears it. */
+  'account.changed': { userId: number };
 };
 
 export type EventType = keyof EventMap;

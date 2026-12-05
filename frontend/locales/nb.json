@@ -848,12 +848,104 @@
     "scope": {
       "none": "Ingen",
       "all": "Alle",
-      "favorites": "Kun favoritter",
+      "favorites": "Familie og de du følger",
       "family": "Kun familie",
       "guests": "Kun gjester",
       "both": "Familie og gjester",
       "my_posts": "Kun mine innlegg",
       "all_posts": "Alle innlegg"
+    },
+    "list": {
+      "title": "Varsler",
+      "unread": "Ulest",
+      "today": "I dag",
+      "yesterday": "I går",
+      "earlier": "Tidligere",
+      "settings": "Innstillinger for varsler",
+      "scope": {
+        "label": "Hvilke varsler",
+        "close": "Nære",
+        "all": "Alle",
+        "closeText": "Om familien og de du følger.",
+        "allText": "Alt du får varsel om."
+      },
+      "others": "{n} varsler om andre",
+      "othersOne": "1 varsel om andre",
+      "emptyClose": "Ingen varsler om dine nære",
+      "emptyText": "Bursdager, minner og nye innlegg dukker opp her."
+    }
+  },
+  "account": {
+    "save": "Lagre",
+    "done": "Ferdig",
+    "failed": "Det gikk ikke: {message}",
+    "sections": {
+      "label": "Innstillinger",
+      "profile": "Profil",
+      "profileDesc": "Navn, e-post, språk, tema og sensitivt innhold",
+      "notifications": "Varsler",
+      "notificationsDesc": "Hva du får varsel om, og hvordan",
+      "security": "Sikkerhet",
+      "securityDesc": "Passord, tofaktor, passnøkler og innloggede enheter",
+      "admin": "Administrasjon",
+      "adminDesc": "Medlemmer, familieportal og verktøy (i gamle versjonen)"
+    },
+    "profile": {
+      "appearance": "Språk og utseende",
+      "languageHint": "Gjelder på alle enhetene dine",
+      "themeHint": "Gjelder på denne enheten",
+      "photo": "Bytt bilde på personsiden din",
+      "roleAdmin": "Administrator",
+      "roleMember": "Medlem",
+      "saved": "Profilen er lagret",
+      "firstNameRequired": "Skriv fornavnet ditt",
+      "emailHint": "Du logger inn med denne",
+      "emailTaken": "En annen bruker har denne e-postadressen",
+      "sensitiveOff": "Skjult på denne enheten",
+      "sensitiveFor": "Hvor lenge når du slår det på",
+      "logoutHint": "Logger ut på denne enheten, også i gamle versjonen"
+    },
+    "notifications": {
+      "pushTitle": "Push på denne enheten",
+      "rulesTitle": "Hva du får varsel om",
+      "scopeFor": "Hvem du får varsel om: {type}",
+      "channelsFor": "Hvordan du får varsel: {type}",
+      "app": "Appen",
+      "push": "Push",
+      "email": "E-post",
+      "overridesTitle": "Unntak for personer",
+      "addPerson": "Legg til person",
+      "pickPerson": "Velg person",
+      "always": "Alltid",
+      "never": "Aldri",
+      "overridesSaved": "Varsler om {name} er lagret",
+      "testSent": "Testvarsel er sendt"
+    },
+    "security": {
+      "on": "På",
+      "off": "Av",
+      "passwordHint": "Andre enheter logges ut når du bytter",
+      "passwordSheetHint": "Alle andre enheter blir logget ut.",
+      "repeatPassword": "Gjenta nytt passord",
+      "required": "Må fylles ut",
+      "tooShort": "Minst 8 tegn",
+      "mismatch": "Passordene er ikke like",
+      "wrongPassword": "Feil passord",
+      "wrongCode": "Feil kode. Prøv den neste koden appen viser.",
+      "passwordChanged": "Passordet er byttet. Andre enheter er logget ut.",
+      "qrAlt": "QR-kode for autentiseringsappen",
+      "twoFactorOn": "Tofaktor er slått på",
+      "twoFactorOff": "Tofaktor er slått av",
+      "passkeyAdded": "Passnøkkelen er lagt til",
+      "passkeyCreated": "Lagt til {created}",
+      "passkeyUsed": "Lagt til {created} · brukt {used}",
+      "lastActive": "aktiv {when}",
+      "signOutOthers": "Logg ut andre"
+    },
+    "ai": {
+      "adminOnly": "Bare for administratorer",
+      "adminOnlyText": "Be en administrator i familien om å lage en nøkkel.",
+      "logTitle": "Logg: {name}"
     }
   },
   "common": {
