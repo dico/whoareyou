@@ -1133,13 +1133,14 @@
     "sections": {
       "label": "Settings",
       "profile": "Profile",
-      "profileDesc": "Name, e-mail, language, theme and sensitive content",
+      "profileDesc": "Name, e-mail, sensitive content and signing out",
       "notifications": "Notifications",
       "notificationsDesc": "What you are notified about, and how",
       "security": "Security",
       "securityDesc": "Password, two-factor, passkeys and signed-in devices",
       "admin": "Administration",
-      "adminDesc": "Members, family portal and tools (in the old version)"
+      "adminDesc": "Members, family portal and tools (in the old version)",
+      "quick": "Quick settings"
     },
     "profile": {
       "appearance": "Language and appearance",

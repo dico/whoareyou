@@ -104,6 +104,20 @@
   --avatar-l: 90%;
   --avatar-c: 45%;
   --avatar-text-l: 32%;
+
+  /* Icon tiles that tell sections apart (the settings hub): a colour and its soft ground */
+  --tile-blue: #2563eb;
+  --tile-blue-subtle: #e3edff;
+  --tile-green: #18864a;
+  --tile-green-subtle: #def5e7;
+  --tile-purple: #7c3aed;
+  --tile-purple-subtle: #efe7ff;
+  --tile-orange: #c75a0c;
+  --tile-orange-subtle: #ffeddb;
+  --tile-pink: #d02f78;
+  --tile-pink-subtle: #fde6f1;
+  --tile-teal: #0f8a80;
+  --tile-teal-subtle: #d8f5f1;
 }
 
 :root[data-theme='dark'] {
@@ -140,4 +154,16 @@
   --avatar-l: 28%;
   --avatar-c: 30%;
   --avatar-text-l: 88%;
+  --tile-blue: #7fa8ff;
+  --tile-blue-subtle: #182647;
+  --tile-green: #5fd08f;
+  --tile-green-subtle: #15301f;
+  --tile-purple: #b79cff;
+  --tile-purple-subtle: #291f4a;
+  --tile-orange: #ffa766;
+  --tile-orange-subtle: #3a2414;
+  --tile-pink: #f57fb5;
+  --tile-pink-subtle: #3a1a2b;
+  --tile-teal: #4fd1c5;
+  --tile-teal-subtle: #0f2f2c;
 }

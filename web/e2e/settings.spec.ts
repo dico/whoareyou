@@ -1,6 +1,7 @@
-// Profile and settings with a faked account: pictures on a phone and a desktop, and that
-// changes save at once and apply without a reload (language, theme), notification rules and
-// exceptions, two-factor, sessions, and AI keys (made, shown once, logged and revoked).
+// Profile and settings with a faked account: pictures on a phone and a desktop, the hub's
+// tiles and quick settings, and that changes save at once and apply without a reload
+// (language, theme), notification rules and exceptions, two-factor, sessions, and AI keys
+// (made, shown once, logged and revoked).
 import type { Page } from '@playwright/test';
 import { ME, test, expect } from './fixtures.ts';
 
@@ -231,6 +232,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const PAGES = {
+  hub: { path: '/v2/settings', ready: 'Administrasjon' },
   profile: { path: '/v2/profile', ready: 'Haugen-familien' },
   notifications: { path: '/v2/settings/notifications', ready: 'Lise Aune' },
   security: { path: '/v2/settings/security', ready: 'Safari på iPhone' },
@@ -260,14 +262,47 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('the hub lists the sections on a phone', async ({ page }) => {
+test('the hub has a tile per section, and admins get administration in v1', async ({ page }) => {
   await fakeAccount(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/v2/settings');
+  const tiles = page.getByRole('navigation', { name: 'Innstillinger' }).getByRole('link');
+  await expect(tiles).toHaveText([
+    /Profil/,
+    /Varsler/,
+    /Sikkerhet/,
+    /AI-tilgang/,
+    /Administrasjon/
+  ]);
+  await expect(tiles.filter({ hasText: 'Administrasjon' })).toHaveAttribute('href', '/settings');
+  await tiles.filter({ hasText: 'Sikkerhet' }).click();
+  await expect(page).toHaveURL(/\/v2\/settings\/security$/);
+});
+
+test('a member gets no AI keys or administration on the hub', async ({ page }) => {
+  const { me } = await fakeAccount(page);
+  me.user.role = 'member';
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/v2/settings');
-  await expect(page.getByRole('link', { name: /AI-tilgang/ })).toBeVisible();
-  await expect(page).toHaveScreenshot('settings-hub-phone-light.png');
-  await page.getByRole('link', { name: /Sikkerhet/ }).click();
-  await expect(page).toHaveURL(/\/v2\/settings\/security$/);
+  const tiles = page.getByRole('navigation', { name: 'Innstillinger' }).getByRole('link');
+  await expect(tiles).toHaveText([/Profil/, /Varsler/, /Sikkerhet/]);
+});
+
+test('quick settings on the hub change theme and language at once', async ({ page }) => {
+  const { sent } = await fakeAccount(page);
+  await page.goto('/v2/settings');
+  const quick = page.getByRole('region', { name: 'Hurtiginnstillinger' });
+  await quick.getByRole('button', { name: 'Mørk' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await quick.getByRole('combobox', { name: 'Språk' }).selectOption('en');
+  await expect(page.getByRole('heading', { name: 'Quick settings' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Security/ })).toBeVisible();
+  expect(sent).toContainEqual({
+    method: 'PATCH',
+    path: '/auth/language',
+    body: { language: 'en' }
+  });
 });
 
 test('the name saves at once, and the language changes without a reload', async ({ page }) => {

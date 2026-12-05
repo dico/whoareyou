@@ -1,10 +1,12 @@
 <!--
   An icon on a soft square: a group's kind (a school, a team), or its logo when it has one.
-  Sizes: sm 30, md 40 (default), xl 96 (80 on a phone) for a group page's hero.
+  Sizes: sm 30, md 40 (default), lg 48 (a Tile with an icon), xl 96 (80 on a phone) for a
+  group page's hero. Tones: primary, grey, or one of the colours that tell sections apart.
   Design: _design/a-oversikt app.css ".icon-tile", 07-gruppe.html ".icon-tile.big".
 -->
 <script lang="ts">
   import type { Component } from 'svelte';
+  import type { TileTone } from './tile.ts';
 
   let {
     icon: Icon,
@@ -15,8 +17,8 @@
     icon: Component;
     /** A logo instead of the icon. Falls back to the icon if it fails to load. */
     src?: string | null;
-    size?: 'sm' | 'md' | 'xl';
-    tone?: 'primary' | 'grey';
+    size?: 'sm' | 'md' | 'lg' | 'xl';
+    tone?: TileTone;
   } = $props();
 
   let failed = $state(false);
@@ -57,6 +59,36 @@
     color: var(--text-2);
   }
 
+  .blue {
+    background: var(--tile-blue-subtle);
+    color: var(--tile-blue);
+  }
+
+  .green {
+    background: var(--tile-green-subtle);
+    color: var(--tile-green);
+  }
+
+  .purple {
+    background: var(--tile-purple-subtle);
+    color: var(--tile-purple);
+  }
+
+  .orange {
+    background: var(--tile-orange-subtle);
+    color: var(--tile-orange);
+  }
+
+  .pink {
+    background: var(--tile-pink-subtle);
+    color: var(--tile-pink);
+  }
+
+  .teal {
+    background: var(--tile-teal-subtle);
+    color: var(--tile-teal);
+  }
+
   .sm {
     width: var(--control-h-sm);
     height: var(--control-h-sm);
@@ -65,6 +97,17 @@
   .sm :global(svg) {
     width: var(--icon-sm);
     height: var(--icon-sm);
+  }
+
+  .lg {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-lg);
+  }
+
+  .lg :global(svg) {
+    width: var(--icon-lg);
+    height: var(--icon-lg);
   }
 
   .xl {
