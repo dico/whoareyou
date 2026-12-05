@@ -6,9 +6,11 @@
 //   token and reconnect at once.
 // - After an error (offline, server restart) we retry with backoff, and on
 //   the next hello refetch everything, since messages may have been missed.
+// - Signed out: wait until there is a login again (./session.svelte.ts).
 import type { QueryClient } from '@tanstack/svelte-query';
 import { RealtimeMessage } from '#contracts';
 import { SignedOutError, freshToken, renewToken } from './auth.ts';
+import { markSignedOut, whenSignedIn } from './session.svelte.ts';
 import { createSseParser } from './sse.ts';
 
 export type RealtimeStatus = 'connecting' | 'open' | 'retrying' | 'signed-out';
@@ -96,8 +98,11 @@ export function startRealtime(queryClient: QueryClient): () => void {
       } catch (err) {
         if (stopped) return;
         if (err instanceof SignedOutError) {
+          markSignedOut();
           realtime.status = 'signed-out';
-          return;
+          await whenSignedIn();
+          attempt = 0;
+          continue;
         }
         realtime.status = 'retrying';
         missedSome = true;

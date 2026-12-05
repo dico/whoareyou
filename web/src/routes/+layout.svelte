@@ -13,6 +13,7 @@
   import V1Link from '#lib/domain/V1Link.svelte';
   import { queryClient } from '#lib/api/query-client.ts';
   import { startRealtime } from '#lib/api/realtime.svelte.ts';
+  import { watchSession } from '#lib/api/session.svelte.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { initialLocale, isLocale, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
 
@@ -26,8 +27,16 @@
     if (isLocale(language)) void setLocale(language);
   });
 
+  // Signed in or out (also in v1 in another tab), before the first render
+  const stopSession = watchSession(queryClient);
   // Refetch what changed on the server (another device, v1, another user)
-  onMount(() => startRealtime(queryClient));
+  onMount(() => {
+    const stopRealtime = startRealtime(queryClient);
+    return () => {
+      stopRealtime();
+      stopSession();
+    };
+  });
 
   const path = $derived(withoutBase(page.url.pathname));
 

@@ -8,6 +8,11 @@ const REFRESH_KEY = 'refreshToken';
 /** Renew when less than this is left, like v1 does. */
 const RENEW_MARGIN_MS = 60_000;
 
+/** A token is stored (it may still need renewing). */
+export function hasLogin(): boolean {
+  return Boolean(localStorage.getItem(TOKEN_KEY) || localStorage.getItem(REFRESH_KEY));
+}
+
 /** No valid login: the refresh token is missing or the server rejected it. */
 export class SignedOutError extends Error {
   constructor() {

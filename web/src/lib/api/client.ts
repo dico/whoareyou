@@ -4,6 +4,7 @@
 // retried once with a renewed token on 401.
 import { ApiErrorBody, type ErrorCode } from '#contracts';
 import { SignedOutError, freshToken, renewToken } from './auth.ts';
+import { markSignedOut } from './session.svelte.ts';
 
 /** Anything with a zod-style parse, so callers need no direct zod import. */
 export type Schema<T> = { parse: (data: unknown) => T };
@@ -47,12 +48,25 @@ async function authorized(path: string, init: Init): Promise<Response> {
     const res = await send(await freshToken());
     return res.status === 401 ? await send(await renewToken()) : res;
   } catch (err) {
-    if (err instanceof SignedOutError)
+    if (err instanceof SignedOutError) {
+      markSignedOut();
       throw new ApiError(401, err.message, { code: 'unauthorized' });
+    }
     throw err;
   }
 }
 
+async function bodyOf(res: Response): Promise<unknown> {
+  const text = await res.text();
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Read. Used by the queries in ./queries; the schema checks the response against the contract. */
 export async function apiGet<T>(
   path: string,
   schema: Schema<T>,
@@ -62,7 +76,40 @@ export async function apiGet<T>(
     headers: { Accept: 'application/json' },
     signal: options.signal
   });
-  const body: unknown = await res.json().catch(() => null);
+  const body = await bodyOf(res);
   if (!res.ok) throw errorFrom(res.status, body);
   return schema.parse(body);
+}
+
+export type Method = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/**
+ * Write. Used by the mutations in ./queries (see ./mutations.ts). A plain object is sent as
+ * JSON, FormData as it is (uploads). Without a schema the response body is ignored.
+ */
+export async function apiSend(method: Method, path: string, body?: unknown): Promise<void>;
+export async function apiSend<T>(
+  method: Method,
+  path: string,
+  body: unknown,
+  schema: Schema<T>
+): Promise<T>;
+export async function apiSend<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  schema?: Schema<T>
+): Promise<T | undefined> {
+  const isForm = body instanceof FormData;
+  const res = await authorized(path, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...(body === undefined || isForm ? {} : { 'Content-Type': 'application/json' })
+    },
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body)
+  });
+  const parsed = await bodyOf(res);
+  if (!res.ok) throw errorFrom(res.status, parsed);
+  return schema ? schema.parse(parsed) : undefined;
 }
