@@ -273,7 +273,12 @@
         <ul class="people" aria-label={t('people.title')}>
           {#each rows as { person, heading } (person.uuid)}
             {#if heading}<li class="letter" aria-hidden="true">{heading}</li>{/if}
-            <PersonRow {person} href={v2Path(`/contacts/${person.uuid}`)} {groupNames} {onfollow} />
+            <PersonRow
+              {person}
+              href={resolve('/contacts/[uuid]', { uuid: person.uuid })}
+              {groupNames}
+              {onfollow}
+            />
           {/each}
         </ul>
       </Card>

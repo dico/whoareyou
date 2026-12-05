@@ -1,0 +1,161 @@
+// Person pages for the fake API (GET /api/contacts/:uuid/profile): a child in the family
+// and an acquaintance, seen on 5 December 2026.
+
+const relation = (id: number, type: string, uuid: string, first_name: string, extra = {}) => ({
+  relationship_id: id,
+  type,
+  category: 'family',
+  person: {
+    uuid,
+    first_name,
+    last_name: 'Nordby',
+    avatar: null,
+    birth_year: null,
+    deceased: false,
+    ...extra
+  }
+});
+
+const sections = (extra = {}) => ({
+  how_we_know: false,
+  contact: false,
+  family: false,
+  timeline: false,
+  notes: false,
+  ...extra
+});
+
+const person = (extra: object) => ({
+  nickname: null,
+  avatar: null,
+  birth_day: null,
+  birth_month: null,
+  birth_year: null,
+  deceased_date: null,
+  how_we_met: null,
+  notes: null,
+  is_favorite: false,
+  is_sensitive: false,
+  visibility: 'shared',
+  is_self: false,
+  family: false,
+  followed: false,
+  context: null,
+  ...extra
+});
+
+const group = (link_id: number, uuid: string, name: string, type: string, title: string) => ({
+  link_id,
+  title,
+  start_date: null,
+  end_date: null,
+  company_uuid: uuid,
+  company_name: name,
+  company_logo: null,
+  company_type: type
+});
+
+export const PROFILES: Record<string, object> = {
+  'p-ella': {
+    person: person({
+      uuid: 'p-ella',
+      first_name: 'Ella',
+      last_name: 'Nordby',
+      birth_day: 2,
+      birth_month: 4,
+      birth_year: 2018,
+      notes: 'Allergisk mot nøtter. Vil helst ikke ha klær i gave.',
+      family: true,
+      context: { kind: 'relation', type: 'child' }
+    }),
+    fields: [],
+    addresses: [
+      {
+        address_id: 1,
+        street: 'Fjordgata 12',
+        street2: null,
+        postal_code: '7010',
+        city: 'Trondheim',
+        country: null,
+        latitude: null,
+        longitude: null,
+        label: null,
+        is_primary: 1,
+        moved_in_at: null,
+        moved_out_at: null
+      }
+    ],
+    groups: [group(1, 'g-school', 'Lilleby skole', 'school', '3B')],
+    relations: [
+      relation(1, 'parent', 'p-kari', 'Kari'),
+      relation(2, 'parent', 'p-ola', 'Ola'),
+      relation(3, 'sibling', 'p-jakob', 'Jakob'),
+      relation(4, 'grandparent', 'p-leif', 'Leif'),
+      relation(5, 'grandparent', 'p-aud', 'Aud'),
+      relation(6, 'grandparent', 'p-marit', 'Marit', { deceased: true }),
+      relation(7, 'cousin', 'p-mia', 'Mia')
+    ],
+    household: [
+      { uuid: 'p-ola', first_name: 'Ola', last_name: 'Nordby', avatar: null },
+      { uuid: 'p-jakob', first_name: 'Jakob', last_name: 'Nordby', avatar: null }
+    ],
+    recent_posts: [
+      {
+        uuid: 'post-1',
+        body: 'Første ordentlige snøen i år! Ella bygde snøhule hele ettermiddagen og insisterte på at hulen måtte ha vindu.',
+        post_date: '2026-12-04T15:00:00.000Z',
+        author: 'Kari'
+      },
+      {
+        uuid: 'post-2',
+        body: 'Skøyter på Theisendammen. Ella holdt seg på beina hele tiden.',
+        post_date: '2026-11-22T12:00:00.000Z',
+        author: 'Ola'
+      }
+    ],
+    counts: { posts: 48, photos: 126 },
+    sections: sections({ family: true, timeline: true, notes: true })
+  },
+  'p-marte': {
+    person: person({
+      uuid: 'p-marte',
+      first_name: 'Marte',
+      last_name: 'Haugen',
+      how_we_met: 'Møttes på foreldremøtet i 1. klasse. Kjørte sammen til cupen på Støren i juni.',
+      context: {
+        kind: 'via',
+        type: 'parent',
+        person: { uuid: 'p-sofie', first_name: 'Sofie', last_name: 'Haugen' },
+        group: { uuid: 'g-class', name: '3B, Lilleby skole' }
+      }
+    }),
+    fields: [
+      { id: 1, value: '912 34 567', label: null, type: 'phone', icon: null, protocol: 'tel:' },
+      {
+        id: 2,
+        value: 'marte@example.com',
+        label: null,
+        type: 'email',
+        icon: null,
+        protocol: 'mailto:'
+      }
+    ],
+    addresses: [],
+    groups: [
+      group(2, 'g-class', '3B, Lilleby skole', 'class', 'Forelder'),
+      group(3, 'g-team', 'Byåsen J2018', 'team', 'Lagleder')
+    ],
+    relations: [relation(8, 'child', 'p-sofie', 'Sofie', { last_name: 'Haugen' })],
+    household: [],
+    recent_posts: [
+      {
+        uuid: 'post-3',
+        body: 'Bursdag hos Sofie. Ella kom hjem med ansiktsmaling og tre godteposer.',
+        post_date: '2026-09-12T12:00:00.000Z',
+        author: 'Kari'
+      }
+    ],
+    counts: { posts: 4, photos: 0 },
+    sections: sections({ how_we_know: true, contact: true, family: true, timeline: true })
+  }
+};

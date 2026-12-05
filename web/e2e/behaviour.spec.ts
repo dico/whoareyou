@@ -107,7 +107,8 @@ test('Search: Ctrl K opens it, results are grouped, Enter opens the active one',
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/v2\/contacts\/c2$/);
-  await expect(page.getByRole('heading', { name: 'Ikke laget ennå' })).toBeVisible();
+  // The person page; the fake API has no profile for c2.
+  await expect(page.getByRole('heading', { level: 1, name: 'Fant ikke personen' })).toBeVisible();
 });
 
 test.describe('without a login', () => {

@@ -1,7 +1,9 @@
 <!--
   Page title with optional eyebrow, back link and actions. On a phone the title and the back
   link move to AppShell's top bar (through page-meta), so the header itself is hidden there.
-  Design: _design/a-oversikt app.css ".page-head", person.css ".crumb".
+  `hero` is the person page's header: a picture (`lead`) beside the name, lines under it
+  (`children`), centred and kept on a phone.
+  Design: _design/a-oversikt app.css ".page-head", person.css ".crumb" and ".hero".
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -13,7 +15,10 @@
     eyebrow,
     back,
     actions,
-    showOnPhone = false
+    showOnPhone = false,
+    hero = false,
+    lead,
+    children
   }: {
     title: string;
     eyebrow?: string;
@@ -21,6 +26,11 @@
     actions?: Snippet;
     /** For pages whose top-bar title is not enough on a phone. */
     showOnPhone?: boolean;
+    hero?: boolean;
+    /** Before the title, e.g. a large avatar. */
+    lead?: Snippet;
+    /** Under the title, e.g. a line about the person. */
+    children?: Snippet;
   } = $props();
 
   $effect(() => {
@@ -33,13 +43,18 @@
   });
 </script>
 
-<header class="page-head" class:show-on-phone={showOnPhone}>
+{#if back && hero}
+  <a class="crumb above" href={back.href}><ChevronLeft />{back.label}</a>
+{/if}
+<header class="page-head" class:show-on-phone={showOnPhone || hero} class:hero>
+  {#if lead}<div class="lead">{@render lead()}</div>{/if}
   <div class="heading">
-    {#if back}
+    {#if back && !hero}
       <a class="crumb" href={back.href}><ChevronLeft />{back.label}</a>
     {/if}
     {#if eyebrow}<div class="eyebrow">{eyebrow}</div>{/if}
     <h1>{title}</h1>
+    {#if children}<div class="below">{@render children()}</div>{/if}
   </div>
   {#if actions}<div class="actions">{@render actions()}</div>{/if}
 </header>
@@ -55,6 +70,15 @@
 
   .heading {
     min-width: 0;
+  }
+
+  .crumb.above {
+    display: flex;
+    width: max-content;
+  }
+
+  .below {
+    margin-top: var(--s2);
   }
 
   .crumb {
@@ -96,17 +120,48 @@
     margin-left: auto;
   }
 
+  .hero {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--s6);
+  }
+
+  .hero .heading {
+    flex: 1;
+  }
+
+  .hero .actions {
+    align-self: flex-start;
+  }
+
   @media (width <= 767px) {
     .page-head:not(.show-on-phone) {
       display: none;
     }
 
-    .crumb {
+    .crumb,
+    .crumb.above {
       display: none;
     }
 
     h1 {
       font-size: var(--t-2xl);
+    }
+
+    .hero {
+      flex-direction: column;
+      gap: var(--s3);
+      text-align: center;
+    }
+
+    .hero .heading {
+      width: 100%;
+    }
+
+    .hero .actions {
+      align-self: stretch;
+      justify-content: center;
+      margin-left: 0;
     }
   }
 </style>

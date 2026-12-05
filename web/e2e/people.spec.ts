@@ -45,7 +45,9 @@ test('search filters at once and is kept in the URL', async ({ page }) => {
   await expect(page).toHaveURL(/\?q=odegard$/);
 
   await page.reload();
-  await expect(page.getByRole('searchbox', { name: 'Søk på navn, gruppe, relasjon' })).toHaveValue('odegard');
+  await expect(page.getByRole('searchbox', { name: 'Søk på navn, gruppe, relasjon' })).toHaveValue(
+    'odegard'
+  );
   await expect(page.getByRole('link', { name: 'Ola Nordby' })).toHaveCount(0);
 });
 

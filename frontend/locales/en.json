@@ -1704,6 +1704,48 @@
       "noneText": "People you add show up here.",
       "noMatch": "No matches",
       "noMatchText": "Nobody here matches the search and filter."
+    },
+    "profile": {
+      "howWeKnow": "How you know each other",
+      "recent": "Latest from the timeline",
+      "mentioned": "Mentioned in",
+      "all": "All {count}",
+      "about": "About {name}",
+      "birthday": "Birthday",
+      "lives": "Lives",
+      "livesWith": "Lives with",
+      "note": "Note",
+      "family": "Family",
+      "age": "{age} years",
+      "turns": "Turns {age} in {days} days",
+      "turnsTomorrow": "Turns {age} tomorrow",
+      "turnsToday": "Turns {age} today",
+      "birthdayIn": "Birthday in {days} days",
+      "birthdayTomorrow": "Birthday tomorrow",
+      "birthdayToday": "Birthday today",
+      "follow": "Follow",
+      "following": "Following",
+      "familyFollowed": "Family is always followed",
+      "call": "Call",
+      "sms": "Text",
+      "email": "Email",
+      "edit": "Edit",
+      "more": "More for {name}",
+      "you": "You",
+      "notFound": "Person not found",
+      "notFoundText": "The person does not exist, or you do not have access.",
+      "plural": {
+        "grandparent": "Grandparents",
+        "grandchild": "Grandchildren",
+        "uncle_aunt": "Aunts and uncles",
+        "nephew_niece": "Nephews and nieces",
+        "cousin": "Cousins",
+        "godparent": "Godparents",
+        "godchild": "Godchildren",
+        "in_law": "In-laws",
+        "pet": "Pets",
+        "owner": "Owners"
+      }
     }
   }
 }

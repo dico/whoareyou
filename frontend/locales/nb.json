@@ -1704,6 +1704,48 @@
       "noneText": "Personer du legger til, kommer her.",
       "noMatch": "Ingen treff",
       "noMatchText": "Ingen her passer med søket og filteret."
+    },
+    "profile": {
+      "howWeKnow": "Slik kjenner dere hverandre",
+      "recent": "Siste fra tidslinjen",
+      "mentioned": "Nevnt i",
+      "all": "Alle {count}",
+      "about": "Om {name}",
+      "birthday": "Bursdag",
+      "lives": "Bor",
+      "livesWith": "Bor sammen med",
+      "note": "Notat",
+      "family": "Familie",
+      "age": "{age} år",
+      "turns": "Fyller {age} om {days} dager",
+      "turnsTomorrow": "Fyller {age} i morgen",
+      "turnsToday": "Fyller {age} i dag",
+      "birthdayIn": "Bursdag om {days} dager",
+      "birthdayTomorrow": "Bursdag i morgen",
+      "birthdayToday": "Bursdag i dag",
+      "follow": "Følg",
+      "following": "Følger",
+      "familyFollowed": "Familie følges alltid",
+      "call": "Ring",
+      "sms": "SMS",
+      "email": "E-post",
+      "edit": "Rediger",
+      "more": "Flere valg for {name}",
+      "you": "Deg",
+      "notFound": "Fant ikke personen",
+      "notFoundText": "Personen finnes ikke, eller du har ikke tilgang.",
+      "plural": {
+        "grandparent": "Besteforeldre",
+        "grandchild": "Barnebarn",
+        "uncle_aunt": "Tanter og onkler",
+        "nephew_niece": "Nevøer og nieser",
+        "cousin": "Søskenbarn",
+        "godparent": "Faddere",
+        "godchild": "Gudbarn",
+        "in_law": "Svigerfamilie",
+        "pet": "Kjæledyr",
+        "owner": "Eiere"
+      }
     }
   }
 }

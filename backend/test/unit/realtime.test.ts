@@ -39,7 +39,7 @@ describe('realtime subscriber', () => {
   it('also refreshes screens that show data from the changed area', () => {
     const keys = (area: string) => keysFor(eventFor(systemCtx(1), 'v1.changed', { area }));
     expect(keys('relationships')).toEqual([['relationships'], ['contacts']]);
-    expect(keys('posts')).toEqual([['posts'], ['contacts', 'directory']]);
+    expect(keys('posts')).toEqual([['posts'], ['contacts']]);
     expect(keys('gifts')).toEqual([['gifts']]);
   });
 

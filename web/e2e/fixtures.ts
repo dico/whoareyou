@@ -1,6 +1,7 @@
 // A signed-in browser with the API faked, so the tests need no database and give the same
 // pictures every time. Each test can add its own routes before navigating.
 import { test as base, expect, type Page } from '@playwright/test';
+import { PROFILES } from './profiles.ts';
 
 /** A token v2 accepts without asking the server (it only reads exp). */
 const payload = Buffer.from(JSON.stringify({ userId: 1, exp: 4102444800 })).toString('base64url');
@@ -173,6 +174,13 @@ export async function fakeApi(page: Page) {
         });
       }
       if (url.pathname === '/api/contacts/directory') return route.fulfill({ json: directory });
+      const profile = /^\/api\/contacts\/([^/]+)\/profile$/.exec(url.pathname);
+      if (profile) {
+        const found = PROFILES[profile[1] ?? ''];
+        return found
+          ? route.fulfill({ json: found })
+          : route.fulfill({ status: 404, json: { error: 'Contact not found', code: 'not_found' } });
+      }
       if (route.request().method() === 'PUT' && url.pathname.startsWith('/api/contacts/')) {
         const body = route.request().postDataJSON() as { is_favorite?: boolean };
         const person = directory.people.find((p) => url.pathname.endsWith(`/${p.uuid}`));

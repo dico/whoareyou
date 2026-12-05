@@ -55,6 +55,15 @@ export function formatAgo(at: Date | string, now: Date = new Date()): string {
   return String(date.getFullYear());
 }
 
+/** 14. mars 2017, or 14. mars without a year. */
+export function formatLongDate(date: Date, withYear = true): string {
+  return dateFormat(
+    withYear
+      ? { day: 'numeric', month: 'long', year: 'numeric' }
+      : { day: 'numeric', month: 'long' }
+  ).format(date);
+}
+
 /** 12. des. */
 export function formatDayMonth(date: Date): string {
   return dateFormat({ day: 'numeric', month: 'short' }).format(date);
@@ -75,4 +84,30 @@ export function nextBirthday(
     inDays: daysBetween(today, date),
     age: year === null ? null : date.getFullYear() - year
   };
+}
+
+const listCache = new Map<string, Intl.ListFormat>();
+
+/** Aud, Leif, Randi og Tor */
+export function formatList(items: readonly string[]): string {
+  let format = listCache.get(intlLocale());
+  if (!format) {
+    format = new Intl.ListFormat(intlLocale(), { type: 'conjunction' });
+    listCache.set(intlLocale(), format);
+  }
+  return format.format(items);
+}
+
+/** Age in whole years on `now`, from a birth date that may lack day and month. */
+export function ageOn(
+  year: number,
+  month: number | null,
+  day: number | null,
+  now: Date = new Date()
+): number {
+  const age = now.getFullYear() - year;
+  if (!month || !day) return age;
+  const hadBirthday =
+    now.getMonth() + 1 > month || (now.getMonth() + 1 === month && now.getDate() >= day);
+  return hadBirthday ? age : age - 1;
 }
