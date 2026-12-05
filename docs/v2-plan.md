@@ -1,6 +1,6 @@
 # WhoareYou v2: plan
 
-> **Status:** fase 0 og 1 ferdige 5. desember 2026. Neste: fase 2. Planen ble skrevet 3. desember 2026.
+> **Status:** fase 0 og 1 ferdige og deployet 5. desember 2026. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2` viser «Sanntid: Tilkoblet»). Neste: fase 2. Planen ble skrevet 3. desember 2026.
 > **Design:** konsept A «Oversikt» med Klar-utseendet. Se [_design/a-oversikt/](../_design/a-oversikt/) og [_design/README.md](../_design/README.md).
 > **Les hele dokumentet før du starter en oppgave.** Kryss av oppgaver og før beslutninger inn i loggen nederst etter hvert.
 
