@@ -155,6 +155,12 @@ export const DIRECTORY = {
 
 type Options = { theme: 'light' | 'dark'; signedIn: boolean };
 
+/** An empty map tile (a clear 1×1 PNG) instead of OpenStreetMap's: the map's colour shows. */
+const TILE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==',
+  'base64'
+);
+
 /**
  * Fakes the API: /auth/me, search, the person list, person pages and the family graph
  * answer; new people, relationships and changes to a person are kept for the test; the
@@ -284,6 +290,10 @@ export const test = base.extend<Options>({
         }
       },
       { theme, signedIn, token: FAKE_TOKEN }
+    );
+    // Maps get empty tiles: no network, and the same pictures every time.
+    await page.route(/tile\.openstreetmap\.org/, (route) =>
+      route.fulfill({ contentType: 'image/png', body: TILE })
     );
     await fakeApi(page);
     await use(page);

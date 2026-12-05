@@ -8,6 +8,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import MapIcon from '@lucide/svelte/icons/map';
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -128,6 +129,7 @@
   eyebrow={directory.data ? t('groups.list.summary', { count: groups.length }) : undefined}
 >
   {#snippet actions()}
+    <Button href={resolve('/map')} icon={MapIcon}>{t('map.title')}</Button>
     <Button variant="primary" icon={Plus} onclick={() => (newOpen = true)}>
       {t('groups.sheet.new')}
     </Button>
