@@ -1,6 +1,6 @@
 # WhoareYou v2: plan
 
-> **Status:** fase 0–5 ferdige 5. desember 2026, og i fase 6 grupper, kart, varsler, profil og innstillinger. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2/more` viser «Sanntid: Tilkoblet»). Gjenstår i fase 6: admin, portal/skjerm/offentlig ønskeliste/bok og egen innloggingsskjerm, som venter på brukerens valg om hva som skal bort. Planen ble skrevet 3. desember 2026.
+> **Status:** fase 0–5 ferdige 5. desember 2026, og i fase 6 grupper, kart, varsler, profil og innstillinger. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2/more` viser «Sanntid: Tilkoblet»). Gjenstår i fase 6: admin, de fire egne sidene, gavebudsjett, gruppedatoer og egen innloggingsskjerm. Brukeren valgte 5. desember å beholde alt. Planen ble skrevet 3. desember 2026.
 > **Design:** konsept A «Oversikt» med Klar-utseendet. Se [_design/a-oversikt/](../_design/a-oversikt/) og [_design/README.md](../_design/README.md).
 > **Les hele dokumentet før du starter en oppgave.** Kryss av oppgaver og før beslutninger inn i loggen nederst etter hvert.
 
@@ -324,8 +324,14 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
   - [x] Sikkerhet: passord, tofaktor, passnøkler og økter
   - [x] AI-tilgang: nøkler med tilgang og varighet, logg og tilbakekalling
   - **Ferdig når (varsler, profil og innstillinger):** et varsel som lages hvor som helst, dukker opp i v2 uten oppdatering og kan åpnes og merkes som lest på telefonen. Innstillinger lagres og virker uten ny innlasting. En AI-nøkkel kan lages, avgrenses og trekkes tilbake i v2.
-- [ ] Admin: flytt til v2 det som brukes, og ta bort resten. Avgjør og logg.
-- [ ] Portal, signage, offentlig ønskeliste og bok: flytt det som brukes, og ta bort resten
+- [ ] Admin i v2, alt sammen (brukeren bruker alt):
+  - [ ] Husstand og medlemmer: navn, medlemmer, invitasjoner, sikkerhet (klarerte nettverk) og papirkurv
+  - [ ] Opprydding: duplikate kontakter og adresser, manglende familiekoblinger og relasjonskonsistens
+  - [ ] Import og eksport: MomentGarden-import og sikkerhetskopi av alle data
+  - [ ] Kretser og merkelapper
+- [ ] De fire egne sidene i v2, alle fire: familieportal, infoskjerm, offentlig ønskeliste og fotobok
+- [ ] Gavebudsjett per anledning: «Brukt 648 kr av 9 000 kr» som i utkast 03
+- [ ] Egne datoer på grupper («Juleavslutning», «Foreldremøte»): under «Kommer» og i fanen Hendelser
 - [ ] Egen innloggingsskjerm i v2. Vurder fornyelsestoken i httpOnly-cookie i stedet for localStorage.
 - **Ferdig når (grupper og kart):** gruppesiden kan brukes på telefonen, Følg og Slutt å følge vises med en gang og på en annen enhet uten oppdatering, og kartet viser folk og åpner en person.
 
@@ -471,3 +477,6 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Statusen for innlogging og sanntid som var Hjem fram til fase 4, ligger nederst på «Mer» (`ConnectionStatus`) | Den trengs fortsatt for å sjekke sanntid bak prodproxyen |
 | 2026-12-05 | Fanene Tidslinje og Bilder på personsiden vises bare når de har innhold (`?tab=timeline`, `?tab=photos`). Tidslinjen der viser alt om personen, uten «Nære \| Alle». Bilder er bildene fra innlegg (v1s galleri). | Som utkast 02 og 02b: faner finnes bare når det er noe i dem |
 | 2026-12-05 | Bilder over tekst bruker tokenene `--photo-scrim` og `--on-photo` | Fargene står i `tokens.css` som alle andre farger |
+| 2026-12-05 | Ingenting tas bort: alt i admin (husstand og medlemmer, opprydding, import og eksport, kretser og merkelapper) og alle fire egne sider (familieportal, infoskjerm, offentlig ønskeliste og fotobok) flyttes til v2 | Brukeren bruker alt (svar 5. desember). Planens «ta bort resten» gjelder ikke noe her. |
+| 2026-12-05 | Gaver får budsjett per anledning, og planen viser brukt og hva som er igjen | Brukeren vil ha det. Budsjettet lagres i en ny kolonne eller tabell (bare tillegg). |
+| 2026-12-05 | Grupper får egne datoer (for eksempel «Juleavslutning»), vist under «Kommer» og i fanen Hendelser | Brukeren vil ha det. Datoene lagres i en ny tabell (bare tillegg). |
