@@ -4,6 +4,7 @@ import type { Server } from 'node:http';
 import jwt from 'jsonwebtoken';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RealtimeMessage } from '../../../shared/contracts/src/index.ts';
+import { tryCreateNotification } from '../../src/utils/notification-prefs.js';
 import { app, as, createFamily, db, settle, type Member } from './helpers.ts';
 
 let server: Server;
@@ -119,6 +120,28 @@ describe('GET /api/events', () => {
     expect(strangerStream.messages).toEqual([{ type: 'hello', keys: [] }]);
     olaStream.close();
     strangerStream.close();
+  });
+
+  it('tells only the user who got a notification, on each of their devices', async () => {
+    const tenantId = (await db('users').where({ id: kari.id }).first('tenant_id')).tenant_id as number;
+    const karisPhone = await openStream(kari.token);
+    const karisLaptop = await openStream(kari.token);
+    const olaStream = await openStream(ola.token);
+    await Promise.all([karisPhone.waitFor(1), karisLaptop.waitFor(1), olaStream.waitFor(1)]);
+
+    await tryCreateNotification(kari.id, tenantId, 'reminder', { title: 'Ring tannlegen', body: '', link: '/' });
+    await as(kari).post('/api/notifications/mark-read').send({}).expect(200);
+
+    const expected = [
+      { type: 'hello', keys: [] },
+      { type: 'notification.changed', keys: [['notifications']] },
+      { type: 'notification.changed', keys: [['notifications']] }
+    ];
+    expect(await karisPhone.waitFor(3)).toEqual(expected);
+    expect(await karisLaptop.waitFor(3)).toEqual(expected);
+    await settle(200);
+    expect(olaStream.messages).toEqual([{ type: 'hello', keys: [] }]);
+    for (const s of [karisPhone, karisLaptop, olaStream]) s.close();
   });
 
   it('ends the stream when the access token expires', async () => {

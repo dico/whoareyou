@@ -848,7 +848,7 @@
     "scope": {
       "none": "Ingen",
       "all": "Alle",
-      "favorites": "Kun favoritter",
+      "favorites": "Familie og de du følger",
       "family": "Kun familie",
       "guests": "Kun gjester",
       "both": "Familie og gjester",

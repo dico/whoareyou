@@ -848,7 +848,7 @@
     "scope": {
       "none": "None",
       "all": "All",
-      "favorites": "Favorites only",
+      "favorites": "Family and people you follow",
       "family": "Family only",
       "guests": "Guests only",
       "both": "Family and guests",

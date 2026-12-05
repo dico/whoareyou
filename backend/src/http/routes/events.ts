@@ -43,7 +43,7 @@ export const eventsRoute: RequestHandler = (req, res) => {
   res.write('retry: 5000\n\n');
   send({ type: 'hello', keys: [] });
 
-  const remove = addConnection(ctx.tenantId, send);
+  const remove = addConnection(ctx.tenantId, send, ctx.userId);
   // eslint-disable-next-line no-restricted-globals -- belongs to this connection, not a timed job
   const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
   const expiry = setTimeout(() => res.end(), lifetime);

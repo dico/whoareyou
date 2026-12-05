@@ -311,6 +311,13 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 ### Fase 6: Resten (3–5 økter)
 - [ ] Grupper som familier (utkast 07): barn med foreldre, kommende hendelser og notat. Gruppen kan følges.
 - [ ] Kart (`MapView`), varsler (samme «nær»-regel som tidslinjen), profil og innstillinger, inkludert AI-tilgang
+  - [x] `domain/notifications`: regler, innstillinger, overstyringer per person og push i én tjeneste. «Nær» som i tidslinjen, og sanntid bare til den som fikk varselet.
+  - [ ] Varsler i v2: listen med «Nære | Alle», ulest og lest, og tallet på bjella
+  - [ ] Varselinnstillinger i v2: hva du får varsel om, hvordan, og unntak per person
+  - [ ] Profil: navn, e-post, språk, tema, sensitiv modus og husholdninger
+  - [ ] Sikkerhet: passord, tofaktor, passnøkler og økter
+  - [ ] AI-tilgang: nøkler med tilgang og varighet, logg og tilbakekalling
+  - **Ferdig når (varsler, profil og innstillinger):** et varsel som lages hvor som helst, dukker opp i v2 uten oppdatering og kan åpnes og merkes som lest på telefonen. Innstillinger lagres og virker uten ny innlasting. En AI-nøkkel kan lages, avgrenses og trekkes tilbake i v2.
 - [ ] Admin: flytt til v2 det som brukes, og ta bort resten. Avgjør og logg.
 - [ ] Portal, signage, offentlig ønskeliste og bok: flytt det som brukes, og ta bort resten
 - [ ] Egen innloggingsskjerm i v2. Vurder fornyelsestoken i httpOnly-cookie i stedet for localStorage.
@@ -394,3 +401,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Skjemaene for person, kontaktfelt, adresse og relasjon er ark i `lib/domain` som både personsiden og treet åpner. «Rediger» venter på personens detaljer før arket åpnes. | Ett sted per skjema, og arket åpner aldri tomt |
 | 2026-12-05 | Typer som sider bruker, ligger i `.ts`-filer (`lib/ui/menu.ts`, `PickPerson` i `people.ts`, `EditRelation` i `relations.ts`), ikke i `<script module>` i en komponent | ESLint med typeinformasjon ser ikke typer som eksporteres fra `.svelte`, og gjør dem til `any` |
 | 2026-12-05 | Personsiden: fanene Tidslinje og Bilder kommer med fase 4, gavekortet med fase 5 | De trenger `domain/posts` og `domain/gifts`. Personsiden viser de nyeste innleggene som et kort til da. |
+| 2026-12-05 | Varsler, varselinnstillinger, unntak per person og push-abonnement skrives bare av `domain/notifications`. v1-ruten er flyttet til `http/routes/notifications.ts`, og `utils/notification-prefs.js` sender videre til tjenesten. | Ett sted avgjør hvem som får varsel (kapittel 5). Sperrehaken gikk fra 280 til 269. Hvordan innleggsvarsler lages, flyttes i fase 4 og er ikke endret her. |
+| 2026-12-05 | «Kun favoritter» for bursdager og jubileer betyr nå «nær» (`closeness.ts`): familie, de du følger og medlemmer av grupper du følger. Teksten heter «Familie og de du følger». | Samme regel som tidslinjen. Strengere enn v1: en annens private person gir ikke lenger varsel med denne innstillingen. Med «Alle» er det som før. |
+| 2026-12-05 | Sanntid om varsler og egen konto (`notification.changed`, `account.changed`) går bare til den brukerens tilkoblinger, på alle enhetene | Andre i familien trenger ikke hente noe på nytt, og ser ikke at du fikk et varsel. «Merk som lest» sender alltid hendelsen, så broen ikke sender til hele familien. |
+| 2026-12-05 | v2 henter varsler fra `GET /api/notifications/feed`: hvert varsel er merket om det handler om andre enn de nære, og varsler om noe du ikke ser nå (sensitiv modus, private personer og innlegg) er utelatt. v1 sin liste er uendret. | Samme «Nære \| Alle» som tidslinjen, avgjort av backend med samme sirkel. Et varsel som ikke nevner noen (minner, påminnelser uten person), regnes som nært. |

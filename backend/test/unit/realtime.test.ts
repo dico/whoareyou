@@ -56,6 +56,27 @@ describe('realtime subscriber', () => {
     ]);
   });
 
+  it('sends notification and account changes to that user only', async () => {
+    cleanup.push(subscribeRealtime());
+    const mine: RealtimeMessage[] = [];
+    const myOtherDevice: RealtimeMessage[] = [];
+    const someoneElse: RealtimeMessage[] = [];
+    cleanup.push(addConnection(1, (m) => mine.push(m), 7));
+    cleanup.push(addConnection(1, (m) => myOtherDevice.push(m), 7));
+    cleanup.push(addConnection(1, (m) => someoneElse.push(m), 8));
+
+    await publish(eventFor(systemCtx(1), 'notification.changed', { userId: 7 }));
+    await publish(eventFor(systemCtx(1), 'account.changed', { userId: 7 }));
+
+    const expected = [
+      { type: 'notification.changed', keys: [['notifications']] },
+      { type: 'account.changed', keys: [['me'], ['account']] }
+    ];
+    expect(mine).toEqual(expected);
+    expect(myOtherDevice).toEqual(expected);
+    expect(someoneElse).toEqual([]);
+  });
+
   it('forgets a connection when it closes', () => {
     const before = connectionCount();
     const remove = addConnection(3, () => {});

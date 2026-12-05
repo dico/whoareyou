@@ -20,7 +20,7 @@ import labelRoutes from './routes/labels.js';
 import companyRoutes from './routes/companies.js';
 import lifeEventRoutes from './routes/life-events.js';
 import reminderRoutes from './routes/reminders.js';
-import notificationRoutes from './routes/notifications.js';
+import notificationRoutes from './http/routes/notifications.ts';
 import uploadRoutes from './routes/uploads.js';
 import systemRoutes from './routes/system.js';
 import giftRoutes from './routes/gifts.js';
