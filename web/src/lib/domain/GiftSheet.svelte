@@ -1,7 +1,8 @@
 <!--
   Add or change a gift, in a Sheet: what it is (ProductPicker), who it is for and from, the
   occasion (none makes it a loose idea), status, price and a note. A gift you give is from
-  the family unless you say otherwise. Changing one shows «Bytt produkt» (the caller opens
+  the family unless you say otherwise, and a new gift is shared with the family (hidden from
+  its recipient until it is given). Changing one shows «Bytt produkt» (the caller opens
   SwapProductSheet: only one sheet is open at a time) and «Slett».
 -->
 <script lang="ts">
@@ -143,7 +144,9 @@
     status = gift?.status ?? 'idea';
     price = gift?.price ? String(Number(gift.price)) : '';
     notes = gift?.notes ?? '';
-    shared = gift ? gift.visibility === 'shared' : false;
+    // New gifts are shared with the family; the recipient still does not see one until it is
+    // given (domain/gifts/access.ts). 'family' is an older word for shared.
+    shared = gift ? gift.visibility !== 'private' : true;
     giversTouched = Boolean(gift);
     pricedFrom = gift?.product_uuid ?? '';
     errors = {};
@@ -360,7 +363,9 @@
     {#if status !== 'given'}
       <Toggle
         label={t('gifts.sheet.shared')}
-        hint={t('gifts.sheet.sharedHint')}
+        hint={direction === 'outgoing'
+          ? t('gifts.sheet.sharedHint')
+          : t('gifts.sheet.sharedHintIncoming')}
         bind:checked={shared}
       />
     {/if}

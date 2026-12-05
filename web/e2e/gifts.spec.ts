@@ -107,6 +107,7 @@ test('«Velg» makes a wish this Christmas’s idea', async ({ page }) => {
       product_uuid: null,
       event_uuid: 'e-jul26',
       status: 'idea',
+      visibility: 'shared',
       recipient_uuids: ['p-jonas'],
       wishlist_item_id: 2
     }
@@ -123,6 +124,9 @@ test('«Legg til» gives a gift from the family to the person', async ({ page })
   await sheet.getByRole('combobox', { name: 'Gave' }).fill('Kaffe');
   await page.getByRole('option', { name: 'Kaffekvern' }).click();
   await expect(sheet.getByLabel('Pris')).toHaveValue('1290');
+  // Shared with the family by default, and the sheet says the recipient will not see it.
+  await expect(sheet.getByRole('switch', { name: 'Delt med familien' })).toBeChecked();
+  await expect(sheet).toContainText('Skjules for mottakeren til den er gitt.');
   await sheet.getByRole('button', { name: 'Lagre' }).click();
   await expect(sheet).toBeHidden();
   expect(sentTo('POST', '/api/gifts/orders')).toEqual([
@@ -134,7 +138,7 @@ test('«Legg til» gives a gift from the family to the person', async ({ page })
       status: 'idea',
       price: 1290,
       notes: null,
-      visibility: 'private',
+      visibility: 'shared',
       recipient_uuids: ['p-mats'],
       giver_uuids: ['p-kari', 'p-ola'],
       recipient_company_uuids: [],
