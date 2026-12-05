@@ -1,85 +1,99 @@
 <!--
-  Innstillinger: the sections with a line about each, family administration (still in v1) for
-  admins, and «Logg ut».
+  Innstillinger: the sections as tiles (two columns, one on a phone), family administration
+  (still in v1) for admins, and «Hurtiginnstillinger» with language and theme. «Logg ut» is
+  on Profil.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import ExternalLink from '@lucide/svelte/icons/external-link';
-  import LogOut from '@lucide/svelte/icons/log-out';
   import { meQuery } from '#lib/api/queries/auth.ts';
-  import { queryClient } from '#lib/api/query-client.ts';
-  import { signOut } from '#lib/api/session.svelte.ts';
+  import AppearanceSettings from '#lib/domain/AppearanceSettings.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
-  import { isAdmin, sectionsFor } from '#lib/domain/settings.ts';
+  import { ADMIN_SECTION, isAdmin, sectionsFor } from '#lib/domain/settings.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
-  import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
-  import List from '#lib/ui/List.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
-  import Row from '#lib/ui/Row.svelte';
+  import Tile from '#lib/ui/Tile.svelte';
 
   const me = createQuery(() => meQuery());
   const sections = $derived(sectionsFor(me.data?.user));
-  let leaving = $state(false);
-
-  async function logOut() {
-    leaving = true;
-    await signOut(queryClient);
-  }
 </script>
 
 <PageHeader title={t('shell.nav.settings')} />
 
 <div class="hub">
-  <Card>
-    <List label={t('account.sections.label')}>
+  <nav aria-label={t('account.sections.label')}>
+    <ul class="tiles">
       {#each sections as section (section.path)}
-        <Row title={t(section.label)} sub={t(section.desc)} href={v2Path(section.path)}>
-          {#snippet start()}<span class="tile"><section.icon /></span>{/snippet}
-          {#snippet end()}<ChevronRight />{/snippet}
-        </Row>
+        <li>
+          <Tile
+            href={v2Path(section.path)}
+            icon={section.icon}
+            tone={section.tone}
+            title={t(section.label)}
+            sub={t(section.desc)}
+          />
+        </li>
       {/each}
-    </List>
-  </Card>
+      {#if isAdmin(me.data?.user)}
+        <li>
+          <Tile
+            href={ADMIN_SECTION.href}
+            icon={ADMIN_SECTION.icon}
+            tone={ADMIN_SECTION.tone}
+            title={t(ADMIN_SECTION.label)}
+            sub={t(ADMIN_SECTION.desc)}
+            external
+          />
+        </li>
+      {/if}
+    </ul>
+  </nav>
 
-  {#if isAdmin(me.data?.user)}
+  <section class="quick" aria-labelledby="quick-title">
+    <h2 id="quick-title">{t('account.sections.quick')}</h2>
     <Card>
-      <List label={t('account.sections.admin')}>
-        <Row
-          title={t('account.sections.admin')}
-          sub={t('account.sections.adminDesc')}
-          href="/settings"
-        >
-          {#snippet start()}<span class="tile"><ExternalLink /></span>{/snippet}
-        </Row>
-      </List>
+      <AppearanceSettings />
     </Card>
-  {/if}
-
-  <div class="out">
-    <Button icon={LogOut} loading={leaving} onclick={logOut}>{t('nav.logout')}</Button>
-  </div>
+  </section>
 </div>
 
 <style>
   .hub {
     display: grid;
-    gap: var(--s4);
+    gap: var(--s8);
   }
 
-  .tile {
+  .tiles {
     display: grid;
-    place-items: center;
-    width: var(--control-h);
-    height: var(--control-h);
-    border-radius: var(--radius-md);
-    background: var(--primary-subtle);
-    color: var(--primary);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  .out {
-    display: flex;
-    justify-content: center;
+  .tiles > li {
+    display: grid;
+  }
+
+  .quick {
+    display: grid;
+    gap: var(--s3);
+  }
+
+  h2 {
+    font-size: var(--t-lg);
+    font-weight: 650;
+  }
+
+  @media (width <= 767px) {
+    .hub {
+      gap: var(--s6);
+    }
+
+    .tiles {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s3);
+    }
   }
 </style>

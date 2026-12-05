@@ -58,10 +58,20 @@
   import type { MapMarker } from '#lib/ui/map.ts';
   import IconTile from '#lib/ui/IconTile.svelte';
   import DateBadge from '#lib/ui/DateBadge.svelte';
+  import SettingRow from '#lib/ui/SettingRow.svelte';
+  import ToggleGroup from '#lib/ui/ToggleGroup.svelte';
+  import { TILE_COLOURS } from '#lib/ui/tile.ts';
   import School from '@lucide/svelte/icons/school';
   import Building2 from '@lucide/svelte/icons/building-2';
   import Trophy from '@lucide/svelte/icons/trophy';
   import Hand from '@lucide/svelte/icons/hand';
+  import UserRound from '@lucide/svelte/icons/user-round';
+  import ShieldCheck from '@lucide/svelte/icons/shield-check';
+  import Bot from '@lucide/svelte/icons/bot';
+  import Wrench from '@lucide/svelte/icons/wrench';
+  import Palette from '@lucide/svelte/icons/palette';
+  import BellRing from '@lucide/svelte/icons/bell-ring';
+  import Smartphone from '@lucide/svelte/icons/smartphone';
   import MousePointerClick from '@lucide/svelte/icons/mouse-pointer-click';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import type { MenuItem } from '#lib/ui/menu.ts';
@@ -120,6 +130,16 @@
   );
 
   let sheetOpen = $state(false);
+
+  // SettingRow and ToggleGroup: one notification type, as on the notification settings.
+  let scopeDemo = $state('all');
+  let channels = $state({ app: true, push: true, email: false });
+  const channelOptions = $derived([
+    { value: 'app' as const, label: 'Appen', icon: BellRing, on: channels.app },
+    { value: 'push' as const, label: 'Push', icon: Smartphone, on: channels.push },
+    { value: 'email' as const, label: 'E-post', icon: Mail, on: channels.email }
+  ]);
+  const tileIcons = [UserRound, Bell, ShieldCheck, Bot, Palette, Wrench];
 
   // Stand-in photos: a gradient each, so the page needs no files.
   const photo = (from: string, to: string) =>
@@ -601,6 +621,87 @@
     </div>
   </section>
 
+  <section data-section="tiles" aria-labelledby="s-tiles">
+    <h2 id="s-tiles">Fliser og innstillinger</h2>
+    <div class="row-wrap">
+      {#each TILE_COLOURS as colour, i (colour)}
+        <IconTile icon={tileIcons[i] ?? Bell} tone={colour} size="lg" />
+      {/each}
+      <IconTile icon={UserRound} size="lg" />
+      <IconTile icon={UserRound} tone="grey" size="lg" />
+    </div>
+    <div class="tile-grid">
+      <Tile
+        href={here}
+        icon={UserRound}
+        tone="blue"
+        title="Profil"
+        sub="Navn, e-post, sensitivt innhold og utlogging"
+      />
+      <Tile href={here} icon={Bell} tone="orange" title="Varsler" sub="Hva du får varsel om" />
+      <Tile
+        href={here}
+        icon={ShieldCheck}
+        tone="green"
+        title="Sikkerhet med en tittel som er lang nok til å bryte"
+        sub="Passord, tofaktor, passnøkler og innloggede enheter, og teksten brytes også"
+      />
+      <Tile
+        href={here}
+        icon={Wrench}
+        tone="teal"
+        title="Administrasjon"
+        sub="external: leder ut av appen"
+        external
+      />
+    </div>
+    <Card title="SettingRow">
+      <SettingRow label="Språk" hint="Til høyre, eller under teksten når kortet er smalt">
+        {#snippet control()}
+          <Select
+            label="Språk"
+            hideLabel
+            value="nb"
+            options={[
+              { value: 'nb', label: 'Norsk' },
+              { value: 'en', label: 'English' }
+            ]}
+          />
+        {/snippet}
+      </SettingRow>
+      <SettingRow label="Utseende" hint="Med Segmented">
+        {#snippet control()}
+          <Segmented
+            options={THEMES}
+            value={theme.choice}
+            label={t('ui.theme.label')}
+            onchange={setTheme}
+          />
+        {/snippet}
+      </SettingRow>
+      <SettingRow label="Bursdag" hint="Med ikon, og ToggleGroup under teksten" icon={Cake}>
+        {#snippet control()}
+          <Select
+            label="Hvem du får varsel om"
+            hideLabel
+            bind:value={scopeDemo}
+            options={[
+              { value: 'none', label: 'Ingen' },
+              { value: 'favorites', label: 'Nære' },
+              { value: 'all', label: 'Alle' }
+            ]}
+          />
+        {/snippet}
+        <ToggleGroup
+          label="Hvordan du får varsel"
+          options={channelOptions}
+          onchange={(value: 'app' | 'push' | 'email', on: boolean) => (channels[value] = on)}
+        />
+      </SettingRow>
+      <SettingRow label="Bare tekst" hint="Uten kontroll" />
+    </Card>
+  </section>
+
   <section data-section="overlays" aria-labelledby="s-overlays">
     <h2 id="s-overlays">Ark, meny, bekreftelse og kvittering</h2>
     <div class="row-wrap">
@@ -738,6 +839,12 @@
     overflow: hidden;
     height: 12rem;
     border-radius: var(--radius-lg);
+  }
+
+  .tile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: var(--s4);
   }
 
   .tiles-demo {
