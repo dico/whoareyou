@@ -7,54 +7,14 @@ import { AddressInput, AddressLink, AddressMoveOut, AddressPatch } from '../cont
 import {
   addAddress, linkAddress, moveIn, moveOut, unlinkAddress, updateAddress,
 } from '../domain/addresses/service.ts';
+import { addressMap } from '../domain/addresses/queries.ts';
 
 const router = Router();
 
-// GET /api/addresses/map — all addresses with coordinates for map view
+// GET /api/addresses/map — addresses with coordinates and who lives there (domain/addresses)
 router.get('/map', async (req, res, next) => {
   try {
-    const addresses = await db('addresses')
-      .join('contact_addresses', 'addresses.id', 'contact_addresses.address_id')
-      .join('contacts', 'contact_addresses.contact_id', 'contacts.id')
-      .where('addresses.tenant_id', req.tenantId)
-      .whereNotNull('addresses.latitude')
-      .whereNotNull('addresses.longitude')
-      .whereNull('contacts.deleted_at')
-      .whereNull('contact_addresses.moved_out_at')
-      .select(
-        'addresses.id as address_id',
-        'addresses.street', 'addresses.postal_code', 'addresses.city',
-        'addresses.latitude', 'addresses.longitude',
-        'contacts.uuid as contact_uuid',
-        'contacts.first_name', 'contacts.last_name',
-        'contact_addresses.label'
-      )
-      .orderBy('addresses.street');
-
-    // Group contacts by address
-    const addressMap = new Map();
-    for (const row of addresses) {
-      const key = row.address_id;
-      if (!addressMap.has(key)) {
-        addressMap.set(key, {
-          address_id: row.address_id,
-          street: row.street,
-          postal_code: row.postal_code,
-          city: row.city,
-          latitude: parseFloat(row.latitude),
-          longitude: parseFloat(row.longitude),
-          contacts: [],
-        });
-      }
-      addressMap.get(key).contacts.push({
-        uuid: row.contact_uuid,
-        first_name: row.first_name,
-        last_name: row.last_name,
-        label: row.label,
-      });
-    }
-
-    res.json({ addresses: Array.from(addressMap.values()) });
+    res.json(await addressMap(ctxFromRequest(req)));
   } catch (err) {
     next(err);
   }

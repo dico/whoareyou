@@ -24,10 +24,10 @@ export const OWNERS = {
   addresses: 'domain/addresses',
   contact_addresses: 'domain/addresses',
 
-  // companies (groups)
-  companies: 'domain/companies',
-  company_photos: 'domain/companies',
-  contact_companies: 'domain/companies',
+  // groups (the tables are still called companies)
+  companies: 'domain/groups',
+  company_photos: 'domain/groups',
+  contact_companies: 'domain/groups',
 
   // labels
   labels: 'domain/labels',

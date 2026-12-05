@@ -1,14 +1,19 @@
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import path from 'path';
 import { db } from '../db.js';
-import { loadGroupTree, descendantIds, ancestorPath, wouldCreateCycle } from '../utils/group-tree.js';
+import { loadGroupTree, descendantIds, ancestorPath } from '../utils/group-tree.js';
 import { AppError } from '../utils/errors.js';
-import { processImage } from '../services/image.js';
 import { config } from '../config/index.js';
 import { filterVisibleContacts } from '../utils/visibility.js';
 import { filterSensitiveContacts } from '../utils/sensitive.js';
+import { parse } from '../http/parse.ts';
+import { ctxFromRequest } from '../platform/ctx.ts';
+import { GroupFromLabel, GroupInput, GroupPatch, GroupPhotoInput, MemberInput, MemberPatch } from '../contracts.ts';
+import {
+  addMember, addPhoto, createGroup, deleteGroup, groupFromPeople, removeMember, removePhoto,
+  setLogo, setPrimaryPhoto, updateGroup, updateMember,
+} from '../domain/groups/service.ts';
 
 const router = Router();
 
@@ -236,80 +241,20 @@ router.get('/:uuid', async (req, res, next) => {
   }
 });
 
-// POST /api/companies — create company
+// POST /api/companies — create company (domain/groups)
 router.post('/', async (req, res, next) => {
   try {
-    const { name } = req.body;
-    if (!name) throw new AppError('name is required');
-
-    const type = req.body.type && VALID_TYPES.includes(req.body.type) ? req.body.type : 'company';
-
-    // Resolve parent_uuid to parent_id
-    let parent_id = null;
-    if (req.body.parent_uuid) {
-      const parent = await db('companies').where({ uuid: req.body.parent_uuid, tenant_id: req.tenantId }).first();
-      if (!parent) throw new AppError('Parent group not found', 404);
-      parent_id = parent.id;
-    }
-
-    const uuid = uuidv4();
-    const [id] = await db('companies').insert({
-      uuid,
-      tenant_id: req.tenantId,
-      name: name.trim(),
-      type,
-      description: req.body.description?.trim() || null,
-      parent_id,
-      industry: req.body.industry?.trim() || null,
-      website: req.body.website?.trim() || null,
-      phone: req.body.phone?.trim() || null,
-      email: req.body.email?.trim() || null,
-      notes: req.body.notes?.trim() || null,
-    });
-
-    res.status(201).json({ company: { id, uuid, name: name.trim() } });
+    const company = await createGroup(ctxFromRequest(req), parse(GroupInput, req.body));
+    res.status(201).json({ company });
   } catch (err) {
     next(err);
   }
 });
 
-// PUT /api/companies/:uuid — update company
+// PUT /api/companies/:uuid — update company, also «Følg» (is_followed) from v2
 router.put('/:uuid', async (req, res, next) => {
   try {
-    const company = await db('companies')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .first();
-    if (!company) throw new AppError('Company not found', 404);
-
-    const updates = {};
-    for (const field of ['name', 'industry', 'website', 'phone', 'email', 'notes', 'org_number', 'address', 'description']) {
-      if (req.body[field] !== undefined) updates[field] = req.body[field]?.trim() || null;
-    }
-    if (req.body.type !== undefined && VALID_TYPES.includes(req.body.type)) {
-      updates.type = req.body.type;
-    }
-    if (req.body.latitude !== undefined) updates.latitude = req.body.latitude || null;
-    if (req.body.longitude !== undefined) updates.longitude = req.body.longitude || null;
-
-    // Resolve parent_uuid
-    if (req.body.parent_uuid !== undefined) {
-      if (req.body.parent_uuid) {
-        const parent = await db('companies').where({ uuid: req.body.parent_uuid, tenant_id: req.tenantId }).first();
-        if (!parent) throw new AppError('Parent group not found', 404);
-        // A group can't sit under itself or under one of its own subgroups
-        if (wouldCreateCycle(await loadGroupTree(req.tenantId), company.id, parent.id)) {
-          throw new AppError('A group cannot be placed under itself or one of its subgroups', 400);
-        }
-        updates.parent_id = parent.id;
-      } else {
-        updates.parent_id = null;
-      }
-    }
-
-    if (Object.keys(updates).length) {
-      await db('companies').where({ id: company.id }).update(updates);
-    }
-
+    await updateGroup(ctxFromRequest(req), req.params.uuid, parse(GroupPatch, req.body));
     res.json({ message: 'Company updated' });
   } catch (err) {
     next(err);
@@ -320,18 +265,8 @@ router.put('/:uuid', async (req, res, next) => {
 router.post('/:uuid/logo', logoUpload.single('logo'), async (req, res, next) => {
   try {
     if (!req.file) throw new AppError('No file uploaded', 400);
-
-    const company = await db('companies')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .first();
-    if (!company) throw new AppError('Company not found', 404);
-
-    const processed = await processImage(
-      req.file.path, `companies/${company.uuid}`, `logo_${Date.now()}`
-    );
-
-    await db('companies').where({ id: company.id }).update({ logo_path: processed.filePath });
-    res.json({ logo_path: processed.filePath });
+    const logo_path = await setLogo(ctxFromRequest(req), req.params.uuid, req.file.path);
+    res.json({ logo_path });
   } catch (err) {
     next(err);
   }
@@ -340,16 +275,7 @@ router.post('/:uuid/logo', logoUpload.single('logo'), async (req, res, next) => 
 // DELETE /api/companies/:uuid
 router.delete('/:uuid', async (req, res, next) => {
   try {
-    const company = await db('companies')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .first();
-    if (!company) throw new AppError('Company not found', 404);
-
-    // Subgroups move up one level instead of being orphaned at the top
-    await db('companies').where({ parent_id: company.id, tenant_id: req.tenantId })
-      .update({ parent_id: company.parent_id || null });
-    await db('contact_companies').where({ company_id: company.id }).del();
-    await db('companies').where({ id: company.id }).del();
+    await deleteGroup(ctxFromRequest(req), req.params.uuid);
     res.json({ message: 'Company deleted' });
   } catch (err) {
     next(err);
@@ -359,43 +285,7 @@ router.delete('/:uuid', async (req, res, next) => {
 // POST /api/companies/:uuid/employees — link contact to company
 router.post('/:uuid/employees', async (req, res, next) => {
   try {
-    const { contact_uuid, title, start_date, end_date } = req.body;
-    if (!contact_uuid) throw new AppError('contact_uuid is required');
-
-    const company = await db('companies')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .first();
-    if (!company) throw new AppError('Company not found', 404);
-
-    const contact = await db('contacts')
-      .where({ uuid: contact_uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .first();
-    if (!contact) throw new AppError('Contact not found', 404);
-
-    // Prevent duplicate membership: one current link per group, and a past
-    // period (with end_date) only once per start date.
-    const existing = end_date
-      ? await db('contact_companies')
-        .where({ contact_id: contact.id, company_id: company.id })
-        .where(q => (start_date ? q.where('start_date', start_date) : q.whereNull('start_date')))
-        .whereNotNull('end_date')
-        .first()
-      : await db('contact_companies')
-        .where({ contact_id: contact.id, company_id: company.id })
-        .whereNull('end_date')
-        .first();
-    if (existing) throw new AppError('Already a member', 409);
-
-    const [linkId] = await db('contact_companies').insert({
-      contact_id: contact.id,
-      company_id: company.id,
-      tenant_id: req.tenantId,
-      title: title?.trim() || null,
-      start_date: start_date || null,
-      end_date: end_date || null,
-    });
-
+    const linkId = await addMember(ctxFromRequest(req), req.params.uuid, parse(MemberInput, req.body));
     res.status(201).json({ message: 'Employee added', link_id: linkId });
   } catch (err) {
     next(err);
@@ -405,20 +295,7 @@ router.post('/:uuid/employees', async (req, res, next) => {
 // PUT /api/companies/employees/:linkId — update employment
 router.put('/employees/:linkId', async (req, res, next) => {
   try {
-    const link = await db('contact_companies')
-      .where({ id: req.params.linkId, tenant_id: req.tenantId })
-      .first();
-    if (!link) throw new AppError('Link not found', 404);
-
-    const updates = {};
-    if (req.body.title !== undefined) updates.title = req.body.title?.trim() || null;
-    if (req.body.start_date !== undefined) updates.start_date = req.body.start_date || null;
-    if (req.body.end_date !== undefined) updates.end_date = req.body.end_date || null;
-
-    if (Object.keys(updates).length) {
-      await db('contact_companies').where({ id: link.id }).update(updates);
-    }
-
+    await updateMember(ctxFromRequest(req), Number(req.params.linkId), parse(MemberPatch, req.body));
     res.json({ message: 'Employment updated' });
   } catch (err) {
     next(err);
@@ -428,10 +305,7 @@ router.put('/employees/:linkId', async (req, res, next) => {
 // DELETE /api/companies/employees/:linkId
 router.delete('/employees/:linkId', async (req, res, next) => {
   try {
-    const deleted = await db('contact_companies')
-      .where({ id: req.params.linkId, tenant_id: req.tenantId })
-      .del();
-    if (!deleted) throw new AppError('Link not found', 404);
+    await removeMember(ctxFromRequest(req), Number(req.params.linkId));
     res.json({ message: 'Employee removed' });
   } catch (err) {
     next(err);
@@ -460,39 +334,15 @@ router.get('/:uuid/photos', async (req, res, next) => {
 router.post('/:uuid/photos', logoUpload.single('photo'), async (req, res, next) => {
   try {
     if (!req.file) throw new AppError('No file uploaded', 400);
-
-    const company = await db('companies').where({ uuid: req.params.uuid, tenant_id: req.tenantId }).first();
-    if (!company) throw new AppError('Company not found', 404);
-
-    const processed = await processImage(
-      req.file.path, `companies/${company.uuid}`, `photo_${Date.now()}`
-    );
-
-    const [id] = await db('company_photos').insert({
-      company_id: company.id,
-      tenant_id: req.tenantId,
-      file_path: processed.filePath,
-      thumbnail_path: processed.thumbnailPath,
-      is_primary: false,
-      caption: req.body.caption?.trim() || null,
-      taken_at: req.body.taken_at || null,
-    });
-
-    res.status(201).json({ id, file_path: processed.filePath, thumbnail_path: processed.thumbnailPath });
+    const photo = await addPhoto(ctxFromRequest(req), req.params.uuid, req.file.path, parse(GroupPhotoInput, req.body));
+    res.status(201).json(photo);
   } catch (err) { next(err); }
 });
 
 // PUT /api/companies/photos/:photoId/primary — set primary photo
 router.put('/photos/:photoId/primary', async (req, res, next) => {
   try {
-    const photo = await db('company_photos')
-      .where({ id: req.params.photoId, tenant_id: req.tenantId })
-      .first();
-    if (!photo) throw new AppError('Photo not found', 404);
-
-    await db('company_photos').where({ company_id: photo.company_id }).update({ is_primary: false });
-    await db('company_photos').where({ id: photo.id }).update({ is_primary: true });
-
+    await setPrimaryPhoto(ctxFromRequest(req), Number(req.params.photoId));
     res.json({ message: 'Primary photo set' });
   } catch (err) { next(err); }
 });
@@ -500,60 +350,35 @@ router.put('/photos/:photoId/primary', async (req, res, next) => {
 // DELETE /api/companies/photos/:photoId
 router.delete('/photos/:photoId', async (req, res, next) => {
   try {
-    const photo = await db('company_photos')
-      .where({ id: req.params.photoId, tenant_id: req.tenantId })
-      .first();
-    if (!photo) throw new AppError('Photo not found', 404);
-
-    await db('company_photos').where({ id: photo.id }).del();
+    await removePhoto(ctxFromRequest(req), Number(req.params.photoId));
     res.json({ message: 'Photo deleted' });
   } catch (err) { next(err); }
 });
 
 // --- Label to group import ---
 
-// POST /api/companies/import-from-label — convert label to group
+// POST /api/companies/import-from-label — convert label to group. The group goes through
+// domain/groups; the label is still removed here (labels have no service yet).
 router.post('/import-from-label', async (req, res, next) => {
   try {
-    const { label_id, type, delete_label } = req.body;
-    if (!label_id) throw new AppError('label_id is required', 400);
+    const { label_id, type, delete_label } = parse(GroupFromLabel, req.body);
 
     const label = await db('labels').where({ id: label_id, tenant_id: req.tenantId }).first();
     if (!label) throw new AppError('Label not found', 404);
 
-    const groupType = type && VALID_TYPES.includes(type) ? type : 'other';
-
-    // Create the group
-    const uuid = uuidv4();
-    const [companyId] = await db('companies').insert({
-      uuid,
-      tenant_id: req.tenantId,
+    const contacts = await db('contact_labels').where({ label_id: label.id }).select('contact_id');
+    const group = await groupFromPeople(ctxFromRequest(req), {
       name: label.name,
-      type: groupType,
+      type,
+      contactIds: contacts.map((c) => c.contact_id),
     });
 
-    // Link all contacts from the label as members
-    const contacts = await db('contact_labels')
-      .where({ label_id: label.id })
-      .select('contact_id');
-
-    if (contacts.length) {
-      await db('contact_companies').insert(
-        contacts.map(c => ({
-          contact_id: c.contact_id,
-          company_id: companyId,
-          tenant_id: req.tenantId,
-        }))
-      );
-    }
-
-    // Optionally delete the label
     if (delete_label) {
       await db('contact_labels').where({ label_id: label.id }).del();
       await db('labels').where({ id: label.id }).del();
     }
 
-    res.status(201).json({ uuid, name: label.name, member_count: contacts.length });
+    res.status(201).json(group);
   } catch (err) { next(err); }
 });
 

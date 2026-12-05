@@ -8,4 +8,5 @@ export * from './auth.ts';
 export * from './contacts.ts';
 export * from './relationships.ts';
 export * from './addresses.ts';
+export * from './groups.ts';
 export * from './search.ts';

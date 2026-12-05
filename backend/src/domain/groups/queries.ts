@@ -1,0 +1,263 @@
+// Reading groups for v2: the list (with who of yours is in each) and a group's page
+// (members, children with their parents, and the rest). Writing goes through
+// service.ts, the only writer of the group tables (domain/ownership.ts).
+import { db } from '../../db.js';
+import type { GroupDirectory, GroupMembership, GroupPage, GroupPerson } from '../../contracts.ts';
+import type { Ctx } from '../../platform/ctx.ts';
+import { ancestorPath, buildGroupTree, descendantIds } from '../../utils/group-tree.js';
+import { requireMember, type MemberCtx } from '../contacts/access.ts';
+import { loadCircle, toIso } from '../contacts/queries.ts';
+import { PARENT_TYPES, groupFamilies, type ParentEdge } from './families.ts';
+import { findGroup } from './service.ts';
+
+type CompanyRow = {
+  id: number;
+  uuid: string;
+  name: string;
+  type: string;
+  description: string | null;
+  logo_path: string | null;
+  parent_id: number | null;
+  is_followed: number | boolean;
+  latitude: string | number | null;
+  longitude: string | number | null;
+};
+
+type Tree = { byId: Map<number, CompanyRow>; childrenOf: Map<number, number[]> };
+
+function treeOf(rows: readonly CompanyRow[]): Tree {
+  return buildGroupTree(rows) as Tree;
+}
+
+const below = (tree: Tree, id: number) => descendantIds(tree, id) as number[];
+const above = (tree: Tree, id: number) => ancestorPath(tree, id) as { uuid: string; name: string }[];
+
+const coordinate = (v: string | number | null) => (v === null || v === '' ? null : Number(v));
+
+function loadCompanies(ctx: MemberCtx) {
+  return db('companies')
+    .where('tenant_id', ctx.tenantId)
+    .select(
+      'id',
+      'uuid',
+      'name',
+      'type',
+      'description',
+      'logo_path',
+      'parent_id',
+      'is_followed',
+      'latitude',
+      'longitude'
+    )
+    .orderBy('name') as Promise<CompanyRow[]>;
+}
+
+/** GET /api/companies/directory */
+export async function groupDirectory(anyCtx: Ctx): Promise<GroupDirectory> {
+  const ctx = requireMember(anyCtx);
+  const [circle, companies] = await Promise.all([loadCircle(ctx), loadCompanies(ctx)]);
+  const tree = treeOf(companies);
+
+  const membersOf = new Map<number, Set<number>>();
+  for (const m of circle.memberships) {
+    if (!circle.people.has(m.contactId)) continue;
+    const set = membersOf.get(m.groupId) ?? new Set();
+    set.add(m.contactId);
+    membersOf.set(m.groupId, set);
+  }
+
+  return {
+    groups: companies
+      .map((g) => {
+        const members = new Set<number>();
+        for (const id of below(tree, g.id)) for (const c of membersOf.get(id) ?? []) members.add(c);
+        const yours = [...members]
+          .filter((id) => circle.closeness.family.has(id))
+          .sort((a, b) => (circle.closeness.family.get(a) ?? 0) - (circle.closeness.family.get(b) ?? 0));
+        const parent = g.parent_id === null ? undefined : tree.byId.get(g.parent_id);
+        return {
+          uuid: g.uuid,
+          name: g.name,
+          type: g.type,
+          description: g.description,
+          logo: g.logo_path,
+          parent: parent ? { uuid: parent.uuid, name: parent.name } : null,
+          path: above(tree, g.id).map((a) => a.name),
+          member_count: members.size,
+          subgroup_count: (tree.childrenOf.get(g.id) ?? []).length,
+          is_followed: Boolean(g.is_followed),
+          yours: yours.flatMap((id) => {
+            const p = circle.people.get(id);
+            return p
+              ? [{ uuid: p.uuid, first_name: p.first_name, last_name: p.last_name, is_self: id === circle.selfId }]
+              : [];
+          }),
+          latitude: coordinate(g.latitude),
+          longitude: coordinate(g.longitude)
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'nb'))
+  };
+}
+
+type LinkRow = {
+  link_id: number;
+  contact_id: number;
+  company_id: number;
+  title: string | null;
+  start_date: Date | string | null;
+};
+
+/** Who is a parent of whom, among the people in `visible`. */
+async function parentEdges(ctx: MemberCtx, visible: ReadonlySet<number>): Promise<ParentEdge[]> {
+  const rows = (await db('relationships')
+    .join('relationship_types', 'relationships.relationship_type_id', 'relationship_types.id')
+    .where('relationships.tenant_id', ctx.tenantId)
+    .where((w) =>
+      w.whereIn('relationship_types.name', PARENT_TYPES).orWhereIn('relationship_types.inverse_name', PARENT_TYPES)
+    )
+    .select(
+      'relationships.contact_id as a',
+      'relationships.related_contact_id as b',
+      'relationship_types.name as type'
+    )) as { a: number; b: number; type: string }[];
+  const edges: ParentEdge[] = [];
+  for (const r of rows) {
+    if (!visible.has(r.a) || !visible.has(r.b)) continue;
+    // (a, b, type): b is a's type. A parent type makes b the parent; otherwise the
+    // inverse is the parent type, and a is b's parent.
+    edges.push(PARENT_TYPES.includes(r.type) ? { childId: r.a, parentId: r.b } : { childId: r.b, parentId: r.a });
+  }
+  return edges;
+}
+
+function ageOf(birthYear: number | null, month: number | null, day: number | null, now = new Date()): number | null {
+  if (!birthYear) return null;
+  const birthdayPassed =
+    month === null || now.getMonth() + 1 > month || (now.getMonth() + 1 === month && now.getDate() >= (day ?? 1));
+  return now.getFullYear() - birthYear - (birthdayPassed ? 0 : 1);
+}
+
+/** GET /api/companies/:uuid/page */
+export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
+  const ctx = requireMember(anyCtx);
+  const group = await findGroup(ctx, uuid);
+  const [circle, companies] = await Promise.all([loadCircle(ctx), loadCompanies(ctx)]);
+  const tree = treeOf(companies);
+  const subtree = below(tree, group.id);
+
+  const links = (await db('contact_companies')
+    .whereIn('company_id', subtree)
+    .where('tenant_id', ctx.tenantId)
+    .select(
+      'id as link_id',
+      'contact_id',
+      'company_id',
+      'title',
+      'start_date',
+      db.raw('end_date IS NOT NULL as ended')
+    )
+    .orderBy('id')) as (LinkRow & { ended: number })[];
+
+  // One membership per person: the one in this group before one in a subgroup.
+  const membership = new Map<number, LinkRow>();
+  const former = new Set<number>();
+  for (const link of links) {
+    if (!circle.people.has(link.contact_id)) continue;
+    if (link.ended) {
+      former.add(link.contact_id);
+      continue;
+    }
+    const known = membership.get(link.contact_id);
+    if (!known || (known.company_id !== group.id && link.company_id === group.id)) {
+      membership.set(link.contact_id, link);
+    }
+  }
+  for (const id of membership.keys()) former.delete(id);
+
+  const visible = new Set(circle.people.keys());
+  const members = circle.contacts.filter((c) => membership.has(c.id));
+  const result = groupFamilies({
+    type: group.type,
+    members: members.map((c) => ({
+      id: c.id,
+      title: membership.get(c.id)?.title ?? null,
+      age: ageOf(c.birth_year, c.birth_month, c.birth_day)
+    })),
+    parents: await parentEdges(ctx, visible)
+  });
+
+  const shown = new Set(members.map((c) => c.id));
+  for (const f of result?.families ?? []) for (const p of f.parents) shown.add(p);
+
+  const uuidOf = (id: number) => circle.people.get(id)?.uuid ?? '';
+  const byName = (a: number, b: number) =>
+    (circle.people.get(a)?.first_name ?? '').localeCompare(circle.people.get(b)?.first_name ?? '', 'nb');
+  const membershipOf = (id: number): GroupMembership | null => {
+    const link = membership.get(id);
+    if (!link) return null;
+    const where = link.company_id === group.id ? null : tree.byId.get(link.company_id);
+    return {
+      link_id: link.link_id,
+      title: link.title,
+      start_date: link.start_date === null ? null : toIso(link.start_date),
+      group: where ? { uuid: where.uuid, name: where.name } : null
+    };
+  };
+
+  const people: GroupPerson[] = circle.contacts
+    .filter((c) => shown.has(c.id))
+    .map((c) => ({
+      uuid: c.uuid,
+      first_name: c.first_name,
+      last_name: c.last_name,
+      avatar: c.avatar,
+      birth_day: c.birth_day,
+      birth_month: c.birth_month,
+      birth_year: c.birth_year,
+      deceased: Boolean(c.deceased_date),
+      family: circle.closeness.family.has(c.id) && c.id !== circle.selfId,
+      is_self: c.id === circle.selfId,
+      member: membershipOf(c.id)
+    }));
+
+  const memberCount = (id: number) => {
+    const ids = new Set(below(tree, id));
+    const set = new Set<number>();
+    for (const [contactId, link] of membership) if (ids.has(link.company_id)) set.add(contactId);
+    return set.size;
+  };
+
+  return {
+    group: {
+      uuid: group.uuid,
+      name: group.name,
+      type: group.type,
+      description: group.description,
+      notes: group.notes,
+      logo: group.logo_path,
+      is_followed: Boolean(group.is_followed),
+      path: above(tree, group.id),
+      children: (tree.childrenOf.get(group.id) ?? [])
+        .map((id) => tree.byId.get(id))
+        .filter((g): g is CompanyRow => Boolean(g))
+        .sort((a, b) => a.name.localeCompare(b.name, 'nb'))
+        .map((g) => ({ uuid: g.uuid, name: g.name, type: g.type, member_count: memberCount(g.id) })),
+      address: group.address,
+      latitude: coordinate(group.latitude),
+      longitude: coordinate(group.longitude),
+      website: group.website,
+      phone: group.phone,
+      email: group.email
+    },
+    people,
+    families: result
+      ? result.families.map((f) => ({
+          child: uuidOf(f.child),
+          parents: [...f.parents].sort(byName).map(uuidOf)
+        }))
+      : null,
+    others: result ? result.others.map(uuidOf) : [],
+    former_count: former.size
+  };
+}

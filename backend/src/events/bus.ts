@@ -21,6 +21,8 @@ export type EventMap = {
   'relationship.changed': { uuids: readonly [string, string] };
   /** An address, or who lives there, changed (domain/addresses). */
   'address.changed': { addressId: number; uuids: readonly string[] };
+  /** A group, who is in it, or whether it is followed changed (domain/groups). */
+  'group.changed': { uuid: string };
 };
 
 export type EventType = keyof EventMap;
