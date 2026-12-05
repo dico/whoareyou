@@ -362,7 +362,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Broen `v1.changed`: vellykkede skrivinger i v1-rutene blir grove sanntidshendelser per område | Da oppdaterer v2 seg fra første dag, også ved endringer i v1. Erstattes område for område av hendelser fra tjenestene. |
 | 2026-12-05 | SSE-strømmen avsluttes når tilgangstokenet går ut | Ingen tilkobling lever lenger enn innloggingen. Klienten fornyer og kobler til igjen. |
 | 2026-12-05 | Backend bruker kontraktene bare som typer frem til fase 3 (`backend/src/contracts.ts`) | `import type` fjernes når Node stripper typene, så verken `shared/` eller zod trengs i imaget ennå |
-| 2026-12-05 | Tabelleierskap håndheves som en sperrehake: `--max-warnings 298` | Nye direkte skrivinger stopper bygget allerede nå, uten at de 298 gamle må fikses først |
+| 2026-12-05 | Tabelleierskap håndheves som en sperrehake: `--max-warnings` i `backend/package.json` (298 til å begynne med) | Nye direkte skrivinger stopper bygget allerede nå, uten at de 298 gamle må fikses først. Tallet senkes hver gang en skriving flyttes til en tjeneste. |
 | 2026-12-05 | v2 fornyer innloggingen selv, med v1 sine nøkler i `localStorage` | v1 roterer ikke fornyelsestokenet, så begge appene kan fornye samtidig uten å logge hverandre ut |
 | 2026-12-05 | Migrering 089 legger til to unike indekser som manglet (060 og 075 hadde for lange navn) | Kjørt i dev 5. desember uten duplikater. Kjører i prod ved neste deploy, og hopper over en indeks med en advarsel hvis det finnes duplikater. |
 | 2026-12-05 | Dev: etter endring i `nginx.conf` må `whoareyou-app` startes på nytt | Filen er montert alene, og redigering over SMB lager en ny fil, så containeren ser den gamle |

@@ -108,3 +108,129 @@ export const ContactDirectory = z.object({
   groups: z.array(DirectoryGroup)
 });
 export type ContactDirectory = z.infer<typeof ContactDirectory>;
+
+/** A photo of a person (contact_photos as it is stored; v1 sends every column). */
+export const ContactPhoto = z.object({
+  id: z.number().int(),
+  contact_id: z.number().int(),
+  tenant_id: z.number().int(),
+  file_path: z.string(),
+  thumbnail_path: z.string(),
+  medium_path: z.string().nullable(),
+  is_primary: Flag,
+  caption: z.string().nullable(),
+  taken_at: Timestamp.nullable(),
+  sort_order: z.number().int(),
+  created_at: Timestamp
+});
+export type ContactPhoto = z.infer<typeof ContactPhoto>;
+
+/** Phone, e-mail, web and the like. `protocol` makes a link (tel:, mailto: …). */
+export const ContactField = z.object({
+  id: z.number().int(),
+  value: z.string(),
+  label: z.string().nullable(),
+  type: z.string(),
+  icon: z.string().nullable(),
+  protocol: z.string().nullable()
+});
+export type ContactField = z.infer<typeof ContactField>;
+
+export const ContactLabel = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  color: z.string().nullable(),
+  category: z.string().nullable()
+});
+
+/**
+ * One relationship seen from the person: `relationship` is what `uuid` is to
+ * them (the inverse name when the row points the other way, is_inverse 1).
+ */
+export const ContactRelationship = z.object({
+  relationship_id: z.number().int(),
+  uuid: z.string(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  related_is_sensitive: Flag,
+  relationship: z.string(),
+  relationship_type_id: z.number().int(),
+  category: z.string(),
+  notes: z.string().nullable(),
+  start_date: Timestamp.nullable(),
+  end_date: Timestamp.nullable(),
+  is_inverse: z.union([z.literal(0), z.literal(1)]),
+  avatar: z.string().nullable()
+});
+export type ContactRelationship = z.infer<typeof ContactRelationship>;
+
+/** Where the person lives or lived. Current addresses first. */
+export const ContactAddress = z.object({
+  address_id: z.number().int(),
+  street: z.string().nullable(),
+  street2: z.string().nullable(),
+  postal_code: z.string().nullable(),
+  city: z.string().nullable(),
+  country: z.string().nullable(),
+  latitude: z.union([z.string(), z.number()]).nullable(),
+  longitude: z.union([z.string(), z.number()]).nullable(),
+  label: z.string().nullable(),
+  is_primary: Flag,
+  moved_in_at: Timestamp.nullable(),
+  moved_out_at: Timestamp.nullable()
+});
+export type ContactAddress = z.infer<typeof ContactAddress>;
+
+/** Others who live at one of the person's current addresses. */
+export const HouseholdMember = z.object({
+  uuid: z.string(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  is_sensitive: Flag,
+  address_id: z.number().int(),
+  street: z.string().nullable(),
+  label: z.string().nullable(),
+  avatar: z.string().nullable()
+});
+
+/** A group the person is or was in (end_date null = still). */
+export const ContactGroupLink = z.object({
+  link_id: z.number().int(),
+  title: z.string().nullable(),
+  start_date: Timestamp.nullable(),
+  end_date: Timestamp.nullable(),
+  company_uuid: z.string(),
+  company_name: z.string(),
+  company_logo: z.string().nullable(),
+  company_type: z.string()
+});
+export type ContactGroupLink = z.infer<typeof ContactGroupLink>;
+
+/** GET /api/contacts/:uuid (v1's person page). */
+export const ContactDetail = z.object({
+  contact: z.object({
+    uuid: z.string(),
+    first_name: z.string(),
+    last_name: z.string().nullable(),
+    nickname: z.string().nullable(),
+    birth_day: z.number().int().nullable(),
+    birth_month: z.number().int().nullable(),
+    birth_year: z.number().int().nullable(),
+    deceased_date: Timestamp.nullable(),
+    how_we_met: z.string().nullable(),
+    notes: z.string().nullable(),
+    is_favorite: z.boolean(),
+    visibility: Visibility,
+    is_sensitive: z.boolean(),
+    last_contacted_at: Timestamp.nullable(),
+    created_at: Timestamp,
+    photos: z.array(ContactPhoto),
+    fields: z.array(ContactField),
+    labels: z.array(ContactLabel),
+    relationships: z.array(ContactRelationship),
+    addresses: z.array(ContactAddress),
+    household: z.array(HouseholdMember),
+    companies: z.array(ContactGroupLink)
+  })
+});
+export type ContactDetail = z.infer<typeof ContactDetail>;
