@@ -2,6 +2,7 @@
 // the tables are still called companies). v1's routes (routes/companies.js) call these too,
 // so both apps follow the same rules and send the same event, group.changed.
 import { randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type { GroupInput, GroupPatch, GroupPhotoInput, GroupType, MemberInput, MemberPatch } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
@@ -293,4 +294,9 @@ export async function groupFromPeople(
     emit('group.changed', { uuid });
     return { uuid, name: input.name, member_count: input.contactIds.length };
   });
+}
+
+/** Takes a person out of every group, in the caller's transaction (deleted for good, domain/contacts/bin.ts). */
+export async function leaveAllGroups(tx: Knex.Transaction, contactId: number): Promise<void> {
+  await tx('contact_companies').where({ contact_id: contactId }).del();
 }

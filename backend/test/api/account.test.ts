@@ -1,6 +1,6 @@
 // The user's own account through domain/auth: profile, language, sensitive mode
 // and API tokens for AI agents. v1 and v2 use the same routes.
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AccountSession,
   AccountSessions,
@@ -29,12 +29,12 @@ afterAll(async () => {
   await db.destroy();
 });
 
-/** Events sent while a test runs. */
+/** Events sent while a test runs (not those of the families made before it). */
 const seen: AppEvent[] = [];
 const stop = on('*', (event) => {
   seen.push(event);
 });
-afterEach(() => {
+beforeEach(() => {
   seen.length = 0;
 });
 afterAll(() => stop());

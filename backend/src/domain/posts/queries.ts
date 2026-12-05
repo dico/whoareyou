@@ -10,13 +10,14 @@ import type {
   PostPerson,
   TimelinePage,
   TimelinePost,
-  TimelineQuery
+  TimelineQuery,
+  TrashedPost
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle, toIso } from '../contacts/queries.ts';
-import { visiblePosts } from './access.ts';
+import { postsInBin, visiblePosts } from './access.ts';
 import {
   addDays,
   anniversaries,
@@ -477,5 +478,34 @@ export async function memoryDay(anyCtx: Ctx, query: MemoryDayQuery): Promise<Mem
     days: query.days,
     highlight: pickHighlight(candidates, formatDay(date), previous),
     posts: memories
+  };
+}
+
+/** GET /api/posts/trash: posts in the bin the caller may see, the newest first (Papirkurv). */
+export async function listPostBin(anyCtx: Ctx): Promise<{ posts: TrashedPost[] }> {
+  const ctx = requireMember(anyCtx);
+  const rows = (await db('posts')
+    .modify(postsInBin(ctx))
+    .select(
+      'uuid',
+      'body',
+      'post_date',
+      'deleted_at',
+      db.raw('(SELECT COUNT(*) FROM post_media WHERE post_media.post_id = posts.id) as media_count')
+    )
+    .orderBy('deleted_at', 'desc')) as {
+    uuid: string;
+    body: string | null;
+    post_date: Date | string;
+    deleted_at: Date | string;
+    media_count: number | string;
+  }[];
+  return {
+    posts: rows.map((r) => ({
+      ...r,
+      post_date: toIso(r.post_date),
+      deleted_at: toIso(r.deleted_at),
+      media_count: Number(r.media_count)
+    }))
   };
 }

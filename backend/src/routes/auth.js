@@ -15,8 +15,16 @@ import { sendEmail } from '../services/email.js';
 import { isTrustedIp, hasTrustedIpConfig, getClientIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
-import { LanguageInput, ProfilePatch, SensitiveModeInput } from '../contracts.ts';
+import {
+  HouseholdInvite, HouseholdMemberPatch, HouseholdRename, HouseholdSecurityPatch, LanguageInput, ProfilePatch,
+  SensitiveModeInput,
+} from '../contracts.ts';
 import { setLanguage, setSensitiveMode, updateProfile } from '../domain/auth/account.ts';
+import { isFreshInstall, registrationOpen } from '../domain/auth/registration.ts';
+import {
+  endHouseholdSession, householdSecurity, householdSessions, renameHousehold, saveHouseholdSecurity,
+} from '../domain/auth/household.ts';
+import { inviteMember, listMembers, updateMember } from '../domain/auth/members.ts';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import {
@@ -37,16 +45,11 @@ function ctxOf(req) {
 // Creates a new tenant + admin user (first user in a household)
 router.post('/register', async (req, res, next) => {
   try {
-    // Check if registration is disabled (always allow first user)
-    const userCount = await db('users').count('id as count').first();
-    const isFirstUser = userCount.count === 0;
-
-    if (!isFirstUser) {
-      const { getSetting } = await import('../utils/settings.js');
-      const regEnabled = await getSetting('registration_enabled', 'true');
-      if (regEnabled !== 'true') {
-        throw new AppError('Registration is disabled. Contact your administrator.', 403);
-      }
+    // Only the first user of a fresh install, or anyone when a system admin has
+    // turned registration on (off by default: the way in is an invitation).
+    const isFirstUser = await isFreshInstall();
+    if (!(await registrationOpen())) {
+      throw new AppError('Registration is disabled. Contact your administrator.', 403);
     }
 
     validateRequired(['email', 'password', 'first_name', 'last_name'], req.body);
@@ -993,20 +996,13 @@ router.post('/switch-tenant', authenticate, async (req, res, next) => {
   }
 });
 
-// ── Tenant security settings ──
+// ── The household (domain/auth/household.ts and members.ts) ──
+// Admins only, checked in the services. Audit entries are written here, where the request is.
 
 // GET /api/auth/tenant/security — get tenant security settings
 router.get('/tenant/security', authenticate, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
-      throw new AppError('Admin access required', 403);
-    }
-
-    const tenant = await db('tenants').where({ id: req.user.tenantId }).select('trusted_ip_ranges').first();
-
-    res.json({
-      trusted_ip_ranges: tenant?.trusted_ip_ranges || '',
-    });
+    res.json(await householdSecurity(ctxOf(req)));
   } catch (err) {
     next(err);
   }
@@ -1015,12 +1011,7 @@ router.get('/tenant/security', authenticate, async (req, res, next) => {
 // PUT /api/auth/tenant — update tenant name
 router.put('/tenant', authenticate, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
-      throw new AppError('Admin access required', 403);
-    }
-    const { name } = req.body;
-    if (!name?.trim()) throw new AppError('Name is required', 400);
-    await db('tenants').where({ id: req.user.tenantId }).update({ name: name.trim() });
+    await renameHousehold(ctxOf(req), parse(HouseholdRename, req.body));
     res.json({ message: 'Tenant updated' });
   } catch (err) { next(err); }
 });
@@ -1028,18 +1019,7 @@ router.put('/tenant', authenticate, async (req, res, next) => {
 // PUT /api/auth/tenant/security — update tenant security settings
 router.put('/tenant/security', authenticate, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
-      throw new AppError('Admin access required', 403);
-    }
-
-    const updates = {};
-    if (req.body.trusted_ip_ranges !== undefined) updates.trusted_ip_ranges = req.body.trusted_ip_ranges || null;
-    if (req.body.portal_enabled !== undefined) updates.portal_enabled = !!req.body.portal_enabled;
-
-    if (Object.keys(updates).length) {
-      await db('tenants').where({ id: req.user.tenantId }).update(updates);
-    }
-
+    await saveHouseholdSecurity(ctxOf(req), parse(HouseholdSecurityPatch, req.body));
     res.json({ message: 'Settings updated' });
   } catch (err) {
     next(err);
@@ -1049,97 +1029,18 @@ router.put('/tenant/security', authenticate, async (req, res, next) => {
 // GET /api/auth/tenant-sessions — all active sessions in current tenant (admin only)
 router.get('/tenant-sessions', authenticate, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
-
-    const tenantId = req.user.tenantId;
-
-    // Get all user IDs in this tenant
-    const memberIds = await db('tenant_members')
-      .where({ tenant_id: tenantId })
-      .select('user_id');
-    const userIds = memberIds.map(m => m.user_id);
-
-    // Also include tenant owner
-    const ownerUsers = await db('users').where({ tenant_id: tenantId }).select('id');
-    for (const u of ownerUsers) { if (!userIds.includes(u.id)) userIds.push(u.id); }
-
-    const sessions = await db('sessions')
-      .whereIn('sessions.user_id', userIds)
-      .where({ 'sessions.is_active': true })
-      .where('sessions.expires_at', '>', db.fn.now())
-      .join('users', 'sessions.user_id', 'users.id')
-      .leftJoin('tenant_members as tm', function () {
-        this.on('users.id', 'tm.user_id').andOn('tm.tenant_id', '=', db.raw('?', [tenantId]));
-      })
-      .leftJoin('contacts as lc', 'tm.linked_contact_id', 'lc.id')
-      .select(
-        'sessions.uuid', 'sessions.device_label', 'sessions.ip_address',
-        'sessions.last_activity_at', 'sessions.created_at',
-        'users.id as user_id', 'users.first_name', 'users.last_name', 'users.email',
-        'lc.uuid as contact_uuid', 'lc.first_name as contact_first', 'lc.last_name as contact_last',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = lc.id AND cp.is_primary = true LIMIT 1) as avatar`)
-      )
-      .orderBy('sessions.last_activity_at', 'desc');
-
-    // Add country codes
-    const { getCountryForIp } = await import('../services/geolocation.js');
-    const currentSid = req.user.sessionId;
-    const result = await Promise.all(sessions.map(async (s) => {
-      let country_code = null;
-      if (s.ip_address) {
-        try {
-          const cc = await getCountryForIp(s.ip_address);
-          if (cc && cc.length === 2) country_code = cc;
-        } catch {}
-      }
-      return {
-        uuid: s.uuid,
-        device_label: s.device_label,
-        ip_address: s.ip_address,
-        last_activity_at: s.last_activity_at,
-        created_at: s.created_at,
-        is_current: s.uuid === currentSid,
-        country_code,
-        user: {
-          first_name: s.contact_first || s.first_name,
-          last_name: s.contact_last || s.last_name,
-          email: s.email,
-          avatar: s.avatar,
-          contact_uuid: s.contact_uuid,
-        },
-      };
-    }));
-
-    res.json({ sessions: result });
+    res.json(await householdSessions(ctxOf(req), req.user.sessionId ?? null));
   } catch (err) { next(err); }
 });
 
 // DELETE /api/auth/tenant-sessions/:uuid — revoke any session in tenant (admin only)
 router.delete('/tenant-sessions/:uuid', authenticate, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
-
-    // Sessions must belong to a member of the admin's current tenant. Without
-    // this filter, an admin in tenant A could revoke an arbitrary session in
-    // tenant B just by knowing its UUID (which is surfaced in admin UIs).
-    const session = await db('sessions')
-      .join('tenant_members', 'sessions.user_id', 'tenant_members.user_id')
-      .where('sessions.uuid', req.params.uuid)
-      .where('sessions.is_active', true)
-      .where('tenant_members.tenant_id', req.tenantId)
-      .select('sessions.uuid')
-      .first();
-    if (!session) throw new AppError('Session not found', 404);
-
-    if (req.params.uuid === req.user.sessionId) {
-      throw new AppError('Cannot revoke your current session', 400);
-    }
-
-    await db('sessions').where({ uuid: req.params.uuid }).update({ is_active: false });
+    await endHouseholdSession(ctxOf(req), req.params.uuid, req.user.sessionId ?? null);
     logAuditFromReq(req, {
       action: 'session.revoke',
       userId: req.user.id,
-      tenantId: req.tenantId,
+      tenantId: req.user.tenantId,
       entityType: 'session',
       details: { revoked_session_uuid: req.params.uuid, by_admin: true },
     });
@@ -1181,91 +1082,7 @@ router.get('/household', authenticate, async (req, res, next) => {
 // GET /api/auth/members — list members in current tenant
 router.get('/members', authenticate, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
-      throw new AppError('Admin access required', 403);
-    }
-
-    const members = await db('users')
-      .join('tenant_members', function () {
-        this.on('users.id', 'tenant_members.user_id')
-          .andOn('tenant_members.tenant_id', '=', db.raw('?', [req.user.tenantId]));
-      })
-      .leftJoin('contacts', 'tenant_members.linked_contact_id', 'contacts.id')
-      .select(
-        'users.id as _user_id',
-        'users.uuid', 'users.email', 'users.first_name', 'users.last_name',
-        'users.role', 'users.is_active', 'users.is_system_admin', 'users.totp_enabled',
-        'users.last_login_at', 'users.created_at',
-        'tenant_members.linked_contact_id',
-        'contacts.uuid as linked_contact_uuid',
-        'contacts.first_name as linked_contact_first_name',
-        'contacts.last_name as linked_contact_last_name',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`)
-      )
-      .orderBy('users.first_name');
-
-    // Find suggested contacts for unlinked members
-    const unlinked = members.filter(m => !m.linked_contact_id);
-    const alreadyLinkedIds = members.filter(m => m.linked_contact_id).map(m => m.linked_contact_id);
-
-    if (unlinked.length) {
-      // Get email field type id
-      const emailType = await db('contact_field_types').where({ name: 'email', is_system: true }).first();
-
-      for (const m of unlinked) {
-        let match = null;
-
-        // 1. Match by email in contact_fields
-        if (m.email && emailType) {
-          match = await db('contacts')
-            .join('contact_fields', 'contacts.id', 'contact_fields.contact_id')
-            .where({
-              'contact_fields.field_type_id': emailType.id,
-              'contacts.tenant_id': req.user.tenantId,
-            })
-            .where('contact_fields.value', 'like', m.email)
-            .whereNull('contacts.deleted_at')
-            .whereNotIn('contacts.id', alreadyLinkedIds)
-            .select(
-              'contacts.uuid as uuid', 'contacts.first_name', 'contacts.last_name',
-              db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`)
-            )
-            .first();
-        }
-
-        // 2. Fall back to exact name match
-        if (!match) {
-          match = await db('contacts')
-            .where({
-              tenant_id: req.user.tenantId,
-              first_name: m.first_name,
-            })
-            .where(function () {
-              if (m.last_name) {
-                this.where('last_name', m.last_name);
-              } else {
-                this.whereNull('last_name');
-              }
-            })
-            .whereNull('deleted_at')
-            .whereNotIn('id', alreadyLinkedIds)
-            .select(
-              'uuid', 'first_name', 'last_name',
-              db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`)
-            )
-            .first();
-        }
-
-        if (match) {
-          m.suggested_contact = { uuid: match.uuid, first_name: match.first_name, last_name: match.last_name, avatar: match.avatar };
-        }
-      }
-    }
-
-    // Clean internal fields
-    const result = members.map(({ _user_id, linked_contact_id, ...rest }) => rest);
-
-    res.json({ members: result });
+    res.json(await listMembers(ctxOf(req)));
   } catch (err) {
     next(err);
   }
@@ -1274,126 +1091,21 @@ router.get('/members', authenticate, async (req, res, next) => {
 // POST /api/auth/invite — invite new member to tenant
 router.post('/invite', authenticate, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
-      throw new AppError('Admin access required', 403);
-    }
-
-    validateRequired(['first_name', 'last_name'], req.body);
-
-    const loginEnabled = req.body.login_enabled !== false;
-    let email = null;
-    // Use a random unusable hash for non-login users (column is NOT NULL)
-    let passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), SALT_ROUNDS);
-
-    if (loginEnabled) {
-      validateRequired(['email'], req.body);
-      email = validateEmail(req.body.email);
-
-      const existing = await db('users').where({ email }).first();
-      if (existing) throw new AppError('Email already registered', 409);
-
-      // Generate random password if not provided
-      const password = req.body.password?.trim() || crypto.randomBytes(12).toString('base64url');
-      validatePassword(password);
-      req.body._generatedPassword = password;
-
-      passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-    }
-
-    const userUuid = uuidv4();
-
-    const [userId] = await db('users').insert({
-      uuid: userUuid,
-      tenant_id: req.user.tenantId,
-      email,
-      password_hash: passwordHash,
-      first_name: req.body.first_name.trim(),
-      last_name: req.body.last_name.trim(),
-      role: req.body.role === 'admin' ? 'admin' : 'member',
-      language: req.body.language || 'en',
-      is_active: loginEnabled,
-      must_change_password: loginEnabled && req.body.send_email ? true : false,
-    });
-
-    // Add to tenant_members + auto-create contact
-    const { v4: memberUuid } = await import('uuid');
-    const contactUuid = memberUuid();
-    const [contactId] = await db('contacts').insert({
-      uuid: contactUuid,
-      tenant_id: req.user.tenantId,
-      created_by: req.user.id,
-      first_name: req.body.first_name.trim(),
-      last_name: req.body.last_name?.trim() || null,
-    });
-    await db('tenant_members').insert({
-      user_id: userId,
-      tenant_id: req.user.tenantId,
-      role: req.body.role === 'admin' ? 'admin' : 'member',
-      linked_contact_id: contactId,
-    }).catch(() => {}); // ignore duplicate
-
-    const user = await db('users').where({ id: userId }).first();
-
+    const { member, audit } = await inviteMember(ctxOf(req), parse(HouseholdInvite, req.body));
     logAuditFromReq(req, {
       action: 'member.invite',
       userId: req.user.id,
       tenantId: req.user.tenantId,
       entityType: 'user',
-      entityId: userId,
+      entityId: audit.userId,
       details: {
-        invited_uuid: userUuid,
-        email,
-        role: req.body.role === 'admin' ? 'admin' : 'member',
-        login_enabled: loginEnabled,
+        invited_uuid: member.uuid,
+        email: audit.email,
+        role: audit.role,
+        login_enabled: audit.loginEnabled,
       },
     });
-
-    // Send welcome email if requested
-    const actualPassword = req.body._generatedPassword;
-    if (loginEnabled && req.body.send_email && email && actualPassword) {
-      const tenant = await db('tenants').where({ id: req.user.tenantId }).first();
-      const appUrl = process.env.CORS_ORIGIN || 'http://whoareyou.local';
-      sendEmail({
-        to: email,
-        subject: `Welcome to WhoareYou — ${tenant.name}`,
-        text: [
-          `Hi ${req.body.first_name.trim()},`,
-          '',
-          `You have been added to "${tenant.name}" on WhoareYou.`,
-          '',
-          `Email: ${email}`,
-          `Password: ${actualPassword}`,
-          '',
-          `Log in at: ${appUrl}`,
-          '',
-          'Please change your password after your first login.',
-        ].join('\n'),
-        html: `
-          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:480px;margin:0 auto">
-            <h2 style="color:#1C1C1E">Welcome to WhoareYou</h2>
-            <p>Hi ${req.body.first_name.trim()},</p>
-            <p>You have been added to <strong>${tenant.name}</strong>.</p>
-            <table style="border-collapse:collapse;margin:16px 0">
-              <tr><td style="padding:4px 12px 4px 0;color:#8E8E93">Email</td><td style="padding:4px 0">${email}</td></tr>
-              <tr><td style="padding:4px 12px 4px 0;color:#8E8E93">Password</td><td style="padding:4px 0"><code>${actualPassword}</code></td></tr>
-            </table>
-            <p><a href="${appUrl}" style="color:#007AFF">Log in to WhoareYou</a></p>
-            <p style="color:#8E8E93;font-size:13px">Please change your password after your first login.</p>
-          </div>
-        `,
-      }).catch(err => console.error('Failed to send welcome email:', err.message));
-    }
-
-    res.status(201).json({
-      member: {
-        uuid: user.uuid,
-        email: user.email,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        role: user.role,
-        is_active: !!user.is_active,
-      },
-    });
+    res.status(201).json({ member });
   } catch (err) {
     next(err);
   }
@@ -1402,123 +1114,17 @@ router.post('/invite', authenticate, async (req, res, next) => {
 // PUT /api/auth/members/:uuid — update member (role, active, linked contact)
 router.put('/members/:uuid', authenticate, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
-      throw new AppError('Admin access required', 403);
-    }
-
-    const member = await db('users')
-      .where({ uuid: req.params.uuid, tenant_id: req.user.tenantId })
-      .first();
-    if (!member) throw new AppError('Member not found', 404);
-
-    // Don't allow deactivating yourself
-    if (member.id === req.user.id && req.body.is_active === false) {
-      throw new AppError('Cannot deactivate yourself', 400);
-    }
-
-    // Don't allow demoting yourself if you're the only admin
-    if (member.id === req.user.id && req.body.role === 'member' && member.role === 'admin') {
-      const adminCount = await db('users')
-        .where({ tenant_id: req.user.tenantId, role: 'admin', is_active: true })
-        .count('id as count').first();
-      if (adminCount.count <= 1) {
-        throw new AppError('Cannot demote the only administrator', 400);
-      }
-    }
-
-    const updates = {};
-    if (req.body.first_name !== undefined) updates.first_name = req.body.first_name.trim();
-    if (req.body.last_name !== undefined) updates.last_name = req.body.last_name.trim() || null;
-    if (req.body.email !== undefined) {
-      const email = req.body.email?.trim().toLowerCase() || null;
-      if (email) {
-        const existing = await db('users').where({ email }).whereNot({ id: member.id }).first();
-        if (existing) throw new AppError('Email already in use', 409);
-      }
-      updates.email = email;
-    }
-    if (req.body.password) {
-      validatePassword(req.body.password); // Enforce min 8 chars
-      updates.password_hash = await bcrypt.hash(req.body.password, SALT_ROUNDS);
-    }
-    if (req.body.role !== undefined) updates.role = req.body.role === 'admin' ? 'admin' : 'member';
-    if (req.body.is_active !== undefined) updates.is_active = !!req.body.is_active;
-
-    // Link to contact — stored in tenant_members (per-tenant)
-    if (req.body.linked_contact_uuid !== undefined) {
-      let contactId = null;
-      if (req.body.linked_contact_uuid) {
-        const contact = await db('contacts')
-          .where({ uuid: req.body.linked_contact_uuid, tenant_id: req.user.tenantId })
-          .whereNull('deleted_at')
-          .first();
-        if (contact) contactId = contact.id;
-      }
-      await db('tenant_members')
-        .where({ user_id: member.id, tenant_id: req.user.tenantId })
-        .update({ linked_contact_id: contactId });
-    }
-
-    // Reset 2FA — requires admin's own password for confirmation
-    if (req.body.reset_2fa) {
-      if (!req.body.admin_password) {
-        throw new AppError('Your password is required to reset 2FA', 400);
-      }
-      const admin = await db('users').where({ id: req.user.id }).first();
-      const validAdmin = await bcrypt.compare(req.body.admin_password, admin.password_hash);
-      if (!validAdmin) throw new AppError('Invalid admin password', 401);
-
-      updates.totp_enabled = false;
-      updates.totp_secret = null;
-      updates.totp_backup_codes = null;
-    }
-
-    if (Object.keys(updates).length) {
-      await db('users').where({ id: member.id }).update(updates);
-    }
-
-    // Revoke all sessions if password was changed (force re-login)
-    if (req.body.password) {
-      await db('sessions').where({ user_id: member.id, is_active: true }).update({ is_active: false });
-    }
-
-    // Record what changed — useful when an incident traces back to an
-    // unexpected role change or password reset. Don't log the password
-    // itself, obviously.
-    const changedKeys = Object.keys(updates).filter(k => k !== 'password_hash');
-    if (req.body.password) changedKeys.push('password');
-    if (req.body.reset_2fa) changedKeys.push('reset_2fa');
+    const result = await updateMember(ctxOf(req), req.params.uuid, parse(HouseholdMemberPatch, req.body));
+    // Record what changed — useful when an incident traces back to an unexpected role
+    // change or password reset. Never the password itself.
     logAuditFromReq(req, {
       action: 'member.update',
       userId: req.user.id,
       tenantId: req.user.tenantId,
       entityType: 'user',
-      entityId: member.id,
-      details: { target_uuid: member.uuid, changed: changedKeys },
+      entityId: result.userId,
+      details: { target_uuid: result.uuid, changed: result.changed },
     });
-
-    // Send notification emails (never include plaintext password)
-    const { sendEmail } = await import('../services/email.js');
-    const targetEmail = updates.email || member.email;
-
-    if (req.body.password && targetEmail) {
-      sendEmail({
-        to: targetEmail,
-        subject: 'WhoareYou — Your password has been changed',
-        text: `Hi ${member.first_name},\n\nYour password has been changed by an administrator.\n\nIf this was not expected, please contact your administrator immediately.\n\nYou have been logged out of all sessions and will need to log in again with your new password.`,
-        html: `<p>Hi ${member.first_name},</p><p>Your password has been changed by an administrator.</p><p><strong>If this was not expected, contact your administrator immediately.</strong></p><p>You have been logged out of all sessions and will need to log in again.</p>`,
-      }).catch(() => {});
-    }
-
-    if (req.body.reset_2fa && targetEmail) {
-      sendEmail({
-        to: targetEmail,
-        subject: 'WhoareYou — Two-factor authentication disabled',
-        text: `Hi ${member.first_name},\n\nTwo-factor authentication has been disabled on your account by an administrator.\n\nIf this was not expected, please contact your administrator immediately.\n\nYou can re-enable 2FA in your profile settings.`,
-        html: `<p>Hi ${member.first_name},</p><p>Two-factor authentication has been disabled on your account by an administrator.</p><p><strong>If this was not expected, contact your administrator immediately.</strong></p><p>You can re-enable 2FA in your profile settings.</p>`,
-      }).catch(() => {});
-    }
-
     res.json({ message: 'Member updated' });
   } catch (err) {
     next(err);

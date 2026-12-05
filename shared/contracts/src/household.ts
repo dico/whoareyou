@@ -1,0 +1,192 @@
+import { z } from 'zod';
+import { Timestamp } from './common.ts';
+import { PersonRef } from './contacts.ts';
+
+// The household (v1 calls it the tenant): its name, the members with and without login,
+// invitations, roles, trusted networks, the household's sessions, and the bin for people
+// and posts. Admins only, except GET /api/auth/household. The routes are v1's; v1 and v2
+// call the same services (domain/auth/household.ts and members.ts, domain/contacts, domain/posts).
+
+export const HouseholdRole = z.enum(['admin', 'member']);
+export type HouseholdRole = z.infer<typeof HouseholdRole>;
+
+/** An answer that only says it went well (v1's routes). */
+export const Done = z.object({ message: z.string() });
+export type Done = z.infer<typeof Done>;
+
+/** PUT /api/auth/tenant */
+export const HouseholdRename = z.object({ name: z.string().trim().min(1).max(255) });
+export type HouseholdRename = z.infer<typeof HouseholdRename>;
+
+/** A person with their photo (a thumbnail under /uploads). */
+export const PersonWithPhoto = PersonRef.extend({ avatar: z.string().nullable() });
+export type PersonWithPhoto = z.infer<typeof PersonWithPhoto>;
+
+/** One member in GET /api/auth/members. */
+export const MemberAccount = z.object({
+  uuid: z.string(),
+  /** null: no login (a child). */
+  email: z.string().nullable(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  role: HouseholdRole,
+  /** Whether they can sign in. Members without login are stored inactive. */
+  is_active: z.boolean(),
+  is_system_admin: z.boolean(),
+  totp_enabled: z.boolean(),
+  last_login_at: Timestamp.nullable(),
+  created_at: Timestamp,
+  /**
+   * This is their home household, so they are changed here. Members whose home is another
+   * household are listed, but changed there (v1's rule).
+   */
+  managed_here: z.boolean(),
+  linked_contact_uuid: z.string().nullable(),
+  linked_contact_first_name: z.string().nullable(),
+  linked_contact_last_name: z.string().nullable(),
+  /** The linked person's photo. */
+  avatar: z.string().nullable(),
+  /** For a member without a person: one with their e-mail, or else their exact name. */
+  suggested_contact: PersonWithPhoto.optional()
+});
+export type MemberAccount = z.infer<typeof MemberAccount>;
+
+/** GET /api/auth/members (admins): everyone in the household, by first name. */
+export const HouseholdMembers = z.object({ members: z.array(MemberAccount) });
+export type HouseholdMembers = z.infer<typeof HouseholdMembers>;
+
+/**
+ * POST /api/auth/invite (admins). With login (the default) the e-mail is needed and the
+ * password is made when it is left out; `send_email` sends it in a welcome e-mail, and the
+ * member must change it at the first login. Without login (a child) only the name.
+ * `contact_uuid`: a person who is already in the household becomes the member, instead of
+ * a new person with the same name; the name is taken from the person when it is left out.
+ */
+export const HouseholdInvite = z
+  .object({
+    first_name: z.string().trim().max(100).optional(),
+    last_name: z.string().trim().max(100).optional(),
+    login_enabled: z.boolean().optional(),
+    email: z.string().trim().max(255).nullish(),
+    password: z.string().trim().max(200).nullish(),
+    role: HouseholdRole.optional(),
+    send_email: z.boolean().optional(),
+    language: z.enum(['nb', 'en']).optional(),
+    contact_uuid: z.string().trim().min(1).max(36).optional()
+  })
+  .superRefine((input, issues) => {
+    if (input.contact_uuid) return;
+    if (!input.first_name) issues.addIssue({ code: 'custom', path: ['first_name'], message: 'first_name is required' });
+    if (!input.last_name) issues.addIssue({ code: 'custom', path: ['last_name'], message: 'last_name is required' });
+  });
+export type HouseholdInvite = z.input<typeof HouseholdInvite>;
+
+export const HouseholdInvited = z.object({
+  member: z.object({
+    uuid: z.string(),
+    email: z.string().nullable(),
+    first_name: z.string(),
+    last_name: z.string(),
+    role: HouseholdRole,
+    is_active: z.boolean()
+  })
+});
+export type HouseholdInvited = z.infer<typeof HouseholdInvited>;
+
+/**
+ * PUT /api/auth/members/:uuid (admins): only what is sent changes. Nobody deactivates
+ * themselves, and the only admin cannot step down. A new password signs the member out
+ * everywhere and tells them by e-mail; turning off two-factor needs the admin's password.
+ */
+export const HouseholdMemberPatch = z.object({
+  first_name: z.string().trim().min(1).max(100).optional(),
+  last_name: z.string().trim().min(1).max(100).optional(),
+  /** Empty: no login by e-mail. */
+  email: z
+    .string()
+    .trim()
+    .max(255)
+    .nullish()
+    .transform((v) => (v ? v : v === undefined ? undefined : null)),
+  /** Empty: unchanged. */
+  password: z.string().max(200).optional(),
+  role: HouseholdRole.optional(),
+  is_active: z.boolean().optional(),
+  /** Empty: not linked to anyone. */
+  linked_contact_uuid: z
+    .string()
+    .trim()
+    .max(36)
+    .nullish()
+    .transform((v) => (v ? v : v === undefined ? undefined : null)),
+  reset_2fa: z.boolean().optional(),
+  admin_password: z.string().max(200).optional()
+});
+export type HouseholdMemberPatch = z.input<typeof HouseholdMemberPatch>;
+export type HouseholdMemberChanges = z.output<typeof HouseholdMemberPatch>;
+
+/** GET /api/auth/tenant/security (admins) */
+export const HouseholdSecurity = z.object({
+  /** Comma-separated IPv4 addresses and ranges (CIDR). Members there sign in without a second step. */
+  trusted_ip_ranges: z.string()
+});
+export type HouseholdSecurity = z.infer<typeof HouseholdSecurity>;
+
+/** PUT /api/auth/tenant/security (admins). Each address or range is checked. */
+export const HouseholdSecurityPatch = z.object({
+  trusted_ip_ranges: z.string().max(2000).nullish(),
+  /** The family portal for this household (v1; v2 does not show it yet). */
+  portal_enabled: z.boolean().optional()
+});
+export type HouseholdSecurityPatch = z.infer<typeof HouseholdSecurityPatch>;
+
+/** One signed-in device of someone in the household. */
+export const HouseholdSession = z.object({
+  uuid: z.string(),
+  device_label: z.string().nullable(),
+  ip_address: z.string().nullable(),
+  last_activity_at: Timestamp.nullable(),
+  created_at: Timestamp,
+  is_current: z.boolean(),
+  country_code: z.string().nullable(),
+  user: z.object({
+    first_name: z.string(),
+    last_name: z.string().nullable(),
+    email: z.string().nullable(),
+    avatar: z.string().nullable(),
+    contact_uuid: z.string().nullable()
+  })
+});
+export type HouseholdSession = z.infer<typeof HouseholdSession>;
+
+/** GET /api/auth/tenant-sessions (admins): the newest activity first. */
+export const HouseholdSessions = z.object({ sessions: z.array(HouseholdSession) });
+export type HouseholdSessions = z.infer<typeof HouseholdSessions>;
+
+/** A person in the bin. */
+export const TrashedContact = z.object({
+  uuid: z.string(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  deleted_at: Timestamp,
+  avatar: z.string().nullable()
+});
+export type TrashedContact = z.infer<typeof TrashedContact>;
+
+/** GET /api/contacts/tools/trash: people in the bin the caller may see, the newest first. */
+export const TrashedContacts = z.object({ contacts: z.array(TrashedContact) });
+export type TrashedContacts = z.infer<typeof TrashedContacts>;
+
+/** A post in the bin. */
+export const TrashedPost = z.object({
+  uuid: z.string(),
+  body: z.string().nullable(),
+  post_date: Timestamp,
+  deleted_at: Timestamp,
+  media_count: z.coerce.number().int()
+});
+export type TrashedPost = z.infer<typeof TrashedPost>;
+
+/** GET /api/posts/trash: posts in the bin the caller may see, the newest first. */
+export const TrashedPosts = z.object({ posts: z.array(TrashedPost) });
+export type TrashedPosts = z.infer<typeof TrashedPosts>;

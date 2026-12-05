@@ -17,6 +17,10 @@ export type EventMap = {
   'contact.created': { uuid: string };
   /** A person's own fields or contact fields changed (domain/contacts). */
   'contact.updated': { uuid: string };
+  /** A person came back from the bin, and shows again everywhere (domain/contacts). */
+  'contact.restored': { uuid: string };
+  /** A person in the bin was deleted for good, with their links (domain/contacts). */
+  'contact.purged': { uuid: string };
   /** A relationship between two people was added, changed or removed (domain/relationships). */
   'relationship.changed': { uuids: readonly [string, string] };
   /** An address, or who lives there, changed (domain/addresses). */
@@ -24,8 +28,16 @@ export type EventMap = {
 
   /** A user's notifications, rules or push devices changed (domain/notifications). Only that user hears it. */
   'notification.changed': { userId: number };
-  /** A user's own account changed: name, e-mail, language (domain/auth). Only that user hears it. */
+  /**
+   * A user's own account changed: name, e-mail, language, or what an admin changed for them
+   * (role, login, password, linked person, a session ended) (domain/auth). Only that user hears it.
+   */
   'account.changed': { userId: number };
+  /**
+   * The household changed: its name, who is in it, their roles and login, trusted networks
+   * or its sessions (domain/auth). The whole household hears it.
+   */
+  'household.changed': Record<string, never>;
   /** A group, who is in it, or whether it is followed changed (domain/groups). */
   'group.changed': { uuid: string };
   /**

@@ -48,6 +48,18 @@ export function visiblePosts(ctx: MemberCtx, table = 'posts') {
 }
 
 /**
+ * Posts in the bin the caller may see: the same rules, and sensitive ones only in
+ * sensitive mode, since the bin shows the start of the text (Papirkurv).
+ */
+export function postsInBin(ctx: MemberCtx, table = 'posts') {
+  const req = viewer(ctx);
+  return (query: Knex.QueryBuilder) => {
+    query.where(`${table}.tenant_id`, ctx.tenantId).whereNotNull(`${table}.deleted_at`);
+    query.modify(filterVisiblePosts(req, table)).modify(filterSensitivePosts(req, table));
+  };
+}
+
+/**
  * One post the member may see, or 404. Like v1's loadVisiblePost: the
  * sensitive filter only where asked (reading), so a post can still be edited
  * after sensitive mode ends. `inBin` finds a post in the bin instead.

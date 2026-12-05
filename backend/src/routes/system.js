@@ -4,18 +4,21 @@ import { AppError } from '../utils/errors.js';
 import { getSetting, setSetting } from '../utils/settings.js';
 import { getSmtpConfig, verifySmtp, sendEmail } from '../services/email.js';
 import { getClientIp } from '../utils/ip.js';
+import { registrationOpen, registrationSwitch } from '../domain/auth/registration.ts';
 
 const router = Router();
 
 // Public endpoint — before auth middleware
+// enabled: whether the login page offers registration (the first user of a fresh
+// install, or when a system admin has turned it on; domain/auth/registration.ts).
 router.get('/registration-status', async (req, res) => {
   try {
     res.json({
-      enabled: (await getSetting('registration_enabled', 'true')) === 'true',
+      enabled: await registrationOpen(),
       password_reset: (await getSetting('password_reset_enabled', 'false')) === 'true',
     });
   } catch {
-    res.json({ enabled: true, password_reset: false });
+    res.json({ enabled: false, password_reset: false });
   }
 });
 
@@ -118,7 +121,7 @@ router.post('/smtp/test', async (req, res, next) => {
 router.get('/settings', async (req, res, next) => {
   try {
     res.json({
-      registration_enabled: (await getSetting('registration_enabled', 'true')) === 'true',
+      registration_enabled: await registrationSwitch(),
       password_reset_enabled: (await getSetting('password_reset_enabled', 'false')) === 'true',
       portal_enabled: (await getSetting('portal_enabled', 'true')) === 'true',
     });
