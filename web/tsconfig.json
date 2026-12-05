@@ -2,7 +2,8 @@
   "extends": ["$app/tsconfig", "../tsconfig.base.json"],
   "compilerOptions": {
     "paths": {
-      "#contracts": ["../shared/contracts/src/index.ts"]
+      "#contracts": ["../shared/contracts/src/index.ts"],
+      "#locales/*": ["../frontend/locales/*"]
     },
     "types": ["$app/types", "node"]
   },

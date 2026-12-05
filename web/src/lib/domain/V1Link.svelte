@@ -1,16 +1,18 @@
 <!-- "Open this page in v1". Only while v2 lives at /v2; removed at the switch in phase 7. -->
 <script lang="ts">
   import ExternalLink from '@lucide/svelte/icons/external-link';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
   import { v1Href } from './nav.ts';
 
-  let { path, label = 'Åpne i gamle versjonen' }: { path: string; label?: string } = $props();
+  let { path, label }: { path: string; label?: string } = $props();
+  const text = $derived(label ?? t('shell.v1.open'));
 </script>
 
 <!-- Outside the /v2 base, so SvelteKit does a full page load into v1. -->
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-<a class="v1" href={v1Href(path)} title={label} data-sveltekit-reload>
+<a class="v1" href={v1Href(path)} title={text} data-sveltekit-reload>
   <ExternalLink />
-  <span>{label}</span>
+  <span>{text}</span>
 </a>
 
 <style>

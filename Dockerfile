@@ -9,6 +9,8 @@ RUN npm ci --prefix shared/contracts
 COPY web/package.json web/package-lock.json web/
 RUN npm ci --prefix web
 COPY shared/contracts shared/contracts
+# v1's translations, which v2 imports too (#locales) until the switch
+COPY frontend/locales frontend/locales
 COPY web web
 RUN npm run check --prefix shared/contracts \
   && npm run check --prefix web \

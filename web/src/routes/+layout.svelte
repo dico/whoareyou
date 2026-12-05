@@ -3,7 +3,7 @@
   import '#lib/ui/tokens.css';
   import '#lib/ui/base.css';
   import { onMount, type Snippet } from 'svelte';
-  import { QueryClientProvider } from '@tanstack/svelte-query';
+  import { QueryClientProvider, createQuery } from '@tanstack/svelte-query';
   import { page } from '$app/state';
   import { asset, resolve } from '$app/paths';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -13,8 +13,18 @@
   import V1Link from '#lib/domain/V1Link.svelte';
   import { queryClient } from '#lib/api/query-client.ts';
   import { startRealtime } from '#lib/api/realtime.svelte.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
+  import { initialLocale, isLocale, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
 
   let { children }: { children: Snippet } = $props();
+
+  // Language: v1's saved choice first, then the user's setting once it is known.
+  void setLocale(initialLocale());
+  const me = createQuery(meQuery, () => queryClient);
+  $effect(() => {
+    const language = me.data?.user.language;
+    if (isLocale(language)) void setLocale(language);
+  });
 
   // Refetch what changed on the server (another device, v1, another user)
   onMount(() => startRealtime(queryClient));
@@ -24,7 +34,7 @@
   const links: ShellLink[] = $derived(
     NAV.map((item) => ({
       href: resolve(item.path),
-      label: item.label,
+      label: t(item.label),
       icon: item.icon,
       current: isCurrent(item, path)
     }))
@@ -35,7 +45,7 @@
     ...links.filter((_, i) => NAV[i]?.bottom),
     {
       href: resolve(MORE_PATH),
-      label: 'Mer',
+      label: t('shell.nav.more'),
       icon: Ellipsis,
       // "Mer" is lit for its own page and for every menu item that is not in the bottom bar.
       current: onMorePage || NAV.some((item) => !item.bottom && isCurrent(item, path))
@@ -43,7 +53,9 @@
   ]);
 
   const title = $derived(
-    onMorePage ? 'Mer' : (NAV.find((item) => isCurrent(item, path))?.label ?? 'WhoareYou')
+    onMorePage
+      ? t('shell.nav.more')
+      : t(NAV.find((item) => isCurrent(item, path))?.label ?? 'app.name')
   );
 </script>
 

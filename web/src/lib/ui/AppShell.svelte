@@ -6,6 +6,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { ShellLink } from './shell.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
 
   let {
     brand,
@@ -31,7 +32,7 @@
       <img src={brand.logo} alt="" width="30" height="30" />
       <span>{brand.name}</span>
     </a>
-    <nav aria-label="Hovedmeny">
+    <nav aria-label={t('shell.mainMenu')}>
       {#each links as link (link.href)}
         <a class="nav-item" href={link.href} aria-current={link.current ? 'page' : undefined}>
           <link.icon />
@@ -53,7 +54,7 @@
     </main>
   </div>
 
-  <nav class="bottomnav" aria-label="Hovedmeny" style:--cols={bottomLinks.length}>
+  <nav class="bottomnav" aria-label={t('shell.mainMenu')} style:--cols={bottomLinks.length}>
     {#each bottomLinks as link (link.href)}
       <a href={link.href} aria-current={link.current ? 'page' : undefined}>
         <link.icon />

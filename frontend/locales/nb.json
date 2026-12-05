@@ -1571,5 +1571,87 @@
     "noResults": "Ingen kontakter passer filtrene.",
     "age": "{age} år",
     "fileName": "kontaktoversikt"
+  },
+  "shell": {
+    "mainMenu": "Hovedmeny",
+    "nav": {
+      "home": "Hjem",
+      "people": "Personer",
+      "tree": "Slektstre",
+      "memories": "Minner",
+      "groups": "Grupper",
+      "map": "Kart",
+      "gifts": "Gaver",
+      "more": "Mer",
+      "notifications": "Varsler",
+      "settings": "Innstillinger",
+      "profile": "Min profil"
+    },
+    "add": {
+      "title": "Legg til",
+      "post": "Innlegg",
+      "photos": "Bilder",
+      "gift": "Gave",
+      "person": "Person",
+      "reminder": "Påminnelse",
+      "event": "Hendelse",
+      "inV1": "Åpnes i den gamle versjonen til skjemaet finnes her."
+    },
+    "search": {
+      "open": "Søk",
+      "placeholder": "Søk etter personer, grupper og innlegg",
+      "people": "Personer",
+      "groups": "Grupper",
+      "posts": "Innlegg",
+      "typeMore": "Skriv minst to tegn.",
+      "noResults": "Ingen treff på «{query}».",
+      "failed": "Søket feilet. Prøv igjen.",
+      "keys": "↑↓ velger, Enter åpner, Esc lukker"
+    },
+    "v1": {
+      "open": "Åpne i gamle versjonen",
+      "goTo": "Gå til den gamle versjonen"
+    },
+    "notBuilt": {
+      "title": "Ikke laget ennå",
+      "text": "Denne siden finnes bare i den gamle versjonen så langt."
+    },
+    "signedOut": {
+      "title": "Du er logget ut",
+      "text": "Logg inn i den gamle versjonen, så er du inne her også. Har du den åpen i en annen fane, oppdaterer denne siden seg selv.",
+      "action": "Logg inn"
+    },
+    "preview": {
+      "title": "WhoareYou v2",
+      "intro": "Den nye versjonen bygges her, side for side. Til den er klar, bruker du den gamle.",
+      "login": "Innlogging",
+      "fetching": "Henter …",
+      "loginError": "Får ikke kontakt med serveren: {message}",
+      "realtime": "Sanntid",
+      "connecting": "Kobler til …",
+      "open": "Tilkoblet",
+      "retrying": "Mistet forbindelsen, prøver igjen …",
+      "signedOut": "Ikke innlogget",
+      "recent": "Siste meldinger fra serveren",
+      "hint": "Endre noe i den gamle versjonen i en annen fane eller på en annen enhet. Da dukker det opp her uten at du laster siden på nytt."
+    }
+  },
+  "ui": {
+    "close": "Lukk",
+    "cancel": "Avbryt",
+    "undo": "Angre",
+    "show": "Vis",
+    "moreActions": "Flere valg",
+    "clear": "Tøm",
+    "loading": "Laster …",
+    "noMatches": "Ingen treff",
+    "optional": "valgfritt",
+    "notifications": "Meldinger",
+    "theme": {
+      "label": "Utseende",
+      "light": "Lys",
+      "dark": "Mørk",
+      "auto": "Auto"
+    }
   }
 }

@@ -1571,5 +1571,87 @@
     "noResults": "No contacts match the filters.",
     "age": "{age} yrs",
     "fileName": "contact-overview"
+  },
+  "shell": {
+    "mainMenu": "Main menu",
+    "nav": {
+      "home": "Home",
+      "people": "People",
+      "tree": "Family tree",
+      "memories": "Memories",
+      "groups": "Groups",
+      "map": "Map",
+      "gifts": "Gifts",
+      "more": "More",
+      "notifications": "Notifications",
+      "settings": "Settings",
+      "profile": "My profile"
+    },
+    "add": {
+      "title": "Add",
+      "post": "Post",
+      "photos": "Photos",
+      "gift": "Gift",
+      "person": "Person",
+      "reminder": "Reminder",
+      "event": "Event",
+      "inV1": "Opens in the old version until the form exists here."
+    },
+    "search": {
+      "open": "Search",
+      "placeholder": "Search people, groups and posts",
+      "people": "People",
+      "groups": "Groups",
+      "posts": "Posts",
+      "typeMore": "Type at least two characters.",
+      "noResults": "Nothing found for “{query}”.",
+      "failed": "Search failed. Try again.",
+      "keys": "↑↓ to choose, Enter to open, Esc to close"
+    },
+    "v1": {
+      "open": "Open in the old version",
+      "goTo": "Go to the old version"
+    },
+    "notBuilt": {
+      "title": "Not built yet",
+      "text": "This page only exists in the old version so far."
+    },
+    "signedOut": {
+      "title": "You are signed out",
+      "text": "Sign in to the old version and you are in here too. If it is open in another tab, this page updates itself.",
+      "action": "Sign in"
+    },
+    "preview": {
+      "title": "WhoareYou v2",
+      "intro": "The new version is being built here, page by page. Until it is ready, use the old one.",
+      "login": "Login",
+      "fetching": "Loading …",
+      "loginError": "Cannot reach the server: {message}",
+      "realtime": "Realtime",
+      "connecting": "Connecting …",
+      "open": "Connected",
+      "retrying": "Connection lost, retrying …",
+      "signedOut": "Not signed in",
+      "recent": "Latest messages from the server",
+      "hint": "Change something in the old version in another tab or on another device. It shows up here without reloading the page."
+    }
+  },
+  "ui": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "undo": "Undo",
+    "show": "Show",
+    "moreActions": "More actions",
+    "clear": "Clear",
+    "loading": "Loading …",
+    "noMatches": "No matches",
+    "optional": "optional",
+    "notifications": "Messages",
+    "theme": {
+      "label": "Appearance",
+      "light": "Light",
+      "dark": "Dark",
+      "auto": "Auto"
+    }
   }
 }

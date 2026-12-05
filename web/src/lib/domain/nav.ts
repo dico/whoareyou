@@ -7,11 +7,17 @@ import Images from '@lucide/svelte/icons/images';
 import UsersRound from '@lucide/svelte/icons/users-round';
 import MapIcon from '@lucide/svelte/icons/map';
 import Gift from '@lucide/svelte/icons/gift';
+import MessageCircle from '@lucide/svelte/icons/message-circle';
+import Camera from '@lucide/svelte/icons/camera';
+import UserPlus from '@lucide/svelte/icons/user-plus';
+import BellPlus from '@lucide/svelte/icons/bell-plus';
+import CalendarHeart from '@lucide/svelte/icons/calendar-heart';
+import type { MessageKey } from '#lib/i18n/i18n.svelte.ts';
 
 export type NavItem = {
   /** Path without the /v2 base. v2 keeps v1's paths so links survive the switch. */
   path: string;
-  label: string;
+  label: MessageKey;
   icon: Component;
   /** Shown in the phone's bottom bar; the rest live under "Mer". */
   bottom?: boolean;
@@ -19,25 +25,52 @@ export type NavItem = {
 
 /** Main menu, decided in docs/v2-plan.md §10 (2026-12-03). */
 export const NAV: NavItem[] = [
-  { path: '/', label: 'Hjem', icon: House, bottom: true },
-  { path: '/contacts', label: 'Personer', icon: Users, bottom: true },
-  { path: '/tree', label: 'Slektstre', icon: Network },
-  { path: '/memories', label: 'Minner', icon: Images, bottom: true },
-  { path: '/groups', label: 'Grupper', icon: UsersRound },
-  { path: '/map', label: 'Kart', icon: MapIcon },
-  { path: '/gifts', label: 'Gaver', icon: Gift }
+  { path: '/', label: 'shell.nav.home', icon: House, bottom: true },
+  { path: '/contacts', label: 'shell.nav.people', icon: Users, bottom: true },
+  { path: '/tree', label: 'shell.nav.tree', icon: Network },
+  { path: '/memories', label: 'shell.nav.memories', icon: Images, bottom: true },
+  { path: '/groups', label: 'shell.nav.groups', icon: UsersRound },
+  { path: '/map', label: 'shell.nav.map', icon: MapIcon },
+  { path: '/gifts', label: 'shell.nav.gifts', icon: Gift }
 ];
 
 export const MORE_PATH = '/more';
+export const NOTIFICATIONS_PATH = '/notifications';
+export const SETTINGS_PATH = '/settings';
+export const PROFILE_PATH = '/profile';
+/** The style guide (plan §4.6): every component in every state. */
+export const STYLE_GUIDE_PATH = '/_ui';
+
+export type AddAction = {
+  label: MessageKey;
+  icon: Component;
+  /** Where it is done in v1 until v2 has the form (phases 3–6). */
+  v1: string;
+};
+
+/** The + sheet (design A, «Rask registrering på mobil»). */
+export const ADD_ACTIONS: AddAction[] = [
+  { label: 'shell.add.post', icon: MessageCircle, v1: '/' },
+  { label: 'shell.add.photos', icon: Camera, v1: '/' },
+  { label: 'shell.add.gift', icon: Gift, v1: '/gifts' },
+  { label: 'shell.add.person', icon: UserPlus, v1: '/contacts' },
+  { label: 'shell.add.reminder', icon: BellPlus, v1: '/' },
+  { label: 'shell.add.event', icon: CalendarHeart, v1: '/contacts' }
+];
 
 /** True when `path` (without base) belongs to the nav item, e.g. /contacts/abc → Personer. */
-export function isCurrent(item: NavItem, path: string): boolean {
+export function isCurrent(item: { path: string }, path: string): boolean {
   if (item.path === '/') return path === '/';
   return path === item.path || path.startsWith(item.path + '/');
 }
 
 /** v1 has no page for these v2 paths; the "open in v1" link goes here instead. */
-const V1_FALLBACK: Record<string, string> = { '/tree': '/contacts', '/more': '/' };
+const V1_FALLBACK: Record<string, string> = {
+  '/tree': '/contacts',
+  '/more': '/',
+  '/notifications': '/',
+  '/_ui': '/'
+};
 
 /** Same page in v1. Only works while v1 is at / (until the switch in phase 7). */
 export function v1Href(path: string): string {
