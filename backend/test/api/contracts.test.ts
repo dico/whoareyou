@@ -6,6 +6,7 @@ import {
   ApiErrorBody,
   ContactListItem,
   ContactListResponse,
+  GlobalSearchResponse,
   HealthResponse,
   Me
 } from '../../../shared/contracts/src/index.ts';
@@ -51,6 +52,34 @@ describe('contracts match the API', () => {
     const mats = list.contacts.find((c) => c.first_name === 'Mats');
     expect(mats).toMatchObject({ nickname: 'Matsen', is_favorite: false, visibility: 'shared' });
     expect(list.pagination).toMatchObject({ page: 1, limit: 10 });
+  });
+
+  it('GET /api/contacts/search/global', async () => {
+    const mats = await as(ola).get('/api/contacts?search=Mats').expect(200);
+    const matsUuid = mats.body.contacts[0].uuid as string;
+    await as(ola)
+      .post('/api/posts')
+      .send({ body: 'Mats lærte å sykle', about_contact_uuid: matsUuid })
+      .expect(201);
+    await as(ola).post('/api/companies').send({ name: 'Matsklubben', type: 'club' }).expect(201);
+
+    const res = await as(ola).get('/api/contacts/search/global?q=Mats').expect(200);
+    const found = GlobalSearchResponse.extend({
+      contacts: GlobalSearchResponse.shape.contacts.element.strict().array(),
+      posts: GlobalSearchResponse.shape.posts.element
+        .extend({ about: GlobalSearchResponse.shape.posts.element.shape.about.unwrap().strict().nullable() })
+        .strict()
+        .array(),
+      companies: GlobalSearchResponse.shape.companies.element.strict().array()
+    })
+      .strict()
+      .parse(res.body);
+    expect(found.contacts.map((c) => c.first_name)).toContain('Mats');
+    expect(found.posts[0]).toMatchObject({ body: 'Mats lærte å sykle', about: { uuid: matsUuid } });
+    expect(found.companies[0]).toMatchObject({ name: 'Matsklubben', type: 'club' });
+
+    const short = await as(ola).get('/api/contacts/search/global?q=M').expect(200);
+    expect(short.body).toEqual({ contacts: [], posts: [], companies: [] });
   });
 
   it('error responses', async () => {
