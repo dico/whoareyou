@@ -35,6 +35,12 @@
   let style = $state('');
 
   const isAction = (item: MenuItem): item is MenuAction => 'label' in item;
+  const roleOf = (item: MenuAction) =>
+    item.checked !== undefined
+      ? 'menuitemcheckbox'
+      : item.selected !== undefined
+        ? 'menuitemradio'
+        : 'menuitem';
   const phone = () => matchMedia('(width <= 767px)').matches;
 
   function show(box: Box) {
@@ -173,8 +179,8 @@
       <button
         type="button"
         class="item"
-        role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-        aria-checked={item.checked}
+        role={roleOf(item)}
+        aria-checked={item.checked ?? item.selected}
         tabindex="-1"
         class:danger={item.danger}
         aria-disabled={item.disabled}
@@ -184,7 +190,7 @@
         {#if item.kbd}<kbd>{item.kbd}</kbd>{/if}
         {#if item.checked !== undefined}<span class="check" class:on={item.checked}>
             <Check />
-          </span>{/if}
+          </span>{:else if item.selected}<span class="picked"><Check /></span>{/if}
       </button>
     {/if}
   {/each}
@@ -210,13 +216,17 @@
               class="sheet-item"
               class:danger={item.danger}
               disabled={item.disabled}
-              role={item.checked === undefined ? undefined : 'menuitemcheckbox'}
-              aria-checked={item.checked}
+              role={item.checked === undefined && item.selected === undefined
+                ? undefined
+                : roleOf(item)}
+              aria-checked={item.checked ?? item.selected}
               onclick={() => choose(item)}
             >
               {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
               {#if item.checked !== undefined}
                 <span class="check" class:on={item.checked}><Check /></span>
+              {:else if item.selected}
+                <span class="picked"><Check /></span>
               {/if}
             </button>
           {/if}
@@ -305,7 +315,7 @@
     color: var(--text-3);
   }
 
-  .item span {
+  .item > span:not(.check, .picked) {
     flex: 1;
   }
 
@@ -325,6 +335,18 @@
     border-color: var(--primary);
     background: var(--primary);
     color: var(--on-primary);
+  }
+
+  .picked {
+    display: inline-grid;
+    flex: none;
+    margin-left: auto;
+    color: var(--primary);
+  }
+
+  .menu .picked :global(.lucide),
+  .sheet-list .picked :global(.lucide) {
+    color: var(--primary);
   }
 
   .check :global(svg) {

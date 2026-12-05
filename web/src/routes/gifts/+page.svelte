@@ -119,7 +119,7 @@
     ...(data?.occasions ?? []).slice(0, 12).map((o) => ({
       label: occasionLabel(o),
       icon: occasionIcon(o.event_type),
-      checked: o.uuid === occasion?.uuid,
+      selected: o.uuid === occasion?.uuid,
       onselect: () => void go({ event: o.uuid })
     })),
     { separator: true } as const,

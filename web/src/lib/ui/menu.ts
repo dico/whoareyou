@@ -10,8 +10,10 @@ export type MenuAction = {
   /** Keyboard hint shown at the end, e.g. "Del". */
   kbd?: string;
   disabled?: boolean;
-  /** A setting that is on or off (a filter): shown with a check mark. */
+  /** A setting that is on or off (a filter): shown with a check box. */
   checked?: boolean;
+  /** One choice of several (which occasion, which type): the chosen one gets a check mark. */
+  selected?: boolean;
 };
 export type MenuItem = MenuAction | { separator: true } | { heading: string };
 

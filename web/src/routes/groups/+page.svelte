@@ -94,14 +94,14 @@
     {
       label: t('groups.allTypes'),
       href: hrefWith({ type: null }),
-      checked: !filters.type
+      selected: !filters.type
     },
     { separator: true },
     ...typeCounts(groups).map(({ type, count }) => ({
       label: `${typeLabel(type)} (${count})`,
       icon: groupIcon(type),
       href: hrefWith({ type: filters.type === type ? null : type }),
-      checked: filters.type === type
+      selected: filters.type === type
     }))
   ]);
 
