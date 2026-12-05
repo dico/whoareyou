@@ -3,6 +3,12 @@
 import { test, expect } from './fixtures.ts';
 
 const WIDTHS = { phone: 390, tablet: 900, desktop: 1440 } as const;
+
+// The phone's bottom bar has Gaver in November and December (nav.ts): the pictures show the
+// rest of the year.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-06-15T12:00:00+02:00'));
+});
 const SECTIONS = [
   'colours',
   'buttons',

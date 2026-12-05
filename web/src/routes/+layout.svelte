@@ -24,10 +24,12 @@
     PROFILE_PATH,
     SETTINGS_PATH,
     STYLE_GUIDE_PATH,
+    inBottomBar,
     isCurrent,
     v2Href,
     v2Path,
-    withoutBase
+    withoutBase,
+    type NavItem
   } from '#lib/domain/nav.ts';
   import V1Link from '#lib/domain/V1Link.svelte';
   import GlobalSearch from '#lib/domain/GlobalSearch.svelte';
@@ -85,12 +87,15 @@
   const links: ShellLink[] = $derived(NAV.map((item) => link(item.path, t(item.label), item.icon)));
 
   const onMorePage = $derived(path === MORE_PATH);
+  // The bottom bar follows the season (Gaver in November and December), read when the app loads.
+  const today = new Date();
+  const inBar = (item: NavItem) => inBottomBar(item, today);
   const bottomLinks: ShellLink[] = $derived([
-    ...links.filter((_, i) => NAV[i]?.bottom),
+    ...NAV.filter(inBar).map((item) => link(item.path, t(item.label), item.icon)),
     {
       ...link(MORE_PATH, t('shell.nav.more'), Ellipsis),
       // "Mer" is lit for its own page and for every menu item that is not in the bottom bar.
-      current: onMorePage || NAV.some((item) => !item.bottom && isCurrent(item, path))
+      current: onMorePage || NAV.some((item) => !inBar(item) && isCurrent(item, path))
     }
   ]);
 

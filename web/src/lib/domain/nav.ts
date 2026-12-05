@@ -19,20 +19,39 @@ export type NavItem = {
   path: string;
   label: MessageKey;
   icon: Component;
-  /** Shown in the phone's bottom bar; the rest live under "Mer". */
-  bottom?: boolean;
+  /**
+   * In the phone's bottom bar: always, only outside the gift season, or only in it (see
+   * inBottomBar). The rest live under "Mer".
+   */
+  bottom?: 'always' | 'offSeason' | 'season';
 };
 
-/** Main menu, decided in docs/v2-plan.md §10 (2026-12-03). */
+/**
+ * Main menu, decided in docs/v2-plan.md §10 (2026-12-03). In November and December Gaver
+ * takes Minner's place in the bottom bar, and Minner moves under "Mer" (§10, 2026-12-05).
+ */
 export const NAV: NavItem[] = [
-  { path: '/', label: 'shell.nav.home', icon: House, bottom: true },
-  { path: '/contacts', label: 'shell.nav.people', icon: Users, bottom: true },
+  { path: '/', label: 'shell.nav.home', icon: House, bottom: 'always' },
+  { path: '/contacts', label: 'shell.nav.people', icon: Users, bottom: 'always' },
   { path: '/tree', label: 'shell.nav.tree', icon: Network },
-  { path: '/memories', label: 'shell.nav.memories', icon: Images, bottom: true },
+  { path: '/memories', label: 'shell.nav.memories', icon: Images, bottom: 'offSeason' },
   { path: '/groups', label: 'shell.nav.groups', icon: UsersRound },
   { path: '/map', label: 'shell.nav.map', icon: MapIcon },
-  { path: '/gifts', label: 'shell.nav.gifts', icon: Gift }
+  { path: '/gifts', label: 'shell.nav.gifts', icon: Gift, bottom: 'season' }
 ];
+
+/** November and December, when Christmas is planned. */
+export function isGiftSeason(now: Date): boolean {
+  return now.getMonth() >= 10;
+}
+
+/** Whether the item is in the phone's bottom bar on this day (+ and "Mer" always are). */
+export function inBottomBar(item: NavItem, now: Date): boolean {
+  if (item.bottom === 'always') return true;
+  if (item.bottom === 'season') return isGiftSeason(now);
+  if (item.bottom === 'offSeason') return !isGiftSeason(now);
+  return false;
+}
 
 export const MORE_PATH = '/more';
 export const NOTIFICATIONS_PATH = '/notifications';

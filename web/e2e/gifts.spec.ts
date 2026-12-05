@@ -68,6 +68,31 @@ test('the gift sheet at phone width', async ({ page }) => {
   await expect(page).toHaveScreenshot('gifts-sheet-phone-light.png');
 });
 
+test('in November and December Gaver is in the phone’s bottom bar, and Minner under Mer', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/gifts');
+  const bar = page.getByRole('navigation', { name: 'Hovedmeny' });
+  await expect(bar.getByRole('link')).toHaveText(['Hjem', 'Personer', 'Gaver', 'Mer'], FIRST);
+  await expect(bar.getByRole('link', { name: 'Gaver' })).toHaveAttribute('aria-current', 'page');
+  await bar.getByRole('link', { name: 'Mer' }).click();
+  await page.getByRole('link', { name: 'Minner' }).click();
+  await expect(page).toHaveURL(/\/v2\/memories$/);
+  await expect(bar.getByRole('link', { name: 'Mer' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('the rest of the year Minner is in the bottom bar, and Gaver under Mer', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-06-15T12:00:00+02:00'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/gifts');
+  const bar = page.getByRole('navigation', { name: 'Hovedmeny' });
+  await expect(bar.getByRole('link')).toHaveText(['Hjem', 'Personer', 'Minner', 'Mer'], FIRST);
+  await expect(bar.getByRole('link', { name: 'Mer' })).toHaveAttribute('aria-current', 'page');
+  await bar.getByRole('link', { name: 'Mer' }).click();
+  await expect(page.getByRole('link', { name: 'Gaver' })).toBeVisible();
+});
+
 test('the plan: who needs a gift, has an idea or is ready, and what is spent', async ({ page }) => {
   await page.goto('/v2/gifts');
   await expect(page.getByText('2 av 7')).toBeVisible(FIRST);
