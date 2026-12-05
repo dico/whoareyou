@@ -5,7 +5,7 @@
 // people get one relationship, and each write sends one typed event (never
 // also the coarse v1.changed).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ContactField, ContactProfile, ContactSaved } from '../../../shared/contracts/src/index.ts';
+import { ContactField, ContactProfile, ContactSaved, RelationshipGraph } from '../../../shared/contracts/src/index.ts';
 import { on, type AppEvent } from '../../src/events/bus.ts';
 import { as, createFamily, db, settle, type Member } from './helpers.ts';
 
@@ -277,5 +277,39 @@ describe('addresses', () => {
     const uuid = await person({ first_name: 'Gate' });
     const res = await as(ola).post('/api/addresses').send({ contact_uuid: uuid, city: 'Trondheim' }).expect(400);
     expect(res.body.fields).toHaveProperty('street');
+  });
+});
+
+describe('GET /api/relationships/graph', () => {
+  it('sends everyone you can see, yourself included, and the relationships between them', async () => {
+    const child = await person({ first_name: 'Grafbarn', birth_year: 2018 });
+    await as(ola)
+      .post('/api/relationships')
+      .send({ contact_uuid: child, related_contact_uuid: ola.contactUuid, type: 'parent' })
+      .expect(201);
+    const secret = await person({ first_name: 'Grafhemmelig', visibility: 'private' }, kari);
+    await as(kari)
+      .post('/api/relationships')
+      .send({ contact_uuid: child, related_contact_uuid: secret, type: 'friend' })
+      .expect(201);
+
+    const graph = RelationshipGraph.strict().parse((await as(ola).get('/api/relationships/graph').expect(200)).body);
+    expect(graph.self_uuid).toBe(ola.contactUuid);
+    const uuids = graph.people.map((p) => p.uuid);
+    expect(uuids).toContain(ola.contactUuid);
+    expect(uuids).not.toContain(secret);
+    expect(graph.people.find((p) => p.uuid === child)).toEqual({
+      uuid: child,
+      first_name: 'Grafbarn',
+      last_name: null,
+      avatar: null,
+      birth_year: 2018,
+      deceased: false,
+      death_year: null
+    });
+    const mine = graph.relationships.filter((r) => r.a === child);
+    expect(mine).toEqual([
+      { id: expect.any(Number), a: child, b: ola.contactUuid, type: 'parent', category: 'family', ended: false }
+    ]);
   });
 });

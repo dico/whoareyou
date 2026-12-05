@@ -1,4 +1,4 @@
-// v2's routes for people. Thin: read the request, call the domain, answer.
+// v2's routes for people and their relationships. Thin: read the request, call the domain, answer.
 // Mounted in app.js before v1's contact routes, under authenticate + tenantScope.
 import type { RequestHandler } from 'express';
 import type { ContactSaved } from '../../contracts.ts';
@@ -7,12 +7,22 @@ import { contactDetail, type ContactRow } from '../../domain/contacts/detail.ts'
 import { contactProfile } from '../../domain/contacts/profile.ts';
 import { directory } from '../../domain/contacts/queries.ts';
 import { recordView } from '../../domain/contacts/service.ts';
+import { relationshipGraph } from '../../domain/relationships/queries.ts';
 import { ctxFromRequest } from '../../platform/ctx.ts';
 
 /** GET /api/contacts/directory */
 export const contactDirectoryRoute: RequestHandler = async (req, res, next) => {
   try {
     res.json(await directory(ctxFromRequest(req)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/relationships/graph (v2's tree). */
+export const relationshipGraphRoute: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await relationshipGraph(ctxFromRequest(req)));
   } catch (err) {
     next(err);
   }

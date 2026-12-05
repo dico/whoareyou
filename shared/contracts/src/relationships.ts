@@ -48,3 +48,39 @@ export const RelationshipPatch = z.object({
   end_date: OptionalDate.optional()
 });
 export type RelationshipPatch = z.infer<typeof RelationshipPatch>;
+
+/** Someone in the family graph: enough to draw them in the tree. */
+export const GraphPerson = z.object({
+  uuid: z.string(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  avatar: z.string().nullable(),
+  birth_year: z.number().int().nullable(),
+  deceased: z.boolean(),
+  death_year: z.number().int().nullable()
+});
+export type GraphPerson = z.infer<typeof GraphPerson>;
+
+/** One relationship: b is a's `type` (seen from b, a is the type's inverse). */
+export const GraphRelationship = z.object({
+  id: z.number().int(),
+  a: z.string(),
+  b: z.string(),
+  type: z.string(),
+  category: z.string(),
+  /** Has an end date (a former partner, a job that ended). */
+  ended: z.boolean()
+});
+export type GraphRelationship = z.infer<typeof GraphRelationship>;
+
+/**
+ * GET /api/relationships/graph: everyone you can see (yourself included) and
+ * every relationship between them, for the tree, which picks and lays out
+ * each view in the app.
+ */
+export const RelationshipGraph = z.object({
+  self_uuid: z.string().nullable(),
+  people: z.array(GraphPerson),
+  relationships: z.array(GraphRelationship)
+});
+export type RelationshipGraph = z.infer<typeof RelationshipGraph>;
