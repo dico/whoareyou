@@ -332,7 +332,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - [ ] Infoskjerm
 - [ ] Gavebudsjett per anledning: «Brukt 648 kr av 9 000 kr» som i utkast 03
 - [ ] Egne datoer på grupper («Juleavslutning», «Foreldremøte»): under «Kommer» og i fanen Hendelser
-- [ ] Egen innloggingsskjerm i v2. Vurder fornyelsestoken i httpOnly-cookie i stedet for localStorage.
+- [ ] Egen innloggingsskjerm i v2, uten «Registrer deg»: bare de i husstanden logger inn, og invitasjon er eneste vei inn. Vurder fornyelsestoken i httpOnly-cookie i stedet for localStorage.
 - **Ferdig når (grupper og kart):** gruppesiden kan brukes på telefonen, Følg og Slutt å følge vises med en gang og på en annen enhet uten oppdatering, og kartet viser folk og åpner en person.
 
 ### Fase 7: Bytte og opprydding (1 økt)
@@ -487,3 +487,4 @@ Brukeren vil ha disse, men ikke nå (5. desember). De kommer etter byttet i fase
 | 2026-12-05 | Gaver får budsjett per anledning, og planen viser brukt og hva som er igjen | Brukeren vil ha det. Budsjettet lagres i en ny kolonne eller tabell (bare tillegg). |
 | 2026-12-05 | Grupper får egne datoer (for eksempel «Juleavslutning»), vist under «Kommer» og i fanen Hendelser | Brukeren vil ha det. Datoene lagres i en ny tabell (bare tillegg). |
 | 2026-12-05 | Rekkefølgen i resten av fase 6: husstand og medlemmer først, så offentlig ønskeliste med delingslenke. Familieportal, fotobok og MomentGarden-import flyttes til fase 8 (etter byttet). | Brukeren: husstand og medlemmer er kjernen, og ønskelisten skal kunne sendes til besteforeldre nå. Portal, bok og import haster ikke. Dataene og API-et deres slettes ikke ved byttet. |
+| 2026-12-05 | Bare de i husstanden logger inn. Invitasjon fra en administrator er eneste vei inn, og åpen registrering er av som standard (`registration_enabled` er `false` når innstillingen mangler). Bare de offentlige sidene som deles ut (som ønskelisten) virker uten innlogging. | Brukeren: «det er jo en familie-applikasjon». Prod har allerede registrering av, men en ny installasjon ville vært åpen. |
