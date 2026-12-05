@@ -1278,7 +1278,15 @@
     "noMatch": "Ingen passer «{q}»",
     "label": "Kart",
     "attribution": "© OpenStreetMap-bidragsytere",
-    "cluster": "{count} steder: zoom inn"
+    "cluster": "{count} steder",
+    "clusterPhotos": "{count} bilder",
+    "photos": "Bilder",
+    "photo": "Bilde",
+    "photoCount": "{count} bilder",
+    "photoFrom": "Bilde fra {date}",
+    "openPost": "Åpne innlegget",
+    "openPhoto": "Åpne bildet",
+    "here": "{count} på samme sted"
   },
   "integrations": {
     "momentgardenDesc": "Importer bilder, videoer og tekst fra en MomentGarden ZIP-eksport. Hvert øyeblikk blir et innlegg på den valgte kontaktens tidslinje.",

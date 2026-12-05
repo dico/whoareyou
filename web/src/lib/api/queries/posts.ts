@@ -1,5 +1,13 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/svelte-query';
-import { Gallery, MemoryDay, PostCreated, TimelinePage, type TimelineScope } from '#contracts';
+import {
+  Gallery,
+  MemoryDay,
+  PhotoMap,
+  PostCreated,
+  PostView,
+  TimelinePage,
+  type TimelineScope
+} from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
 import { mutation } from '../mutations.ts';
 
@@ -37,6 +45,23 @@ export const galleryQuery = (contact: string) =>
     queryFn: ({ signal }) =>
       apiGet(`/posts/gallery?contact=${encodeURIComponent(contact)}`, Gallery, { signal }),
     staleTime: 60_000
+  });
+
+/** Photos with a position from the file, on posts you can see (the map's photo layer). */
+export const photoMapQuery = () =>
+  queryOptions({
+    queryKey: ['posts', 'map'] as const,
+    queryFn: ({ signal }) => apiGet('/posts/map', PhotoMap, { signal }),
+    staleTime: 60_000
+  });
+
+/** One post as the timeline shows it (a photo on the map opens its post). */
+export const postViewQuery = (uuid: string) =>
+  queryOptions({
+    queryKey: ['posts', 'view', uuid] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/posts/${encodeURIComponent(uuid)}/view`, PostView, { signal }),
+    staleTime: 30_000
   });
 
 /** What the composer sends (POST /api/posts, see PostInput). */

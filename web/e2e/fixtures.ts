@@ -1,7 +1,7 @@
 // A signed-in browser with the API faked, so the tests need no database and give the same
 // pictures every time. Each test can add its own routes before navigating.
 import { test as base, expect, type Page } from '@playwright/test';
-import { fakePosts } from './posts.ts';
+import { MEMORIES, TIMELINE, fakePosts } from './posts.ts';
 import { PROFILES, basicProfile } from './profiles.ts';
 import { GRAPH, RELATIONSHIP_TYPES } from './tree.ts';
 
@@ -154,6 +154,60 @@ export const DIRECTORY = {
   ]
 };
 
+type MapPost = (typeof TIMELINE)[number];
+
+/** A photo with a position, from a post (GET /api/posts/map). */
+function mapPhoto(
+  post: MapPost | undefined,
+  index: number,
+  [latitude, longitude]: [number, number],
+  extra: Partial<MapPost> & { taken_at?: string | null } = {}
+) {
+  if (!post) throw new Error('mapPhoto: no such post');
+  const { taken_at = null, ...fields } = extra;
+  const from = { ...post, ...fields };
+  const media = post.media[index] ?? {
+    id: 9000 + index,
+    file_path: `/uploads/posts/cake-${index}.jpg`,
+    medium_path: `/uploads/posts/cake-${index}-medium.jpg`,
+    thumbnail_path: `/uploads/posts/cake-${index}-thumb.jpg`
+  };
+  return {
+    id: media.id,
+    post_uuid: from.uuid,
+    latitude,
+    longitude,
+    file_path: media.file_path,
+    medium_path: media.medium_path,
+    thumbnail_path: media.thumbnail_path,
+    taken_at,
+    post_date: from.post_date,
+    body: from.body,
+    place: from.place,
+    about: from.about,
+    people: from.people,
+    close: from.close
+  };
+}
+
+const postOf = (uuid: string): MapPost | undefined =>
+  [...TIMELINE, ...MEMORIES].find((p) => p.uuid === uuid);
+const CABIN: [number, number] = [62.597, 9.699];
+
+/**
+ * The map's photo layer: three snow photos taken on one spot by the cabin (a pile that
+ * zooming cannot split), a walk on Ladestien in town, and one about Marte (not close).
+ */
+export const PHOTO_MAP = {
+  photos: [
+    mapPhoto(postOf('t-snow'), 0, CABIN, { taken_at: '2026-12-04' }),
+    mapPhoto(postOf('t-snow'), 1, CABIN, { taken_at: '2026-12-04' }),
+    mapPhoto(postOf('t-snow'), 2, CABIN, { taken_at: '2026-12-04' }),
+    mapPhoto(postOf('m-meeting'), 0, [63.4262, 10.4451]),
+    mapPhoto(postOf('m-fjord'), 0, [63.4448, 10.4462], { taken_at: '2020-12-05' })
+  ]
+};
+
 type Options = { theme: 'light' | 'dark'; signedIn: boolean };
 
 /** An empty map tile (a clear 1×1 PNG) instead of OpenStreetMap's: the map's colour shows. */
@@ -163,9 +217,9 @@ const TILE = Buffer.from(
 );
 
 /**
- * Fakes the API: /auth/me, search, the person list, person pages and the family graph
- * answer; new people, relationships and changes to a person are kept for the test; the
- * event stream stays open; the rest is 404.
+ * Fakes the API: /auth/me, search, the person list, person pages, the family graph and the
+ * map's photos answer; new people, relationships and changes to a person are kept for the
+ * test; the event stream stays open; the rest is 404.
  */
 export async function fakeApi(page: Page) {
   // Each page gets its own copy, so changes stick for that test only.
@@ -267,6 +321,15 @@ export async function fakeApi(page: Page) {
             }
           }
         });
+      }
+      // The map's photos and the post a photo opens (other post routes: ./posts.ts)
+      if (url.pathname === '/api/posts/map') return route.fulfill({ json: PHOTO_MAP });
+      const view = /^\/api\/posts\/([^/]+)\/view$/.exec(url.pathname);
+      if (view) {
+        const found = postOf(view[1] ?? '');
+        return found
+          ? route.fulfill({ json: { post: found } })
+          : route.fulfill({ status: 404, json: { error: 'Post not found', code: 'not_found' } });
       }
       if (url.pathname === '/api/events') return; // left hanging: an open stream
       return route.fulfill({ status: 404, json: { error: 'Not found', code: 'not_found' } });

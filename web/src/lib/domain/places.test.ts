@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { ContactDirectory, DirectoryPerson, GroupSummary, MapAddress } from '#contracts';
+import type {
+  ContactDirectory,
+  DirectoryPerson,
+  GroupSummary,
+  MapAddress,
+  MapPhoto
+} from '#contracts';
 import {
+  countsText,
   filterPlaces,
   mapParamsFrom,
   mapSearchFor,
   markersFor,
   namesText,
+  photoLabel,
   placeCounts,
   placesFrom,
   pointOf
@@ -87,6 +95,24 @@ const group: GroupSummary = {
   longitude: 10.4
 };
 
+const photo = (id: number, extra: Partial<MapPhoto> = {}): MapPhoto => ({
+  id,
+  post_uuid: `post${id}`,
+  latitude: 62.6,
+  longitude: 9.7,
+  file_path: `/uploads/${id}.jpg`,
+  medium_path: null,
+  thumbnail_path: `/uploads/${id}_thumb.jpg`,
+  taken_at: null,
+  post_date: '2026-12-04T15:20:00.000Z',
+  body: '',
+  place: null,
+  about: null,
+  people: [],
+  close: true,
+  ...extra
+});
+
 describe('the map', () => {
   const places = placesFrom(addresses, directory, [group, { ...group, uuid: 'x', latitude: null }]);
 
@@ -120,7 +146,7 @@ describe('the map', () => {
     expect(filterPlaces(places, { ...all, hide: ['people'] }).map((p) => p.id)).toEqual([
       'glilleby'
     ]);
-    expect(placeCounts(places)).toEqual({ people: 4, places: 3 });
+    expect(placeCounts(places)).toEqual({ people: 4, places: 3, photos: 0 });
   });
 
   it('makes a pin per place with a face and how many live there', () => {
@@ -134,5 +160,65 @@ describe('the map', () => {
       label: 'Fjordgata 12, 7010 Trondheim: Marte, Thomas'
     });
     expect(school).toMatchObject({ shape: 'square', count: 0, text: 'LS' });
+  });
+});
+
+describe('photos on the map', () => {
+  const ella = { uuid: 'ella', first_name: 'Ella', last_name: 'Nordby', avatar: null, close: true };
+  const marte = { uuid: 'marte', first_name: 'Marte', last_name: 'Haugen', avatar: null };
+  const places = placesFrom(
+    addresses,
+    directory,
+    [],
+    [
+      photo(7, {
+        taken_at: '2026-12-04',
+        body: `Snø med @[ella:Ella] på hytta`,
+        place: 'Hytta, Oppdal',
+        people: [ella]
+      }),
+      photo(8, { about: { ...marte, close: false }, close: false }),
+      photo(9)
+    ]
+  );
+
+  it('become places with the day, who is on them and where', () => {
+    expect(places.slice(2).map((p) => [p.id, p.kind, p.title, p.sub])).toEqual([
+      ['p7', 'photo', '4. desember 2026', 'Ella · Hytta, Oppdal'],
+      ['p8', 'photo', '4. desember 2026', 'Marte Haugen'],
+      ['p9', 'photo', '4. desember 2026', '']
+    ]);
+    expect(photoLabel(places[2] ?? { title: '', sub: '' })).toBe(
+      'Bilde fra 4. desember 2026: Ella · Hytta, Oppdal'
+    );
+    expect(photoLabel(places[4] ?? { title: '', sub: '' })).toBe('Bilde fra 4. desember 2026');
+  });
+
+  it('are found by text and place, follow Nære and have their own layer', () => {
+    const all = { q: '', show: 'all', hide: [], at: null } as const;
+    const ids = (p: Parameters<typeof filterPlaces>[1]) => filterPlaces(places, p).map((x) => x.id);
+    expect(ids({ ...all, q: 'hytta sno' })).toEqual(['p7']);
+    expect(ids({ ...all, show: 'close' })).toEqual(['a2', 'p7', 'p9']);
+    expect(ids({ ...all, hide: ['photos'] })).toEqual(['a1', 'a2']);
+    expect(ids({ ...all, hide: ['people'] })).toEqual(['p7', 'p8', 'p9']);
+  });
+
+  it('are counted apart from places', () => {
+    expect(placeCounts(places)).toEqual({ people: 4, places: 2, photos: 3 });
+    expect(countsText(placeCounts(places))).toBe('4 personer på 2 steder · 3 bilder');
+    expect(countsText({ people: 0, places: 0, photos: 3 })).toBe('3 bilder');
+    expect(countsText({ people: 4, places: 2, photos: 0 })).toBe('4 personer på 2 steder');
+  });
+
+  it('get a pin with the photo', () => {
+    expect(markersFor(places, (path) => path)[2]).toEqual({
+      id: 'p7',
+      lat: 62.6,
+      lng: 9.7,
+      label: 'Bilde fra 4. desember 2026: Ella · Hytta, Oppdal',
+      text: '',
+      src: '/uploads/7_thumb.jpg',
+      shape: 'photo'
+    });
   });
 });

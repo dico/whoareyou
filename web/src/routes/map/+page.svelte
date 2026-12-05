@@ -1,8 +1,9 @@
 <!--
-  Kart: where people live, and where groups meet. A work surface like the family tree: a
-  search and Alle / Nære on top, the map, and a panel that lists the places or, when a pin is
-  picked, who lives there with a way to their page. On a phone the panel peeks from the
-  bottom. The search, Nære, hidden layers and the picked place live in the URL; where the map
+  Kart: where people live, where groups meet, and where photos were taken. A work surface like
+  the family tree: a search and Alle / Nære on top, the map, and a panel that lists the places
+  and photos or, when a pin is picked, who lives there with a way to their page, or the photo
+  with a way to its post (opened in a sheet). A cluster on one spot lists its pins in the
+  panel. On a phone the panel peeks from the bottom. The search, Nære, hidden layers and the picked place live in the URL; where the map
   was is kept between visits, and changing what is shown never moves it (MapView). Places and
   pins come from lib/domain/places.ts.
   Design: no draft; built like _design/a-oversikt/05-slektstre.html (toolbar, canvas, panel)
@@ -14,26 +15,32 @@
   import { page } from '$app/state';
   import { createQuery } from '@tanstack/svelte-query';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import Camera from '@lucide/svelte/icons/camera';
   import Layers from '@lucide/svelte/icons/layers';
   import MapPin from '@lucide/svelte/icons/map-pin';
   import Search from '@lucide/svelte/icons/search';
   import { mediaUrl } from '#lib/api/media.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { addressMapQuery, groupDirectoryQuery } from '#lib/api/queries/groups.ts';
+  import { photoMapQuery, postViewQuery } from '#lib/api/queries/posts.ts';
   import { groupIcon } from '#lib/domain/groups.ts';
   import { fullName } from '#lib/domain/people.ts';
   import {
     MAP_LAYERS,
+    countsText,
     filterPlaces,
     mapParamsFrom,
     mapSearchFor,
     markersFor,
+    photoLabel,
     placeCounts,
     placesFrom,
     type MapLayer,
     type MapParams,
     type Place
   } from '#lib/domain/places.ts';
+  import PostCard from '#lib/domain/PostCard.svelte';
+  import { plainText } from '#lib/domain/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -45,8 +52,10 @@
   import Menu from '#lib/ui/Menu.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
   import { pageMeta } from '#lib/ui/page-meta.svelte.ts';
+  import Photo from '#lib/ui/Photo.svelte';
   import Row from '#lib/ui/Row.svelte';
   import Segmented from '#lib/ui/Segmented.svelte';
+  import Sheet from '#lib/ui/Sheet.svelte';
   import SidePanel from '#lib/ui/SidePanel.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Tag from '#lib/ui/Tag.svelte';
@@ -54,6 +63,7 @@
   const addresses = createQuery(() => addressMapQuery());
   const directory = createQuery(() => directoryQuery());
   const groups = createQuery(() => groupDirectoryQuery());
+  const photos = createQuery(() => photoMapQuery());
 
   // A work surface: no page margins, and the title in the phone's top bar.
   $effect(() => {
@@ -95,9 +105,14 @@
     return goto(hrefWith(change), { replace: true, reset: false });
   }
 
-  const loading = $derived(addresses.isPending || groups.isPending);
+  const loading = $derived(addresses.isPending || groups.isPending || photos.isPending);
   const places = $derived(
-    placesFrom(addresses.data?.addresses ?? [], directory.data, groups.data?.groups ?? [])
+    placesFrom(
+      addresses.data?.addresses ?? [],
+      directory.data,
+      groups.data?.groups ?? [],
+      photos.data?.photos ?? []
+    )
   );
   const shown = $derived(filterPlaces(places, active));
   const selected: Place | undefined = $derived(
@@ -113,9 +128,33 @@
 
   let panelExpanded = $state(false);
 
+  // A cluster on one spot (photos taken at home, say) is listed in the panel.
+  let picked = $state<string[] | null>(null);
+  const pickedPlaces = $derived(picked ? onMap.filter((p) => picked?.includes(p.id)) : []);
+
   function select(id: string | null) {
+    picked = null;
     if (id) panelExpanded = true;
     void go({ at: id });
+  }
+
+  function pick(ids: string[]) {
+    picked = ids;
+    panelExpanded = true;
+    if (params.at) void go({ at: null });
+  }
+
+  // A photo's post opens in a sheet, as on Minner.
+  let postUuid = $state<string | null>(null);
+  let postOpen = $state(false);
+  const post = createQuery(() => ({
+    ...postViewQuery(postUuid ?? ''),
+    enabled: postUuid !== null
+  }));
+
+  function openPost(uuid: string) {
+    postUuid = uuid;
+    postOpen = true;
   }
 
   const showOptions = $derived(
@@ -141,7 +180,47 @@
   );
 
   const toPerson = (uuid: string) => resolve('/contacts/[uuid]', { uuid });
+  const thumb = (place: Place) =>
+    mediaUrl(place.photo?.thumbnail_path ?? place.photo?.medium_path ?? place.photo?.file_path);
 </script>
+
+<!-- Places as rows, and photos as a grid of pictures below them -->
+{#snippet placeList(list: readonly Place[])}
+  {@const rows = list.filter((p) => !p.photo)}
+  {@const pictures = list.filter((p) => p.photo)}
+  {#if rows.length}
+    <div class="plist">
+      <List>
+        {#each rows as place (place.id)}
+          {@const first = place.people[0]}
+          <Row title={place.title} sub={place.sub} onclick={() => select(place.id)} compact>
+            {#snippet start()}
+              {#if place.group}
+                <IconTile icon={groupIcon(place.group.type)} size="sm" />
+              {:else if first}
+                <Avatar name={fullName(first)} src={mediaUrl(first.avatar)} size="sm" />
+              {/if}
+            {/snippet}
+          </Row>
+        {/each}
+      </List>
+    </div>
+  {/if}
+  {#if pictures.length}
+    <section class="photos" aria-labelledby="map-photos">
+      <h3 id="map-photos">{t('map.photos')}</h3>
+      <ul>
+        {#each pictures as place (place.id)}
+          <li>
+            <button type="button" aria-label={photoLabel(place)} onclick={() => select(place.id)}>
+              <Photo src={thumb(place)} ratio="1 / 1" />
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+{/snippet}
 
 <div class="map-page">
   <div class="tb">
@@ -172,7 +251,7 @@
     </Menu>
     <span class="spacer"></span>
     {#if !loading}
-      <span class="summary desk">{t('map.summary', counts)}</span>
+      <span class="summary desk">{countsText(counts)}</span>
     {/if}
   </div>
 
@@ -182,6 +261,7 @@
         {markers}
         selected={params.at}
         onselect={select}
+        onpick={pick}
         label={t('map.label')}
         storageKey="map"
         revealKey={params.q}
@@ -189,10 +269,18 @@
     </div>
 
     <SidePanel
-      label={selected ? selected.title : t('map.title')}
+      label={selected
+        ? selected.title
+        : pickedPlaces.length
+          ? t('map.here', { count: pickedPlaces.length })
+          : t('map.title')}
       bind:expanded={panelExpanded}
       resize={{ storageKey: 'map-panel', initial: 340, min: 280, max: 560 }}
-      onclose={selected ? () => select(null) : undefined}
+      onclose={selected
+        ? () => select(null)
+        : pickedPlaces.length
+          ? () => (picked = null)
+          : undefined}
     >
       {#snippet head()}
         {#if selected}
@@ -200,17 +288,24 @@
             {#if selected.group}
               <IconTile icon={groupIcon(selected.group.type)} src={mediaUrl(selected.group.logo)} />
             {:else}
-              <span class="pin-icon"><MapPin /></span>
+              <span class="pin-icon">
+                {#if selected.photo}<Camera />{:else}<MapPin />{/if}
+              </span>
             {/if}
             <div>
-              <h2>{selected.group ? selected.title : selected.sub}</h2>
-              <p class="muted">{selected.group ? selected.sub : t('map.livesHere')}</p>
+              <h2>{selected.kind === 'address' ? selected.sub : selected.title}</h2>
+              <p class="muted">
+                {selected.kind === 'address' ? t('map.livesHere') : selected.sub || t('map.photo')}
+              </p>
             </div>
           </div>
+        {:else if pickedPlaces.length}
+          <h2>{t('map.here', { count: pickedPlaces.length })}</h2>
+          <p class="muted">{countsText(placeCounts(pickedPlaces))}</p>
         {:else}
           <h2>{t('map.title')}</h2>
           <p class="muted">
-            {#if loading}&nbsp;{:else}{t('map.summary', counts)}{/if}
+            {#if loading}&nbsp;{:else}{countsText(counts)}{/if}
           </p>
         {/if}
       {/snippet}
@@ -224,9 +319,41 @@
           >
             {t('map.openGroup')}
           </Button>
+        {:else if selected?.photo}
+          {@const uuid = selected.photo.post_uuid}
+          <Button size="sm" variant="primary" iconEnd={ArrowRight} onclick={() => openPost(uuid)}>
+            {t('map.openPost')}
+          </Button>
         {/if}
       {/snippet}
-      {#if selected}
+      {#if selected?.photo}
+        {@const photo = selected.photo}
+        {@const text = plainText(photo.body).trim()}
+        {@const people = [photo.about, ...photo.people].filter((p) => p !== null)}
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- a photo file -->
+        <a
+          class="photo-link"
+          href={mediaUrl(photo.file_path)}
+          target="_blank"
+          rel="noopener"
+          aria-label={t('map.openPhoto')}
+        >
+          <Photo src={mediaUrl(photo.medium_path ?? photo.file_path)} ratio="4 / 3" />
+        </a>
+        <!-- eslint-enable svelte/no-navigation-without-resolve -->
+        {#if text}<p class="text">{text}</p>{/if}
+        {#if people.length}
+          <div class="plist">
+            <List>
+              {#each people as p (p.uuid)}
+                <Row title={fullName(p)} href={toPerson(p.uuid)} compact>
+                  {#snippet start()}<Avatar name={fullName(p)} src={mediaUrl(p.avatar)} />{/snippet}
+                </Row>
+              {/each}
+            </List>
+          </div>
+        {/if}
+      {:else if selected}
         {#if selected.people.length}
           <div class="plist">
             <List>
@@ -245,29 +372,26 @@
         <Skeleton lines={4} />
       {:else if places.length === 0}
         <EmptyState compact icon={MapPin} title={t('map.empty')} text={t('map.emptyText')} />
+      {:else if pickedPlaces.length}
+        {@render placeList(pickedPlaces)}
       {:else if shown.length === 0}
         <EmptyState compact icon={Search} title={t('map.noMatch', { q: active.q })} />
       {:else}
-        <div class="plist">
-          <List>
-            {#each shown as place (place.id)}
-              {@const first = place.people[0]}
-              <Row title={place.title} sub={place.sub} onclick={() => select(place.id)} compact>
-                {#snippet start()}
-                  {#if place.group}
-                    <IconTile icon={groupIcon(place.group.type)} size="sm" />
-                  {:else if first}
-                    <Avatar name={fullName(first)} src={mediaUrl(first.avatar)} size="sm" />
-                  {/if}
-                {/snippet}
-              </Row>
-            {/each}
-          </List>
-        </div>
+        {@render placeList(shown)}
       {/if}
     </SidePanel>
   </div>
 </div>
+
+<Sheet bind:open={postOpen} title={selected?.photo ? selected.title : t('map.photo')} size="lg">
+  {#if post.data}
+    <PostCard post={post.data.post} />
+  {:else if post.isError}
+    <EmptyState compact title={t('ui.failed', { message: post.error.message })} />
+  {:else}
+    <Skeleton lines={4} />
+  {/if}
+</Sheet>
 
 <style>
   .map-page {
@@ -355,6 +479,49 @@
   /* Rows reach the panel's edges, as in a card */
   .plist {
     margin: 0 calc(-1 * var(--s5));
+  }
+
+  .photos h3 {
+    margin-bottom: var(--s2);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+    font-weight: 600;
+  }
+
+  .photos ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    gap: var(--s1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .photos button,
+  .photo-link {
+    display: block;
+    overflow: hidden;
+    width: 100%;
+    border-radius: var(--radius-sm);
+  }
+
+  .photo-link {
+    border-radius: var(--radius-md);
+  }
+
+  .photos button:focus-visible,
+  .photo-link:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+    white-space: pre-line;
   }
 
   @media (width <= 767px) {

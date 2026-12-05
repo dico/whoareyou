@@ -1278,7 +1278,15 @@
     "noMatch": "Nobody matches «{q}»",
     "label": "Map",
     "attribution": "© OpenStreetMap contributors",
-    "cluster": "{count} places: zoom in"
+    "cluster": "{count} places",
+    "clusterPhotos": "{count} photos",
+    "photos": "Photos",
+    "photo": "Photo",
+    "photoCount": "{count} photos",
+    "photoFrom": "Photo from {date}",
+    "openPost": "Open the post",
+    "openPhoto": "Open the photo",
+    "here": "{count} in the same spot"
   },
   "integrations": {
     "momentgardenDesc": "Import photos, videos and captions from a MomentGarden ZIP export. Each moment becomes a post on the selected contact's timeline.",

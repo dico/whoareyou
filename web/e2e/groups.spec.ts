@@ -301,6 +301,75 @@ test('the map keeps your view when layers, Nære or the search change', async ({
   await expect.poll(async () => (await view()).lat).toBeLessThan(63);
 });
 
+for (const [device, width] of WIDTHS) {
+  test(`a photo on the map at ${device} width`, async ({ page }) => {
+    await fakeGroups(page);
+    await page.setViewportSize({ width, height: 800 });
+    // The walk on Ladestien (photo 500)
+    await page.goto('/v2/map?at=p500');
+    const panel = page.getByRole('complementary', { name: '5. desember 2020' });
+    await expect(panel.getByRole('button', { name: 'Åpne innlegget' })).toBeVisible();
+    await expect(page.locator('.leaflet-marker-icon img').first()).toBeVisible();
+    await expect(page).toHaveScreenshot(`map-photo-${device}-light.png`);
+  });
+}
+
+test('the map: a photo pin opens the photo, and the photo opens its post', async ({ page }) => {
+  await fakeGroups(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/v2/map?q=ladestien');
+  const map = page.getByRole('region', { name: 'Kart' });
+  await map.getByRole('button', { name: 'Bilde fra 5. desember 2020', exact: true }).click();
+  await expect(page).toHaveURL(/at=p500/);
+  const panel = page.getByRole('complementary', { name: '5. desember 2020' });
+  await expect(panel.getByText('Tur langs Ladestien i sludd.')).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Åpne bildet' })).toHaveAttribute(
+    'href',
+    /\/uploads\/posts\/fjord-0\.jpg/
+  );
+  await panel.getByRole('button', { name: 'Åpne innlegget' }).click();
+  const sheet = page.getByRole('dialog', { name: '5. desember 2020' });
+  await expect(sheet.locator('[data-post="m-fjord"]')).toContainText('Tur langs Ladestien');
+});
+
+test('the map: photos on one spot open as a list, follow Nære and can be hidden', async ({
+  page
+}) => {
+  await fakeGroups(page);
+  // Last time, the map was close in on the cabin, where three snow photos were taken
+  await page.addInitScript(() =>
+    localStorage.setItem('way2-map:map', JSON.stringify({ lat: 62.597, lng: 9.699, zoom: 17 }))
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/v2/map');
+  const side = page.getByRole('complementary');
+  await expect(side.getByText('8 personer på 7 steder · 5 bilder')).toBeVisible();
+
+  // Zooming in cannot split them, so the pile lists them
+  await page
+    .getByRole('region', { name: 'Kart' })
+    .getByRole('button', { name: '3 bilder' })
+    .click();
+  const here = page.getByRole('complementary', { name: '3 på samme sted' });
+  const snow = here.getByRole('button', {
+    name: 'Bilde fra 4. desember 2026: Ella og Ola · Hytta, Oppdal'
+  });
+  await expect(snow).toHaveCount(3);
+  await snow.first().click();
+  await expect(page).toHaveURL(/at=p400/);
+  await expect(page.getByRole('complementary', { name: '4. desember 2026' })).toBeVisible();
+  await page.getByRole('complementary').getByRole('button', { name: 'Lukk' }).click();
+
+  // Nære leaves out the photo about Marte; the layer can be turned off
+  await page.getByRole('link', { name: 'Nære' }).click();
+  await expect(side.getByText('5 personer på 5 steder · 4 bilder')).toBeVisible();
+  await page.getByRole('button', { name: 'Vis på kartet' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Bilder' }).click();
+  await expect(page).toHaveURL(/hide=photos/);
+  await expect(side.getByText('5 personer på 5 steder', { exact: true })).toBeVisible();
+  await expect(page.locator('.leaflet-marker-icon img')).toHaveCount(0);
+});
+
 test('the person page shows a small map of the home, which opens Kart', async ({ page }) => {
   await fakeGroups(page);
   const ella = structuredClone(PROFILES['p-ella']);
