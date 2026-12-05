@@ -56,6 +56,44 @@ test('acquaintance: how you know each other, contact buttons and «Følg»', asy
   expect((await followed).postDataJSON()).toEqual({ is_favorite: true });
 });
 
+test('family: Tidslinje and Bilder tabs, and a post about them', async ({ page }) => {
+  await page.goto('/v2/contacts/p-ella');
+  const tabs = page.getByRole('navigation', { name: 'Om Ella Nordby' });
+  await expect(tabs.getByRole('link')).toHaveText([
+    'Oversikt',
+    /^Tidslinje\s*48$/,
+    /^Bilder\s*18$/
+  ]);
+
+  await tabs.getByRole('link', { name: /Tidslinje/ }).click();
+  await expect(page).toHaveURL(/\/v2\/contacts\/p-ella\?tab=timeline$/);
+  await expect(page.locator('[data-post]')).toHaveCount(1);
+  await expect(page.locator('[data-post="t-snow"]')).toContainText('Kari med Ella og Ola');
+  // A person's timeline shows everything about them: no «Nære | Alle»
+  await expect(page.getByRole('group', { name: 'Vis' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Innlegg', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Innlegg om Ella' });
+  await expect(sheet.getByRole('group', { name: 'Nevnt' })).toContainText('Om Ella');
+  await sheet.getByRole('textbox', { name: 'Hva har skjedd?' }).fill('Mistet den første tanna!');
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/posts'));
+  await sheet.getByRole('button', { name: 'Del' }).click();
+  expect((await sent).postDataJSON()).toMatchObject({
+    body: 'Mistet den første tanna!',
+    about_contact_uuid: 'p-ella'
+  });
+  await expect(page.locator('[data-post]').first()).toContainText('Mistet den første tanna!');
+
+  await tabs.getByRole('link', { name: /Bilder/ }).click();
+  await expect(page.getByRole('list').getByRole('img')).toHaveCount(18);
+});
+
+test('acquaintance: no Bilder tab when there are no photos', async ({ page }) => {
+  await page.goto('/v2/contacts/p-marte');
+  const tabs = page.getByRole('navigation', { name: 'Om Marte Haugen' });
+  await expect(tabs.getByRole('link')).toHaveText(['Oversikt', /^Tidslinje\s*4$/]);
+});
+
 test('the list opens a person, and back returns to the list', async ({ page }) => {
   await page.goto('/v2/contacts');
   await page.getByRole('link', { name: 'Ella Nordby' }).click();
