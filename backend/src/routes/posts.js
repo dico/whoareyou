@@ -1,19 +1,18 @@
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
-import fs from 'fs';
-import path from 'path';
 import { db } from '../db.js';
 import { loadGroupTree, descendantIds } from '../utils/group-tree.js';
 import { AppError } from '../utils/errors.js';
 import { decodeHtmlEntities } from '../utils/html-entities.js';
-import { validateRequired } from '../utils/validation.js';
-import { config } from '../config/index.js';
 import { getLinkedContactId } from '../utils/tenant.js';
-import { filterSensitivePosts, filterSensitiveContacts, parseSensitiveFlag, stripSensitiveContacts } from '../utils/sensitive.js';
-import { tryCreateNotification } from '../utils/notification-prefs.js';
-import { sendDigestsForTenant } from '../services/notification-email.js';
-import { sendPortalDigestsForTenant } from '../services/portal-notification-email.js';
-import { filterVisiblePosts, loadVisiblePost, resolvePostVisibility, postAudienceUserIds } from '../utils/visibility.js';
+import { filterSensitivePosts } from '../utils/sensitive.js';
+import { filterVisiblePosts, loadVisiblePost } from '../utils/visibility.js';
+import { parse } from '../http/parse.ts';
+import { ctxFromRequest } from '../platform/ctx.ts';
+import { CommentInput, PostInput, PostPatch } from '../contracts.ts';
+import {
+  addComment, createPost, deletePost, purgePost, removeComment, restorePost, setAuthor,
+  setImportedAuthor, toggleReaction, updatePost,
+} from '../domain/posts/service.ts';
 
 const router = Router();
 
@@ -455,13 +454,7 @@ router.get('/trash', async (req, res, next) => {
 // POST /api/posts/restore/:uuid — restore soft-deleted post
 router.post('/restore/:uuid', async (req, res, next) => {
   try {
-    const post = await db('posts')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .whereNotNull('deleted_at')
-      .modify(filterVisiblePosts(req))
-      .first();
-    if (!post) throw new AppError('Post not found', 404);
-    await db('posts').where({ id: post.id }).update({ deleted_at: null });
+    await restorePost(ctxFromRequest(req), req.params.uuid);
     res.json({ message: 'Post restored' });
   } catch (err) { next(err); }
 });
@@ -469,31 +462,7 @@ router.post('/restore/:uuid', async (req, res, next) => {
 // DELETE /api/posts/permanent/:uuid — permanently delete post and files
 router.delete('/permanent/:uuid', async (req, res, next) => {
   try {
-    const post = await db('posts')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .whereNotNull('deleted_at')
-      .modify(filterVisiblePosts(req))
-      .first();
-    if (!post) throw new AppError('Post not found', 404);
-
-    // Delete media files from disk (with path traversal protection)
-    const media = await db('post_media').where({ post_id: post.id }).select('file_path', 'thumbnail_path');
-    const uploadsDir = path.resolve(config.uploads?.dir || '/app/uploads');
-    for (const m of media) {
-      for (const p of [m.file_path, m.thumbnail_path]) {
-        if (!p) continue;
-        const absPath = path.resolve(uploadsDir, p.replace(/^\/uploads\//, ''));
-        if (absPath.startsWith(uploadsDir)) { try { fs.unlinkSync(absPath); } catch {} }
-      }
-    }
-
-    await db('post_media').where({ post_id: post.id }).del();
-    await db('post_contacts').where({ post_id: post.id }).del();
-    await db('post_comments').where({ post_id: post.id }).del();
-    await db('post_reactions').where({ post_id: post.id }).del();
-    await db('post_link_previews').where({ post_id: post.id }).del();
-    await db('posts').where({ id: post.id }).del();
-
+    await purgePost(ctxFromRequest(req), req.params.uuid);
     res.json({ message: 'Post permanently deleted' });
   } catch (err) { next(err); }
 });
@@ -711,50 +680,8 @@ router.put('/:uuid/author', async (req, res, next) => {
     if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
       throw new AppError('Admin required', 403);
     }
-    const post = await db('posts')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .first();
-    if (!post) throw new AppError('Post not found', 404);
-
     const { user_id, guest_id, contact_uuid } = req.body;
-    const updates = {};
-
-    if (contact_uuid) {
-      // Direct contact assignment — works for any contact (user, guest, or neither)
-      const contact = await db('contacts')
-        .where({ uuid: contact_uuid, tenant_id: req.tenantId })
-        .first();
-      if (!contact) throw new AppError('Contact not found', 400);
-      updates.author_contact_id = contact.id;
-      // Also update audit fields if the contact is linked to a user/guest
-      const member = await db('tenant_members')
-        .where({ linked_contact_id: contact.id, tenant_id: req.tenantId }).first();
-      if (member) { updates.created_by = member.user_id; updates.portal_guest_id = null; }
-      else {
-        const guest = await db('portal_guests')
-          .where({ linked_contact_id: contact.id, tenant_id: req.tenantId }).first();
-        if (guest) { updates.portal_guest_id = guest.id; updates.created_by = null; }
-      }
-    } else if (user_id) {
-      const member = await db('tenant_members')
-        .where({ user_id, tenant_id: req.tenantId }).first();
-      if (!member) throw new AppError('User is not a tenant member', 400);
-      updates.created_by = user_id;
-      updates.portal_guest_id = null;
-      updates.author_contact_id = member.linked_contact_id;
-    } else if (guest_id) {
-      const guest = await db('portal_guests')
-        .where({ id: guest_id, tenant_id: req.tenantId }).first();
-      if (!guest) throw new AppError('Guest not found', 400);
-      updates.portal_guest_id = guest_id;
-      updates.created_by = null;
-      updates.author_contact_id = guest.linked_contact_id;
-    } else {
-      throw new AppError('user_id, guest_id, or contact_uuid required', 400);
-    }
-
-    await db('posts').where({ id: post.id }).update(updates);
+    await setAuthor(ctxFromRequest(req), req.params.uuid, { user_id, guest_id, contact_uuid });
     res.json({ message: 'Author updated' });
   } catch (err) { next(err); }
 });
@@ -767,269 +694,29 @@ router.put('/mg-bulk-author', async (req, res, next) => {
     }
     const { contact_uuid, about_contact_uuid } = req.body;
     if (!contact_uuid) throw new AppError('contact_uuid required', 400);
-
-    // Resolve the author contact
-    const authorContact = await db('contacts')
-      .where({ uuid: contact_uuid, tenant_id: req.tenantId }).first();
-    if (!authorContact) throw new AppError('Contact not found', 400);
-
-    // Build query for MG-imported posts in this tenant
-    let query = db('posts')
-      .where('posts.tenant_id', req.tenantId)
-      .whereNull('posts.deleted_at')
-      .whereExists(
-        db('post_media').whereRaw('post_media.post_id = posts.id')
-          .whereRaw("post_media.external_id LIKE 'mg:%'"),
-      );
-
-    // Optional: filter by about-contact (which contact's wall)
-    if (about_contact_uuid) {
-      const aboutContact = await db('contacts')
-        .where({ uuid: about_contact_uuid, tenant_id: req.tenantId }).first();
-      if (aboutContact) query = query.where('posts.contact_id', aboutContact.id);
-    }
-
-    const updated = await query.update({ author_contact_id: authorContact.id });
+    const updated = await setImportedAuthor(ctxFromRequest(req), { contact_uuid, about_contact_uuid });
     res.json({ updated });
   } catch (err) { next(err); }
 });
 
-// POST /api/posts — create post
+// POST /api/posts — create post. Who is notified is decided by the
+// notifications subscriber (events/subscribers/notifications.ts).
 router.post('/', async (req, res, next) => {
   try {
-    // Body is optional if media will be uploaded after
-    if (!req.body.body?.trim() && !req.body.has_media) req.body.body = '';
-
-    const uuid = uuidv4();
-    const { body, post_date, contact_uuids, about_contact_uuid, company_uuid, visibility, circle_uuid, is_sensitive } = req.body;
-    const audience = await resolvePostVisibility(req, visibility, circle_uuid);
-
-    // Optional backdated post (composer date chip) — same check as PUT
-    let postDate = new Date();
-    if (post_date) {
-      postDate = new Date(post_date);
-      if (isNaN(postDate.getTime())) throw new AppError('Invalid post_date', 400);
-    }
-
-    // Resolve "about" contact (profile post)
-    let aboutContactId = null;
-    if (about_contact_uuid) {
-      const aboutContact = await db('contacts')
-        .where({ uuid: about_contact_uuid, tenant_id: req.tenantId })
-        .whereNull('deleted_at')
-        .first();
-      if (aboutContact) aboutContactId = aboutContact.id;
-    }
-
-    // Resolve company/group
-    let companyId = null;
-    if (company_uuid) {
-      const companyRow = await db('companies')
-        .where({ uuid: company_uuid, tenant_id: req.tenantId })
-        .first();
-      if (companyRow) companyId = companyRow.id;
-    }
-
-    const authorContactId = await getLinkedContactId(req.user.id, req.tenantId);
-
-    const post = await db.transaction(async (trx) => {
-      const [postId] = await trx('posts').insert({
-        uuid,
-        tenant_id: req.tenantId,
-        created_by: req.user.id,
-        author_contact_id: authorContactId,
-        body: body.trim(),
-        post_date: postDate,
-        contact_id: aboutContactId,
-        company_id: companyId,
-        visibility: audience.visibility,
-        circle_id: audience.circle_id,
-        is_sensitive: parseSensitiveFlag(is_sensitive),
-      });
-
-      // Tag contacts (for activity posts, or additional tags on profile posts)
-      if (contact_uuids?.length) {
-        const contacts = await trx('contacts')
-          .whereIn('uuid', contact_uuids)
-          .where({ tenant_id: req.tenantId })
-          .whereNull('deleted_at')
-          .select('id');
-
-        if (contacts.length) {
-          await trx('post_contacts').insert(
-            contacts.map((c) => ({ post_id: postId, contact_id: c.id }))
-          );
-
-          // Update last_contacted_at for tagged contacts
-          await trx('contacts')
-            .whereIn('id', contacts.map((c) => c.id))
-            .update({ last_contacted_at: trx.fn.now() });
-        }
-      }
-
-      // Save link preview if provided
-      if (req.body.link_preview?.url) {
-        const lp = req.body.link_preview;
-        await trx('post_link_previews').insert({
-          post_id: postId,
-          url: lp.url.slice(0, 2048),
-          title: (lp.title || '').slice(0, 500),
-          description: (lp.description || '').slice(0, 2000),
-          image_url: (lp.image_url || '').slice(0, 2048),
-          site_name: (lp.site_name || '').slice(0, 200),
-        });
-      }
-
-      return { id: postId, uuid };
-    });
-
+    const post = await createPost(ctxFromRequest(req), parse(PostInput, req.body));
     const created = await getPostWithDetails(post.id, req.tenantId);
     res.status(201).json({ post: created });
-
-    // family_post notifications (fire-and-forget after response)
-    notifyFamilyPost(req, post, created).catch(() => {});
   } catch (err) {
     next(err);
   }
 });
 
-async function notifyFamilyPost(req, post, created) {
-  if (created.visibility === 'private') return;
-  const authorUserId = req.user.id;
-  const authorLinkedContactId = await db('tenant_members')
-    .where({ user_id: authorUserId, tenant_id: req.tenantId })
-    .select('linked_contact_id').first().then(r => r?.linked_contact_id || null);
-  // Prefer the linked contact's name; fall back to the user's own name when
-  // no contact is linked yet (avoids the generic "Someone" notification).
-  let authorName = created.posted_by?.name;
-  if (!authorName) {
-    const u = await db('users').where({ id: authorUserId })
-      .select('first_name', 'last_name', 'email').first();
-    authorName = [u?.first_name, u?.last_name].filter(Boolean).join(' ').trim()
-      || u?.email || 'Someone';
-  }
-  const firstImage = (created.media || []).find(m => m.file_type?.startsWith('image'));
-  const thumb = firstImage?.thumbnail_path || '';
-  // Short body preview in the notification body so the bell dropdown and
-  // email digest can show it without re-fetching the post. Stripped of
-  // newlines to stay single-line.
-  const preview = (created.body || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-
-  // Only users who can see the post (circle posts: circle members only)
-  const row = await db('posts').where({ id: post.id }).first();
-  const audienceIds = (await postAudienceUserIds(row, req.tenantId)).filter(id => id !== authorUserId);
-
-  for (const userId of audienceIds) {
-    await tryCreateNotification(userId, req.tenantId, 'family_post', {
-      title: authorName,
-      body: `${post.uuid}|${thumb}|${preview}`,
-      link: created.about?.uuid ? `/contacts/${created.about.uuid}?post=${post.uuid}` : `/?post=${post.uuid}`,
-    }, { contactId: authorLinkedContactId, authorUserId, authorIsGuest: false });
-  }
-  sendDigestsForTenant(req.tenantId).catch(() => {});
-  // Portal guests have a separate digest flow with its own 6h throttle and
-  // per-guest access check — never emails guests outside their contact scope.
-  if (created.visibility === 'shared') {
-    sendPortalDigestsForTenant(req.tenantId).catch(() => {});
-  }
-}
-
 // PUT /api/posts/:uuid — update post
 router.put('/:uuid', async (req, res, next) => {
   try {
-    const post = await loadVisiblePost(req, req.params.uuid);
-    const audience = req.body.visibility !== undefined
-      ? await resolvePostVisibility(req, req.body.visibility, req.body.circle_uuid)
-      : null;
-
-    await db.transaction(async (trx) => {
-      const updates = {};
-      if (req.body.body !== undefined) updates.body = req.body.body.trim();
-      if (req.body.post_date !== undefined) {
-        const d = new Date(req.body.post_date);
-        if (isNaN(d.getTime())) throw new AppError('Invalid post_date', 400);
-        updates.post_date = d;
-      }
-      if (audience) Object.assign(updates, audience);
-      if (req.body.is_sensitive !== undefined) updates.is_sensitive = parseSensitiveFlag(req.body.is_sensitive);
-
-      // Change "about" contact (profile post) — clears company_id (mutually exclusive)
-      if (req.body.about_contact_uuid !== undefined) {
-        if (req.body.about_contact_uuid === null) {
-          updates.contact_id = null;
-        } else {
-          const aboutContact = await trx('contacts')
-            .where({ uuid: req.body.about_contact_uuid, tenant_id: req.tenantId })
-            .whereNull('deleted_at')
-            .first();
-          if (aboutContact) {
-            updates.contact_id = aboutContact.id;
-            updates.company_id = null;
-          }
-        }
-      }
-
-      // Change "about" company/group — clears contact_id (mutually exclusive)
-      if (req.body.company_uuid !== undefined) {
-        if (req.body.company_uuid === null) {
-          updates.company_id = null;
-        } else {
-          const companyRow = await trx('companies')
-            .where({ uuid: req.body.company_uuid, tenant_id: req.tenantId })
-            .first();
-          if (companyRow) {
-            updates.company_id = companyRow.id;
-            updates.contact_id = null;
-          }
-        }
-      }
-
-      if (Object.keys(updates).length) {
-        await trx('posts').where({ id: post.id }).update(updates);
-      }
-
-      // Update tagged contacts
-      if (req.body.contact_uuids !== undefined) {
-        await trx('post_contacts').where({ post_id: post.id }).del();
-
-        if (req.body.contact_uuids.length) {
-          const contacts = await trx('contacts')
-            .whereIn('uuid', req.body.contact_uuids)
-            .where({ tenant_id: req.tenantId })
-            .whereNull('deleted_at')
-            .select('id');
-
-          if (contacts.length) {
-            await trx('post_contacts').insert(
-              contacts.map((c) => ({ post_id: post.id, contact_id: c.id }))
-            );
-          }
-        }
-      }
-
-      // Update or create link preview
-      if (req.body.link_preview !== undefined) {
-        await trx('post_link_previews').where({ post_id: post.id }).del();
-        if (req.body.link_preview?.url) {
-          const lp = req.body.link_preview;
-          await trx('post_link_previews').insert({
-            post_id: post.id,
-            url: lp.url.slice(0, 2048),
-            title: (lp.title || '').slice(0, 500),
-            description: (lp.description || '').slice(0, 2000),
-            image_url: (lp.image_url || '').slice(0, 2048),
-            site_name: (lp.site_name || '').slice(0, 200),
-          });
-        }
-      }
-    });
-
+    const post = await updatePost(ctxFromRequest(req), req.params.uuid, parse(PostPatch, req.body));
     const updated = await getPostWithDetails(post.id, req.tenantId);
     res.json({ post: updated });
-
-    // Narrowed audience → drop post notifications (with body previews) for
-    // users who can no longer see the post.
-    if (audience) pruneStaleNotifications(post.id, req.tenantId).catch(() => {});
   } catch (err) {
     next(err);
   }
@@ -1038,28 +725,12 @@ router.put('/:uuid', async (req, res, next) => {
 // DELETE /api/posts/:uuid — soft delete
 router.delete('/:uuid', async (req, res, next) => {
   try {
-    const post = await loadVisiblePost(req, req.params.uuid);
-
-    await db('posts').where({ id: post.id }).update({ deleted_at: db.fn.now() });
+    await deletePost(ctxFromRequest(req), req.params.uuid);
     res.json({ message: 'Post deleted' });
   } catch (err) {
     next(err);
   }
 });
-
-// Delete family_post / family_comment notifications for a post from users
-// outside its current audience. Notification bodies start with the post UUID.
-async function pruneStaleNotifications(postId, tenantId) {
-  const post = await db('posts').where({ id: postId }).first();
-  const postUuid = post.uuid;
-  const audienceIds = await postAudienceUserIds(post, tenantId);
-  await db('notifications')
-    .where({ tenant_id: tenantId })
-    .whereIn('type', ['family_post', 'family_comment'])
-    .where('body', 'like', `${postUuid}|%`)
-    .modify((q) => { if (audienceIds.length) q.whereNotIn('user_id', audienceIds); })
-    .del();
-}
 
 // Helper: fetch a single post with contacts and media
 async function getPostWithDetails(postId, tenantId) {
@@ -1191,24 +862,9 @@ router.get('/:uuid/comments', async (req, res, next) => {
 // POST /api/posts/:uuid/comments
 router.post('/:uuid/comments', async (req, res, next) => {
   try {
-    // Mirror the GET-side visibility filter: a user can comment on a post
-    // only if they can see it. Without this, anyone in the tenant who gets
-    // hold of a private post's UUID (from logs, export, DB snapshot) could
-    // attach comments even though the post is never shown in their feed.
-    const post = await loadVisiblePost(req, req.params.uuid);
-
-    if (!req.body.body?.trim()) throw new AppError('Comment body is required', 400);
-
-    // Resolve contact_id from user's linked contact (per-tenant)
-    const contactId = await getLinkedContactId(req.user.id, req.tenantId);
-
-    const [id] = await db('post_comments').insert({
-      post_id: post.id,
-      user_id: req.user.id,
-      contact_id: contactId,
-      tenant_id: req.tenantId,
-      body: req.body.body.trim(),
-    });
+    // Only on a post the user can see (the service checks), never by a known UUID alone.
+    const { body } = parse(CommentInput, req.body);
+    const { id, contactId } = await addComment(ctxFromRequest(req), req.params.uuid, body);
 
     const comment = await db('post_comments')
       .join('users', 'post_comments.user_id', 'users.id')
@@ -1247,61 +903,15 @@ router.post('/:uuid/comments', async (req, res, next) => {
         is_own: true,
       },
     });
-
-    // family_comment notifications (fire-and-forget)
-    notifyFamilyComment(req, post, comment, { commentBody: req.body.body.trim(), authorIsGuest: false }).catch(() => {});
   } catch (err) {
     next(err);
   }
 });
 
-async function notifyFamilyComment(req, post, comment, { commentBody, authorIsGuest }) {
-  const authorUserId = comment.user_id || req.user?.id || null;
-  const authorLinkedContactId = authorUserId
-    ? await db('tenant_members')
-        .where({ user_id: authorUserId, tenant_id: req.tenantId })
-        .select('linked_contact_id').first().then(r => r?.linked_contact_id || null)
-    : null;
-  let authorName = comment.first_name;
-  if (!authorName && authorUserId) {
-    const u = await db('users').where({ id: authorUserId }).select('first_name', 'last_name', 'email').first();
-    authorName = [u?.first_name, u?.last_name].filter(Boolean).join(' ').trim() || u?.email;
-  }
-  if (!authorName) authorName = 'Someone';
-  const preview = (commentBody || '').slice(0, 80);
-
-  // Everyone who can see the post, except the commenter.
-  const audienceIds = (await postAudienceUserIds(post, req.tenantId)).filter(id => id !== authorUserId);
-
-  for (const userId of audienceIds) {
-    await tryCreateNotification(userId, req.tenantId, 'family_comment', {
-      title: authorName,
-      body: `${post.uuid}|${preview}`,
-      link: `/?post=${post.uuid}`,
-    }, {
-      contactId: authorLinkedContactId,
-      authorUserId,
-      authorIsGuest,
-      postAuthorUserId: post.created_by || null,
-    });
-  }
-  sendDigestsForTenant(req.tenantId).catch(() => {});
-  // Portal guests with notify_new_comment enabled (and access to the post's
-  // contact) get a 6h-throttled digest. Shared-only — never family posts.
-  if (post.visibility === 'shared') {
-    sendPortalDigestsForTenant(req.tenantId).catch(() => {});
-  }
-}
-
 // DELETE /api/posts/:uuid/comments/:id
 router.delete('/:uuid/comments/:commentId', async (req, res, next) => {
   try {
-    const post = await loadVisiblePost(req, req.params.uuid);
-
-    const deleted = await db('post_comments')
-      .where({ id: req.params.commentId, post_id: post.id, user_id: req.user.id })
-      .del();
-    if (!deleted) throw new AppError('Comment not found', 404);
+    await removeComment(ctxFromRequest(req), req.params.uuid, Number(req.params.commentId));
 
     res.json({ message: 'Comment deleted' });
   } catch (err) {
@@ -1358,32 +968,8 @@ router.get('/:uuid/reactions', async (req, res, next) => {
 // POST /api/posts/:uuid/reactions — toggle reaction
 router.post('/:uuid/reactions', async (req, res, next) => {
   try {
-    // Mirror GET-side visibility filter — same reasoning as /comments.
-    const post = await loadVisiblePost(req, req.params.uuid);
-
-    const emoji = req.body.emoji || '❤️';
-    const contactId = await getLinkedContactId(req.user.id, req.tenantId);
-
-    // Match by user_id OR by contact_id (for MG-imported reactions)
-    const existing = await db('post_reactions')
-      .where({ post_id: post.id, emoji })
-      .where(function () {
-        this.where({ user_id: req.user.id });
-        if (contactId) this.orWhere({ contact_id: contactId });
-      })
-      .first();
-
-    if (existing) {
-      await db('post_reactions').where({ id: existing.id }).del();
-    } else {
-      await db('post_reactions').insert({
-        post_id: post.id,
-        user_id: req.user.id,
-        contact_id: contactId,
-        tenant_id: req.tenantId,
-        emoji,
-      });
-    }
+    // Only on a post the user can see (the service checks).
+    const { added, post, emoji } = await toggleReaction(ctxFromRequest(req), req.params.uuid, req.body.emoji || undefined);
 
     // Return updated reaction info
     const allReactions = await db('post_reactions')
@@ -1411,7 +997,7 @@ router.post('/:uuid/reactions', async (req, res, next) => {
       if (firstName) names.push(firstName);
     }
     res.json({
-      action: existing ? 'removed' : 'added',
+      action: added ? 'added' : 'removed',
       emoji,
       reaction_count: allReactions.length,
       reaction_names: names,

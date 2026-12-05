@@ -8,7 +8,15 @@ import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
 import { processImage, extractImageMetadata } from '../services/image.js';
 import { config } from '../config/index.js';
-import { getLinkedContactId } from '../utils/tenant.js';
+import { asSource, ctxFromRequest } from '../platform/ctx.ts';
+import { markMentioned } from '../domain/contacts/service.ts';
+import {
+  clearUnmatchedImports, createPost, importComment, importReaction, markImportSynced, repairImportedPost,
+} from '../domain/posts/service.ts';
+
+// Posts from an import go through domain/posts like any other, as source
+// 'import': nobody is notified about them (events/subscribers/notifications.ts).
+const importCtx = (req) => asSource(ctxFromRequest(req), 'import');
 
 const router = Router();
 
@@ -43,6 +51,7 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
       .whereNull('deleted_at')
       .first();
     if (!contact) throw new AppError('Contact not found', 404);
+    const ctx = importCtx(req);
 
     // Extract ZIP
     const zip = new AdmZip(req.file.path);
@@ -148,22 +157,9 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
         const existing = await db('posts').where({ id: postId }).first();
         postUuid = existing.uuid;
         orphanByCaption.delete((moment.caption || '').trim());
-        repaired++;
       } else {
-        // Create new post
+        // The new post's folder is named before the post is saved with its file
         postUuid = uuidv4();
-        const authorContactId = await getLinkedContactId(req.user.id, req.tenantId);
-        [postId] = await db('posts').insert({
-          uuid: postUuid,
-          tenant_id: req.tenantId,
-          created_by: req.user.id,
-          author_contact_id: authorContactId,
-          contact_id: contact.id,
-          body: moment.caption || '',
-          post_date: moment.date,
-          visibility: 'shared',
-        });
-        postsCreated++;
       }
 
       // Extract file to temp, then process
@@ -195,9 +191,7 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
         const momentIdMatch = moment.filename.match(/^(\d+)_/);
         const externalId = momentIdMatch ? `mg:${momentIdMatch[1]}` : null;
 
-        await db('post_media').insert({
-          post_id: postId,
-          tenant_id: req.tenantId,
+        const media = {
           file_path: filePath,
           thumbnail_path: thumbnailPath,
           file_type: fileType,
@@ -205,18 +199,24 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
           original_name: moment.filename,
           external_id: externalId,
           sort_order: 0,
-        });
+        };
+        if (orphan) {
+          await repairImportedPost(ctx, postId, [media]);
+          repaired++;
+        } else {
+          await createPost(ctx, {
+            body: moment.caption || '',
+            post_date: moment.date,
+            about_contact_uuid: contact.uuid,
+            visibility: 'shared',
+          }, { uuid: postUuid, media: [media] });
+          postsCreated++;
+        }
 
         mediaImported++;
       } catch (err) {
-        // Clean up temp file; only delete post if we created it (not repaired)
+        // Clean up the temp file; nothing was saved for this moment
         await fs.unlink(tempPath).catch(() => {});
-        if (!orphan) {
-          await db('posts').where({ id: postId }).del().catch(() => {});
-          postsCreated--;
-        } else {
-          repaired--;
-        }
         console.error(`MomentGarden import: failed to process ${moment.filename}:`, err.message);
         skippedFiles.push({ file: moment.filename, reason: 'processing_error', caption: moment.caption?.slice(0, 60), error: err.message });
         skipped++;
@@ -261,7 +261,6 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
 
       importedNames.add(filename);
       const postUuid = uuidv4();
-      const authorContactId = await getLinkedContactId(req.user.id, req.tenantId);
 
       const buffer = fileEntry.getData();
       const tempPath = path.join(config.uploads.dir, 'temp', `mg_${Date.now()}_${filename}`);
@@ -280,13 +279,7 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
         const mgMatch = filename.match(/^(\d+)_/);
         if (mgMatch) postDate = estimateDateFromNeighbors(parseInt(mgMatch[1]));
       }
-      if (!postDate) postDate = new Date();
-
-      const [postId] = await db('posts').insert({
-        uuid: postUuid, tenant_id: req.tenantId, created_by: req.user.id,
-        author_contact_id: authorContactId, contact_id: contact.id,
-        body: '', post_date: postDate, visibility: 'shared',
-      });
+      if (!postDate) postDate = new Date().toISOString();
 
       try {
         let filePath, thumbnailPath, fileType;
@@ -309,11 +302,18 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
         const momentIdMatch = filename.match(/^(\d+)_/);
         const externalId = momentIdMatch ? `mg:${momentIdMatch[1]}` : null;
 
-        await db('post_media').insert({
-          post_id: postId, tenant_id: req.tenantId,
-          file_path: filePath, thumbnail_path: thumbnailPath,
-          file_type: fileType, file_size: buffer.length,
-          original_name: filename, external_id: externalId, sort_order: 0,
+        await createPost(ctx, {
+          body: '',
+          post_date: postDate,
+          about_contact_uuid: contact.uuid,
+          visibility: 'shared',
+        }, {
+          uuid: postUuid,
+          media: [{
+            file_path: filePath, thumbnail_path: thumbnailPath,
+            file_type: fileType, file_size: buffer.length,
+            original_name: filename, external_id: externalId, sort_order: 0,
+          }],
         });
 
         uncaptionedImported++;
@@ -321,16 +321,13 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
         mediaImported++;
       } catch (err) {
         await fs.unlink(tempPath).catch(() => {});
-        await db('posts').where({ id: postId }).del().catch(() => {});
         skippedFiles.push({ file: filename, reason: 'processing_error', caption: '', error: err.message });
         skipped++;
       }
     }
 
     // Update last_contacted_at on the contact
-    if (postsCreated) {
-      await db('contacts').where({ id: contact.id }).update({ last_contacted_at: db.fn.now() });
-    }
+    if (postsCreated) await markMentioned(db, [contact.id]);
 
     // Clean up uploaded ZIP
     await fs.unlink(req.file.path).catch(() => {});
@@ -567,46 +564,22 @@ router.post('/momentgarden/manual', async (req, res, next) => {
     const authorContact = await db('contacts').where({ uuid: author_contact_uuid, tenant_id: req.tenantId }).first();
     if (!authorContact) throw new AppError('Author contact not found', 404);
 
-    const uuid = uuidv4();
-    const [postId] = await db('posts').insert({
-      uuid,
-      tenant_id: req.tenantId,
-      created_by: req.user.id,
-      author_contact_id: authorContact.id,
-      contact_id: contact.id,
-      body: (body || '').trim(),
-      post_date: post_date || new Date(),
+    // An MG marker in place of a file, so the sync can pick up likes and comments
+    const marker = { file_path: '', thumbnail_path: null, file_type: 'text/plain', file_size: 0, external_id: `mg:${mg_moment_id}`, sort_order: 0 };
+    const post = await createPost(importCtx(req), {
+      body: body || '',
+      post_date: post_date || null,
+      about_contact_uuid: contact.uuid,
       visibility: 'shared',
-    });
+    }, { authorContactId: authorContact.id, media: mg_moment_id ? [marker] : [] });
 
-    // Add MG marker so sync can pick up likes/comments
-    if (mg_moment_id) {
-      await db('post_media').insert({
-        post_id: postId,
-        tenant_id: req.tenantId,
-        file_path: '',
-        file_type: 'text/plain',
-        file_size: 0,
-        external_id: `mg:${mg_moment_id}`,
-        sort_order: 0,
-      });
-    }
-
-    res.status(201).json({ uuid, post_id: postId });
+    res.status(201).json({ uuid: post.uuid, post_id: post.id });
   } catch (err) { next(err); }
 });
 
 router.post('/momentgarden/cleanup', async (req, res, next) => {
   try {
-    const deletedReactions = await db('post_reactions')
-      .where({ tenant_id: req.tenantId })
-      .whereNull('contact_id')
-      .del();
-    const deletedComments = await db('post_comments')
-      .where({ tenant_id: req.tenantId })
-      .whereNull('contact_id')
-      .where('body', 'like', '[%] %')
-      .del();
+    const { reactions: deletedReactions, comments: deletedComments } = await clearUnmatchedImports(importCtx(req));
     res.json({
       message: `Cleaned up ${deletedReactions} reactions and ${deletedComments} comments without contact mapping. Ready for re-sync.`,
       deleted_reactions: deletedReactions,
@@ -623,6 +596,7 @@ router.post('/momentgarden/sync-one', async (req, res, next) => {
     if (!rawCookie || !moment_id || !post_id) throw new AppError('cookie, moment_id and post_id are required', 400);
 
     const dryRun = req.query.dry_run === 'true';
+    const ctx = importCtx(req);
     const cookie = rawCookie.includes('CakeCookie') ? rawCookie : `CakeCookie%5BAuth%5D%5BUser%5D=${rawCookie}`;
 
     let loves = 0;
@@ -654,16 +628,8 @@ router.post('/momentgarden/sync-one', async (req, res, next) => {
               const contact = await db('contacts').where({ uuid: contactUuid, tenant_id: req.tenantId }).first();
               if (contact) contactId = contact.id;
             }
-            // Check if this contact already reacted on this post
-            const existing = contactId
-              ? await db('post_reactions').where({ post_id, contact_id: contactId, emoji: '❤️' }).first()
-              : await db('post_reactions').where({ post_id, user_id: req.user.id, emoji: '❤️', contact_id: null }).first();
-            if (!existing) {
-              await db('post_reactions').insert({
-                post_id, user_id: contactId ? null : req.user.id, contact_id: contactId,
-                tenant_id: req.tenantId, emoji: '❤️',
-              }).catch(() => {});
-            }
+            // Once per person (the service skips one that is there)
+            await importReaction(ctx, Number(post_id), contactId).catch(() => {});
           }
         }
       }
@@ -700,22 +666,9 @@ router.post('/momentgarden/sync-one', async (req, res, next) => {
               if (contact) contactId = contact.id;
             }
 
-            // Store comment — mapped contacts get clean body, unmapped keep [nickname] prefix
-            const commentBody = contactId ? body : `[${nickname}] ${body}`;
-            const existing = await db('post_comments')
-              .where({ post_id, tenant_id: req.tenantId })
-              .where('body', 'like', `%${body}%`).first();
-
-            if (!existing) {
-              await db('post_comments').insert({
-                post_id, user_id: contactId ? null : req.user.id,
-                contact_id: contactId, tenant_id: req.tenantId,
-                body: commentBody,
-                created_at: date || new Date(),
-                updated_at: date || new Date(),
-              });
-              comments++;
-            }
+            // Mapped people get the plain text, unmapped keep the [nickname] prefix
+            const added = await importComment(ctx, Number(post_id), { body, contactId, nickname, createdAt: date || null });
+            if (added) comments++;
           }
         }
       }
@@ -724,13 +677,8 @@ router.post('/momentgarden/sync-one', async (req, res, next) => {
     if (dryRun) {
       res.json({ loves, loves_data: lovesData, comments_data: commentsData });
     } else {
-      // Mark as synced (handle both mg:123 and mg:123:synced)
-      await db('post_media')
-        .where(function() {
-          this.where('external_id', `mg:${moment_id}`)
-            .orWhere('external_id', `mg:${moment_id}:synced`);
-        })
-        .update({ external_id: `mg:${moment_id}:synced` });
+      // Mark as synced (handles both mg:123 and mg:123:synced)
+      await markImportSynced(ctx, String(moment_id));
       res.json({ loves, comments });
     }
   } catch (err) {

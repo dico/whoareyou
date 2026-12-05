@@ -31,6 +31,14 @@ export function keysFor(event: AppEvent): QueryKey[] {
       return [['contacts'], ['relationships']];
     case 'address.changed':
       return [['contacts'], ['addresses']];
+    // People show when they were last mentioned, and person pages the newest posts
+    case 'post.created':
+    case 'post.updated':
+    case 'post.deleted':
+      return [['posts'], ['contacts']];
+    case 'comment.created':
+    case 'post.reactions.changed':
+      return [['posts']];
   }
 }
 

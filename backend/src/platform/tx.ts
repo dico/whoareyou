@@ -9,7 +9,7 @@
 import type { Knex } from 'knex';
 import { db } from '../db.js';
 import { eventFor, publish, type AppEvent, type EventMap, type EventType } from '../events/bus.ts';
-import type { Ctx } from './ctx.ts';
+import { parentOf, type Ctx } from './ctx.ts';
 
 export type Emit = <K extends EventType>(type: K, data: EventMap[K]) => void;
 
@@ -26,7 +26,9 @@ export async function withTx<T>(
     pending.push(eventFor(ctx, type, data) as AppEvent);
   };
   const result = await db.transaction((tx) => work(tx, emit));
-  if (pending.length) emitted.add(ctx);
+  if (pending.length) {
+    for (let c: Ctx | undefined = ctx; c; c = parentOf(c)) emitted.add(c);
+  }
   for (const event of pending) void publish(event);
   return result;
 }

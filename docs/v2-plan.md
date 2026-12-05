@@ -297,7 +297,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - **Ferdig når:** du kan finne, åpne og redigere en person på telefonen i v2, legge til en forelder fra slektstreet, og endringen vises i v1 og på en annen enhet uten oppdatering.
 
 ### Fase 4: Hjem og tidslinje (2 økter)
-- [ ] `domain/posts`: de fem skrivestedene samles. Import, portal og skjerm kaller samme `create`. Varselreglene flyttes til abonnenten, med test per `source`.
+- [x] `domain/posts`: de fem skrivestedene samles. Import, portal og skjerm kaller samme `create`. Varselreglene flyttes til abonnenten, med test per `source`.
 - [ ] Hjem (utkast 01): Snart (bursdager, jubileer, gruppehendelser og gavestatus), påminnelser, ett minne som høydepunkt, og tidslinjen med «Nære | Alle»
 - [ ] Minner (utkast 04): dagens høydepunkt (bilder, nære personer, spredt over år, ikke det samme som i går, «Ikke vis igjen»), resten gruppert per år, «Nære | Alle»
 - [ ] `Composer` med bilder (`PhotoInput`), personer (@) og sted
@@ -394,3 +394,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Skjemaene for person, kontaktfelt, adresse og relasjon er ark i `lib/domain` som både personsiden og treet åpner. «Rediger» venter på personens detaljer før arket åpnes. | Ett sted per skjema, og arket åpner aldri tomt |
 | 2026-12-05 | Typer som sider bruker, ligger i `.ts`-filer (`lib/ui/menu.ts`, `PickPerson` i `people.ts`, `EditRelation` i `relations.ts`), ikke i `<script module>` i en komponent | ESLint med typeinformasjon ser ikke typer som eksporteres fra `.svelte`, og gjør dem til `any` |
 | 2026-12-05 | Personsiden: fanene Tidslinje og Bilder kommer med fase 4, gavekortet med fase 5 | De trenger `domain/posts` og `domain/gifts`. Personsiden viser de nyeste innleggene som et kort til da. |
+| 2026-12-05 | Innlegg, media, kommentarer og reaksjoner skrives bare av `domain/posts/service.ts`. De fem stedene som laget innlegg (appen, portalen og tre i MomentGarden-importen) kaller `createPost`. «Skjerm» i planen er appen: signage leser bare. | Samme synlighet, hendelser og varsler uansett hvor innlegget kommer fra. Sperrehaken for tabelleierskap gikk fra 280 til 234. Sammenslåing og sletting av personer (`routes/contacts.js`) skriver fortsatt til innleggstabellene til det området flyttes. |
+| 2026-12-05 | Hvem som varsles om innlegg og kommentarer, avgjøres av abonnenten `events/subscribers/notifications.ts` etter commit, med én regel per kilde (`RULES`): appen og AI-nøkler varsler som medlem, portalen som gjest, import og system varsler ingen | Reglene står ett sted og testes per kilde. Import av gamle bilder ga før ingen varsler, og skal fortsatt ikke gi det. Åpne skjermer får likevel sanntidsmeldingen. |
+| 2026-12-05 | Varsler om innlegg fra portalen går til dem som kan se innlegget og har samme form som andre (`uuid\|bilde\|tekst`, med de første 120 tegnene) | v1 sendte til alle aktive medlemmer med tom tekst. Et portalinnlegg er alltid delt, så mottakerne er de samme. |
+| 2026-12-05 | `asSource(ctx, 'import')` gir import sin egen kilde, og v1-broen er stille også for den opprinnelige `ctx` | Importen går gjennom de samme tjenestene, men varsler ingen, og én forespørsel gir fortsatt bare én sanntidsmelding |

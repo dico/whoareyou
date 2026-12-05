@@ -8,13 +8,18 @@ import fs from 'fs/promises';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db.js';
 import { config } from '../config/index.js';
-import { tryCreateNotification } from '../utils/notification-prefs.js';
-import { sendDigestsForTenant } from '../services/notification-email.js';
 import { AppError } from '../utils/errors.js';
 import { processImage } from '../services/image.js';
 import { portalAuthenticate } from '../middleware/portal-auth.js';
 import { getSetting } from '../utils/settings.js';
 import { getClientIp } from '../utils/ip.js';
+import { parse } from '../http/parse.ts';
+import { ctxFromRequest } from '../platform/ctx.ts';
+import { CommentInput, PostPatch } from '../contracts.ts';
+import { findGuestPost, requireGuest } from '../domain/posts/access.ts';
+import {
+  addComment, addMedia, createPost, deletePost, removeComment, toggleReaction, updatePost,
+} from '../domain/posts/service.ts';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
@@ -367,79 +372,23 @@ router.get('/contacts/:uuid/timeline', portalAuthenticate, async (req, res, next
   } catch (err) { next(err); }
 });
 
-// POST /api/portal/posts — create a post as portal guest
+// POST /api/portal/posts — create a post as portal guest, about one of the
+// people the guest was given. The family is told by the notifications
+// subscriber (source 'portal').
 router.post('/posts', portalAuthenticate, async (req, res, next) => {
   try {
     const { body, contact_uuid } = req.body;
     if (!body?.trim() && !req.body.has_media) throw new AppError('Post body is required', 400);
-
-    // Verify guest has access to this contact
-    const contact = await db('contacts')
-      .where({ uuid: contact_uuid, tenant_id: req.portal.tenantId })
-      .first();
-    if (!contact || !req.portal.contactIds.includes(contact.id)) {
-      throw new AppError('Contact not found', 404);
-    }
-
-    const uuid = uuidv4();
-    const guest = await db('portal_guests').where({ id: req.portal.guestId }).first();
-
-    const [postId] = await db('posts').insert({
-      uuid,
-      tenant_id: req.portal.tenantId,
-      created_by: null,
-      author_contact_id: guest?.linked_contact_id || null,
-      body: (body || '').trim(),
-      post_date: new Date(),
-      contact_id: contact.id,
-      visibility: 'shared',
-      portal_guest_id: req.portal.guestId,
-    });
-
-    res.status(201).json({ post: { uuid, id: postId } });
-
-    // family_post notifications (guest author)
-    notifyPortalPost(req, { postId, postUuid: uuid, contactUuid: contact.uuid, guest }).catch(() => {});
+    const post = await createPost(ctxFromRequest(req), { body: body || '', about_contact_uuid: contact_uuid });
+    res.status(201).json({ post: { uuid: post.uuid, id: post.id } });
   } catch (err) { next(err); }
 });
-
-async function notifyPortalPost(req, { postId, postUuid, contactUuid, guest }) {
-  const authorLinkedContactId = guest?.linked_contact_id || null;
-  const authorName = guest?.display_name || 'Guest';
-
-  const users = await db('users')
-    .join('tenant_members', function () {
-      this.on('users.id', 'tenant_members.user_id')
-        .andOn('tenant_members.tenant_id', '=', db.raw('?', [req.portal.tenantId]));
-    })
-    .where('users.is_active', true)
-    .select('users.id');
-
-  for (const u of users) {
-    await tryCreateNotification(u.id, req.portal.tenantId, 'family_post', {
-      title: authorName,
-      body: `${postUuid}|`,
-      link: `/contacts/${contactUuid}?post=${postUuid}`,
-    }, { contactId: authorLinkedContactId, authorIsGuest: true });
-  }
-  sendDigestsForTenant(req.portal.tenantId).catch(() => {});
-}
 
 // PUT /api/portal/posts/:uuid — edit own post
 router.put('/posts/:uuid', portalAuthenticate, async (req, res, next) => {
   try {
-    const post = await db('posts')
-      .where({ uuid: req.params.uuid, tenant_id: req.portal.tenantId, portal_guest_id: req.portal.guestId })
-      .whereNull('deleted_at')
-      .first();
-    if (!post) throw new AppError('Post not found or not yours', 404);
-
-    const updates = {};
-    if (req.body.body !== undefined) updates.body = req.body.body.trim();
-    if (req.body.post_date !== undefined) updates.post_date = new Date(req.body.post_date);
-    if (Object.keys(updates).length) {
-      await db('posts').where({ id: post.id }).update(updates);
-    }
+    const { body, post_date } = parse(PostPatch, req.body);
+    await updatePost(ctxFromRequest(req), req.params.uuid, { body, post_date });
     res.json({ message: 'Post updated' });
   } catch (err) { next(err); }
 });
@@ -447,13 +396,7 @@ router.put('/posts/:uuid', portalAuthenticate, async (req, res, next) => {
 // DELETE /api/portal/posts/:uuid — delete own post
 router.delete('/posts/:uuid', portalAuthenticate, async (req, res, next) => {
   try {
-    const post = await db('posts')
-      .where({ uuid: req.params.uuid, tenant_id: req.portal.tenantId, portal_guest_id: req.portal.guestId })
-      .whereNull('deleted_at')
-      .first();
-    if (!post) throw new AppError('Post not found or not yours', 404);
-
-    await db('posts').where({ id: post.id }).update({ deleted_at: db.fn.now() });
+    await deletePost(ctxFromRequest(req), req.params.uuid);
     res.json({ message: 'Post deleted' });
   } catch (err) { next(err); }
 });
@@ -463,13 +406,11 @@ router.post('/posts/:uuid/media', portalAuthenticate, portalUpload.array('media'
   try {
     if (!req.files?.length) throw new AppError('No files uploaded', 400);
 
-    const post = await db('posts')
-      .where({ uuid: req.params.uuid, tenant_id: req.portal.tenantId, portal_guest_id: req.portal.guestId })
-      .first();
-    if (!post) throw new AppError('Post not found', 404);
+    const ctx = ctxFromRequest(req);
+    const post = await findGuestPost(requireGuest(ctx), req.params.uuid, 'own', { withDeleted: true });
 
     const uploadsDir = config.uploads?.dir || path.join(process.cwd(), '..', 'uploads');
-    const [{ maxSort }] = await db('post_media').where({ post_id: post.id }).max('sort_order as maxSort');
+    const items = [];
 
     for (let i = 0; i < req.files.length; i++) {
       const file = req.files[i];
@@ -492,17 +433,15 @@ router.post('/posts/:uuid/media', portalAuthenticate, portalUpload.array('media'
         fileType = file.mimetype;
       }
 
-      await db('post_media').insert({
-        post_id: post.id,
-        tenant_id: req.portal.tenantId,
+      items.push({
         file_path: filePath,
         thumbnail_path: thumbnailPath,
         file_type: fileType,
         file_size: file.size,
         original_name: file.originalname || null,
-        sort_order: (maxSort || 0) + i + 1,
       });
     }
+    await addMedia(ctx, post.uuid, items);
 
     res.json({ message: 'Media uploaded' });
   } catch (err) { next(err); }
@@ -577,82 +516,18 @@ router.get('/posts/:uuid/comments', portalAuthenticate, async (req, res, next) =
 // POST /api/portal/posts/:uuid/comments
 router.post('/posts/:uuid/comments', portalAuthenticate, async (req, res, next) => {
   try {
-    const { body } = req.body;
-    if (!body?.trim()) throw new AppError('Comment body required', 400);
-
-    const post = await db('posts')
-      .where({ uuid: req.params.uuid, tenant_id: req.portal.tenantId, visibility: 'shared', is_sensitive: false })
-      .whereNull('deleted_at')
-      .first();
-    if (!post) throw new AppError('Post not found', 404);
-
-    // Verify access — and that neither subject nor any tagged contact is sensitive
-    const isAbout = post.contact_id && req.portal.contactIds.includes(post.contact_id);
-    const isTagged = await db('post_contacts').where('post_id', post.id).whereIn('contact_id', req.portal.contactIds).first();
-    if (!isAbout && !isTagged) throw new AppError('Post not found', 404);
-    if (post.contact_id) {
-      const subj = await db('contacts').where({ id: post.contact_id }).select('is_sensitive').first();
-      if (subj?.is_sensitive) throw new AppError('Post not found', 404);
-    }
-    const sensitiveTag = await db('post_contacts')
-      .join('contacts', 'post_contacts.contact_id', 'contacts.id')
-      .where('post_contacts.post_id', post.id)
-      .where('contacts.is_sensitive', true)
-      .first();
-    if (sensitiveTag) throw new AppError('Post not found', 404);
-
-    // Resolve contact_id from portal guest's linked contact
-    const guest = await db('portal_guests').where({ id: req.portal.guestId }).first();
-    const contactId = guest?.linked_contact_id || null;
-
-    await db('post_comments').insert({
-      post_id: post.id,
-      tenant_id: req.portal.tenantId,
-      user_id: null,
-      portal_guest_id: req.portal.guestId,
-      contact_id: contactId,
-      body: body.trim(),
-    });
-
+    if (!req.body.body?.trim()) throw new AppError('Comment body required', 400);
+    // Only on shared posts about the guest's people, nothing sensitive (the service checks)
+    const { body } = parse(CommentInput, req.body);
+    await addComment(ctxFromRequest(req), req.params.uuid, body);
     res.status(201).json({ message: 'Comment added' });
-
-    // family_comment notification for guest comment
-    notifyPortalComment(req, post, { guestLinkedContactId: contactId, guestName: guest?.display_name, commentBody: body.trim() }).catch(() => {});
   } catch (err) { next(err); }
 });
-
-async function notifyPortalComment(req, post, { guestLinkedContactId, guestName, commentBody }) {
-  const preview = (commentBody || '').slice(0, 80);
-  const users = await db('users')
-    .join('tenant_members', function () {
-      this.on('users.id', 'tenant_members.user_id')
-        .andOn('tenant_members.tenant_id', '=', db.raw('?', [req.portal.tenantId]));
-    })
-    .where('users.is_active', true)
-    .select('users.id');
-  for (const u of users) {
-    await tryCreateNotification(u.id, req.portal.tenantId, 'family_comment', {
-      title: guestName || 'Guest',
-      body: `${post.uuid}|${preview}`,
-      link: `/?post=${post.uuid}`,
-    }, {
-      contactId: guestLinkedContactId,
-      authorIsGuest: true,
-      postAuthorUserId: post.created_by || null,
-    });
-  }
-  sendDigestsForTenant(req.portal.tenantId).catch(() => {});
-}
 
 // DELETE /api/portal/posts/:uuid/comments/:id
 router.delete('/posts/:uuid/comments/:commentId', portalAuthenticate, async (req, res, next) => {
   try {
-    const comment = await db('post_comments')
-      .where({ id: req.params.commentId, portal_guest_id: req.portal.guestId, tenant_id: req.portal.tenantId })
-      .first();
-    if (!comment) throw new AppError('Comment not found', 404);
-
-    await db('post_comments').where({ id: comment.id }).del();
+    await removeComment(ctxFromRequest(req), req.params.uuid, Number(req.params.commentId));
     res.json({ message: 'Comment deleted' });
   } catch (err) { next(err); }
 });
@@ -660,33 +535,7 @@ router.delete('/posts/:uuid/comments/:commentId', portalAuthenticate, async (req
 // POST /api/portal/posts/:uuid/reactions
 router.post('/posts/:uuid/reactions', portalAuthenticate, async (req, res, next) => {
   try {
-    const post = await db('posts')
-      .where({ uuid: req.params.uuid, tenant_id: req.portal.tenantId, visibility: 'shared' })
-      .whereNull('deleted_at')
-      .first();
-    if (!post) throw new AppError('Post not found', 404);
-
-    const isAbout = post.contact_id && req.portal.contactIds.includes(post.contact_id);
-    const isTagged = await db('post_contacts').where('post_id', post.id).whereIn('contact_id', req.portal.contactIds).first();
-    if (!isAbout && !isTagged) throw new AppError('Post not found', 404);
-
-    const existing = await db('post_reactions')
-      .where({ post_id: post.id, portal_guest_id: req.portal.guestId })
-      .first();
-
-    if (existing) {
-      await db('post_reactions').where({ id: existing.id }).del();
-    } else {
-      const guest = await db('portal_guests').where({ id: req.portal.guestId }).first();
-      await db('post_reactions').insert({
-        post_id: post.id,
-        user_id: null,
-        portal_guest_id: req.portal.guestId,
-        contact_id: guest?.linked_contact_id || null,
-        tenant_id: req.portal.tenantId,
-        emoji: '❤️',
-      });
-    }
+    const { added, post } = await toggleReaction(ctxFromRequest(req), req.params.uuid);
 
     // Return updated reaction info
     const allReactions = await db('post_reactions')
@@ -703,7 +552,7 @@ router.post('/posts/:uuid/reactions', portalAuthenticate, async (req, res, next)
         || (r.user_first ? `${r.user_first} ${r.user_last || ''}`.trim() : null);
     }).filter(Boolean);
     res.json({
-      reacted: !existing,
+      reacted: added,
       reaction_count: allReactions.length,
       reaction_names: names,
     });
