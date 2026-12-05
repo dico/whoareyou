@@ -1,0 +1,464 @@
+<!--
+  Personer (draft 06): everyone at once, with search, Alle / Familie / Følger, groups and
+  «mangler», and how you know each person on every row. Filters live in the URL, so the back
+  button works and a filtered list can be linked; the search box updates the URL as you type.
+-->
+<script lang="ts">
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
+  import Cake from '@lucide/svelte/icons/cake';
+  import CircleDashed from '@lucide/svelte/icons/circle-dashed';
+  import ImageIcon from '@lucide/svelte/icons/image';
+  import Link2 from '@lucide/svelte/icons/link-2';
+  import Network from '@lucide/svelte/icons/network';
+  import Search from '@lucide/svelte/icons/search';
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import UserPlus from '@lucide/svelte/icons/user-plus';
+  import Users from '@lucide/svelte/icons/users';
+  import type { Component } from 'svelte';
+  import type { DirectoryPerson } from '#contracts';
+  import { directoryQuery, followPerson } from '#lib/api/queries/contacts.ts';
+  import { groupIcon } from '#lib/domain/groups.ts';
+  import { ADD_ACTIONS, v2Path } from '#lib/domain/nav.ts';
+  import {
+    countFacets,
+    filterPeople,
+    filtersFrom,
+    fullName,
+    letterOf,
+    searchFor,
+    searchText,
+    type Filters,
+    type Missing,
+    type Show
+  } from '#lib/domain/people.ts';
+  import PersonRow from '#lib/domain/PersonRow.svelte';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import Button from '#lib/ui/Button.svelte';
+  import Card from '#lib/ui/Card.svelte';
+  import Chip from '#lib/ui/Chip.svelte';
+  import EmptyState from '#lib/ui/EmptyState.svelte';
+  import Input from '#lib/ui/Input.svelte';
+  import List from '#lib/ui/List.svelte';
+  import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
+  import PageHeader from '#lib/ui/PageHeader.svelte';
+  import Row from '#lib/ui/Row.svelte';
+  import Segmented from '#lib/ui/Segmented.svelte';
+  import Skeleton from '#lib/ui/Skeleton.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
+
+  const directory = createQuery(() => directoryQuery());
+  const follow = createMutation(() => followPerson);
+
+  const filters = $derived(filtersFrom(page.url.searchParams));
+
+  // The search box filters at once and writes ?q= shortly after; back and forward bring
+  // the URL's text back into the box.
+  let query = $state(filtersFrom(page.url.searchParams).q);
+  let written = filtersFrom(page.url.searchParams).q;
+  $effect(() => {
+    if (filters.q !== written) query = written = filters.q;
+  });
+  $effect(() => {
+    const q = query;
+    if (q.trim() === written.trim()) return;
+    const timer = setTimeout(() => {
+      written = q;
+      void showWith({ q }, true);
+    }, 300);
+    return () => clearTimeout(timer);
+  });
+
+  const active: Filters = $derived({ ...filters, q: query });
+  const data = $derived(directory.data);
+  const groupNames = $derived(new Map(data?.groups.map((g) => [g.uuid, g.name]) ?? []));
+  const search = $derived(
+    new Map(data?.people.map((p) => [p.uuid, searchText(p, groupNames)]) ?? [])
+  );
+  const list = $derived(data ? filterPeople(data, active, search) : []);
+  const counts = $derived(data ? countFacets(data.people, active) : null);
+  const familyCount = $derived(data?.people.filter((p) => p.family).length ?? 0);
+
+  /** Rows with a letter heading before each new letter, when sorted by name. */
+  const rows = $derived(
+    list.map((person, i) => {
+      const letter = letterOf(person);
+      const previous = list[i - 1];
+      const heading =
+        active.sort === 'name' && (!previous || letterOf(previous) !== letter) ? letter : null;
+      return { person, heading };
+    })
+  );
+
+  function hrefWith(change: Partial<Filters>): string {
+    return resolve('/contacts') + searchFor({ ...active, ...change });
+  }
+
+  /** Changes filters in the URL without moving the page or the focus. */
+  function showWith(change: Partial<Filters>, replace = false) {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- hrefWith resolves the path
+    return goto(hrefWith(change), { replace, reset: false });
+  }
+
+  const showOptions = $derived(
+    (['all', 'family', 'following'] as const).map((value: Show) => ({
+      value,
+      label: counts
+        ? `${t(`people.show.${value}`)} ${counts.show[value]}`
+        : t(`people.show.${value}`),
+      href: hrefWith({ show: value })
+    }))
+  );
+
+  const MISSING: { value: Missing; icon: Component }[] = [
+    { value: 'birthday', icon: Cake },
+    { value: 'photo', icon: ImageIcon },
+    { value: 'howwemet', icon: Link2 }
+  ];
+  const missingLabel = (m: Missing) => t(`people.missing.${m === 'howwemet' ? 'howWeMet' : m}`);
+
+  const groupLabel = (uuid: string) =>
+    uuid === 'none' ? t('people.groups.none') : (groupNames.get(uuid) ?? '');
+
+  const sortChoices = () => [
+    { label: t('people.sort.name'), href: hrefWith({ sort: 'name' }) },
+    { label: t('people.sort.mentioned'), href: hrefWith({ sort: 'mentioned' }) }
+  ];
+  const sortItems = $derived(sortChoices());
+
+  /** Sorting, groups and «mangler» in one menu, for screens without the side column. */
+  const filterItems: MenuItem[] = $derived([
+    { heading: t('people.sort.label') },
+    ...sortChoices(),
+    { heading: t('people.groups.title') },
+    ...(data?.groups ?? []).map((g) => ({
+      label: `${g.name} (${counts?.groups.get(g.uuid) ?? 0})`,
+      icon: groupIcon(g.type),
+      href: hrefWith({ group: filters.group === g.uuid ? null : g.uuid })
+    })),
+    {
+      label: `${t('people.groups.none')} (${counts?.noGroup ?? 0})`,
+      icon: CircleDashed,
+      href: hrefWith({ group: filters.group === 'none' ? null : 'none' })
+    },
+    { heading: t('people.missing.title') },
+    ...MISSING.map((m) => ({
+      label: `${missingLabel(m.value)} (${counts?.missing[m.value] ?? 0})`,
+      icon: m.icon,
+      href: hrefWith({ missing: filters.missing === m.value ? null : m.value })
+    }))
+  ]);
+
+  const newPerson = ADD_ACTIONS.find((a) => a.label === 'shell.add.person');
+
+  function onfollow(person: DirectoryPerson, followNow: boolean) {
+    const name = fullName(person);
+    follow.mutate(
+      { uuid: person.uuid, follow: followNow },
+      {
+        onSuccess: () =>
+          toast(t(followNow ? 'people.followed' : 'people.unfollowed', { name }), {
+            action: {
+              label: t('ui.undo'),
+              run: () => follow.mutate({ uuid: person.uuid, follow: !followNow })
+            }
+          })
+      }
+    );
+  }
+</script>
+
+<PageHeader
+  title={t('people.title')}
+  eyebrow={data
+    ? t('people.summary', { count: data.people.length, family: familyCount })
+    : undefined}
+>
+  {#snippet actions()}
+    <Button href={v2Path('/tree')} icon={Network}>{t('people.tree')}</Button>
+    {#if newPerson}
+      <Button variant="primary" href={newPerson.v1} icon={UserPlus} data-sveltekit-reload>
+        {t('people.new')}
+      </Button>
+    {/if}
+  {/snippet}
+</PageHeader>
+
+<div class="controls">
+  <div class="search">
+    <Input
+      label={t('people.search')}
+      hideLabel
+      type="search"
+      icon={Search}
+      placeholder={t('people.search')}
+      bind:value={query}
+    />
+  </div>
+  <div class="show">
+    <Segmented options={showOptions} value={filters.show} label={t('people.show.label')} />
+  </div>
+  <div class="menus">
+    <span class="sort-menu">
+      <Menu items={sortItems} label={t('people.sort.label')}>
+        {#snippet trigger(props)}
+          <Button size="sm" icon={ArrowDownUp} {...props}>
+            {t(`people.sort.${filters.sort}`)}
+          </Button>
+        {/snippet}
+      </Menu>
+    </span>
+    <span class="filter-menu">
+      <Menu items={filterItems} label={t('people.filter')}>
+        {#snippet trigger(props)}
+          <Button size="sm" icon={SlidersHorizontal} {...props}>{t('people.filter')}</Button>
+        {/snippet}
+      </Menu>
+    </span>
+  </div>
+</div>
+
+{#if filters.group || filters.missing}
+  <div class="chips">
+    {#if filters.group}
+      <Chip label={groupLabel(filters.group)} onremove={() => showWith({ group: null })} />
+    {/if}
+    {#if filters.missing}
+      <Chip label={missingLabel(filters.missing)} onremove={() => showWith({ missing: null })} />
+    {/if}
+  </div>
+{/if}
+
+<div class="layout">
+  <div class="list">
+    {#if directory.isPending}
+      <Card>
+        <ul class="skeleton" aria-hidden="true">
+          {#each { length: 8 }, i (i)}
+            <li><Skeleton shape="circle" size="var(--control-h)" /><Skeleton lines={2} /></li>
+          {/each}
+        </ul>
+      </Card>
+    {:else if directory.isError}
+      <Card>
+        <EmptyState title={t('ui.failed', { message: directory.error.message })}>
+          {#snippet action()}
+            <Button onclick={() => directory.refetch()}>{t('ui.retry')}</Button>
+          {/snippet}
+        </EmptyState>
+      </Card>
+    {:else if data && data.people.length === 0}
+      <Card>
+        <EmptyState icon={Users} title={t('people.empty.none')} text={t('people.empty.noneText')} />
+      </Card>
+    {:else if rows.length === 0}
+      <Card>
+        <EmptyState
+          icon={Search}
+          title={t('people.empty.noMatch')}
+          text={t('people.empty.noMatchText')}
+        >
+          {#snippet action()}
+            <Button href={resolve('/contacts')} onclick={() => (query = '')}>
+              {t('people.showAll')}
+            </Button>
+          {/snippet}
+        </EmptyState>
+      </Card>
+    {:else}
+      <Card>
+        <ul class="people" aria-label={t('people.title')}>
+          {#each rows as { person, heading } (person.uuid)}
+            {#if heading}<li class="letter" aria-hidden="true">{heading}</li>{/if}
+            <PersonRow {person} href={v2Path(`/contacts/${person.uuid}`)} {groupNames} {onfollow} />
+          {/each}
+        </ul>
+      </Card>
+    {/if}
+  </div>
+
+  {#if data && counts}
+    <aside class="facets">
+      <Card title={t('people.groups.title')}>
+        <List>
+          {#each data.groups as group (group.uuid)}
+            <Row
+              title={group.name}
+              href={hrefWith({ group: filters.group === group.uuid ? null : group.uuid })}
+              current={filters.group === group.uuid}
+              compact
+            >
+              {#snippet start()}{@const Icon = groupIcon(group.type)}<span class="tile">
+                  <Icon />
+                </span>{/snippet}
+              {#snippet end()}<span class="n">{counts.groups.get(group.uuid) ?? 0}</span>{/snippet}
+            </Row>
+          {/each}
+          <Row
+            title={t('people.groups.none')}
+            href={hrefWith({ group: filters.group === 'none' ? null : 'none' })}
+            current={filters.group === 'none'}
+            compact
+          >
+            {#snippet start()}<span class="tile grey"><CircleDashed /></span>{/snippet}
+            {#snippet end()}<span class="n">{counts.noGroup}</span>{/snippet}
+          </Row>
+        </List>
+      </Card>
+      <Card title={t('people.missing.title')}>
+        <List>
+          {#each MISSING as m (m.value)}
+            <Row
+              title={missingLabel(m.value)}
+              href={hrefWith({ missing: filters.missing === m.value ? null : m.value })}
+              current={filters.missing === m.value}
+              compact
+            >
+              {#snippet start()}<span class="tile grey"><m.icon /></span>{/snippet}
+              {#snippet end()}<span class="n">{counts.missing[m.value]}</span>{/snippet}
+            </Row>
+          {/each}
+        </List>
+      </Card>
+    </aside>
+  {/if}
+</div>
+
+<style>
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3);
+    margin-bottom: var(--s4);
+  }
+
+  .search {
+    flex: 1;
+    min-width: 16rem;
+    max-width: 29rem;
+  }
+
+  .menus {
+    display: flex;
+    gap: var(--s2);
+    margin-left: auto;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    margin-bottom: var(--s3);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17.5rem;
+    align-items: start;
+    gap: var(--s6);
+  }
+
+  .people {
+    margin: 0;
+    padding: 0 0 var(--s1);
+    list-style: none;
+  }
+
+  .letter {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: var(--s1) var(--card-pad);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: var(--t-xs);
+    font-weight: 650;
+    letter-spacing: 0.04em;
+  }
+
+  .skeleton li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s3) var(--card-pad);
+  }
+
+  .facets {
+    position: sticky;
+    top: var(--s6);
+    display: grid;
+    gap: var(--s4);
+  }
+
+  .tile {
+    display: grid;
+    place-items: center;
+    width: var(--control-h-sm);
+    height: var(--control-h-sm);
+    border-radius: var(--radius-md);
+    background: var(--primary-subtle);
+    color: var(--primary);
+  }
+
+  .tile.grey {
+    background: var(--surface-2);
+    color: var(--text-2);
+  }
+
+  .tile :global(svg) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+  }
+
+  .n {
+    color: var(--text-3);
+    font-size: var(--t-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .filter-menu {
+    display: none;
+  }
+
+  @media (width <= 1099px) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .facets {
+      display: none;
+    }
+
+    .filter-menu {
+      display: contents;
+    }
+
+    .sort-menu {
+      display: none;
+    }
+  }
+
+  @media (width <= 767px) {
+    .search {
+      flex-basis: 100%;
+      min-width: 0;
+      max-width: none;
+    }
+
+    .show {
+      flex: 1;
+    }
+
+    .list :global(.card) {
+      margin: 0 calc(-1 * var(--s4));
+      border-right: 0;
+      border-left: 0;
+      border-radius: 0;
+    }
+  }
+</style>

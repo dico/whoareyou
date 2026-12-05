@@ -1645,6 +1645,7 @@
     "clear": "Tøm",
     "loading": "Laster …",
     "noMatches": "Ingen treff",
+    "retry": "Prøv igjen",
     "failed": "Det gikk ikke: {message}",
     "optional": "valgfritt",
     "notifications": "Meldinger",
@@ -1653,6 +1654,56 @@
       "light": "Lys",
       "dark": "Mørk",
       "auto": "Auto"
+    }
+  },
+  "people": {
+    "title": "Personer",
+    "summary": "{count} personer · {family} i familien",
+    "search": "Søk på navn, gruppe, relasjon",
+    "filter": "Filter",
+    "tree": "Slektstre",
+    "new": "Ny person",
+    "show": {
+      "label": "Vis",
+      "all": "Alle",
+      "family": "Familie",
+      "following": "Følger"
+    },
+    "sort": {
+      "label": "Sorter",
+      "name": "Navn",
+      "mentioned": "Sist nevnt"
+    },
+    "follow": "Følg {name}",
+    "unfollow": "Slutt å følge {name}",
+    "familyFollowed": "{name} er i familien og følges alltid",
+    "followed": "Følger nå {name}",
+    "unfollowed": "Følger ikke lenger {name}",
+    "familyTag": "Familie",
+    "groups": {
+      "title": "Grupper",
+      "none": "Uten gruppe"
+    },
+    "missing": {
+      "title": "Mangler",
+      "birthday": "Bursdag, i familien",
+      "photo": "Profilbilde",
+      "howWeMet": "Hvordan dere kjenner hverandre"
+    },
+    "context": {
+      "via": "{relation} til {name}",
+      "viaGroup": "{relation} til {name} · {group}",
+      "groupTitle": "{title} · {group}"
+    },
+    "birthday": "Bursdag {date}",
+    "birthdayAge": "{age} år {date}",
+    "filtered": "Viser {count} av {total}",
+    "showAll": "Vis alle",
+    "empty": {
+      "none": "Ingen personer ennå",
+      "noneText": "Personer du legger til, kommer her.",
+      "noMatch": "Ingen treff",
+      "noMatchText": "Ingen her passer med søket og filteret."
     }
   }
 }

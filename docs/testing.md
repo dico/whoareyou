@@ -53,9 +53,10 @@ docker compose --profile test run --rm web-e2e npx playwright test e2e/behaviour
 docker compose --profile test run --rm web-e2e npx playwright test --update-snapshots      # new pictures
 ```
 
-- **No database, no login.** `e2e/fixtures.ts` puts a fake token in `localStorage` and answers `/api/*` itself (`/auth/me`, search, an event stream that stays open, 404 for the rest). A test that needs more data adds its own `page.route`.
+- **No database, no login.** `e2e/fixtures.ts` puts a fake token in `localStorage` and answers `/api/*` itself (`/auth/me`, search, a made-up family's person list, person updates, an event stream that stays open, 404 for the rest). A test that needs more data adds its own `page.route`. Pages that show dates freeze the clock (`page.clock.setFixedTime`).
 - **Screenshots** (`e2e/screenshots/`, committed): every section of the style guide (`/v2/_ui`) at phone and desktop width, the frame at 390, 900 and 1440 px, all in light and dark, and the open sheet, menu and search. A changed component shows up as changed PNGs in the diff. After a deliberate change, run with `--update-snapshots`, look at the new pictures, and commit them with the change.
 - **Behaviour** (`e2e/behaviour.spec.ts`): keyboard and focus in Sheet, Menu, Combobox, ConfirmDialog and search, and what happens without a login.
+- **Pages** (one spec per page, e.g. `e2e/people.spec.ts`): screenshots at each width, and that filters, search and actions work and end up in the URL.
 - The image (`mcr.microsoft.com/playwright`) must have the same version as `@playwright/test` in `web/package.json`. Change both together.
 - The container runs as root. Afterwards the entrypoint gives the screenshots and `test-results/` to the owner of the share, so they can be deleted from Windows.
 

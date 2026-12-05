@@ -1645,6 +1645,7 @@
     "clear": "Clear",
     "loading": "Loading …",
     "noMatches": "No matches",
+    "retry": "Try again",
     "failed": "That did not work: {message}",
     "optional": "optional",
     "notifications": "Messages",
@@ -1653,6 +1654,56 @@
       "light": "Light",
       "dark": "Dark",
       "auto": "Auto"
+    }
+  },
+  "people": {
+    "title": "People",
+    "summary": "{count} people · {family} in the family",
+    "search": "Search name, group, relation",
+    "filter": "Filter",
+    "tree": "Family tree",
+    "new": "New person",
+    "show": {
+      "label": "Show",
+      "all": "All",
+      "family": "Family",
+      "following": "Following"
+    },
+    "sort": {
+      "label": "Sort",
+      "name": "Name",
+      "mentioned": "Last mentioned"
+    },
+    "follow": "Follow {name}",
+    "unfollow": "Unfollow {name}",
+    "familyFollowed": "{name} is family and always followed",
+    "followed": "Now following {name}",
+    "unfollowed": "No longer following {name}",
+    "familyTag": "Family",
+    "groups": {
+      "title": "Groups",
+      "none": "No group"
+    },
+    "missing": {
+      "title": "Missing",
+      "birthday": "Birthday, in the family",
+      "photo": "Profile photo",
+      "howWeMet": "How you know each other"
+    },
+    "context": {
+      "via": "{relation} of {name}",
+      "viaGroup": "{relation} of {name} · {group}",
+      "groupTitle": "{title} · {group}"
+    },
+    "birthday": "Birthday {date}",
+    "birthdayAge": "Turns {age} {date}",
+    "filtered": "Showing {count} of {total}",
+    "showAll": "Show all",
+    "empty": {
+      "none": "No people yet",
+      "noneText": "People you add show up here.",
+      "noMatch": "No matches",
+      "noMatchText": "Nobody here matches the search and filter."
     }
   }
 }

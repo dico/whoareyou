@@ -18,3 +18,61 @@ function dateFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
 export function formatTime(at: Date | number): string {
   return dateFormat({ timeStyle: 'medium' }).format(at);
 }
+
+const relativeCache = new Map<string, Intl.RelativeTimeFormat>();
+
+function relativeFormat(): Intl.RelativeTimeFormat {
+  let format = relativeCache.get(intlLocale());
+  if (!format) {
+    format = new Intl.RelativeTimeFormat(intlLocale(), { numeric: 'auto' });
+    relativeCache.set(intlLocale(), format);
+  }
+  return format;
+}
+
+const DAY = 86_400_000;
+
+/** Whole days from `from` to `to`, counted in local calendar days. */
+export function daysBetween(from: Date, to: Date): number {
+  const a = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((b - a) / DAY);
+}
+
+const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+
+/**
+ * How long ago, as a person would say it: I dag, I går, Søndag, For 2 uker siden,
+ * 22. nov., 2019. Recent days by weekday, older dates by date, other years by year.
+ */
+export function formatAgo(at: Date | string, now: Date = new Date()): string {
+  const date = typeof at === 'string' ? new Date(at) : at;
+  const days = daysBetween(date, now);
+  if (days <= 1) return capitalize(relativeFormat().format(-Math.max(days, 0), 'day'));
+  if (days < 7) return capitalize(dateFormat({ weekday: 'long' }).format(date));
+  if (days < 28) return capitalize(relativeFormat().format(-Math.round(days / 7), 'week'));
+  if (date.getFullYear() === now.getFullYear()) return formatDayMonth(date);
+  return String(date.getFullYear());
+}
+
+/** 12. des. */
+export function formatDayMonth(date: Date): string {
+  return dateFormat({ day: 'numeric', month: 'short' }).format(date);
+}
+
+/** The next birthday on or after today, with the age then if the year is known. */
+export function nextBirthday(
+  day: number,
+  month: number,
+  year: number | null,
+  now: Date = new Date()
+): { date: Date; inDays: number; age: number | null } {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let date = new Date(now.getFullYear(), month - 1, day);
+  if (date < today) date = new Date(now.getFullYear() + 1, month - 1, day);
+  return {
+    date,
+    inDays: daysBetween(today, date),
+    age: year === null ? null : date.getFullYear() - year
+  };
+}

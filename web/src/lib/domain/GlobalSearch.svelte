@@ -4,17 +4,14 @@
 -->
 <script lang="ts">
   import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
-  import type { Component } from 'svelte';
-  import Building2 from '@lucide/svelte/icons/building-2';
-  import GraduationCap from '@lucide/svelte/icons/graduation-cap';
-  import Trophy from '@lucide/svelte/icons/trophy';
-  import UsersRound from '@lucide/svelte/icons/users-round';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
   import SearchPalette, { type SearchGroup, type SearchStatus } from '#lib/ui/SearchPalette.svelte';
   import { globalSearchQuery } from '#lib/api/queries/search.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import { v2Path } from './nav.ts';
+  import { groupIcon } from './groups.ts';
+  import { fullName } from './people.ts';
 
   let { open = $bindable(false) }: { open: boolean } = $props();
 
@@ -34,16 +31,6 @@
     enabled: open && settled.length >= 2,
     placeholderData: keepPreviousData
   }));
-
-  const GROUP_ICONS: Record<string, Component> = {
-    company: Building2,
-    school: GraduationCap,
-    class: GraduationCap,
-    team: Trophy
-  };
-
-  const fullName = (p: { first_name: string; last_name: string | null }) =>
-    [p.first_name, p.last_name].filter(Boolean).join(' ');
 
   const groups: SearchGroup[] = $derived.by(() => {
     const data = trimmed.length >= 2 ? search.data : undefined;
@@ -66,7 +53,7 @@
           href: v2Path(`/groups/${g.uuid}`),
           title: g.name,
           sub: g.industry ?? undefined,
-          icon: GROUP_ICONS[g.type] ?? UsersRound
+          icon: groupIcon(g.type)
         }))
       },
       {

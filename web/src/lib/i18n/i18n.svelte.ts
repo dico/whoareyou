@@ -43,6 +43,11 @@ export function t(key: MessageKey, params?: Params): string {
   return params ? interpolate(text, params) : text;
 }
 
+/** For keys built from data (a relationship type name): whether there is a text for it. */
+export function hasMessage(key: string): key is MessageKey {
+  return current.messages.has(key);
+}
+
 /** For texts that contain markup, shown with {@html}. Params are escaped; the text itself is ours. */
 export function tHtml(key: MessageKey, params: Params = {}): string {
   const escaped = Object.fromEntries(
