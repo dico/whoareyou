@@ -2,7 +2,7 @@
   import '@fontsource-variable/inter';
   import '#lib/ui/tokens.css';
   import '#lib/ui/base.css';
-  import type { Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { QueryClientProvider } from '@tanstack/svelte-query';
   import { page } from '$app/state';
   import { asset, resolve } from '$app/paths';
@@ -12,8 +12,12 @@
   import { NAV, MORE_PATH, isCurrent, withoutBase } from '#lib/domain/nav.ts';
   import V1Link from '#lib/domain/V1Link.svelte';
   import { queryClient } from '#lib/api/query-client.ts';
+  import { startRealtime } from '#lib/api/realtime.svelte.ts';
 
   let { children }: { children: Snippet } = $props();
+
+  // Refetch what changed on the server (another device, v1, another user)
+  onMount(() => startRealtime(queryClient));
 
   const path = $derived(withoutBase(page.url.pathname));
 

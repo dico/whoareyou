@@ -1,6 +1,6 @@
 # WhoareYou v2: plan
 
-> **Status:** fase 0 ferdig 5. desember 2026 (ikke deployet). Neste: fase 1. Planen ble skrevet 3. desember 2026.
+> **Status:** fase 0 og 1 ferdige 5. desember 2026. Neste: fase 2. Planen ble skrevet 3. desember 2026.
 > **Design:** konsept A «Oversikt» med Klar-utseendet. Se [_design/a-oversikt/](../_design/a-oversikt/) og [_design/README.md](../_design/README.md).
 > **Les hele dokumentet før du starter en oppgave.** Kryss av oppgaver og før beslutninger inn i loggen nederst etter hvert.
 
@@ -113,7 +113,7 @@ Områder (`domain/`):
   - `realtime` (SSE)
   - `audit` (logg)
 - **Jobber.** `platform/scheduler.ts` er det ene stedet for tidsstyrte jobber (varselsjobben, sammendrag, opprydding), med logg og mulighet til å kjøre én jobb manuelt.
-- **Feil.** Én `AppError`-familie og én feil-middleware, med svarformatet `{ error: { code, message, fields? } }`.
+- **Feil.** Én `AppError`-familie (`platform/errors.ts`) og én feil-middleware (`http/middleware/error.ts`), med svarformatet `{ error: melding, code, fields? }`. `error` er fortsatt en tekst, fordi v1 viser den som melding. Kodene står i `shared/contracts/src/errors.ts`.
 - **API-stiene beholdes** (`/api/...`), så v1 og v2 kan kjøre side om side. Endringer som brekker v1 kommer først når v1 er borte. AI-nøklene bruker de samme rutene og får tjenestene automatisk.
 
 ### 4.3 Frontend: lag og regler
@@ -149,6 +149,9 @@ Områder (`domain/`):
 2. Meldingen inneholder **ingen data**. Klienten henter på nytt via vanlige API-kall, der synlighetsreglene gjelder. Da kan sanntid aldri lekke noe, og serialiseringen finnes bare ett sted.
 3. **Nginx:** `/api/events` trenger `proxy_buffering off` og lang `proxy_read_timeout`. Serveren sender en livstegnlinje hvert 25. sekund. Sjekk også proxyen foran (Pulse/NPM).
 4. Klienten kobler til på nytt med backoff, og henter alt synlig på nytt etter en ny tilkobling.
+5. **Strømmen varer ikke lenger enn innloggingen.** Serveren avslutter den når tilgangstokenet går ut (høyst 15 minutter). Klienten fornyer tokenet og kobler til igjen med en gang, uten å hente alt på nytt. Det gjør den bare etter en feil, når meldinger kan ha gått tapt.
+6. **Broen fra v1** (`events/v1-bridge.ts`): så lenge et område ikke har en tjeneste med egne hendelser, blir hver vellykket skriving gjennom en v1-rute til en grov hendelse `v1.changed` med området som nøkkel (`["contacts"]`). Da oppdaterer v2 seg også når noe endres i v1. Broen forsvinner med v1.
+7. Vår Nginx sender `X-Accel-Buffering: no` videre (`proxy_pass_header`), så også proxyen foran containeren lar være å bufre.
 
 ### 4.5 Komponentkatalog (v2)
 
@@ -263,19 +266,20 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - **Ferdig når:** en tom v2 med skall vises på `/v2` i dev og i prodbygget, `npm run check` er grønn, og v1 er urørt.
 
 ### Fase 1: Backend-fundament (1–2 økter)
-- [ ] `platform/ctx`, `platform/tx` (`withTx` med hendelser etter commit), `events/bus` med typede hendelser, `AppError` og felles svarformat
-- [ ] `platform/scheduler.ts`, og varselsjobben flyttes dit fra `index.js`
-- [ ] `/api/events` (SSE) med autentisering og tenant-filter, abonnenten `realtime` og Nginx-oppsett
-- [ ] `shared/contracts` med de første skjemaene (auth/me, contacts list, feilformatet). `HealthResponse` finnes fra fase 0.
-- [ ] Testdatabase i Docker, og API-tester av dagens oppførsel for innlegg og varsler. **Skriv dem før noe flyttes.**
-- [ ] ESLint-regel for tabelleierskap, først i varselmodus
+- [x] `platform/ctx`, `platform/tx` (`withTx` med hendelser etter commit), `events/bus` med typede hendelser, `AppError` og felles svarformat
+- [x] `platform/scheduler.ts`, og varselsjobben flyttes dit fra `index.js`. Jobbene står i `src/jobs.ts`, og én jobb kjøres for hånd med `node src/run-job.ts <navn>`.
+- [x] `/api/events` (SSE) med autentisering og tenant-filter, abonnenten `realtime` og Nginx-oppsett. Klienten (`web/src/lib/api/realtime.svelte.ts`) og fornyelse av innloggingen (`auth.ts`) ble laget nå i stedet for i fase 2, siden SSE trenger dem.
+- [x] `shared/contracts` med de første skjemaene (auth/me, contacts list, feilformatet, sanntidsmeldingen). `HealthResponse` finnes fra fase 0. API-testene sjekker skjemaene strengt mot de ekte svarene.
+- [x] Testdatabase i Docker, og API-tester av dagens oppførsel for innlegg og varsler. **Skriv dem før noe flyttes.** Se `docs/testing.md`.
+- [x] ESLint-regel for tabelleierskap, først i varselmodus. Eierne står i `backend/src/domain/ownership.ts`. 298 advarsler ved start, alle i v1-rutene. `--max-warnings` følger tallet nedover.
+- [x] `npm run check` for backend (tsc, ESLint, enhetstester) kjører i Docker-byggingen
 - **Ferdig når:** SSE-meldinger kommer frem i nettleseren i dev og bak prodproxyen, og testene av dagens oppførsel er grønne.
 
 ### Fase 2: Skall og komponenter (2 økter)
 - [ ] `AppShell` (sidemeny / skinne / bunnmeny + «Legg til»-ark), `PageHeader` og `SearchPalette`
 - [ ] Komponentene i katalogen (4.5), unntatt `MapView` og `PhotoInput`
 - [ ] Stilguiden på `/v2/_ui`, og Playwright-skjermbilder i 390 / 900 / 1440 px, lys og mørk
-- [ ] `lib/api`: klient med fornyelse av innlogging, query-oppsett og SSE-invalidering. `client.ts` (uten innlogging) og `query-client.ts` finnes fra fase 0.
+- [ ] `lib/api`: mutasjoner (`apiSend`) og hva som skjer når innloggingen er borte. Klient med fornyelse av innlogging, query-oppsett og SSE-invalidering finnes fra fase 1.
 - [ ] `lib/i18n`: typet `t()` med nøklene fra `frontend/locales`. Strengene fra fase 0 flyttes dit.
 - **Ferdig når:** stilguiden viser alle komponentene og ser ut som `_design/a-oversikt`.
 
@@ -325,7 +329,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | Risiko | Tiltak |
 |---|---|
 | TanStack Query og Svelte 5 passer ikke sammen | Sjekkes i fase 0. Reserveløsning: en liten egen query-store. |
-| SSE stoppes eller bufres av en proxy foran Nginx | Test bak prodproxyen i fase 1. Livstegn hvert 25. sekund. Fallback: hente data på nytt ved fokus. |
+| SSE stoppes eller bufres av en proxy foran Nginx | Livstegn hvert 25. sekund, og `X-Accel-Buffering: no` sendes videre til proxyen foran. Testes bak prodproxyen ved deploy av fase 1. Fallback: hente data på nytt ved fokus. |
 | Utvikling i v1 skjer samtidig (for eksempel innlogging med e-postkode, som ikke er committet ennå) | Tjenester trekkes ut med tester av dagens oppførsel, og v1 kaller samme tjeneste. Ingen parallell logikk. |
 | Token i localStorage (XSS) | Uendret til fase 6. Da vurderes en httpOnly-cookie for fornyelsestoken. |
 | Planen blir for stor for én økt | Oppgavene er små og kan sjekkes hver for seg. Ta én om gangen. |
@@ -350,3 +354,11 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Bunnmenyen har ikke + før fase 2 | «Legg til»-arket (`Sheet`) finnes ikke ennå. En knapp som ikke gjør noe, er verre enn ingen knapp. |
 | 2026-12-05 | Norske strenger rett i koden i fase 0, `t()` i fase 2 | Få strenger ennå. Oppgaven er lagt inn i fase 2. |
 | 2026-12-05 | Ingen gradvis utrulling: ingen «Prøv ny versjon» og ingen `/v1`-periode. Byttet skjer i én deploy, og tilbakerulling er forrige image. | Eieren er den eneste som bruker v1. Det eneste som er delt med andre, er én ønskeliste, og den kan deles på nytt. |
+| 2026-12-05 | Feilformatet er `{ error: melding, code, fields? }`, ikke `{ error: { code, message } }` | v1 viser `error` som tekst. De 380 eksisterende `AppError`-kastene får `code` ut fra statusen, så v1 og v2 får samme format uten at v1 brekker. |
+| 2026-12-05 | Broen `v1.changed`: vellykkede skrivinger i v1-rutene blir grove sanntidshendelser per område | Da oppdaterer v2 seg fra første dag, også ved endringer i v1. Erstattes område for område av hendelser fra tjenestene. |
+| 2026-12-05 | SSE-strømmen avsluttes når tilgangstokenet går ut | Ingen tilkobling lever lenger enn innloggingen. Klienten fornyer og kobler til igjen. |
+| 2026-12-05 | Backend bruker kontraktene bare som typer frem til fase 3 (`backend/src/contracts.ts`) | `import type` fjernes når Node stripper typene, så verken `shared/` eller zod trengs i imaget ennå |
+| 2026-12-05 | Tabelleierskap håndheves som en sperrehake: `--max-warnings 298` | Nye direkte skrivinger stopper bygget allerede nå, uten at de 298 gamle må fikses først |
+| 2026-12-05 | v2 fornyer innloggingen selv, med v1 sine nøkler i `localStorage` | v1 roterer ikke fornyelsestokenet, så begge appene kan fornye samtidig uten å logge hverandre ut |
+| 2026-12-05 | Migrering 089 legger til to unike indekser som manglet (060 og 075 hadde for lange navn) | Kjørt i dev 5. desember uten duplikater. Kjører i prod ved neste deploy, og hopper over en indeks med en advarsel hvis det finnes duplikater. |
+| 2026-12-05 | Dev: etter endring i `nginx.conf` må `whoareyou-app` startes på nytt | Filen er montert alene, og redigering over SMB lager en ny fil, så containeren ser den gamle |

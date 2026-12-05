@@ -26,12 +26,12 @@ Vite proxies everything outside `/v2` to that address. That means v1 and v2 shar
 
 ## Layout
 
-| Folder            | What                                                                                          | May import           |
-| ----------------- | --------------------------------------------------------------------------------------------- | -------------------- |
-| `src/lib/ui/`     | Design system: tokens, `AppShell`, `PageHeader`, later the rest of the catalogue in plan §4.5 | nothing app-specific |
-| `src/lib/domain/` | App pieces built from `ui` (menu, `V1Link`, later `PersonRow`, `PostCard` …)                  | `ui`, `api`          |
-| `src/lib/api/`    | `client.ts` (the only `fetch`), `queries/<area>.ts`, the query client                         | `#contracts`         |
-| `src/routes/`     | Pages. Only assemble components: no colours, px or fonts                                      | everything above     |
+| Folder            | What                                                                                                                     | May import           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `src/lib/ui/`     | Design system: tokens, `AppShell`, `PageHeader`, later the rest of the catalogue in plan §4.5                            | nothing app-specific |
+| `src/lib/domain/` | App pieces built from `ui` (menu, `V1Link`, later `PersonRow`, `PostCard` …)                                             | `ui`, `api`          |
+| `src/lib/api/`    | `client.ts` (API calls), `auth.ts` (the shared login), `realtime.svelte.ts` (SSE), `queries/<area>.ts`, the query client | `#contracts`         |
+| `src/routes/`     | Pages. Only assemble components: no colours, px or fonts                                                                 | everything above     |
 
 - `#lib/*` maps to `src/lib/*`, through subpath imports in `package.json`.
 - `#contracts` maps to `../shared/contracts/src`, through `paths` in `tsconfig.json` and `resolve.alias` in `vite.config.ts`. This is not an npm link, because symlinks don't work on the SMB share.

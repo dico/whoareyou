@@ -1,33 +1,56 @@
-// The only place in web/ that calls fetch (ESLint enforces it). Pages and components
-// read through queries in ./queries and write through mutations there.
-// Phase 2 adds the bearer token, refresh on 401 and the SSE invalidation.
+// The only place in web/ that calls the API (ESLint keeps fetch inside lib/api).
+// Pages and components read through queries in ./queries and write through
+// mutations there. Every call carries the shared login (./auth.ts) and is
+// retried once with a renewed token on 401.
+import { ApiErrorBody, type ErrorCode } from '#contracts';
+import { SignedOutError, freshToken, renewToken } from './auth.ts';
 
-/** Anything with a zod-style parse, so web/ needs no direct zod import. */
+/** Anything with a zod-style parse, so callers need no direct zod import. */
 export type Schema<T> = { parse: (data: unknown) => T };
 
 export class ApiError extends Error {
   readonly status: number;
-  readonly code: string | undefined;
+  /** From the body; missing on the few responses outside the error middleware. */
+  readonly code: ErrorCode | undefined;
+  readonly fields: Readonly<Record<string, string>> | undefined;
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(
+    status: number,
+    message: string,
+    extra: { code?: ErrorCode; fields?: Record<string, string> } = {}
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
-    this.code = code;
+    this.code = extra.code;
+    this.fields = extra.fields;
   }
 }
 
-/** v1 answers `{ error: "text" }`; v2 services answer `{ error: { code, message } }` (plan §4.2). */
-function errorFrom(status: number, body: unknown): ApiError {
-  if (body && typeof body === 'object' && 'error' in body) {
-    const e = body.error;
-    if (typeof e === 'string') return new ApiError(status, e);
-    if (e && typeof e === 'object' && 'message' in e && typeof e.message === 'string') {
-      const code = 'code' in e && typeof e.code === 'string' ? e.code : undefined;
-      return new ApiError(status, e.message, code);
-    }
+/** Error bodies are { error: message, code?, fields? } (shared/contracts/src/errors.ts). */
+export function errorFrom(status: number, body: unknown): ApiError {
+  const parsed = ApiErrorBody.safeParse(body);
+  if (!parsed.success) return new ApiError(status, `HTTP ${status}`);
+  const { error, ...extra } = parsed.data;
+  return new ApiError(status, error, extra);
+}
+
+type Init = Omit<RequestInit, 'headers'> & { headers?: Record<string, string> };
+
+async function authorized(path: string, init: Init): Promise<Response> {
+  const send = (token: string) =>
+    fetch(`/api${path}`, {
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${token}` }
+    });
+  try {
+    const res = await send(await freshToken());
+    return res.status === 401 ? await send(await renewToken()) : res;
+  } catch (err) {
+    if (err instanceof SignedOutError)
+      throw new ApiError(401, err.message, { code: 'unauthorized' });
+    throw err;
   }
-  return new ApiError(status, `HTTP ${status}`);
 }
 
 export async function apiGet<T>(
@@ -35,7 +58,7 @@ export async function apiGet<T>(
   schema: Schema<T>,
   options: { signal?: AbortSignal } = {}
 ): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  const res = await authorized(path, {
     headers: { Accept: 'application/json' },
     signal: options.signal
   });
