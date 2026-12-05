@@ -1,6 +1,6 @@
 # WhoareYou v2: plan
 
-> **Status:** fase 0–3 ferdige 5. desember 2026. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2` viser «Sanntid: Tilkoblet»). Neste: fase 4–6, som kan gå parallelt. Planen ble skrevet 3. desember 2026.
+> **Status:** fase 0–3 ferdige 5. desember 2026. Gjenstår fra fase 1: å se sanntid i nettleseren bak prodproxyen (`/v2/more` viser «Sanntid: Tilkoblet»). Neste: fase 4–6, som kan gå parallelt. Planen ble skrevet 3. desember 2026.
 > **Design:** konsept A «Oversikt» med Klar-utseendet. Se [_design/a-oversikt/](../_design/a-oversikt/) og [_design/README.md](../_design/README.md).
 > **Les hele dokumentet før du starter en oppgave.** Kryss av oppgaver og før beslutninger inn i loggen nederst etter hvert.
 
@@ -175,7 +175,9 @@ Fra konsept A i `_design/a-oversikt`. **Før du lager en ny komponent:** sjekk d
 | `Toast` | Kvittering og angre | Diverse |
 | `Field`, `Input`, `Textarea`, `Select`, `DateInput`, `Toggle` | Alle skjemaer, med etikett, hint og feil | Skjema-HTML per side |
 | `Combobox` | Søkbar velger, grunnlaget for `PersonPicker`, `ProductPicker` og `GroupPicker` | `contact-search.js`, `product-picker.js`, `group-picker.js` |
-| `PhotoInput` | Kamera eller filvalg, forhåndsvisning og beskjæring | `media-picker.js`, `image-cropper.js` og fotofeltet i `swap-product.js` |
+| `PhotoInput` | Kamera eller filvalg, slipp filer, forhåndsvisning og fjerning (beskjæring kommer når et skjema trenger det) | `media-picker.js`, `image-cropper.js` og fotofeltet i `swap-product.js` |
+| `Photo`, `PhotoGrid` | Ett bilde som fyller boksen, med merkelapp («For 4 år siden»), antall og «+5». Innleggsbilder som 1, 2 eller 3+ | Bildegalleriene i innlegg og minner |
+| `Tile` | Kort som er én lenke: bilde over og tekst under, eller bare tekst. Minner og «Snart» (`roomy`). | `memories.js`-kortene |
 | `Status`, `Tag`, `Chip` | Status med prikk og tekst, merkelapper og personbrikker | Badges |
 | `Progress`, `EmptyState`, `Skeleton` | Fremdrift, tom tilstand og lasting | Spinnere og ulike tomtekster |
 | `MapView` | Leaflet-kart | `map.js` |
@@ -183,7 +185,7 @@ Fra konsept A i `_design/a-oversikt`. **Før du lager en ny komponent:** sjekk d
 | `Toaster` + `toast()`, `confirmDialog()` | Vertene for kvitteringer og bekreftelser, én gang i layouten | `alert`, `confirm` |
 | `Skeleton`, tema (`theme.svelte.ts`) | Lasting uten blink (vises etter 300 ms), lys / mørk / auto | Ingen mørk modus i v1 |
 
-**Status (fase 3):** alt i tabellen finnes i `web/src/lib/ui` og vises på `/v2/_ui`, unntatt `PhotoInput` (fase 4) og `MapView` (fase 6). Fase 3 la til `TreeCanvas` med `TreeNode`, `SidePanel`, `ResizeHandle` og `FormError`; `FamilySummary`, `PersonPicker` og arkene for person, kontaktfelt, adresse og relasjon ligger i `lib/domain`.
+**Status (fase 4):** alt i tabellen finnes i `web/src/lib/ui` og vises på `/v2/_ui`, unntatt `MapView` (fase 6). Fase 3 la til `TreeCanvas` med `TreeNode`, `SidePanel`, `ResizeHandle` og `FormError`; `FamilySummary`, `PersonPicker` og arkene for person, kontaktfelt, adresse og relasjon ligger i `lib/domain`. Fase 4 la til `PostCard`, `Timeline`, `Composer` og `ComposerPrompt` i `lib/domain`.
 
 ### 4.6 Designsystem
 
@@ -298,9 +300,9 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 
 ### Fase 4: Hjem og tidslinje (2 økter)
 - [x] `domain/posts`: de fem skrivestedene samles. Import, portal og skjerm kaller samme `create`. Varselreglene flyttes til abonnenten, med test per `source`.
-- [ ] Hjem (utkast 01): Snart (bursdager, jubileer, gruppehendelser og gavestatus), påminnelser, ett minne som høydepunkt, og tidslinjen med «Nære | Alle»
-- [ ] Minner (utkast 04): dagens høydepunkt (bilder, nære personer, spredt over år, ikke det samme som i går, «Ikke vis igjen»), resten gruppert per år, «Nære | Alle»
-- [ ] `Composer` med bilder (`PhotoInput`), personer (@) og sted
+- [x] Hjem (utkast 01): Snart (bursdager, jubileer, gruppehendelser og gavestatus), påminnelser, ett minne som høydepunkt, og tidslinjen med «Nære | Alle»
+- [x] Minner (utkast 04): dagens høydepunkt (bilder, nære personer, spredt over år, ikke det samme som i går, «Ikke vis igjen»), resten gruppert per år, «Nære | Alle»
+- [x] `Composer` med bilder (`PhotoInput`), personer (@) og sted
 - **Ferdig når:** et nytt innlegg på telefonen dukker opp på en åpen desktop uten oppdatering, og varsler følger reglene i én test.
 
 ### Fase 5: Gaver (2 økter)
@@ -402,3 +404,12 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 | 2026-12-05 | Minner: `GET /api/posts/memories/day` gir dagen eller uka rundt (tre dager hver vei) i tidligere år. Dagens høydepunkt velges i `domain/posts/memories.ts`: nære først, så bilder, en tekst, og et annet år enn gårsdagens. Aldri det samme som i går. | Reglene er rene funksjoner med enhetstester. Høydepunktet er det samme hele dagen og bytter neste dag. |
 | 2026-12-05 | «Ikke vis igjen» lagres per bruker i den nye tabellen `memory_hidden` og gjelder hele Minner, ikke bare høydepunktet. Det kan angres. | Ingen data slettes. De andre i familien ser fortsatt minnet. |
 | 2026-12-05 | «Snart» (`GET /api/calendar/upcoming`): bursdager for nære (ikke deg selv eller døde), livshendelser merket «påminn hvert år», og gaveanledninger som jul med «N av M gaver klare». Gavestatus for en bursdag er enkel: fra en bursdagshendelse i Gaver innen en uke fra dagen. | Gaver får egen tjeneste i fase 5 og kan gi bedre status da. Gruppehendelser kommer med grupper i fase 6. |
+| 2026-12-05 | Tidslinjen i v2 viser innlegg med `PostCard`: overskriften sier hvem som skrev og hvem det handler om («Kari med Ella og Ola», «Ola om Leif», «Ola nevnte Marte Haugen»). Nære vises med fornavn, andre med fullt navn. Kommentarer leses og skrives i v1 til v2 har dem; ⋯ åpner innlegget i v1. | Utkastets overskrift med data som finnes. Kommentarer er en egen oppgave og ikke del av fase 4. |
+| 2026-12-05 | `Composer` lagrer omtaler som v1 (`@[uuid:Navn]`) og laster opp bildene etter at innlegget er laget (v1s to steg). Feiler bare bildene, er innlegget delt og en melding sier det. | v1 viser innleggene likt, og teksten går ikke tapt |
+| 2026-12-05 | `PhotoInput` har ikke beskjæring ennå | Innlegg trenger det ikke. Profilbilde og «Bytt produkt» kan legge det til når de flyttes. |
+| 2026-12-05 | «Snart» ligger under spørringsnøkkelen `['contacts', 'upcoming']`. Sanntidsabonnenten nevner den også når gaver eller livshendelser endres (`ALSO_SHOWN_IN`). | Endringer i personer, gaver og hendelser oppdaterer kortene uten egen kode. Fase 5 må beholde koblingen når gaver får egne hendelser. |
+| 2026-12-05 | Hjem: lenken «Kalender», «Del med Line» i Minner og «Søk i tidslinjen» fra utkastene er ikke laget | Det finnes ingen kalender- eller delingsside i v2 ennå, og søket finnes i `SearchPalette` |
+| 2026-12-05 | Plusset og knappene på Hjem åpner `Composer` i v2 (`/?compose=post` og `/?compose=photos`). Et minne åpnes i et ark med `PostCard`; i ny fane åpnes det i v1. | Bilder og innlegg er det som oftest registreres på telefonen, og nå finnes skjemaet her |
+| 2026-12-05 | Statusen for innlogging og sanntid som var Hjem fram til fase 4, ligger nederst på «Mer» (`ConnectionStatus`) | Den trengs fortsatt for å sjekke sanntid bak prodproxyen |
+| 2026-12-05 | Fanene Tidslinje og Bilder på personsiden vises bare når de har innhold (`?tab=timeline`, `?tab=photos`). Tidslinjen der viser alt om personen, uten «Nære \| Alle». Bilder er bildene fra innlegg (v1s galleri). | Som utkast 02 og 02b: faner finnes bare når det er noe i dem |
+| 2026-12-05 | Bilder over tekst bruker tokenene `--photo-scrim` og `--on-photo` | Fargene står i `tokens.css` som alle andre farger |
