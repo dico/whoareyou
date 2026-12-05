@@ -8,6 +8,8 @@
 import { db } from '../../db.js';
 import type { ContactProfile, ProfileRelation, ProfileSections } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
+import { giftFacts } from '../gifts/planning.ts';
+import { SIX_WEEKS } from '../gifts/insight.ts';
 import { visiblePosts } from '../posts/access.ts';
 import { requireMember, type MemberCtx } from './access.ts';
 import {
@@ -34,6 +36,10 @@ type Facts = {
   familyRelations: number;
   posts: number;
   hasNotes: boolean;
+  /** The family gives them gifts (domain/gifts/insight.ts). */
+  givesGifts: boolean;
+  /** Days until the nearest occasion to give them one, or null. */
+  occasionDays: number | null;
 };
 
 /** Which sections the person page shows. Pure, so the rules are tested on their own. */
@@ -43,7 +49,9 @@ export function sectionsFor(f: Facts): ProfileSections {
     contact: f.fields > 0,
     family: f.familyRelations > 0,
     timeline: f.posts > 0,
-    notes: f.hasNotes
+    notes: f.hasNotes,
+    // Gifts are not what most people are about: only near an occasion, and only for people you give to.
+    gifts: f.givesGifts && f.occasionDays !== null && f.occasionDays < SIX_WEEKS
   };
 }
 
@@ -89,14 +97,15 @@ function cut(text: string): string {
 export async function contactProfile(anyCtx: Ctx, uuid: string): Promise<{ id: number; body: ContactProfile }> {
   const ctx = requireMember(anyCtx);
   const contact = await findContact(ctx, uuid);
-  const [circle, fields, addresses, groups, relationships, posts, photos] = await Promise.all([
+  const [circle, fields, addresses, groups, relationships, posts, photos, gifts] = await Promise.all([
     loadCircle(ctx),
     fieldsOf(ctx, contact.id),
     addressesOf(ctx, contact.id),
     groupLinksOf(ctx, contact.id),
     relationshipsOf(ctx, contact.id),
     postsAbout(ctx, contact.id),
-    db('contact_photos').where({ contact_id: contact.id, tenant_id: ctx.tenantId }).count('id as n')
+    db('contact_photos').where({ contact_id: contact.id, tenant_id: ctx.tenantId }).count('id as n'),
+    giftFacts(ctx, contact)
   ]);
   const household = await householdOf(ctx, contact.id, addresses);
 
@@ -129,7 +138,9 @@ export async function contactProfile(anyCtx: Ctx, uuid: string): Promise<{ id: n
     fields: fields.length,
     familyRelations: relations.filter((r) => r.category === 'family').length,
     posts: posts.count,
-    hasNotes: Boolean(contact.notes?.trim())
+    hasNotes: Boolean(contact.notes?.trim()),
+    givesGifts: gifts.givesGifts,
+    occasionDays: gifts.occasion?.days ?? null
   });
 
   const body = {

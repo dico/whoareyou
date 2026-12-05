@@ -9,7 +9,9 @@ const none = {
   fields: 0,
   familyRelations: 0,
   posts: 0,
-  hasNotes: false
+  hasNotes: false,
+  givesGifts: false,
+  occasionDays: null
 };
 
 describe('person page sections', () => {
@@ -19,7 +21,8 @@ describe('person page sections', () => {
       contact: false,
       family: false,
       timeline: false,
-      notes: false
+      notes: false,
+      gifts: false
     });
   });
 
@@ -37,7 +40,17 @@ describe('person page sections', () => {
       contact: true,
       family: true,
       timeline: true,
-      notes: true
+      notes: true,
+      gifts: false
     });
+  });
+
+  it('shows the gift card only for people the family gives to, when an occasion is under six weeks away', () => {
+    expect(sectionsFor({ ...none, givesGifts: true, occasionDays: 21 }).gifts).toBe(true);
+    expect(sectionsFor({ ...none, givesGifts: true, occasionDays: 41 }).gifts).toBe(true);
+    expect(sectionsFor({ ...none, givesGifts: true, occasionDays: 42 }).gifts).toBe(false);
+    expect(sectionsFor({ ...none, givesGifts: true, occasionDays: null }).gifts).toBe(false);
+    // An acquaintance with a birthday next week gets no gift card.
+    expect(sectionsFor({ ...none, givesGifts: false, occasionDays: 5 }).gifts).toBe(false);
   });
 });

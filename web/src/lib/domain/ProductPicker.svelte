@@ -1,0 +1,243 @@
+<!--
+  Pick what a gift or a wish is (built on Combobox): a product you have from before (searched
+  on the server), a shop link pasted in (its page is read and a product made from it), or
+  just what was typed, as a title without a product. Once picked it shows the thing with its
+  picture and a way to undo.
+-->
+<script lang="ts">
+  import { createMutation, createQuery, keepPreviousData } from '@tanstack/svelte-query';
+  import Link from '@lucide/svelte/icons/link';
+  import PencilLine from '@lucide/svelte/icons/pencil-line';
+  import X from '@lucide/svelte/icons/x';
+  import type { GiftProduct } from '#contracts';
+  import { mediaUrl } from '#lib/api/media.ts';
+  import { productsQuery, saveProduct, scrapeProduct } from '#lib/api/queries/gifts.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import Combobox from '#lib/ui/Combobox.svelte';
+  import { formatKroner } from '#lib/ui/format.ts';
+  import IconButton from '#lib/ui/IconButton.svelte';
+  import Thumb from '#lib/ui/Thumb.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
+  import { isUrl, priceOf, type PickedThing, type ProductRef } from './gifts.ts';
+
+  let {
+    label,
+    value = $bindable(null),
+    exclude,
+    newText = (title) => t('gifts.pick.useTitle', { title }),
+    hint,
+    error
+  }: {
+    label: string;
+    value?: PickedThing | null;
+    /** A product not offered (the one a gift has now). */
+    exclude?: string;
+    /** The words for using what was typed. */
+    newText?: (title: string) => string;
+    hint?: string;
+    error?: string;
+  } = $props();
+
+  let query = $state('');
+  let settled = $state('');
+  const trimmed = $derived(query.trim());
+  const link = $derived(isUrl(trimmed));
+
+  // Search when typing pauses, not on every key.
+  $effect(() => {
+    const next = trimmed;
+    const timer = setTimeout(() => (settled = next), 180);
+    return () => clearTimeout(timer);
+  });
+
+  const search = createQuery(() => ({
+    ...productsQuery(settled),
+    enabled: settled.length >= 2 && !isUrl(settled),
+    placeholderData: keepPreviousData
+  }));
+  const create = createMutation(() => saveProduct);
+  let fetching = $state(false);
+
+  type Option =
+    | { kind: 'product'; product: GiftProduct }
+    | { kind: 'link'; url: string }
+    | { kind: 'title'; title: string };
+
+  const options = $derived.by((): Option[] => {
+    if (!trimmed) return [];
+    if (link) return [{ kind: 'link', url: trimmed }];
+    const found: Option[] =
+      trimmed.length >= 2
+        ? (search.data?.products ?? [])
+            .filter((p) => p.uuid !== exclude)
+            .slice(0, 8)
+            .map((product) => ({ kind: 'product', product }))
+        : [];
+    return [...found, { kind: 'title', title: trimmed }];
+  });
+
+  const keyOf = (o: Option) =>
+    o.kind === 'product' ? o.product.uuid : o.kind === 'link' ? '+link' : '+title';
+  const textOf = (o: Option) =>
+    o.kind === 'product'
+      ? o.product.name
+      : o.kind === 'link'
+        ? t('gifts.pick.fromLink')
+        : newText(o.title);
+
+  const refOf = (p: ProductRef): ProductRef => ({
+    uuid: p.uuid,
+    name: p.name,
+    image_url: p.image_url,
+    default_price: p.default_price
+  });
+
+  async function fromLink(url: string) {
+    fetching = true;
+    try {
+      const page = await scrapeProduct(url).catch(() => null);
+      if (page?.blocked) toast(t('gifts.scrapeBlocked'), { tone: 'info' });
+      // What the shop's page says, unless it showed a bot check instead.
+      const found = page && !page.blocked ? page : null;
+      const name = found?.title.trim() || new URL(url).hostname;
+      const image = found?.image_url || null;
+      const price = priceOf(found?.price);
+      const uuid = await create.mutateAsync({
+        values: { name, url, image_url: image, default_price: price }
+      });
+      value = {
+        product: { uuid, name, image_url: image, default_price: price ? String(price) : null }
+      };
+      query = '';
+    } catch (err) {
+      toast(t('ui.failed', { message: err instanceof Error ? err.message : '' }), { tone: 'bad' });
+    } finally {
+      fetching = false;
+    }
+  }
+
+  function pick(o: Option) {
+    if (o.kind === 'link') {
+      void fromLink(o.url);
+      return;
+    }
+    value = o.kind === 'product' ? { product: refOf(o.product) } : { title: o.title };
+    query = '';
+  }
+</script>
+
+{#if value}
+  <div class="picked">
+    <span class="label">{label}</span>
+    <div class="chosen">
+      {#if 'product' in value}
+        <Thumb size="md" src={mediaUrl(value.product.image_url)} />
+        <span class="text">
+          <span class="name">{value.product.name}</span>
+          {#if value.product.default_price}
+            <span class="sub">{formatKroner(value.product.default_price)}</span>
+          {/if}
+        </span>
+      {:else}
+        <span class="icon"><PencilLine /></span>
+        <span class="text">
+          <span class="name">{value.title}</span>
+          <span class="sub">{t('gifts.pick.noProduct')}</span>
+        </span>
+      {/if}
+      <IconButton icon={X} label={t('ui.clear')} size="sm" onclick={() => (value = null)} />
+    </div>
+  </div>
+{:else}
+  <Combobox
+    {label}
+    bind:query
+    items={options}
+    key={keyOf}
+    text={textOf}
+    onselect={pick}
+    loading={fetching || (search.isFetching && !link)}
+    placeholder={t('gifts.swapPickerPlaceholder')}
+    hint={hint ?? t('gifts.swapPickerHint')}
+    {error}
+  >
+    {#snippet item(o: Option)}
+      {#if o.kind === 'product'}
+        <Thumb size="xs" src={mediaUrl(o.product.image_url)} />
+        <span class="option-text">
+          <span>{o.product.name}</span>
+          {#if o.product.default_price}
+            <span class="sub">{formatKroner(o.product.default_price)}</span>
+          {/if}
+        </span>
+      {:else}
+        <span class="icon">
+          {#if o.kind === 'link'}<Link />{:else}<PencilLine />{/if}
+        </span>
+        <span class="option-text">{textOf(o)}</span>
+      {/if}
+    {/snippet}
+  </Combobox>
+{/if}
+
+<style>
+  .picked {
+    display: grid;
+    gap: var(--s2);
+  }
+
+  .label {
+    font-size: var(--t-sm);
+    font-weight: 600;
+  }
+
+  .chosen {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    min-height: var(--control-h);
+    padding: var(--s1);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  .text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .name {
+    overflow: hidden;
+    font-weight: 550;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: var(--control-h-sm);
+    height: var(--control-h-sm);
+    border-radius: var(--radius-md);
+    background: var(--primary-subtle);
+    color: var(--primary);
+  }
+
+  .icon :global(svg) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+  }
+
+  .option-text {
+    display: grid;
+    min-width: 0;
+  }
+
+  .sub {
+    color: var(--text-3);
+    font-size: var(--t-xs);
+  }
+</style>

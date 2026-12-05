@@ -28,6 +28,19 @@ export type EventMap = {
   'account.changed': { userId: number };
   /** A group, who is in it, or whether it is followed changed (domain/groups). */
   'group.changed': { uuid: string };
+  /**
+   * Gifts were added, changed or removed (domain/gifts). `contacts` are the
+   * people on them, before and after the change.
+   */
+  'gift.order.changed': { uuids: readonly string[]; contacts: readonly string[] };
+  /** An occasion, or who it is about, changed (domain/gifts). */
+  'gift.event.changed': { uuid: string };
+  /** A product, its shop links or its picture changed (domain/gifts). */
+  'gift.product.changed': { uuid: string };
+  /** A wishlist or its wishes changed (domain/gifts). `contact` is whose list it is. */
+  'gift.wishlist.changed': { uuid: string; contact: string };
+  /** A public wishlist link was made, changed or revoked (domain/gifts). */
+  'gift.share.changed': { uuid: string };
 };
 
 export type EventType = keyof EventMap;

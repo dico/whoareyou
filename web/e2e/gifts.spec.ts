@@ -1,0 +1,283 @@
+// Gaver (draft 03) with the gift API faked: the Christmas plan at phone and desktop width,
+// someone's history (what they got and from whom), adding a gift, «Velg» on a wish,
+// «Bytt produkt» with a photo, occasions, wishlists, products and the person page's card.
+import { test, expect } from './fixtures.ts';
+import { fakeGifts, JONAS_HISTORY, type Sent } from './gifts.ts';
+import { PROFILES } from './profiles.ts';
+
+let sent: Sent;
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-05T12:00:00+01:00'));
+  sent = [];
+  await fakeGifts(page, sent);
+});
+
+// The first visit to a page compiles it in a fresh Vite, which can take a while.
+const FIRST = { timeout: 20_000 };
+
+const sentTo = (method: string, path: string) =>
+  sent.filter((s) => s.method === method && s.path === path).map((s) => s.body);
+
+test('the plan at desktop width, with Jonas’s history beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/gifts?person=p-jonas');
+  await expect(page.getByRole('heading', { level: 1, name: 'Jul 2026' })).toBeVisible(FIRST);
+  const history = page.getByRole('complementary', { name: 'Gavehistorikk' });
+  await expect(history.getByRole('heading', { name: 'Jonas Berg' })).toBeVisible();
+  await expect(history).toContainText('Nevø/Niese · 10 år · 31 gaver siden 2017');
+  await expect(page).toHaveScreenshot('gifts-plan-desktop-light.png', { fullPage: true });
+});
+
+test('the plan at phone width, and the history in a sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/gifts');
+  await expect(page.getByText('24. desember · om 19 dager')).toBeVisible(FIRST);
+  await expect(page.getByRole('heading', { name: 'Mangler gave' })).toBeVisible();
+  await expect(page).toHaveScreenshot('gifts-plan-phone-light.png', { fullPage: true });
+
+  await page.getByRole('link', { name: 'Jonas Berg' }).click();
+  await expect(page).toHaveURL(/person=p-jonas/);
+  const sheet = page.getByRole('dialog', { name: 'Jonas Berg' });
+  await expect(sheet.getByText('Lego Technic Monster Jam')).toBeVisible();
+  await expect(page).toHaveScreenshot('gifts-history-phone-light.png');
+  await sheet.getByRole('button', { name: 'Lukk' }).click();
+  await expect(page).not.toHaveURL(/person=/);
+});
+
+for (const [name, path, text, width] of [
+  ['events-phone', '/v2/gifts/events', 'Ella 8 år', 390],
+  ['wishlists-desktop', '/v2/gifts/wishlists', 'Kaffekopper fra Figgjo', 1440],
+  ['products-phone', '/v2/gifts/products', 'Kokebok: Norsk jul', 390]
+] as const) {
+  test(`gift page: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    await expect(page.getByText(text).first()).toBeVisible(FIRST);
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(page).toHaveScreenshot(`gifts-${name}-light.png`, { fullPage: true });
+  });
+}
+
+test('the gift sheet at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/gifts');
+  await page.getByRole('button', { name: 'Legg til gave til Mats Berg' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Legg til gave' });
+  await expect(sheet.getByText('Ola Nordby')).toBeVisible();
+  await expect(page).toHaveScreenshot('gifts-sheet-phone-light.png');
+});
+
+test('the plan: who needs a gift, has an idea or is ready, and what is spent', async ({ page }) => {
+  await page.goto('/v2/gifts');
+  await expect(page.getByText('2 av 7')).toBeVisible(FIRST);
+  await expect(page.getByText('648 kr')).toBeVisible();
+  await expect(page.getByText('I fjor: Kaffekvern fra dere')).toBeVisible();
+  await expect(page.getByText('2024: Hodelykt fra dere')).toBeVisible();
+  await expect(page.getByText('Lego Minecraft Grotten · fra ønskelisten')).toBeVisible();
+  await expect(page.getByText('Kokebok: Norsk jul')).toBeVisible();
+  // A wide screen shows the first person's history without asking.
+  await expect(page.getByRole('complementary', { name: 'Gavehistorikk' })).toContainText(
+    'Mats Berg'
+  );
+});
+
+test('who got what, and from whom', async ({ page }) => {
+  await page.goto('/v2/gifts?person=p-jonas');
+  const history = page.getByRole('complementary', { name: 'Gavehistorikk' });
+  await expect(history).toContainText('Dere har gitt Lego de 3 siste julene.', FIRST);
+  const monsterJam = history.getByRole('button', { name: /Lego Technic Monster Jam/ });
+  await expect(monsterJam).toContainText('fra dere');
+  await expect(history.getByRole('button', { name: /Pysjamas med dinosaurer/ })).toContainText(
+    'fra Aud og Leif'
+  );
+  await expect(history).toContainText('Ligner Store dinosaurleksikon (jul 2025)');
+  await expect(history).toContainText('Valgt som idé');
+});
+
+test('«Velg» makes a wish this Christmas’s idea', async ({ page }) => {
+  await page.goto('/v2/gifts?person=p-jonas');
+  const history = page.getByRole('complementary', { name: 'Gavehistorikk' });
+  const akebrett = history.getByRole('listitem').filter({ hasText: 'Akebrett' });
+  await akebrett.getByRole('button', { name: 'Velg' }).click();
+  await expect(page.getByText('«Akebrett» er lagt til som idé')).toBeVisible();
+  expect(sentTo('POST', '/api/gifts/orders')).toEqual([
+    {
+      title: 'Akebrett',
+      product_uuid: null,
+      event_uuid: 'e-jul26',
+      status: 'idea',
+      recipient_uuids: ['p-jonas'],
+      wishlist_item_id: 2
+    }
+  ]);
+});
+
+test('«Legg til» gives a gift from the family to the person', async ({ page }) => {
+  await page.goto('/v2/gifts');
+  await page.getByRole('button', { name: 'Legg til gave til Mats Berg' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Legg til gave' });
+  await expect(sheet.getByText('Mats Berg')).toBeVisible();
+  await expect(sheet.getByText('Kari Nordby')).toBeVisible();
+  await expect(sheet.getByText('Ola Nordby')).toBeVisible();
+  await sheet.getByRole('combobox', { name: 'Gave' }).fill('Kaffe');
+  await page.getByRole('option', { name: 'Kaffekvern' }).click();
+  await expect(sheet.getByLabel('Pris')).toHaveValue('1290');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet).toBeHidden();
+  expect(sentTo('POST', '/api/gifts/orders')).toEqual([
+    {
+      title: 'Kaffekvern',
+      product_uuid: 'pr-kvern',
+      order_type: 'outgoing',
+      event_uuid: 'e-jul26',
+      status: 'idea',
+      price: 1290,
+      notes: null,
+      visibility: 'private',
+      recipient_uuids: ['p-mats'],
+      giver_uuids: ['p-kari', 'p-ola'],
+      recipient_company_uuids: [],
+      giver_company_uuids: []
+    }
+  ]);
+});
+
+test('«Bytt produkt» gives one gift a new product with a photo', async ({ page }) => {
+  await page.goto('/v2/gifts?person=p-jonas');
+  const history = page.getByRole('complementary', { name: 'Gavehistorikk' });
+  await history.getByRole('button', { name: /Lego Technic Monster Jam/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Rediger gave' })
+    .getByRole('button', { name: 'Bytt produkt' })
+    .click();
+  const sheet = page.getByRole('dialog', { name: 'Bytt produkt' });
+  await sheet.getByRole('combobox', { name: 'Nytt produkt' }).fill('Lego Technic 42150');
+  await page.getByRole('option', { name: 'Opprett «Lego Technic 42150»' }).click();
+  await sheet.locator('input[type=file][capture]').setInputFiles({
+    name: 'lego.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    )
+  });
+  await expect(sheet.getByRole('img', { name: 'Produktbilde' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Bytt produkt' }).click();
+  await expect(sheet).toBeHidden();
+  expect(sentTo('POST', '/api/gifts/products')).toEqual([{ name: 'Lego Technic 42150' }]);
+  expect(sent.some((s) => s.path === '/api/gifts/products/pr-new/image')).toBe(true);
+  expect(sentTo('PUT', '/api/gifts/orders/h1')).toEqual([
+    { product_uuid: 'pr-new', title: 'Lego Technic 42150' }
+  ]);
+});
+
+test('occasions: coming and past, and a new one starts as Christmas', async ({ page }) => {
+  await page.goto('/v2/gifts/events');
+  await expect(page.getByRole('heading', { name: 'Kommende hendelser' })).toBeVisible(FIRST);
+  await expect(page.getByRole('link', { name: /Jul 2026/ })).toHaveAttribute(
+    'href',
+    '/v2/gifts?event=e-jul26'
+  );
+  await page.getByRole('button', { name: 'Ny hendelse' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Ny hendelse' });
+  await expect(sheet.getByLabel('Navn på hendelse')).toHaveValue('Jul 2026');
+  await expect(sheet.getByLabel('Dato')).toHaveValue('2026-12-24');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(page).toHaveURL(/\/v2\/gifts\?event=new-uuid/);
+  expect(sentTo('POST', '/api/gifts/events')).toEqual([
+    {
+      name: 'Jul 2026',
+      event_type: 'christmas',
+      event_date: '2026-12-24',
+      directions: 'both',
+      honoree_contact_uuids: []
+    }
+  ]);
+});
+
+test('v1’s links to an occasion and to the ideas open the plan', async ({ page }) => {
+  await page.goto('/v2/gifts/events/e-jul26');
+  await expect(page).toHaveURL(/\/v2\/gifts\?event=e-jul26$/, FIRST);
+  await page.goto('/v2/gifts/planning');
+  await expect(page).toHaveURL(/\/v2\/gifts$/, FIRST);
+});
+
+test('wishlists: ours and others’, with the fulfilled ones tucked away', async ({ page }) => {
+  await page.goto('/v2/gifts/wishlists');
+  await expect(page.getByRole('heading', { name: 'Kari Nordby' })).toBeVisible(FIRST);
+  await expect(page.getByRole('heading', { name: 'Ola Nordby' })).toBeVisible();
+  await expect(page.getByText('Ingen ønsker ennå')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Jonas Berg' })).toBeVisible();
+  await expect(page.getByText('Bok: Lur familiemat')).toBeHidden();
+  await page.getByRole('button', { name: 'Vis 1 oppfylte' }).click();
+  await expect(page.getByText('Bok: Lur familiemat')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Legg til ønske for Ola Nordby' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Legg til ønske' });
+  await sheet.getByRole('combobox', { name: 'Ønske' }).fill('Hodelykt');
+  await page.getByRole('option', { name: 'Bruk «Hodelykt»' }).click();
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet).toBeHidden();
+  // Ola had no list: it is made with the first wish.
+  expect(sentTo('POST', '/api/gifts/wishlists')).toEqual([
+    { contact_uuid: 'p-ola', name: 'Ønskeliste' }
+  ]);
+  expect(sentTo('POST', '/api/gifts/wishlists/new-uuid/items')).toEqual([
+    { title: 'Hodelykt', product_uuid: null, notes: null }
+  ]);
+});
+
+test('products: search by name', async ({ page }) => {
+  await page.goto('/v2/gifts/products');
+  await expect(page.getByRole('button', { name: /Kaffekvern/ })).toBeVisible(FIRST);
+  await page.getByRole('searchbox', { name: 'Søk produkter...' }).fill('kok');
+  await expect(page.getByRole('button', { name: /Kaffekvern/ })).toBeHidden();
+  await expect(page.getByRole('button', { name: /Kokebok/ })).toBeVisible();
+});
+
+test('the person page shows the gift card when Christmas is near', async ({ page }) => {
+  const profile = structuredClone(PROFILES['p-ella']);
+  if (!profile) throw new Error('no profile');
+  profile.sections = { ...(profile.sections as object), gifts: true };
+  await page.route(
+    (url) => url.pathname === '/api/contacts/p-ella/profile',
+    (route) => route.fulfill({ json: profile })
+  );
+  await page.route(
+    (url) => url.pathname === '/api/gifts/history/p-ella',
+    (route) =>
+      route.fulfill({
+        json: {
+          ...JONAS_HISTORY,
+          planned: [
+            {
+              ...JONAS_HISTORY.received[0]?.gifts[0],
+              uuid: 'g-ella',
+              title: 'Malesaker',
+              status: 'idea',
+              from_wishlist: true
+            }
+          ]
+        }
+      })
+  );
+  await page.goto('/v2/contacts/p-ella');
+  const card = page.locator('section.card', {
+    has: page.getByRole('heading', { name: 'Gaver', exact: true })
+  });
+  await expect(card.getByText('Jul om 19 dager')).toBeVisible(FIRST);
+  await expect(card.getByRole('link', { name: 'Historikk 31' })).toHaveAttribute(
+    'href',
+    '/v2/gifts?person=p-ella'
+  );
+  await expect(card).toContainText('Malesaker');
+  await expect(card).toContainText('Fra dere, Jul 2025 · 449 kr');
+  await expect(card).toContainText('Dere har gitt Lego de 3 siste julene.');
+});
+
+test('no gift card for someone you do not give gifts to', async ({ page }) => {
+  await page.goto('/v2/contacts/p-ella');
+  await expect(page.getByRole('heading', { level: 1, name: 'Ella Nordby' })).toBeVisible(FIRST);
+  await expect(page.getByRole('heading', { name: 'Gaver' })).toHaveCount(0);
+});

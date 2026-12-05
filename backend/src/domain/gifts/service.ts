@@ -1,0 +1,539 @@
+// The only code that writes gifts, occasions, products, wishlists and public
+// wishlist links (domain/ownership.ts). Every write is one transaction that
+// sends one typed event after commit (platform/tx.ts).
+//
+// Rules kept from v1: an idea is private until it is shared or given, and a
+// given gift is shared; a birthday or a wedding is about gifts received; a
+// gift needs a title or a product. New: only gifts the caller can see can be
+// changed, and a wishlist item that an idea was chosen from points to it.
+import crypto from 'node:crypto';
+import path from 'node:path';
+import type { Knex } from 'knex';
+import { v4 as uuidv4 } from 'uuid';
+import { db } from '../../db.js';
+import type {
+  GiftEventInput,
+  GiftEventPatch,
+  GiftOrderInput,
+  GiftOrderPatch,
+  GiftProductInput,
+  GiftProductLinkInput,
+  GiftProductPatch,
+  GiftStatus,
+  WishlistInput,
+  WishlistItemInput,
+  WishlistItemPatch,
+  WishlistShareInput
+} from '../../contracts.ts';
+import type { Ctx } from '../../platform/ctx.ts';
+import { AppError, NotFoundError } from '../../platform/errors.ts';
+import { withTx } from '../../platform/tx.ts';
+import { hashShareToken } from '../../routes/public-wishlists.js';
+import { processImage } from '../../services/image.js';
+import { requireMember, type MemberCtx } from '../contacts/access.ts';
+import { selfContactId, visibleOrders } from './access.ts';
+import { findEvent, findProduct, findWishlist } from './queries.ts';
+
+type Tx = Knex.Transaction | typeof db;
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+/** Contact uuids → ids in the tenant, in the order given. Unknown ones are left out, as in v1. */
+async function contactIds(ctx: MemberCtx, uuids: readonly string[] | null | undefined): Promise<number[]> {
+  if (!uuids?.length) return [];
+  const rows = (await db('contacts')
+    .whereIn('uuid', [...new Set(uuids)])
+    .where({ tenant_id: ctx.tenantId })
+    .select('id', 'uuid')) as { id: number; uuid: string }[];
+  const byUuid = new Map(rows.map((r) => [r.uuid, r.id]));
+  return [...new Set(uuids)].flatMap((u) => byUuid.get(u) ?? []);
+}
+
+async function groupIds(ctx: MemberCtx, uuids: readonly string[] | null | undefined): Promise<number[]> {
+  if (!uuids?.length) return [];
+  const rows = (await db('companies')
+    .whereIn('uuid', [...new Set(uuids)])
+    .where({ tenant_id: ctx.tenantId })
+    .select('id')) as { id: number }[];
+  return rows.map((r) => r.id);
+}
+
+type ParticipantFields = Pick<
+  GiftOrderInput,
+  'giver_uuids' | 'recipient_uuids' | 'giver_company_uuids' | 'recipient_company_uuids'
+>;
+
+type ParticipantRow = { contact_id: number | null; company_id: number | null; role: 'giver' | 'recipient' };
+
+/** The participant rows for a gift: people and groups who give and get it. */
+async function participantRows(ctx: MemberCtx, p: ParticipantFields): Promise<ParticipantRow[]> {
+  const [givers, recipients, giverGroups, recipientGroups] = await Promise.all([
+    contactIds(ctx, p.giver_uuids),
+    contactIds(ctx, p.recipient_uuids),
+    groupIds(ctx, p.giver_company_uuids),
+    groupIds(ctx, p.recipient_company_uuids)
+  ]);
+  return [
+    ...givers.map((id) => ({ contact_id: id, company_id: null, role: 'giver' as const })),
+    ...recipients.map((id) => ({ contact_id: id, company_id: null, role: 'recipient' as const })),
+    ...giverGroups.map((id) => ({ contact_id: null, company_id: id, role: 'giver' as const })),
+    ...recipientGroups.map((id) => ({ contact_id: null, company_id: id, role: 'recipient' as const }))
+  ];
+}
+
+/** The people on these gifts, for the event (the pages to refresh). */
+async function peopleOn(tx: Tx, orderIds: readonly number[]): Promise<string[]> {
+  if (!orderIds.length) return [];
+  const rows = (await tx('gift_order_participants')
+    .join('contacts', 'gift_order_participants.contact_id', 'contacts.id')
+    .whereIn('gift_order_participants.order_id', orderIds)
+    .distinct('contacts.uuid')) as { uuid: string }[];
+  return rows.map((r) => r.uuid);
+}
+
+const union = (...lists: (readonly string[])[]) => [...new Set(lists.flat())];
+
+/** The id of a product or an occasion in the tenant; null when it is not there (as in v1). */
+async function idOf(ctx: MemberCtx, table: 'gift_products' | 'gift_events', uuid: string | null | undefined) {
+  if (!uuid) return null;
+  const row = (await db(table).where({ uuid, tenant_id: ctx.tenantId }).first('id', 'name')) as
+    | { id: number; name: string }
+    | undefined;
+  return row ?? null;
+}
+
+type OrderRow = { id: number; uuid: string; visibility: string; status: GiftStatus };
+
+/** A gift the caller can see, or 404: a private idea or a surprise cannot be changed by others. */
+async function findVisibleOrder(ctx: MemberCtx, uuid: string): Promise<OrderRow> {
+  const selfId = await selfContactId(ctx);
+  const row = (await db('gift_orders')
+    .modify(visibleOrders(ctx, selfId))
+    .where('gift_orders.uuid', uuid)
+    .first('gift_orders.id', 'gift_orders.uuid', 'gift_orders.visibility', 'gift_orders.status')) as
+    | OrderRow
+    | undefined;
+  if (!row) throw new NotFoundError('Gift not found');
+  return row;
+}
+
+// ── Products ────────────────────────────────────────────────────────────────
+
+/** POST /api/gifts/products */
+export async function createProduct(anyCtx: Ctx, input: GiftProductInput) {
+  const ctx = requireMember(anyCtx);
+  const uuid = uuidv4();
+  const row = {
+    uuid,
+    tenant_id: ctx.tenantId,
+    name: input.name,
+    description: input.description ?? null,
+    url: input.url ?? null,
+    image_url: input.image_url ?? null,
+    default_price: input.default_price ?? null,
+    currency_code: input.currency_code ?? 'NOK',
+    created_by: ctx.userId
+  };
+  return withTx(ctx, async (tx, emit) => {
+    await tx('gift_products').insert(row);
+    const saved = (await tx('gift_products')
+      .where({ uuid })
+      .first('uuid', 'name', 'default_price', 'url', 'image_url')) as {
+      uuid: string;
+      name: string;
+      default_price: string | null;
+      url: string | null;
+      image_url: string | null;
+    };
+    emit('gift.product.changed', { uuid });
+    return { product: saved };
+  });
+}
+
+/** PUT /api/gifts/products/:uuid */
+export async function updateProduct(anyCtx: Ctx, uuid: string, patch: GiftProductPatch): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const product = await findProduct(ctx, uuid);
+  const changes: Record<string, unknown> = {};
+  for (const key of ['name', 'description', 'url', 'image_url', 'default_price', 'currency_code'] as const) {
+    if (patch[key] !== undefined) changes[key] = patch[key];
+  }
+  if (!Object.keys(changes).length) return;
+  await withTx(ctx, async (tx, emit) => {
+    await tx('gift_products').where({ id: product.id }).update(changes);
+    emit('gift.product.changed', { uuid });
+  });
+}
+
+/** DELETE /api/gifts/products/:uuid. Gifts keep their title; wishes keep theirs. */
+export async function deleteProduct(anyCtx: Ctx, uuid: string): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  await withTx(ctx, async (tx, emit) => {
+    const n = await tx('gift_products').where({ uuid, tenant_id: ctx.tenantId }).del();
+    if (!n) throw new NotFoundError('Product not found');
+    emit('gift.product.changed', { uuid });
+  });
+}
+
+/** POST /api/gifts/products/:uuid/image: an uploaded picture becomes the product's image. */
+export async function saveProductImage(anyCtx: Ctx, uuid: string, file: { path: string }) {
+  const ctx = requireMember(anyCtx);
+  const product = await findProduct(ctx, uuid);
+  const subDir = `products/${product.uuid}`;
+  const { filePath } = (await processImage(file.path, subDir, `product_${Date.now()}`)) as { filePath: string };
+  const imageUrl = `/uploads/${subDir}/${path.basename(filePath)}`;
+  await withTx(ctx, async (tx, emit) => {
+    await tx('gift_products').where({ id: product.id }).update({ image_url: imageUrl });
+    emit('gift.product.changed', { uuid });
+  });
+  return { image_url: imageUrl };
+}
+
+/** POST /api/gifts/products/:uuid/links: where to buy it. */
+export async function addProductLink(anyCtx: Ctx, uuid: string, input: GiftProductLinkInput) {
+  const ctx = requireMember(anyCtx);
+  const product = await findProduct(ctx, uuid);
+  return withTx(ctx, async (tx, emit) => {
+    const [id] = (await tx('gift_product_links').insert({
+      product_id: product.id,
+      store_name: input.store_name ?? null,
+      url: input.url,
+      price: input.price ?? null
+    })) as [number];
+    emit('gift.product.changed', { uuid });
+    return { id };
+  });
+}
+
+/** DELETE /api/gifts/products/links/:id. Only links on the family's own products. */
+export async function deleteProductLink(anyCtx: Ctx, id: number): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const link = (await db('gift_product_links')
+    .join('gift_products', 'gift_product_links.product_id', 'gift_products.id')
+    .where({ 'gift_product_links.id': id, 'gift_products.tenant_id': ctx.tenantId })
+    .first('gift_product_links.id', 'gift_products.uuid')) as { id: number; uuid: string } | undefined;
+  // v1 answered 200 for a link that was not there; it still does.
+  if (!link) return;
+  await withTx(ctx, async (tx, emit) => {
+    await tx('gift_product_links').where({ id: link.id }).del();
+    emit('gift.product.changed', { uuid: link.uuid });
+  });
+}
+
+// ── Occasions ───────────────────────────────────────────────────────────────
+
+/** Replace who an occasion is about; keeps v1's single honoree column in step. */
+async function setHonorees(tx: Knex.Transaction, eventId: number, ids: readonly number[]) {
+  await tx('gift_event_honorees').where({ event_id: eventId }).del();
+  if (ids.length) {
+    await tx('gift_event_honorees').insert(ids.map((contact_id, position) => ({ event_id: eventId, contact_id, position })));
+  }
+  await tx('gift_events')
+    .where({ id: eventId })
+    .update({ honoree_contact_id: ids[0] ?? null });
+}
+
+/** The honorees asked for: the list, or v1's single field. null when neither was sent. */
+function honoreeUuids(input: Pick<GiftEventInput, 'honoree_contact_uuid' | 'honoree_contact_uuids'>) {
+  if (input.honoree_contact_uuids !== undefined) return input.honoree_contact_uuids ?? [];
+  if (input.honoree_contact_uuid !== undefined) return input.honoree_contact_uuid ? [input.honoree_contact_uuid] : [];
+  return null;
+}
+
+/** POST /api/gifts/events. A birthday or wedding is about gifts received unless told otherwise. */
+export async function createEvent(anyCtx: Ctx, input: GiftEventInput) {
+  const ctx = requireMember(anyCtx);
+  const type = input.event_type ?? 'other';
+  const honorees = await contactIds(ctx, honoreeUuids(input) ?? []);
+  const uuid = uuidv4();
+  return withTx(ctx, async (tx, emit) => {
+    const [id] = (await tx('gift_events').insert({
+      uuid,
+      tenant_id: ctx.tenantId,
+      name: input.name,
+      event_type: type,
+      event_date: input.event_date ?? null,
+      directions: input.directions ?? (type === 'wedding' || type === 'birthday' ? 'incoming' : 'both'),
+      notes: input.notes ?? null,
+      created_by: ctx.userId
+    })) as [number];
+    await setHonorees(tx, id, honorees);
+    emit('gift.event.changed', { uuid });
+    return { uuid };
+  });
+}
+
+/** PUT /api/gifts/events/:uuid */
+export async function updateEvent(anyCtx: Ctx, uuid: string, patch: GiftEventPatch): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const event = await findEvent(ctx, uuid);
+  const changes: Record<string, unknown> = {};
+  for (const key of ['name', 'event_type', 'event_date', 'notes', 'directions'] as const) {
+    if (patch[key] !== undefined) changes[key] = patch[key];
+  }
+  const asked = honoreeUuids(patch);
+  const honorees = asked === null ? null : await contactIds(ctx, asked);
+  if (!Object.keys(changes).length && honorees === null) return;
+  await withTx(ctx, async (tx, emit) => {
+    if (Object.keys(changes).length) await tx('gift_events').where({ id: event.id }).update(changes);
+    if (honorees !== null) await setHonorees(tx, event.id, honorees);
+    emit('gift.event.changed', { uuid });
+  });
+}
+
+/** DELETE /api/gifts/events/:uuid. Its gifts stay, without an occasion. */
+export async function deleteEvent(anyCtx: Ctx, uuid: string): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  await withTx(ctx, async (tx, emit) => {
+    const n = await tx('gift_events').where({ uuid, tenant_id: ctx.tenantId }).del();
+    if (!n) throw new NotFoundError('Event not found');
+    emit('gift.event.changed', { uuid });
+  });
+}
+
+// ── Gifts ───────────────────────────────────────────────────────────────────
+
+/** POST /api/gifts/orders. The title comes from the product when left out. */
+export async function createOrder(anyCtx: Ctx, input: GiftOrderInput) {
+  const ctx = requireMember(anyCtx);
+  const [product, event, people] = await Promise.all([
+    idOf(ctx, 'gift_products', input.product_uuid),
+    idOf(ctx, 'gift_events', input.event_uuid),
+    participantRows(ctx, input)
+  ]);
+  const title = input.title || product?.name;
+  if (!title) throw new AppError('Gift title is required', 400);
+  const wish = input.wishlist_item_id ? await findWish(ctx, input.wishlist_item_id) : null;
+
+  const status = input.status ?? 'idea';
+  const uuid = uuidv4();
+  return withTx(ctx, async (tx, emit) => {
+    const [id] = (await tx('gift_orders').insert({
+      uuid,
+      tenant_id: ctx.tenantId,
+      event_id: event?.id ?? null,
+      product_id: product?.id ?? null,
+      title,
+      status,
+      order_type: input.order_type ?? 'outgoing',
+      price: input.price ?? null,
+      currency_code: input.currency_code ?? 'NOK',
+      notes: input.notes ?? null,
+      // A given gift is history the family shares.
+      visibility: status === 'given' ? 'shared' : (input.visibility ?? 'private'),
+      created_by: ctx.userId
+    })) as [number];
+    if (people.length) await tx('gift_order_participants').insert(people.map((p) => ({ ...p, order_id: id })));
+    if (wish) await tx('gift_wishlist_items').where({ id: wish.id }).update({ fulfilled_by_order_id: id });
+    emit('gift.order.changed', { uuids: [uuid], contacts: await peopleOn(tx, [id]) });
+    return { uuid };
+  });
+}
+
+/** A wish on one of the family's wishlists, or 404. */
+async function findWish(ctx: MemberCtx, id: number) {
+  const wish = (await db('gift_wishlist_items')
+    .join('gift_wishlists', 'gift_wishlist_items.wishlist_id', 'gift_wishlists.id')
+    .where({ 'gift_wishlist_items.id': id, 'gift_wishlists.tenant_id': ctx.tenantId })
+    .first('gift_wishlist_items.id')) as { id: number } | undefined;
+  if (!wish) throw new NotFoundError('Wish not found');
+  return wish;
+}
+
+/** PUT /api/gifts/orders/:uuid. Sending any participant list replaces them all. */
+export async function updateOrder(anyCtx: Ctx, uuid: string, patch: GiftOrderPatch): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const order = await findVisibleOrder(ctx, uuid);
+  const changes: Record<string, unknown> = {};
+  for (const key of ['title', 'status', 'order_type', 'price', 'notes'] as const) {
+    if (patch[key] !== undefined) changes[key] = patch[key];
+  }
+  if (patch.status === 'given' && order.visibility === 'private') changes.visibility = 'shared';
+  if (patch.visibility !== undefined) changes.visibility = patch.visibility;
+  if (patch.event_uuid !== undefined) changes.event_id = (await idOf(ctx, 'gift_events', patch.event_uuid))?.id ?? null;
+  if (patch.product_uuid !== undefined) {
+    changes.product_id = (await idOf(ctx, 'gift_products', patch.product_uuid))?.id ?? null;
+  }
+  const replacePeople =
+    patch.giver_uuids !== undefined ||
+    patch.recipient_uuids !== undefined ||
+    patch.giver_company_uuids !== undefined ||
+    patch.recipient_company_uuids !== undefined;
+  const people = replacePeople ? await participantRows(ctx, patch) : null;
+  if (!Object.keys(changes).length && !people) return;
+
+  await withTx(ctx, async (tx, emit) => {
+    const before = await peopleOn(tx, [order.id]);
+    if (Object.keys(changes).length) await tx('gift_orders').where({ id: order.id }).update(changes);
+    if (people) {
+      await tx('gift_order_participants').where({ order_id: order.id }).del();
+      if (people.length) {
+        await tx('gift_order_participants').insert(people.map((p) => ({ ...p, order_id: order.id })));
+      }
+    }
+    emit('gift.order.changed', { uuids: [uuid], contacts: union(before, await peopleOn(tx, [order.id])) });
+  });
+}
+
+/** PATCH /api/gifts/orders/:uuid/status. Answers with the visibility, which «given» may change. */
+export async function setOrderStatus(anyCtx: Ctx, uuid: string, status: GiftStatus) {
+  const ctx = requireMember(anyCtx);
+  const order = await findVisibleOrder(ctx, uuid);
+  const visibility = status === 'given' && order.visibility === 'private' ? 'shared' : order.visibility;
+  await withTx(ctx, async (tx, emit) => {
+    await tx('gift_orders').where({ id: order.id }).update({ status, visibility });
+    emit('gift.order.changed', { uuids: [uuid], contacts: await peopleOn(tx, [order.id]) });
+  });
+  return { visibility };
+}
+
+/** DELETE /api/gifts/orders/:uuid */
+export async function deleteOrder(anyCtx: Ctx, uuid: string): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const order = await findVisibleOrder(ctx, uuid);
+  await withTx(ctx, async (tx, emit) => {
+    const contacts = await peopleOn(tx, [order.id]);
+    await tx('gift_orders').where({ id: order.id }).del();
+    emit('gift.order.changed', { uuids: [uuid], contacts });
+  });
+}
+
+// ── Wishlists ───────────────────────────────────────────────────────────────
+
+async function contactUuidOf(id: number): Promise<string> {
+  return ((await db('contacts').where({ id }).first('uuid')) as { uuid: string }).uuid;
+}
+
+/** POST /api/gifts/wishlists: a list for someone in the family's contacts. */
+export async function createWishlist(anyCtx: Ctx, input: WishlistInput) {
+  const ctx = requireMember(anyCtx);
+  const contact = (await db('contacts').where({ uuid: input.contact_uuid, tenant_id: ctx.tenantId }).first('id')) as
+    | { id: number }
+    | undefined;
+  if (!contact) throw new NotFoundError('Contact not found');
+  const uuid = uuidv4();
+  return withTx(ctx, async (tx, emit) => {
+    await tx('gift_wishlists').insert({
+      uuid,
+      tenant_id: ctx.tenantId,
+      contact_id: contact.id,
+      name: input.name,
+      created_by: ctx.userId
+    });
+    emit('gift.wishlist.changed', { uuid, contact: input.contact_uuid });
+    return { uuid };
+  });
+}
+
+/** POST /api/gifts/wishlists/:uuid/items */
+export async function addWish(anyCtx: Ctx, wishlistUuid: string, input: WishlistItemInput) {
+  const ctx = requireMember(anyCtx);
+  const list = await findWishlist(ctx, wishlistUuid);
+  const product = await idOf(ctx, 'gift_products', input.product_uuid);
+  const contact = await contactUuidOf(list.contact_id);
+  return withTx(ctx, async (tx, emit) => {
+    const [id] = (await tx('gift_wishlist_items').insert({
+      wishlist_id: list.id,
+      product_id: product?.id ?? null,
+      title: input.title,
+      priority: input.priority ?? 0,
+      notes: input.notes ?? null
+    })) as [number];
+    emit('gift.wishlist.changed', { uuid: wishlistUuid, contact });
+    return { id };
+  });
+}
+
+/** PUT /api/gifts/wishlists/:uuid/items/:id */
+export async function updateWish(anyCtx: Ctx, wishlistUuid: string, id: number, patch: WishlistItemPatch) {
+  const ctx = requireMember(anyCtx);
+  const list = await findWishlist(ctx, wishlistUuid);
+  const changes: Record<string, unknown> = {};
+  for (const key of ['title', 'priority', 'notes', 'is_fulfilled'] as const) {
+    if (patch[key] !== undefined) changes[key] = patch[key];
+  }
+  if (!Object.keys(changes).length) return;
+  const contact = await contactUuidOf(list.contact_id);
+  await withTx(ctx, async (tx, emit) => {
+    await tx('gift_wishlist_items').where({ id, wishlist_id: list.id }).update(changes);
+    emit('gift.wishlist.changed', { uuid: wishlistUuid, contact });
+  });
+}
+
+/** DELETE /api/gifts/wishlists/:uuid/items/:id */
+export async function deleteWish(anyCtx: Ctx, wishlistUuid: string, id: number): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const list = await findWishlist(ctx, wishlistUuid);
+  const contact = await contactUuidOf(list.contact_id);
+  await withTx(ctx, async (tx, emit) => {
+    await tx('gift_wishlist_items').where({ id, wishlist_id: list.id }).del();
+    emit('gift.wishlist.changed', { uuid: wishlistUuid, contact });
+  });
+}
+
+// ── Public wishlist links ───────────────────────────────────────────────────
+// A link covers one person or several (the whole family); the public side is
+// routes/public-wishlists.js.
+
+/** Contact uuids → ids; every one must be a person in the family's contacts. */
+async function shareContacts(ctx: MemberCtx, input: WishlistShareInput): Promise<number[]> {
+  const uuids = [...new Set(input.contact_uuids)];
+  const rows = (await db('contacts')
+    .where({ tenant_id: ctx.tenantId })
+    .whereNull('deleted_at')
+    .whereIn('uuid', uuids)
+    .select('id')) as { id: number }[];
+  if (rows.length !== uuids.length) throw new NotFoundError('Contact not found');
+  return rows.map((r) => r.id);
+}
+
+/** POST /api/gifts/wishlist-shares: a new link, answered with its token. */
+export async function createShare(anyCtx: Ctx, input: WishlistShareInput) {
+  const ctx = requireMember(anyCtx);
+  const ids = await shareContacts(ctx, input);
+  const token = crypto.randomBytes(24).toString('base64url');
+  const uuid = uuidv4();
+  return withTx(ctx, async (tx, emit) => {
+    const [shareId] = (await tx('wishlist_shares').insert({
+      uuid,
+      tenant_id: ctx.tenantId,
+      token,
+      token_hash: hashShareToken(token),
+      created_by: ctx.userId
+    })) as [number];
+    await tx('wishlist_share_contacts').insert(ids.map((contact_id) => ({ share_id: shareId, contact_id })));
+    emit('gift.share.changed', { uuid });
+    return { uuid, token };
+  });
+}
+
+async function findShare(ctx: MemberCtx, uuid: string) {
+  const share = (await db('wishlist_shares').where({ uuid, tenant_id: ctx.tenantId }).first('id')) as
+    | { id: number }
+    | undefined;
+  if (!share) throw new NotFoundError('Share not found');
+  return share;
+}
+
+/** PUT /api/gifts/wishlist-shares/:uuid: who the link covers; the URL stays. */
+export async function updateShare(anyCtx: Ctx, uuid: string, input: WishlistShareInput): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const share = await findShare(ctx, uuid);
+  const ids = await shareContacts(ctx, input);
+  await withTx(ctx, async (tx, emit) => {
+    await tx('wishlist_share_contacts').where({ share_id: share.id }).del();
+    await tx('wishlist_share_contacts').insert(ids.map((contact_id) => ({ share_id: share.id, contact_id })));
+    await tx('wishlist_shares').where({ id: share.id }).update({ updated_at: tx.fn.now() });
+    emit('gift.share.changed', { uuid });
+  });
+}
+
+/** DELETE /api/gifts/wishlist-shares/:uuid: the link stops working. */
+export async function deleteShare(anyCtx: Ctx, uuid: string): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  await withTx(ctx, async (tx, emit) => {
+    const n = await tx('wishlist_shares').where({ uuid, tenant_id: ctx.tenantId }).del();
+    if (!n) throw new NotFoundError('Share not found');
+    emit('gift.share.changed', { uuid });
+  });
+}

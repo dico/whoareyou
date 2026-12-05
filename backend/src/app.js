@@ -38,6 +38,7 @@ import { filterVisiblePosts } from './utils/visibility.js';
 import { eventsRoute } from './http/routes/events.ts';
 import { contactDirectoryRoute, contactProfileRoute, relationshipGraphRoute } from './http/routes/contacts.ts';
 import { groupDirectoryRoute, groupPageRoute } from './http/routes/groups.ts';
+import { giftHistoryRoute, giftPlanningRoute } from './http/routes/gifts.ts';
 import { startSubscribers } from './events/subscribers/index.ts';
 import { v1Bridge } from './events/v1-bridge.ts';
 
@@ -159,6 +160,8 @@ app.get('/api/contacts/:uuid/profile', authenticate, tenantScope, contactProfile
 app.get('/api/relationships/graph', authenticate, tenantScope, relationshipGraphRoute);
 app.get('/api/companies/directory', authenticate, tenantScope, groupDirectoryRoute);
 app.get('/api/companies/:uuid/page', authenticate, tenantScope, groupPageRoute);
+app.get('/api/gifts/planning', authenticate, tenantScope, giftPlanningRoute);
+app.get('/api/gifts/history/:contactUuid', authenticate, tenantScope, giftHistoryRoute);
 
 // Protected routes (require auth + tenant scope)
 app.use('/api/contacts', authenticate, tenantScope, contactRoutes);

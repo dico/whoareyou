@@ -204,7 +204,8 @@ describe('GET /api/contacts/:uuid/profile', () => {
       contact: true,
       family: true,
       timeline: true,
-      notes: true
+      notes: true,
+      gifts: false
     });
   });
 

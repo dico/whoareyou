@@ -13,14 +13,31 @@
     value = $bindable(),
     label,
     size = 'md',
+    nav = false,
     onchange
   }: {
     options: SegmentOption<V>[];
     value: V;
     label: string;
     size?: 'sm' | 'md';
+    /** A page's sub-navigation: on a phone, pills that scroll sideways (_design 03-gaver ".sub-nav"). */
+    nav?: boolean;
     onchange?: (value: V) => void;
   } = $props();
+
+  let group: HTMLDivElement;
+  // A sub-navigation that scrolls sideways shows where you are.
+  $effect(() => {
+    if (!nav) return;
+    const frame = requestAnimationFrame(() => {
+      const current = group.querySelector('[aria-current="page"]');
+      if (!current) return;
+      const box = group.getBoundingClientRect();
+      const at = current.getBoundingClientRect();
+      if (at.right > box.right) group.scrollLeft += at.right - box.right + at.width / 2;
+    });
+    return () => cancelAnimationFrame(frame);
+  });
 
   function choose(next: V) {
     value = next;
@@ -28,14 +45,14 @@
   }
 </script>
 
-<div class="segmented {size}" role="group" aria-label={label}>
+<div class="segmented {size}" class:nav role="group" aria-label={label} bind:this={group}>
   {#each options as option (option.value)}
     {#if option.href}
       <a
         href={option.href}
-        aria-current={option.value === value ? 'true' : undefined}
-        data-sveltekit-reset="false"
-        data-sveltekit-replacestate
+        aria-current={option.value === value ? (nav ? 'page' : 'true') : undefined}
+        data-sveltekit-reset={nav ? undefined : 'false'}
+        data-sveltekit-replacestate={nav ? undefined : ''}
       >
         {option.label}
       </a>
@@ -88,9 +105,39 @@
   }
 
   [aria-pressed='true'],
-  [aria-current='true'] {
+  [aria-current='true'],
+  [aria-current='page'] {
     background: var(--surface);
     color: var(--text);
     box-shadow: var(--shadow-sm);
+  }
+
+  @media (width <= 767px) {
+    .nav {
+      display: flex;
+      width: auto;
+      max-width: none;
+      gap: var(--s2);
+      margin: 0 calc(-1 * var(--s4));
+      padding: 0 var(--s4);
+      overflow-x: auto;
+      background: none;
+      scrollbar-width: none;
+    }
+
+    .nav a,
+    .nav button {
+      min-height: 32px;
+      padding: 0 14px;
+      border-radius: var(--radius-full);
+      background: var(--surface-2);
+    }
+
+    .nav [aria-pressed='true'],
+    .nav [aria-current='page'] {
+      background: var(--text);
+      color: var(--bg);
+      box-shadow: none;
+    }
   }
 </style>

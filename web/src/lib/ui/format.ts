@@ -144,3 +144,26 @@ export function monthNames(): string[] {
   const format = dateFormat({ month: 'long' });
   return Array.from({ length: 12 }, (_, i) => format.format(new Date(2000, i, 1)));
 }
+
+/** A calendar day from the API (YYYY-MM-DD) as a local date, so it never slips a day. */
+export function parseDay(day: string): Date {
+  const [y, m, d] = day.slice(0, 10).split('-').map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
+}
+
+const amountCache = new Map<string, Intl.NumberFormat>();
+
+/** 6 480 kr: whole kroner, from a number or a DECIMAL string ('449.00'). */
+export function formatKroner(amount: number | string): string {
+  let format = amountCache.get(intlLocale());
+  if (!format) {
+    format = new Intl.NumberFormat(intlLocale(), {
+      style: 'currency',
+      currency: 'NOK',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    });
+    amountCache.set(intlLocale(), format);
+  }
+  return format.format(Number(amount));
+}
