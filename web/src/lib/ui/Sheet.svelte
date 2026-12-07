@@ -2,7 +2,7 @@
   The one sheet for every dialog (plan §4.3): slides up from the bottom on a phone, a centred
   dialog on larger screens. Built on <dialog>, so focus stays inside, Escape closes, and the
   page behind is inert. Only one sheet is open at a time: opening one closes the one before.
-  On a phone it can be dragged down to close.
+  On a phone it can be dragged down to close, or it fills the screen (`full`, for writing).
   Design: _design/a-oversikt app.css ".sheet".
 -->
 <script lang="ts" module>
@@ -20,7 +20,10 @@
     title,
     description,
     size = 'md',
+    full = false,
     onclose,
+    beforeClose,
+    action,
     footer,
     children
   }: {
@@ -28,7 +31,13 @@
     title: string;
     description?: string;
     size?: 'md' | 'lg';
+    /** On a phone: the whole screen instead of a sheet from the bottom (room to write). */
+    full?: boolean;
     onclose?: () => void;
+    /** Asked when someone closes it (×, Escape, backdrop, dragging); false keeps it open. */
+    beforeClose?: () => boolean | Promise<boolean>;
+    /** In the header, before ×: where the phone's keyboard cannot cover the main button. */
+    action?: Snippet;
     /** Buttons at the bottom, kept in view while the content scrolls. */
     footer?: Snippet;
     children: Snippet;
@@ -40,16 +49,38 @@
   let returnFocus: Element | null = null;
   let drag = $state(0);
 
-  function close() {
+  // Another sheet opening closes this one without asking.
+  function shut() {
     open = false;
+  }
+
+  let asking = false;
+  async function close() {
+    if (beforeClose) {
+      if (asking) return;
+      asking = true;
+      try {
+        if (!(await beforeClose())) return;
+      } finally {
+        asking = false;
+      }
+    }
+    open = false;
+  }
+
+  // Escape: ask first, when there is something to ask
+  function oncancel(event: Event) {
+    if (!beforeClose) return;
+    event.preventDefault();
+    void close();
   }
 
   $effect(() => {
     if (open && !dialog.open) {
-      if (closeActive && closeActive !== close) closeActive();
+      if (closeActive && closeActive !== shut) closeActive();
       returnFocus = document.activeElement;
       dialog.showModal();
-      closeActive = close;
+      closeActive = shut;
       // Focus the panel, not the close button, unless the content asks for a field.
       if (!panel.querySelector('[autofocus]')) panel.focus();
     } else if (!open && dialog.open) {
@@ -58,7 +89,7 @@
   });
 
   function onDialogClose() {
-    if (closeActive === close) closeActive = null;
+    if (closeActive === shut) closeActive = null;
     open = false;
     drag = 0;
     onclose?.();
@@ -73,13 +104,13 @@
     downOnBackdrop = event.target === dialog;
   }
   function onclick(event: MouseEvent) {
-    if (downOnBackdrop && event.target === dialog) close();
+    if (downOnBackdrop && event.target === dialog) void close();
   }
 
-  // Drag down on the top of the sheet (phone) to close it.
+  // Drag down on the top of the sheet (phone) to close it. Not a full-screen one.
   let dragStart = $state<number | null>(null);
   function startDrag(event: PointerEvent) {
-    if (event.pointerType !== 'touch') return;
+    if (event.pointerType !== 'touch' || full) return;
     dragStart = event.clientY;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   }
@@ -89,7 +120,7 @@
   function endDrag() {
     if (dragStart === null) return;
     dragStart = null;
-    if (drag > 90) close();
+    if (drag > 90) void close().then(() => (drag = 0));
     else drag = 0;
   }
 </script>
@@ -97,9 +128,11 @@
 <dialog
   bind:this={dialog}
   class="sheet {size}"
+  class:full
   aria-labelledby="{uid}-title"
   aria-describedby={description ? `${uid}-desc` : undefined}
   onclose={onDialogClose}
+  {oncancel}
   {onpointerdown}
   {onclick}
 >
@@ -121,7 +154,8 @@
     >
       <span class="grabber" aria-hidden="true"></span>
       <h2 id="{uid}-title">{title}</h2>
-      <IconButton icon={X} label={t('ui.close')} onclick={close} />
+      {#if action}{@render action()}{/if}
+      <IconButton icon={X} label={t('ui.close')} onclick={() => void close()} />
     </header>
     {#if description}<p class="desc" id="{uid}-desc">{description}</p>{/if}
     <div class="content">{@render children()}</div>
@@ -281,6 +315,28 @@
 
     .foot > :global(*) {
       flex: 1;
+    }
+
+    /* The whole screen: the header stays at the top, above the keyboard */
+    .full {
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      border-radius: 0;
+    }
+
+    .full .panel {
+      height: 100%;
+      padding-top: env(safe-area-inset-top);
+    }
+
+    .full .head {
+      padding-top: var(--s3);
+      touch-action: auto;
+    }
+
+    .full .grabber {
+      display: none;
     }
   }
 </style>

@@ -3,6 +3,8 @@ import type { Component } from 'svelte';
 
 export type MenuAction = {
   label: string;
+  /** A second line under the label, in small type. */
+  hint?: string;
   icon?: Component;
   onselect?: () => void;
   href?: string;
