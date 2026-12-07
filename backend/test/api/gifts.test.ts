@@ -665,3 +665,67 @@ describe('rules the move added', () => {
     expect((await as(other).get(`/api/gifts/products/${theirs}/links`).expect(200)).body.links).toHaveLength(1);
   });
 });
+
+// v2 shares new gifts with the family (GiftSheet, «Velg» on a wish), so the surprise rule in
+// domain/gifts/access.ts is what keeps a present for Kari from Kari, on every page v2 shows.
+describe('a shared gift stays a surprise for its recipient', () => {
+  it('Kari does not see Ola’s present for her in the plan, her history, the occasion or Snart until it is given', async () => {
+    const christmas = await newEvent({ name: 'Jul 2031', event_type: 'christmas', event_date: '2031-12-24' });
+    const present = await newGift({
+      title: 'Armbånd',
+      event_uuid: christmas,
+      recipient_uuids: [kari.contactUuid],
+      giver_uuids: [ola.contactUuid],
+      visibility: 'shared',
+      status: 'purchased'
+    });
+    const forJonas = await newGift({
+      title: 'Lego',
+      event_uuid: christmas,
+      recipient_uuids: [jonas],
+      giver_uuids: [ola.contactUuid, kari.contactUuid],
+      visibility: 'shared'
+    });
+
+    const plan = async (who: Member) =>
+      (
+        (await as(who).get(`/api/gifts/planning?event=${christmas}`).expect(200)).body as {
+          people: { gifts: { uuid: string }[] }[];
+        }
+      ).people.flatMap((p) => p.gifts.map((g) => g.uuid));
+    const history = async (who: Member) => {
+      const body = (await as(who).get(`/api/gifts/history/${kari.contactUuid}`).expect(200)).body as {
+        planned: { uuid: string }[];
+        received: { gifts: { uuid: string }[] }[];
+      };
+      return [...body.planned, ...body.received.flatMap((g) => g.gifts)].map((g) => g.uuid);
+    };
+    const occasion = async (who: Member) =>
+      ((await as(who).get(`/api/gifts/events/${christmas}`).expect(200)).body.gifts as { uuid: string }[]).map(
+        (g) => g.uuid
+      );
+    const soon = async (who: Member) =>
+      (
+        (await as(who).get('/api/calendar/upcoming?from=2031-12-01&days=30').expect(200)).body.items as {
+          kind: string;
+          gifts?: { ready: number; total: number };
+        }[]
+      ).find((i) => i.kind === 'gift_event')?.gifts;
+
+    // Ola, who gives it, sees it everywhere; Kari sees the shared idea for Jonas, not her present.
+    expect(await plan(ola)).toEqual(expect.arrayContaining([present, forJonas]));
+    expect(await plan(kari)).toEqual([forJonas]);
+    expect(await history(ola)).toContain(present);
+    expect(await history(kari)).not.toContain(present);
+    expect(await occasion(ola)).toEqual(expect.arrayContaining([present, forJonas]));
+    expect(await occasion(kari)).toEqual([forJonas]);
+    expect(await soon(ola)).toEqual({ ready: 1, total: 2 });
+    expect(await soon(kari)).toEqual({ ready: 0, total: 1 });
+
+    // Given, it is history the whole family sees.
+    await as(ola).patch(`/api/gifts/orders/${present}/status`).send({ status: 'given' }).expect(200);
+    expect(await plan(kari)).toEqual(expect.arrayContaining([present, forJonas]));
+    expect(await history(kari)).toContain(present);
+    expect(await soon(kari)).toEqual({ ready: 1, total: 2 });
+  });
+});

@@ -109,6 +109,32 @@ export async function tryCreateNotification(
   return id;
 }
 
+/**
+ * Who may see a post changed: notifications about it (family_post and
+ * family_comment quote its text, and their bodies start with its uuid) go from
+ * every user outside `keep`. Each user who lost one hears about it.
+ */
+export async function removePostNotifications(
+  tenantId: number,
+  postUuid: string,
+  keep: readonly number[]
+): Promise<void> {
+  await withTx(systemCtx(tenantId), async (tx, emit) => {
+    const about = () =>
+      tx('notifications')
+        .where({ tenant_id: tenantId })
+        .whereIn('type', ['family_post', 'family_comment'])
+        .where('body', 'like', `${postUuid}|%`)
+        .modify((q) => {
+          if (keep.length) q.whereNotIn('user_id', keep);
+        });
+    const users: { user_id: number }[] = await about().distinct('user_id');
+    if (!users.length) return;
+    await about().del();
+    for (const { user_id } of users) emit('notification.changed', { userId: user_id });
+  });
+}
+
 /** POST /api/notifications/mark-read: these, or all of the user's unread ones. */
 export async function markRead(anyCtx: Ctx, ids?: readonly number[]): Promise<void> {
   const ctx = requireMember(anyCtx);

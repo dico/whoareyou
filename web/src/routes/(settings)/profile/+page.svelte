@@ -1,7 +1,7 @@
 <!--
-  Profil: who you are (name, e-mail, picture from your own person page), language and theme,
-  sensitive content on this device, the households you belong to, and «Logg ut».
-  Everything saves at once; language and theme change without a reload.
+  Profil: who you are (name, e-mail, picture from your own person page) with «Logg ut» beside
+  «Rediger profil», language and theme, sensitive content on this device, and the households
+  you belong to. Everything saves at once; language and theme change without a reload.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -12,14 +12,10 @@
   import { setAccessToken } from '#lib/api/auth.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
-  import {
-    saveLanguage,
-    setSensitiveMode,
-    switchTenant,
-    tenantsQuery
-  } from '#lib/api/queries/account.ts';
+  import { setSensitiveMode, switchTenant, tenantsQuery } from '#lib/api/queries/account.ts';
   import { queryClient } from '#lib/api/query-client.ts';
   import { signOut } from '#lib/api/session.svelte.ts';
+  import AppearanceSettings from '#lib/domain/AppearanceSettings.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
   import ProfileSheet from '#lib/domain/ProfileSheet.svelte';
   import {
@@ -27,23 +23,20 @@
     sensitiveMinutes,
     type SensitiveDuration
   } from '#lib/domain/settings.ts';
-  import { isLocale, locale, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
   import { formatDateTime } from '#lib/ui/format.ts';
   import PageHeader from '#lib/ui/PageHeader.svelte';
-  import Segmented from '#lib/ui/Segmented.svelte';
   import Select from '#lib/ui/Select.svelte';
   import SettingRow from '#lib/ui/SettingRow.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Tag from '#lib/ui/Tag.svelte';
-  import { setTheme, theme, type Theme } from '#lib/ui/theme.svelte.ts';
   import Toggle from '#lib/ui/Toggle.svelte';
 
   const me = createQuery(() => meQuery());
   const tenants = createQuery(() => tenantsQuery());
-  const language = createMutation(() => saveLanguage);
   const sensitive = createMutation(() => setSensitiveMode);
   const switching = createMutation(() => switchTenant);
 
@@ -55,15 +48,6 @@
 
   const back = $derived({ href: v2Path('/settings'), label: t('shell.nav.settings') });
 
-  const languages = [
-    { value: 'nb' as const, label: 'Norsk' },
-    { value: 'en' as const, label: 'English' }
-  ];
-  const themes: { value: Theme; label: string }[] = $derived([
-    { value: 'light', label: t('ui.theme.light') },
-    { value: 'dark', label: t('ui.theme.dark') },
-    { value: 'auto', label: t('ui.theme.auto') }
-  ]);
   const durations: { value: SensitiveDuration; label: string }[] = $derived([
     { value: '240', label: t('sensitive.duration_4h') },
     { value: 'midnight', label: t('sensitive.duration_midnight') },
@@ -77,14 +61,6 @@
       ? t('sensitive.activeForever')
       : t('sensitive.activeUntil', { time: formatDateTime(new Date(user.sensitive_until)) });
   });
-
-  // The language changes here at once, and is saved for the user's other devices.
-  function chooseLanguage(event: Event & { currentTarget: HTMLSelectElement }) {
-    const next = event.currentTarget.value;
-    if (!isLocale(next)) return;
-    void setLocale(next);
-    language.mutate({ language: next });
-  }
 
   function toggleSensitive(event: Event & { currentTarget: HTMLInputElement }) {
     const input = event.currentTarget;
@@ -145,6 +121,16 @@
             {t('account.profile.photo')}
           </Button>
         {/if}
+        <span class="out">
+          <Button
+            icon={LogOut}
+            loading={leaving}
+            title={t('account.profile.logoutHint')}
+            onclick={logOut}
+          >
+            {t('nav.logout')}
+          </Button>
+        </span>
       </div>
     {:else}
       <div class="me" aria-hidden="true">
@@ -155,27 +141,7 @@
   </Card>
 
   <Card title={t('account.profile.appearance')}>
-    <SettingRow label={t('settings.language')} hint={t('account.profile.languageHint')}>
-      {#snippet control()}
-        <Select
-          label={t('settings.language')}
-          hideLabel
-          value={locale()}
-          options={languages}
-          onchange={chooseLanguage}
-        />
-      {/snippet}
-    </SettingRow>
-    <SettingRow label={t('ui.theme.label')} hint={t('account.profile.themeHint')}>
-      {#snippet control()}
-        <Segmented
-          options={themes}
-          value={theme.choice}
-          label={t('ui.theme.label')}
-          onchange={setTheme}
-        />
-      {/snippet}
-    </SettingRow>
+    <AppearanceSettings />
   </Card>
 
   <Card title={t('sensitive.title')} pad>
@@ -220,14 +186,6 @@
       {/each}
     </Card>
   {/if}
-
-  <Card>
-    <SettingRow label={t('nav.logout')} hint={t('account.profile.logoutHint')}>
-      {#snippet control()}
-        <Button icon={LogOut} loading={leaving} onclick={logOut}>{t('nav.logout')}</Button>
-      {/snippet}
-    </SettingRow>
-  </Card>
 </div>
 
 {#if user}
@@ -274,6 +232,10 @@
     flex-wrap: wrap;
     gap: var(--s2);
     padding: 0 var(--card-pad) var(--card-pad);
+  }
+
+  .out {
+    margin-left: auto;
   }
 
   .stack {
