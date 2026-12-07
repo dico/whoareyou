@@ -316,7 +316,7 @@ test('«Logg ut» is at the top of Profil on a phone, and signs out', async ({ p
   const logOut = page.getByRole('button', { name: 'Logg ut' });
   await expect(logOut).toBeInViewport();
   await logOut.click();
-  await expect(page.getByRole('heading', { name: 'Du er logget ut' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeVisible();
   expect(sent.map((s) => s.path)).toContain('/auth/logout');
 });
 

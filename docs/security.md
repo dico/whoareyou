@@ -347,6 +347,10 @@ Token-based, read-only display for TVs — conceptually similar to portal share 
 ## Who can sign in
 Only the household's members sign in. An invitation from an admin of the household is the only way in; the public pages that are shared out (such as a wish list) work without signing in.
 
+- **v2's sign-in screen** (`web/src/lib/domain/SignIn.svelte`) is shown on every page while nobody is signed in, and at `/v2/login`. It has e-mail and password, passkeys, the code from the app or by e-mail, «Glemt passordet?» (only when `password_reset_enabled` is on) and a new password when the first came by e-mail. It never offers registration, whatever the setting says. It calls v1's login routes unchanged; `backend/test/api/signin.test.ts` pins their answers to the contracts (`SignedIn`, `LoginStep`).
+- **The invitation page** (`/v2/invite#<token>`) reads the token after `#` and sends it in POST bodies only.
+- **Tokens stay in localStorage** (`token`, `refreshToken`) while v1 and v2 share the login. The refresh token moves to an httpOnly cookie (`Path=/api/auth`, `Secure`, `SameSite=Strict`) at the switch, when v1's client is gone (docs/v2-plan.md §10, 2026-12-08).
+
 - **Open registration is off by default.** `POST /api/auth/register` and `GET /api/system/registration-status` read the system setting through one helper, `domain/auth/registration.ts`: a missing `registration_enabled` means off. The very first user of a fresh install may always register (or nobody could). A system admin can still turn registration on. API tests turn it on for the test database (`createFamily`), and a test checks that register is refused when the setting is missing.
 
 ## Member Invitation

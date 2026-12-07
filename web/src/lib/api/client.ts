@@ -113,3 +113,21 @@ export async function apiSend<T>(
   if (!res.ok) throw errorFrom(res.status, parsed);
   return schema ? schema.parse(parsed) : undefined;
 }
+
+/**
+ * A call without a login, for signing in and accepting an invitation (./signin.ts). GET
+ * without a body, POST with a JSON body. Errors are ApiErrors, as for the other calls.
+ */
+export async function apiOpen<T>(path: string, body: unknown, schema: Schema<T>): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      Accept: 'application/json',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+    },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const parsed = await bodyOf(res);
+  if (!res.ok) throw errorFrom(res.status, parsed);
+  return schema.parse(parsed);
+}

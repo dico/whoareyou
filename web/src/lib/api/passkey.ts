@@ -1,9 +1,10 @@
-// Adding a passkey to the account (WebAuthn), and knowing which passkey belongs to this browser.
+// Adding a passkey to the account and signing in with one (WebAuthn), and knowing which passkey
+// belongs to this browser.
 // The server makes the options and checks the answer (@simplewebauthn/server); the browser part
 // is the platform's own API, converted to and from JSON here, so v2 needs no extra library.
 // «This device» is remembered in localStorage the same way v1 does (utils/passkey.js).
-import { PasskeyRegistrationOptions } from '#contracts';
-import { apiSend } from './client.ts';
+import { PasskeyLoginOptions, PasskeyRegistrationOptions, SignedIn } from '#contracts';
+import { apiOpen, apiSend } from './client.ts';
 
 const hereKey = (userUuid: string) => `passkey.${userUuid}.credential`;
 
@@ -19,6 +20,11 @@ export function passkeyHere(userUuid: string): string | null {
 
 export function forgetPasskeyHere(userUuid: string): void {
   localStorage.removeItem(hereKey(userUuid));
+}
+
+/** Someone has made or used a passkey in this browser: the sign-in screen offers it first. */
+export function anyPasskeyHere(): boolean {
+  return Object.keys(localStorage).some((key) => /^passkey\..+\.credential$/.test(key));
 }
 
 /** A name for the list, so nobody has to type one (as v1). */
@@ -94,4 +100,47 @@ export async function addPasskey(userUuid: string): Promise<void> {
     deviceName: guessDeviceName()
   });
   localStorage.setItem(hereKey(userUuid), credential.id);
+}
+
+/** The browser's credential as the AuthenticationResponseJSON the server reads. */
+function authenticationJson(credential: PublicKeyCredential) {
+  const response = credential.response as AuthenticatorAssertionResponse;
+  return {
+    id: credential.id,
+    rawId: toBase64url(credential.rawId),
+    type: credential.type,
+    authenticatorAttachment: credential.authenticatorAttachment ?? undefined,
+    clientExtensionResults: credential.getClientExtensionResults(),
+    response: {
+      clientDataJSON: toBase64url(response.clientDataJSON),
+      authenticatorData: toBase64url(response.authenticatorData),
+      signature: toBase64url(response.signature),
+      userHandle: response.userHandle ? toBase64url(response.userHandle) : undefined
+    }
+  };
+}
+
+/**
+ * Signs in with a passkey on this device (no e-mail needed: the device offers the ones it
+ * has). A passkey is the second factor itself, so no code is asked for. Throws the browser's
+ * error when the user cancels (a DOMException named NotAllowedError).
+ */
+export async function signInWithPasskey(): Promise<SignedIn> {
+  const options = await apiOpen('/auth/passkey/login-options', {}, PasskeyLoginOptions);
+  const publicKey = {
+    ...options,
+    challenge: fromBase64url(options.challenge),
+    allowCredentials: options.allowCredentials?.map((c) => ({ ...c, id: fromBase64url(c.id) }))
+  } as PublicKeyCredentialRequestOptions;
+  const credential = (await navigator.credentials.get({
+    publicKey
+  })) as PublicKeyCredential | null;
+  if (!credential) throw new DOMException('No passkey was chosen', 'NotAllowedError');
+  const signedIn = await apiOpen(
+    '/auth/passkey/login',
+    { credential: authenticationJson(credential), challenge: options.challenge },
+    SignedIn
+  );
+  localStorage.setItem(hereKey(signedIn.user.uuid), credential.id);
+  return signedIn;
 }

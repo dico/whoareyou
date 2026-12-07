@@ -18,11 +18,14 @@
   import { watchTheme } from '#lib/ui/theme.svelte.ts';
   import {
     ADD_ACTIONS,
+    BARE_PATHS,
+    INVITE_PATH,
     MORE_PATH,
     NAV,
     NOTIFICATIONS_PATH,
     PROFILE_PATH,
     SETTINGS_PATH,
+    SIGN_IN_PATH,
     STYLE_GUIDE_PATH,
     inBottomBar,
     isCurrent,
@@ -33,7 +36,7 @@
   } from '#lib/domain/nav.ts';
   import V1Link from '#lib/domain/V1Link.svelte';
   import GlobalSearch from '#lib/domain/GlobalSearch.svelte';
-  import SignedOutNotice from '#lib/domain/SignedOutNotice.svelte';
+  import SignIn from '#lib/domain/SignIn.svelte';
   import { onMutationError, queryClient } from '#lib/api/query-client.ts';
   import { startRealtime } from '#lib/api/realtime.svelte.ts';
   import { session, watchSession } from '#lib/api/session.svelte.ts';
@@ -130,38 +133,50 @@
       : t(NAV.find((item) => isCurrent(item, path))?.label ?? 'app.name')
   );
   const title = $derived(pageMeta.title ?? navTitle);
-  // The style guide works without a login; every other page needs one.
-  const showSignedOut = $derived(session.signedOut && path !== STYLE_GUIDE_PATH);
+  // Signing in and accepting an invitation have no menus. While nobody is signed in, every
+  // other page shows the sign-in screen instead (the style guide works without a login), and
+  // comes back by itself once someone signs in, here or in another tab.
+  const bare = $derived(BARE_PATHS.includes(path));
+  const showSignIn = $derived(session.signedOut && !bare && path !== STYLE_GUIDE_PATH);
+  const tabTitle = $derived(
+    path === INVITE_PATH
+      ? t('signIn.invite.tab')
+      : showSignIn || path === SIGN_IN_PATH
+        ? t('signIn.title')
+        : title
+  );
 </script>
 
 <svelte:head>
-  <title>{title} · WhoareYou</title>
+  <title>{tabTitle} · WhoareYou</title>
 </svelte:head>
 
 <QueryClientProvider client={queryClient}>
-  <AppShell
-    brand={{ href: resolve('/'), logo: asset('logo.svg'), name: 'WhoareYou' }}
-    {links}
-    {bottomLinks}
-    {secondaryLinks}
-    {actions}
-    actionsNote={t('shell.add.inV1')}
-    {user}
-    {title}
-    back={pageMeta.back}
-    bleed={pageMeta.bleed}
-    onsearch={() => (searching = true)}
-  >
-    {#snippet footer()}
-      <V1Link {path} />
-    {/snippet}
-    {#if showSignedOut}
-      <SignedOutNotice />
-    {:else}
+  {#if bare}
+    {@render children()}
+  {:else if showSignIn}
+    <SignIn />
+  {:else}
+    <AppShell
+      brand={{ href: resolve('/'), logo: asset('logo.svg'), name: 'WhoareYou' }}
+      {links}
+      {bottomLinks}
+      {secondaryLinks}
+      {actions}
+      actionsNote={t('shell.add.inV1')}
+      {user}
+      {title}
+      back={pageMeta.back}
+      bleed={pageMeta.bleed}
+      onsearch={() => (searching = true)}
+    >
+      {#snippet footer()}
+        <V1Link {path} />
+      {/snippet}
       {@render children()}
-    {/if}
-  </AppShell>
-  <GlobalSearch bind:open={searching} />
+    </AppShell>
+    <GlobalSearch bind:open={searching} />
+  {/if}
   <Toaster />
   <ConfirmDialog />
 </QueryClientProvider>
