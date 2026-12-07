@@ -60,6 +60,14 @@ export const PROFILE_PATH = '/profile';
 /** The style guide (plan §4.6): every component in every state. */
 export const STYLE_GUIDE_PATH = '/_ui';
 
+/**
+ * Pages for anyone with a link, without a login and without the app around them
+ * (routes/(public)): a shared wishlist, /w/<token>.
+ */
+export function isPublicPath(path: string): boolean {
+  return path.startsWith('/w/');
+}
+
 export type AddAction = {
   label: MessageKey;
   icon: Component;

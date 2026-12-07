@@ -1,5 +1,6 @@
 // The gift pages' API, faked: Christmas 2026 planned on 5 December, with someone in each
-// state, Jonas's history (what he got and from whom, his wishlist) and the family's lists.
+// state, Jonas's history (what he got and from whom, his wishlist), the family's lists, the
+// links that share them and the page such a link shows without a login.
 import type { Page, Route } from '@playwright/test';
 
 const person = (uuid: string, first_name: string, last_name: string | null = null) => ({
@@ -312,17 +313,171 @@ export const WISHLIST_ITEMS: Record<string, object[]> = {
   )
 };
 
+/** Links that show wishlists without a login: Kari's own, and Jonas and Kari together. */
+const ref = (uuid: string, first_name: string, last_name: string | null) => ({
+  uuid,
+  first_name,
+  last_name
+});
+export const SHARES = [
+  {
+    uuid: 's-kari',
+    token: 'tok-kari',
+    created_at: '2026-11-20T10:00:00.000Z',
+    contacts: [ref('p-kari', 'Kari', 'Nordby')]
+  },
+  {
+    uuid: 's-family',
+    token: 'tok-family',
+    created_at: '2026-12-01T18:30:00.000Z',
+    contacts: [ref('p-jonas', 'Jonas', 'Berg'), ref('p-kari', 'Kari', 'Nordby')]
+  }
+];
+
+/** What a link's page shows of each person: their open wishes, as the public API sends them. */
+const PUBLIC_PEOPLE: Record<
+  string,
+  { first_name: string; last_name: string | null; items: object[] }
+> = {
+  'p-kari': {
+    first_name: 'Kari',
+    last_name: 'Nordby',
+    items: [
+      publicWish(10, 'Kaffekopper fra Figgjo', {
+        description: 'Hvite, gjerne fire',
+        url: 'https://www.figgjo.no/',
+        price: '450.00',
+        image: true
+      }),
+      publicWish(11, 'Ullpledd', { description: 'Grått eller blått' }),
+      publicWish(13, 'Kokebok: Mat fra Vestlandet', {
+        url: 'https://www.ark.no/',
+        price: '399.00',
+        image: true
+      })
+    ]
+  },
+  'p-jonas': {
+    first_name: 'Jonas',
+    last_name: 'Berg',
+    items: [
+      publicWish(1, 'Lego Minecraft Grotten', {
+        url: 'https://www.lekia.no/',
+        price: '899.00',
+        image: true
+      }),
+      publicWish(2, 'Akebrett', { description: 'Rødt, hvis de finnes' }),
+      publicWish(3, 'Dinosaur-puslespill')
+    ]
+  }
+};
+
+function publicWish(
+  id: number,
+  title: string,
+  extra: { description?: string; url?: string; price?: string; image?: boolean } = {}
+) {
+  return {
+    id,
+    title,
+    description: extra.description ?? null,
+    url: extra.url ?? null,
+    price: extra.price ?? null,
+    image: extra.image ?? false
+  };
+}
+
+/** GET /api/public/wishlists/:token for the people a link covers; pictures go through the API. */
+function publicPage(token: string, contacts: readonly { uuid: string }[]) {
+  const people = contacts.flatMap((c) => {
+    const p = PUBLIC_PEOPLE[c.uuid];
+    return p ? [p] : [];
+  });
+  const base = `/api/public/wishlists/${token}/image`;
+  return {
+    people: people.map((p, index) => ({
+      first_name: p.first_name,
+      last_name: p.last_name,
+      avatar: p.first_name === 'Kari' ? `${base}?avatar=${index}` : null,
+      items: p.items.map((item) => {
+        const { image, ...rest } = item as ReturnType<typeof publicWish>;
+        return { ...rest, image: image ? `${base}?item=${rest.id}` : null };
+      })
+    }))
+  };
+}
+
+/** The colours of a wish's picture, by its id (an avatar is the last pair). */
+const PICTURES: [string, string][] = [
+  ['#f3d6b3', '#b9733f'],
+  ['#dfe9f3', '#7d9bb8'],
+  ['#e7c6cf', '#9c5a6e'],
+  ['#d7e6d2', '#5f8a57']
+];
+
+function drawPicture(route: Route) {
+  const url = new URL(route.request().url());
+  const item = Number(url.searchParams.get('item') ?? -1);
+  const [from, to] = PICTURES[item >= 0 ? item % 3 : 3] ?? ['#d8d2c8', '#8a8070'];
+  const body = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="200" height="200" fill="url(#g)"/><circle cx="140" cy="60" r="26" fill="#fff" fill-opacity="0.5"/></svg>`;
+  return route.fulfill({ contentType: 'image/svg+xml', body });
+}
+
 /** What the test sent: gifts saved, by method and path. */
 export type Sent = { method: string; path: string; body: unknown }[];
 
-/** Fakes /api/gifts and /api/auth/household; writes are kept in `sent`. */
+/**
+ * Fakes /api/gifts, /api/auth/household and the shared links' page (/api/public/wishlists);
+ * writes are kept in `sent`, and share links made, changed or stopped stick for the test.
+ */
 export async function fakeGifts(page: Page, sent: Sent = []) {
+  const shares = structuredClone(SHARES);
   await page.route(
-    (url) => url.pathname.startsWith('/api/gifts') || url.pathname === '/api/auth/household',
+    (url) =>
+      url.pathname.startsWith('/api/gifts') ||
+      url.pathname.startsWith('/api/public/wishlists/') ||
+      url.pathname === '/api/auth/household',
     async (route: Route) => {
       const url = new URL(route.request().url());
       const method = route.request().method();
       const path = url.pathname;
+      const shared = /^\/api\/public\/wishlists\/([^/]+)(\/image)?$/.exec(path);
+      if (shared) {
+        const share = shares.find((s) => s.token === shared[1]);
+        if (!share) return route.fulfill({ status: 404, json: { error: 'Not found' } });
+        if (shared[2]) return drawPicture(route);
+        return route.fulfill({ json: publicPage(share.token, share.contacts) });
+      }
+      const link = /^\/api\/gifts\/wishlist-shares(?:\/([^/]+))?$/.exec(path);
+      if (link && method !== 'GET') {
+        const body = route.request().postDataJSON() as { contact_uuids?: string[] } | null;
+        sent.push({ method, path, body });
+        const people = (body?.contact_uuids ?? []).map((uuid) => {
+          const w = WISHLISTS.wishlists.find((x) => x.contact_uuid === uuid);
+          const m = HOUSEHOLD.members.find((x) => x.linked_contact_uuid === uuid);
+          if (m) return { uuid, first_name: m.first_name, last_name: m.last_name };
+          return {
+            uuid,
+            first_name: String(w?.first_name ?? ''),
+            last_name: String(w?.last_name ?? '')
+          };
+        });
+        if (method === 'POST') {
+          shares.push({
+            uuid: 's-new',
+            token: 'tok-new',
+            created_at: '2026-12-05T11:00:00.000Z',
+            contacts: people
+          });
+          return route.fulfill({ status: 201, json: { uuid: 's-new', token: 'tok-new' } });
+        }
+        const target = shares.find((s) => s.uuid === link[1]);
+        if (!target) return route.fulfill({ status: 404, json: { error: 'Not found' } });
+        if (method === 'PUT') target.contacts = people;
+        else shares.splice(shares.indexOf(target), 1);
+        return route.fulfill({ json: { message: 'ok' } });
+      }
+      if (link) return route.fulfill({ json: { shares } });
       if (method !== 'GET') {
         const raw = route.request().postData();
         let body: unknown = raw;

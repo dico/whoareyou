@@ -412,6 +412,34 @@ export type ProductScrape = z.infer<typeof ProductScrape>;
 export const WishlistShareCreated = z.object({ uuid: z.string(), token: z.string() });
 export type WishlistShareCreated = z.infer<typeof WishlistShareCreated>;
 
+/** One open wish on a shared link's page. Pictures are under /api/public or a shop's. */
+export const PublicWish = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  /** The wish's note, or else the product's description. */
+  description: z.string().nullable(),
+  /** The shop's page (http or https only). */
+  url: z.string().nullable(),
+  price: Money.nullable(),
+  image: z.string().nullable()
+});
+export type PublicWish = z.infer<typeof PublicWish>;
+
+export const PublicWishPerson = z.object({
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  avatar: z.string().nullable(),
+  items: z.array(PublicWish)
+});
+export type PublicWishPerson = z.infer<typeof PublicWishPerson>;
+
+/**
+ * GET /api/public/wishlists/:token, without a login: whose lists the link covers and their
+ * open wishes. Wishes that came true are left out, so the link never shows what was bought.
+ */
+export const PublicWishlist = z.object({ people: z.array(PublicWishPerson) });
+export type PublicWishlist = z.infer<typeof PublicWishlist>;
+
 /** One member in GET /api/auth/household: the family, for «fra dere» in the gift forms. */
 export const FamilyMember = z.object({
   uuid: z.string(),

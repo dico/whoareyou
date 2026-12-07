@@ -13,13 +13,16 @@ import {
   GiftProductDetail,
   GiftProductList,
   ProductScrape,
+  PublicWishlist,
   WishlistDetail,
   WishlistList,
+  WishlistShareCreated,
+  WishlistShareList,
   type GiftEventDirections,
   type GiftEventType,
   type GiftStatus
 } from '#contracts';
-import { apiGet, apiSend } from '../client.ts';
+import { apiGet, apiSend, publicGet } from '../client.ts';
 import { mutation } from '../mutations.ts';
 
 const ALL: QueryKey = ['gifts'];
@@ -91,6 +94,26 @@ export const familyQuery = () =>
     queryKey: ['gifts', 'family'] as const,
     queryFn: ({ signal }) => apiGet('/auth/household', FamilyMembers, { signal }),
     staleTime: 10 * 60_000
+  });
+
+/** The links that show wishlists without a login, with whose lists each one covers. */
+export const sharesQuery = () =>
+  queryOptions({
+    queryKey: ['gifts', 'shares'] as const,
+    queryFn: ({ signal }) => apiGet('/gifts/wishlist-shares', WishlistShareList, { signal }),
+    staleTime: 60_000
+  });
+
+/**
+ * A shared link's page, read without the login (routes/(public)/w). Not under ['gifts']:
+ * whoever has the link is not signed in, and realtime does not run there.
+ */
+export const publicWishlistQuery = (token: string) =>
+  queryOptions({
+    queryKey: ['public-wishlist', token] as const,
+    queryFn: ({ signal }) =>
+      publicGet(`/public/wishlists/${encodeURIComponent(token)}`, PublicWishlist, { signal }),
+    staleTime: 60_000
   });
 
 /** What a shop's page says about a product (name, picture, price). */
@@ -258,4 +281,27 @@ export const deleteWish = mutation({
   fn: (v: { list: string; id: number }) =>
     apiSend('DELETE', `/gifts/wishlists/${v.list}/items/${v.id}`),
   invalidates: () => [ALL]
+});
+
+// ── Share links ─────────────────────────────────────────────────────────────
+
+/** A new link for these people's wishlists; answers with its uuid and token. */
+export const createShare = mutation({
+  fn: (v: { contact_uuids: string[] }) =>
+    apiSend('POST', '/gifts/wishlist-shares', v, WishlistShareCreated),
+  invalidates: () => [['gifts', 'shares']],
+  silent: true
+});
+
+/** Whose lists a link shows; the link stays the same. */
+export const updateShare = mutation({
+  fn: (v: { uuid: string; contact_uuids: string[] }) =>
+    apiSend('PUT', `/gifts/wishlist-shares/${v.uuid}`, { contact_uuids: v.contact_uuids }),
+  invalidates: () => [['gifts', 'shares']]
+});
+
+/** The link stops working. */
+export const deleteShare = mutation({
+  fn: (v: { uuid: string }) => apiSend('DELETE', `/gifts/wishlist-shares/${v.uuid}`),
+  invalidates: () => [['gifts', 'shares']]
 });

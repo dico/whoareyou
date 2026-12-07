@@ -1672,7 +1672,6 @@
       "listFor": "Who is the wishlist for?",
       "ourWishes": "Our wishes",
       "otherWishes": "Other people's wishlists",
-      "shareInV1": "Share wishlists by link (in v1)",
       "productsText": "Products are made when you paste a link or type the name of a gift."
     },
     "hist": {
@@ -1746,6 +1745,42 @@
       "fetch": "Fetch",
       "addLink": "Add shop link",
       "removeLink": "Remove the link"
+    },
+    "sharing": {
+      "button": "Share",
+      "shareFor": "Share {name}’s wishlist",
+      "title": "Share wishlists with a link",
+      "titleShared": "Shared with a link",
+      "about": "Anyone with the link sees the wishes without logging in, grandparents for example. Wishes that came true are not shown.",
+      "whose": "Whose lists",
+      "needPeople": "Choose at least one.",
+      "make": "Make link",
+      "copy": "Copy the link",
+      "send": "Send",
+      "copied": "Link copied",
+      "copyFailed": "Could not copy. Select the link and copy it yourself.",
+      "since": "Shared since {date}",
+      "shared": "shared with a link",
+      "saved": "The link now shows the lists you chose",
+      "stop": "Stop sharing",
+      "stopText": "The link stops working, also for those who have it. You can make a new one later.",
+      "stopped": "The link no longer works",
+      "done": "Done",
+      "change": "Change",
+      "links": "Shared links",
+      "listOf": "{names}’s wishlist"
+    },
+    "public": {
+      "titleOne": "{name}’s wishlist",
+      "titleMany": "Wishlists",
+      "lead": "What is on the list now. Wishes that came true have been taken off.",
+      "people": "Whose",
+      "view": "View in shop",
+      "empty": "No wishes on the list right now.",
+      "gone": "This wishlist is no longer shared",
+      "goneText": "Sharing was stopped, or the link is mistyped. Ask for a new link.",
+      "failed": "Could not get the wishlist",
+      "footer": "Shared from WhoareYou"
     }
   },
   "signage": {

@@ -1,6 +1,8 @@
 // Gaver (draft 03) with the gift API faked: the Christmas plan at phone and desktop width,
 // someone's history (what they got and from whom), adding a gift, «Velg» on a wish,
-// «Bytt produkt» with a photo, occasions, wishlists, products and the person page's card.
+// «Bytt produkt» with a photo, occasions, wishlists and their share links, the page a link
+// shows without a login, products and the person page's card.
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { fakeGifts, JONAS_HISTORY, type Sent } from './gifts.ts';
 import { PROFILES } from './profiles.ts';
@@ -458,4 +460,118 @@ test('no gift card for someone you do not give gifts to', async ({ page }) => {
   await page.goto('/v2/contacts/p-ella');
   await expect(page.getByRole('heading', { level: 1, name: 'Ella Nordby' })).toBeVisible(FIRST);
   await expect(page.getByRole('heading', { name: 'Gaver' })).toHaveCount(0);
+});
+
+test('«Del» makes a link to a wishlist, copies it with one tap, and stops it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/gifts/wishlists');
+  await expect(page.getByRole('heading', { name: 'Delte lenker' })).toBeVisible(FIRST);
+  await expect(page.getByText('2 ønsker · delt med lenke')).toBeVisible();
+  const karis = page.getByRole('listitem').filter({ hasText: 'Delt siden 20. november 2026' });
+  await expect(karis).toContainText('Kari');
+  await karis.getByRole('button', { name: 'Kopier lenken' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Lenken er kopiert' })).toBeVisible();
+
+  // Ola has no link: one is made for his list.
+  await page.getByRole('button', { name: 'Del ønskelisten til Ola Nordby' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Del ønskelister med lenke' });
+  await expect(sheet.getByRole('switch', { name: 'Ola Nordby' })).toBeChecked();
+  await expect(sheet.getByRole('switch', { name: 'Kari Nordby' })).not.toBeChecked();
+  await sheet.getByRole('button', { name: 'Lag lenke' }).click();
+  const made = page.getByRole('dialog', { name: 'Delt med lenke' });
+  await expect(made.getByText(/\/w\/tok-new$/)).toBeVisible();
+  expect(sentTo('POST', '/api/gifts/wishlist-shares')).toEqual([{ contact_uuids: ['p-ola'] }]);
+  await made.getByRole('button', { name: 'Kopier lenken' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Lenken er kopiert' })).toHaveCount(2);
+
+  await made.getByRole('button', { name: 'Slutt å dele' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Slutt å dele' }).click();
+  await expect(made).toBeHidden();
+  expect(sentTo('DELETE', '/api/gifts/wishlist-shares/s-new')).toHaveLength(1);
+  await expect(page.getByText('Lenken virker ikke lenger')).toBeVisible();
+});
+
+test('a link can show more lists, at the same address', async ({ page }) => {
+  await page.goto('/v2/gifts/wishlists');
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Delt siden 20. november 2026' })
+    .getByRole('button', { name: 'Endre' })
+    .click(FIRST);
+  const sheet = page.getByRole('dialog', { name: 'Delt med lenke' });
+  await expect(sheet.getByText(/\/w\/tok-kari$/)).toBeVisible();
+  await sheet.getByRole('switch', { name: 'Ola Nordby' }).check();
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  expect(sentTo('PUT', '/api/gifts/wishlist-shares/s-kari')).toEqual([
+    { contact_uuids: ['p-kari', 'p-ola'] }
+  ]);
+  await expect(page.getByText('Lenken viser nå listene du valgte')).toBeVisible();
+});
+
+test('the share sheet at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/gifts/wishlists');
+  await page.getByRole('button', { name: 'Del ønskelisten til Kari Nordby' }).click(FIRST);
+  const sheet = page.getByRole('dialog', { name: 'Delt med lenke' });
+  await expect(sheet.getByText('Delt siden 20. november 2026')).toBeVisible();
+  await expect(sheet.getByRole('switch', { name: 'Kari Nordby' })).toBeChecked();
+  await expect(page).toHaveScreenshot('gifts-share-phone-light.png');
+});
+
+// The page a link shows: no login, no menus, made for the phone.
+test.describe('a shared wishlist, opened without a login', () => {
+  test.use({ signedIn: false });
+
+  const pictures = (page: Page) =>
+    page.waitForFunction(() => [...document.images].every((img) => img.complete));
+
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(theme, () => {
+      test.use({ theme });
+
+      test('one person’s list at phone width', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/v2/w/tok-kari');
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Ønskelisten til Kari' })
+        ).toBeVisible(FIRST);
+        await expect(page).toHaveTitle('Ønskelisten til Kari');
+        await expect(page.getByRole('navigation', { name: 'Hovedmeny' })).toHaveCount(0);
+        const cups = page.getByRole('listitem').filter({ hasText: 'Kaffekopper fra Figgjo' });
+        await expect(cups).toContainText('Hvite, gjerne fire');
+        await expect(cups).toContainText('450 kr');
+        await expect(cups.getByRole('link', { name: 'Se i butikken' })).toHaveAttribute(
+          'href',
+          'https://www.figgjo.no/'
+        );
+        await pictures(page);
+        await expect(page).toHaveScreenshot(`gifts-public-phone-${theme}.png`, { fullPage: true });
+      });
+
+      test('several people’s lists at desktop width', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/v2/w/tok-family');
+        await expect(page.getByRole('heading', { level: 1, name: 'Ønskelister' })).toBeVisible(
+          FIRST
+        );
+        await expect(page.getByRole('navigation', { name: 'Hvem' }).getByRole('link')).toHaveText([
+          'Jonas',
+          'Kari'
+        ]);
+        await expect(page.getByRole('heading', { level: 2, name: 'Jonas Berg' })).toBeVisible();
+        await pictures(page);
+        await expect(page).toHaveScreenshot(`gifts-public-desktop-${theme}.png`, {
+          fullPage: true
+        });
+      });
+    });
+  }
+
+  test('a link that was stopped says so', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/v2/w/stopped');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Denne ønskelisten er ikke delt lenger' })
+    ).toBeVisible(FIRST);
+  });
 });

@@ -1,25 +1,37 @@
 <!--
   Ønskelister: what the family wishes for, then the wishlists kept for others (a nephew's
   list from his mother). A wish can be a shop link, which becomes a product with picture and
-  price. Sharing a list by link is still done in v1 (open item).
+  price. «Del» (on the page or on a list) makes a link that shows the lists without a login,
+  for grandparents; the links that are shared are listed last, with one tap to copy.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import Copy from '@lucide/svelte/icons/copy';
+  import Link from '@lucide/svelte/icons/link';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { WishlistItem } from '#contracts';
+  import Share from '@lucide/svelte/icons/share-2';
+  import type { WishlistItem, WishlistShareList } from '#contracts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
-  import { familyQuery, wishlistsQuery } from '#lib/api/queries/gifts.ts';
+  import { familyQuery, sharesQuery, wishlistsQuery } from '#lib/api/queries/gifts.ts';
+  import { shareFor, shareUrl } from '#lib/domain/gifts.ts';
   import GiftsNav from '#lib/domain/GiftsNav.svelte';
   import PersonPicker from '#lib/domain/PersonPicker.svelte';
   import type { Picked } from '#lib/domain/people.ts';
-  import V1Link from '#lib/domain/V1Link.svelte';
   import WishlistCard from '#lib/domain/WishlistCard.svelte';
+  import WishlistShareSheet from '#lib/domain/WishlistShareSheet.svelte';
   import WishSheet from '#lib/domain/WishSheet.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
+  import Card from '#lib/ui/Card.svelte';
+  import { copyText } from '#lib/ui/clipboard.ts';
+  import { formatList, formatLongDate } from '#lib/ui/format.ts';
+  import IconButton from '#lib/ui/IconButton.svelte';
+  import List from '#lib/ui/List.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
+  import Row from '#lib/ui/Row.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
 
   type Person = {
     uuid: string;
@@ -28,8 +40,12 @@
     avatar: string | null;
   };
 
+  type ShareLink = WishlistShareList['shares'][number];
+
   const family = createQuery(() => familyQuery());
   const lists = createQuery(() => wishlistsQuery());
+  const shares = createQuery(() => sharesQuery());
+  const links = $derived(shares.data?.shares ?? []);
 
   /** Each person's own list: the default one, or the first. */
   const listOf = $derived.by(() => {
@@ -93,6 +109,22 @@
     wishOpen = true;
   }
 
+  // Sharing: a link that exists, or a new one for these people.
+  let shareOpen = $state(false);
+  let shareEdit = $state<ShareLink | null>(null);
+  let sharePeople = $state<string[]>([]);
+
+  function openShare(link: ShareLink | null, people: string[] = []) {
+    shareEdit = link;
+    sharePeople = people;
+    shareOpen = true;
+  }
+
+  async function copy(link: ShareLink) {
+    if (await copyText(shareUrl(link.token))) toast(t('gifts.sharing.copied'), { tone: 'ok' });
+    else toast(t('gifts.sharing.copyFailed'), { tone: 'bad' });
+  }
+
   $effect(() => {
     if (!picked) return;
     const choice = picked;
@@ -108,6 +140,7 @@
   showOnPhone
 >
   {#snippet actions()}
+    <Button icon={Share} onclick={() => openShare(null)}>{t('gifts.sharing.button')}</Button>
     <Button icon={Plus} onclick={() => (pickOpen = true)}>{t('gifts.plan.newList')}</Button>
   {/snippet}
 </PageHeader>
@@ -124,8 +157,10 @@
         <WishlistCard
           {person}
           list={listOf.get(person.uuid) ?? null}
+          shared={Boolean(shareFor(person.uuid, links))}
           onadd={() => addWish(person)}
           onedit={(wish: WishlistItem) => editWish(person, wish)}
+          onshare={() => openShare(shareFor(person.uuid, links) ?? null, [person.uuid])}
         />
       {/each}
     </div>
@@ -139,17 +174,42 @@
           <WishlistCard
             {person}
             list={listOf.get(person.uuid) ?? null}
+            shared={Boolean(shareFor(person.uuid, links))}
             onadd={() => addWish(person)}
             onedit={(wish: WishlistItem) => editWish(person, wish)}
+            onshare={() => openShare(shareFor(person.uuid, links) ?? null, [person.uuid])}
           />
         {/each}
       </div>
     </section>
   {/if}
 
-  <div class="v1">
-    <V1Link path="/gifts/wishlists" label={t('gifts.plan.shareInV1')} />
-  </div>
+  {#if links.length}
+    <section class="section">
+      <Card title={t('gifts.sharing.links')} icon={Link} flush>
+        <List>
+          {#each links as link (link.uuid)}
+            <Row
+              title={formatList(link.contacts.map((c) => c.first_name))}
+              sub={t('gifts.sharing.since', { date: formatLongDate(new Date(link.created_at)) })}
+            >
+              {#snippet end()}
+                <IconButton
+                  icon={Copy}
+                  size="sm"
+                  label={t('gifts.sharing.copy')}
+                  onclick={() => void copy(link)}
+                />
+                <Button size="sm" variant="ghost" onclick={() => openShare(link)}>
+                  {t('gifts.sharing.change')}
+                </Button>
+              {/snippet}
+            </Row>
+          {/each}
+        </List>
+      </Card>
+    </section>
+  {/if}
 {/if}
 
 <WishSheet
@@ -157,6 +217,13 @@
   person={wishPerson}
   list={listOf.get(wishPerson.uuid) ?? null}
   wish={wishEdit}
+/>
+
+<WishlistShareSheet
+  bind:open={shareOpen}
+  people={[...ours, ...others]}
+  share={shareEdit}
+  preselect={sharePeople}
 />
 
 <Sheet bind:open={pickOpen} title={t('gifts.plan.newList')}>
@@ -186,9 +253,5 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
     gap: var(--s4);
     align-items: start;
-  }
-
-  .v1 {
-    margin-top: var(--s6);
   }
 </style>
