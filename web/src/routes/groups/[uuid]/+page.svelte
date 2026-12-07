@@ -1,16 +1,17 @@
 <!--
   A group (draft 07): a class is families, not a flat list. The children with the parents you
-  actually talk to, yours first; birthdays coming up; a note («Bursdager: hele klassen …»);
-  the posts in it (Tidslinje, and «Innlegg» to write one); and «Følg», which makes everyone
-  in it close. Groups that are not about children (a workplace) open on «Personer». Who is
-  a child and whose parent comes from the backend (domain/groups/families.ts); the words and
-  order from lib/domain/groups.ts.
+  actually talk to, yours first; birthdays and the group's own dates («Juleavslutning») coming
+  up; a note («Bursdager: hele klassen …»); the posts in it (Tidslinje, and «Innlegg» to write
+  one); and «Følg», which makes everyone in it close. Groups that are not about children (a
+  workplace) open on «Personer». Who is a child and whose parent comes from the backend
+  (domain/groups/families.ts); the words and order from lib/domain/groups.ts.
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Link2 from '@lucide/svelte/icons/link-2';
@@ -23,7 +24,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import UsersRound from '@lucide/svelte/icons/users-round';
-  import type { GroupPerson } from '#contracts';
+  import type { GroupDate, GroupPerson } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import {
@@ -36,13 +37,20 @@
   import Composer from '#lib/domain/Composer.svelte';
   import ComposerPrompt from '#lib/domain/ComposerPrompt.svelte';
   import FamilyCard from '#lib/domain/FamilyCard.svelte';
+  import {
+    comingSub,
+    comingTitle,
+    comingUp,
+    pastDates,
+    type Coming
+  } from '#lib/domain/group-dates.ts';
+  import GroupDateSheet from '#lib/domain/GroupDateSheet.svelte';
   import GroupSheet from '#lib/domain/GroupSheet.svelte';
   import {
     familyCards,
     findFamilies,
     groupIcon,
     hereText,
-    inDaysText,
     isoToday,
     isYours,
     membersText,
@@ -50,8 +58,6 @@
     personLine,
     sortPeople,
     typeLabel,
-    upcomingBirthdays,
-    upcomingTitle,
     yoursSince,
     UPCOMING_DAYS
   } from '#lib/domain/groups.ts';
@@ -117,8 +123,9 @@
   const cards = $derived(data ? familyCards(data) : []);
   const childrenOf = $derived(data ? parentsOf(data) : new Map<string, string[]>());
   const people = $derived(data ? sortPeople(data.people) : []);
-  const coming = $derived(data ? upcomingBirthdays(data) : []);
-  const allBirthdays = $derived(data ? upcomingBirthdays(data, new Date(), 366, Infinity) : []);
+  const coming = $derived(data ? comingUp(data) : []);
+  const allComing = $derived(data ? comingUp(data, new Date(), 366, Infinity) : []);
+  const past = $derived(data ? pastDates(data) : []);
   const others = $derived(
     data?.others
       .map((u) => data.people.find((p) => p.uuid === u))
@@ -156,7 +163,7 @@
     {
       href: tabHref('events'),
       label: t('groups.page.events'),
-      count: allBirthdays.length,
+      count: allComing.length,
       current: tab === 'events'
     }
   ]);
@@ -196,6 +203,8 @@
   let memberFamily = $state(false);
   let relationOpen = $state(false);
   let relationChild = $state<GroupPerson | null>(null);
+  let dateOpen = $state(false);
+  let editing = $state<GroupDate | null>(null);
   let pickWanted = $state(false);
   const graph = createQuery(() => ({ ...graphQuery(), enabled: pickWanted }));
   const pickable: PickPerson[] = $derived(graph.data?.people ?? []);
@@ -203,6 +212,12 @@
   function openGroup(mode: 'edit' | 'note') {
     sheetMode = mode;
     groupOpen = true;
+  }
+
+  /** A date of the group's own: a new one, or one to change or remove. */
+  function openDate(event: GroupDate | null) {
+    editing = event;
+    dateOpen = true;
   }
 
   function openMember(family: boolean) {
@@ -294,6 +309,7 @@
         ]
       : []),
     { label: t('groups.page.noteAdd'), icon: StickyNote, onselect: () => openGroup('note') },
+    { label: t('groupDates.add'), icon: CalendarPlus, onselect: () => openDate(null) },
     { separator: true },
     { label: t('shell.v1.open'), icon: Link2, href: `/groups/${uuid}` },
     { label: t('groups.page.delete'), icon: Trash2, danger: true, onselect: removeGroup }
@@ -307,6 +323,18 @@
     sub={personLine(p, childrenOf.get(p.uuid))}
     menu={withMenu ? endFor(p) : []}
   />
+{/snippet}
+
+{#snippet comingRow(c: Coming)}
+  {#if c.kind === 'date'}
+    <Row title={comingTitle(c)} sub={comingSub(c)} onclick={() => openDate(c.event)}>
+      {#snippet start()}<DateBadge date={c.date} />{/snippet}
+    </Row>
+  {:else}
+    <Row title={comingTitle(c)} sub={comingSub(c)} href={toPerson(c.birthday.person.uuid)}>
+      {#snippet start()}<DateBadge date={c.date} />{/snippet}
+    </Row>
+  {/if}
 {/snippet}
 
 {#if group && data}
@@ -448,41 +476,45 @@
         </Timeline>
       {:else}
         <Card title={t('groups.page.events')}>
-          {#if allBirthdays.length}
+          {#snippet action()}
+            <Button size="sm" variant="ghost" icon={CalendarPlus} onclick={() => openDate(null)}>
+              {t('groupDates.add')}
+            </Button>
+          {/snippet}
+          {#if allComing.length}
             <List>
-              {#each allBirthdays as u (u.person.uuid)}
-                <Row
-                  title={upcomingTitle(u)}
-                  sub={inDaysText(u.inDays)}
-                  href={toPerson(u.person.uuid)}
-                >
-                  {#snippet start()}<DateBadge date={u.date} />{/snippet}
-                </Row>
-              {/each}
+              {#each allComing as c (c.key)}{@render comingRow(c)}{/each}
             </List>
           {:else}
-            <EmptyState compact title={t('groups.page.noBirthdays')} />
+            <EmptyState compact title={t('groupDates.none')} text={t('groupDates.noneText')} />
           {/if}
         </Card>
+        {#if past.length}
+          <Card title={t('groupDates.past')} count={past.length}>
+            <List>
+              {#each past as c (c.key)}{@render comingRow(c)}{/each}
+            </List>
+          </Card>
+        {/if}
       {/if}
     </div>
 
     <aside class="side">
       <Card title={t('groups.page.upcoming')}>
+        {#snippet action()}
+          <IconButton
+            icon={CalendarPlus}
+            label={t('groupDates.add')}
+            size="sm"
+            onclick={() => openDate(null)}
+          />
+        {/snippet}
         {#if coming.length}
           <List>
-            {#each coming as u (u.person.uuid)}
-              <Row
-                title={upcomingTitle(u)}
-                sub={inDaysText(u.inDays)}
-                href={toPerson(u.person.uuid)}
-              >
-                {#snippet start()}<DateBadge date={u.date} />{/snippet}
-              </Row>
-            {/each}
+            {#each coming as c (c.key)}{@render comingRow(c)}{/each}
           </List>
         {:else}
-          <p class="empty">{t('groups.page.noUpcoming', { days: UPCOMING_DAYS })}</p>
+          <p class="empty">{t('groupDates.noUpcoming', { days: UPCOMING_DAYS })}</p>
         {/if}
       </Card>
       <Card title={t('groups.page.note')}>
@@ -526,6 +558,7 @@
 
   <GroupSheet bind:open={groupOpen} mode={sheetMode} {group} />
   <Composer bind:open={composing} {start} group={{ uuid: group.uuid, name: group.name }} />
+  <GroupDateSheet bind:open={dateOpen} group={group.uuid} event={editing} />
   <MemberSheet
     bind:open={memberOpen}
     {group}

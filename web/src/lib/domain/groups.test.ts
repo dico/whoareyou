@@ -153,7 +153,8 @@ describe('the group page', () => {
     ],
     others: ['turid'],
     former_count: 0,
-    post_count: 0
+    post_count: 0,
+    dates: []
   };
 
   it('puts your family first, then the children by name', () => {

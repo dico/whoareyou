@@ -3,7 +3,16 @@
 // so both apps follow the same rules and send the same event, group.changed.
 import { randomUUID } from 'node:crypto';
 import { db } from '../../db.js';
-import type { GroupInput, GroupPatch, GroupPhotoInput, GroupType, MemberInput, MemberPatch } from '../../contracts.ts';
+import type {
+  GroupDateInput,
+  GroupDatePatch,
+  GroupInput,
+  GroupPatch,
+  GroupPhotoInput,
+  GroupType,
+  MemberInput,
+  MemberPatch
+} from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, ConflictError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
@@ -292,5 +301,63 @@ export async function groupFromPeople(
     }
     emit('group.changed', { uuid });
     return { uuid, name: input.name, member_count: input.contactIds.length };
+  });
+}
+
+// ── The group's own dates (group_dates) ─────────────────────────────────────
+
+/** POST /api/companies/:uuid/dates: «Juleavslutning» on a day, maybe at a time. Answers with the id. */
+export async function addDate(anyCtx: Ctx, uuid: string, input: GroupDateInput): Promise<number> {
+  const ctx = requireMember(anyCtx);
+  const group = await findGroup(ctx, uuid);
+  return withTx(ctx, async (tx, emit) => {
+    const [id] = (await tx('group_dates').insert({
+      tenant_id: ctx.tenantId,
+      company_id: group.id,
+      title: input.title,
+      date: input.date,
+      time: input.time ?? null,
+      note: input.note ?? null,
+      created_by: ctx.userId
+    })) as [number];
+    emit('group.changed', { uuid });
+    return id;
+  });
+}
+
+/** A date in one of the family's groups, with its group's uuid; otherwise 404. */
+async function findDate(ctx: MemberCtx, dateId: number) {
+  const date = (await db('group_dates')
+    .join('companies', 'group_dates.company_id', 'companies.id')
+    .where({ 'group_dates.id': dateId, 'group_dates.tenant_id': ctx.tenantId })
+    .first('group_dates.id', 'companies.uuid as group_uuid')) as { id: number; group_uuid: string } | undefined;
+  if (!date) throw new NotFoundError('Date not found');
+  return date;
+}
+
+/** PUT /api/companies/dates/:dateId: only what is sent changes. */
+export async function updateDate(anyCtx: Ctx, dateId: number, patch: GroupDatePatch): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const date = await findDate(ctx, dateId);
+  const changes: Record<string, unknown> = {};
+  for (const key of ['title', 'date', 'time', 'note'] as const) {
+    if (patch[key] !== undefined) changes[key] = patch[key];
+  }
+  if (!Object.keys(changes).length) return;
+  await withTx(ctx, async (tx, emit) => {
+    await tx('group_dates')
+      .where({ id: date.id })
+      .update({ ...changes, updated_at: db.fn.now() });
+    emit('group.changed', { uuid: date.group_uuid });
+  });
+}
+
+/** DELETE /api/companies/dates/:dateId */
+export async function removeDate(anyCtx: Ctx, dateId: number): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const date = await findDate(ctx, dateId);
+  await withTx(ctx, async (tx, emit) => {
+    await tx('group_dates').where({ id: date.id }).del();
+    emit('group.changed', { uuid: date.group_uuid });
   });
 }

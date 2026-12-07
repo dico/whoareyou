@@ -1312,6 +1312,29 @@
     "youtube": "YouTube",
     "tiktok": "TikTok"
   },
+  "groupDates": {
+    "add": "Legg til dato",
+    "new": "Ny dato",
+    "edit": "Endre dato",
+    "title": "Hva",
+    "titleHint": "For eksempel «Juleavslutning» eller «Foreldremøte»",
+    "needTitle": "Skriv hva som skjer",
+    "date": "Dato",
+    "needDate": "Velg en dato",
+    "time": "Klokkeslett",
+    "note": "Hvor, eller hva dere tar med",
+    "save": "Lagre",
+    "delete": "Slett datoen",
+    "deleteConfirm": "Slette {title}?",
+    "deleteText": "Datoen forsvinner fra gruppen for alle i husstanden.",
+    "deleteOk": "Slett",
+    "deleted": "{title} er slettet",
+    "at": "Kl. {time}",
+    "noUpcoming": "Ingenting de neste {days} dagene",
+    "none": "Ingen bursdager eller datoer det neste året",
+    "noneText": "Legg til juleavslutningen, foreldremøtet eller dugnaden, så kommer de her.",
+    "past": "Tidligere"
+  },
   "map": {
     "searchPlaceholder": "Søk adresser...",
     "title": "Kart",
@@ -1334,7 +1357,15 @@
     "noMatch": "Ingen passer «{q}»",
     "label": "Kart",
     "attribution": "© OpenStreetMap-bidragsytere",
-    "cluster": "{count} steder: zoom inn"
+    "cluster": "{count} steder",
+    "clusterPhotos": "{count} bilder",
+    "photos": "Bilder",
+    "photo": "Bilde",
+    "photoCount": "{count} bilder",
+    "photoFrom": "Bilde fra {date}",
+    "openPost": "Åpne innlegget",
+    "openPhoto": "Åpne bildet",
+    "here": "{count} på samme sted"
   },
   "integrations": {
     "momentgardenDesc": "Importer bilder, videoer og tekst fra en MomentGarden ZIP-eksport. Hvert øyeblikk blir et innlegg på den valgte kontaktens tidslinje.",

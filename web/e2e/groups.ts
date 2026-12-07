@@ -92,6 +92,15 @@ const member = (title: string | null = null, start_date: string | null = null) =
   member: { link_id: ++link, title, start_date, group: null }
 });
 
+/** A date of a group's own («Juleavslutning»). */
+export type FakeDate = {
+  id: number;
+  title: string;
+  date: string;
+  time: string | null;
+  note: string | null;
+};
+
 /** 3B: seven children, their parents (you and Ola among them), and the teacher. */
 export const CLASS_PAGE = {
   group: {
@@ -147,7 +156,18 @@ export const CLASS_PAGE = {
   others: ['p-turid'],
   former_count: 2,
   /** t-hall and the two in CLASS_POSTS (./posts.ts) */
-  post_count: 3
+  post_count: 3,
+  // Juleavslutning as in draft 07, and a parents' meeting that has been.
+  dates: [
+    { id: 1, title: 'Foreldremøte', date: '2026-11-12', time: '18:00', note: 'I klasserommet' },
+    {
+      id: 2,
+      title: 'Juleavslutning',
+      date: '2026-12-17',
+      time: '17:00',
+      note: 'I gymsalen · ta med kake'
+    }
+  ] as FakeDate[]
 };
 
 /** Fosen IKT: a workplace, so no families; it opens on «Personer». */
@@ -167,7 +187,8 @@ export const WORK_PAGE = {
   families: null,
   others: [],
   former_count: 0,
-  post_count: 0
+  post_count: 0,
+  dates: [] as FakeDate[]
 };
 
 const at = (uuid: string, first_name: string, last_name: string, label: string | null = null) => ({

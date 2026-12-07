@@ -7,7 +7,9 @@ import type {
   HiddenPosts,
   MemoryDay,
   MemoryDayQuery,
+  PhotoMap,
   PostPerson,
+  PostView,
   TimelinePage,
   TimelinePost,
   TimelineQuery
@@ -507,5 +509,90 @@ export async function memoryDay(anyCtx: Ctx, query: MemoryDayQuery): Promise<Mem
     days: query.days,
     highlight: pickHighlight(candidates, formatDay(date), previous),
     posts: memories
+  };
+}
+
+// ── One post, and the map's photos ──────────────────────────────────────────
+
+/** GET /api/posts/:uuid/view: one post the caller can see, as the timeline shows it. */
+export async function postView(anyCtx: Ctx, uuid: string): Promise<PostView> {
+  const ctx = requireMember(anyCtx);
+  const row = (await db('posts')
+    .modify(visiblePosts(ctx))
+    .where('posts.uuid', uuid)
+    .select(COLUMNS)
+    .first()) as Row | undefined;
+  if (!row) throw new NotFoundError('Post not found');
+  const [post] = await assemble(ctx, await loadCircle(ctx), [row]);
+  if (!post) throw new NotFoundError('Post not found');
+  return { post };
+}
+
+type PhotoRow = Row & {
+  media_id: number;
+  file_path: string;
+  medium_path: string | null;
+  thumbnail_path: string | null;
+  latitude: string | number;
+  longitude: string | number;
+  taken_at: string | null;
+};
+
+/**
+ * GET /api/posts/map: photos with a position from the file (GPS), on posts the
+ * caller can see (visibility and sensitive mode as everywhere), newest first.
+ * Who the post is about and whether it is close follow the timeline's rules.
+ */
+export async function photoMap(anyCtx: Ctx): Promise<PhotoMap> {
+  const ctx = requireMember(anyCtx);
+  const rows = (await db('post_media')
+    .join('posts', 'post_media.post_id', 'posts.id')
+    .modify(visiblePosts(ctx))
+    .where('post_media.file_type', 'like', 'image/%')
+    .whereNotNull('post_media.latitude')
+    .whereNotNull('post_media.longitude')
+    // A camera without a fix may write 0, 0
+    .whereNot((q) => q.where('post_media.latitude', 0).andWhere('post_media.longitude', 0))
+    .orderBy([
+      { column: 'post_media.taken_at', order: 'desc' },
+      { column: 'posts.post_date', order: 'desc' },
+      { column: 'post_media.id', order: 'desc' }
+    ])
+    .select(
+      ...COLUMNS,
+      'post_media.id as media_id',
+      'post_media.file_path',
+      'post_media.medium_path',
+      'post_media.thumbnail_path',
+      'post_media.latitude',
+      'post_media.longitude',
+      db.raw("DATE_FORMAT(post_media.taken_at, '%Y-%m-%d') as taken_at")
+    )) as PhotoRow[];
+  if (!rows.length) return { photos: [] };
+
+  const [circle, tags] = await Promise.all([loadCircle(ctx), tagsOf([...new Set(rows.map((r) => r.id))])]);
+  return {
+    photos: rows.map((r) => {
+      const tagged = tags.get(r.id) ?? [];
+      return {
+        id: r.media_id,
+        post_uuid: r.uuid,
+        latitude: Number(r.latitude),
+        longitude: Number(r.longitude),
+        file_path: r.file_path,
+        medium_path: r.medium_path,
+        thumbnail_path: r.thumbnail_path,
+        taken_at: r.taken_at,
+        post_date: toIso(r.post_date),
+        body: r.body ?? '',
+        place: r.place,
+        about: personOf(circle, r.contact_id),
+        people: tagged
+          .filter((id) => id !== r.contact_id)
+          .map((id) => personOf(circle, id))
+          .filter((person) => person !== null),
+        close: isClosePost(circle, r, tagged)
+      };
+    })
   };
 }

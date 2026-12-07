@@ -145,6 +145,38 @@ export type GalleryImage = z.infer<typeof GalleryImage>;
 export const Gallery = z.object({ images: z.array(GalleryImage) });
 export type Gallery = z.infer<typeof Gallery>;
 
+/** A photo with a position from its file (GPS), on a post the caller can see: the map's photo layer. */
+export const MapPhoto = z.object({
+  /** The photo's id (post_media). */
+  id: z.number().int(),
+  post_uuid: z.string(),
+  latitude: z.number(),
+  longitude: z.number(),
+  file_path: z.string(),
+  medium_path: z.string().nullable(),
+  thumbnail_path: z.string().nullable(),
+  /** The day it was taken, from the file (YYYY-MM-DD), if known. */
+  taken_at: z.string().nullable(),
+  post_date: Timestamp,
+  /** The post's text, v1's markup. */
+  body: z.string(),
+  place: z.string().nullable(),
+  /** Who the post is about, and who is tagged, as far as the caller can see them. */
+  about: PostPerson.nullable(),
+  people: z.array(PostPerson),
+  /** Shown under «Nære», by the timeline's rule. */
+  close: z.boolean()
+});
+export type MapPhoto = z.infer<typeof MapPhoto>;
+
+/** GET /api/posts/map: newest first. */
+export const PhotoMap = z.object({ photos: z.array(MapPhoto) });
+export type PhotoMap = z.infer<typeof PhotoMap>;
+
+/** GET /api/posts/:uuid/view: one post as the timeline shows it. */
+export const PostView = z.object({ post: TimelinePost });
+export type PostView = z.infer<typeof PostView>;
+
 // ── Writing ─────────────────────────────────────────────────────────────────
 // Lenient like v1: a missing body is '', an unknown visibility is 'shared'.
 

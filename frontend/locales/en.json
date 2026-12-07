@@ -1312,6 +1312,29 @@
     "youtube": "YouTube",
     "tiktok": "TikTok"
   },
+  "groupDates": {
+    "add": "Add a date",
+    "new": "New date",
+    "edit": "Edit date",
+    "title": "What",
+    "titleHint": "Such as “Christmas party” or “Parents’ meeting”",
+    "needTitle": "Write what is happening",
+    "date": "Date",
+    "needDate": "Choose a date",
+    "time": "Time",
+    "note": "Where, or what to bring",
+    "save": "Save",
+    "delete": "Delete the date",
+    "deleteConfirm": "Delete {title}?",
+    "deleteText": "The date is removed from the group for everyone in the household.",
+    "deleteOk": "Delete",
+    "deleted": "{title} is deleted",
+    "at": "At {time}",
+    "noUpcoming": "Nothing in the next {days} days",
+    "none": "No birthdays or dates in the coming year",
+    "noneText": "Add the Christmas party, the parents’ meeting or the work day, and they show here.",
+    "past": "Earlier"
+  },
   "map": {
     "searchPlaceholder": "Search addresses...",
     "title": "Map",
@@ -1334,7 +1357,15 @@
     "noMatch": "Nobody matches «{q}»",
     "label": "Map",
     "attribution": "© OpenStreetMap contributors",
-    "cluster": "{count} places: zoom in"
+    "cluster": "{count} places",
+    "clusterPhotos": "{count} photos",
+    "photos": "Photos",
+    "photo": "Photo",
+    "photoCount": "{count} photos",
+    "photoFrom": "Photo from {date}",
+    "openPost": "Open the post",
+    "openPhoto": "Open the photo",
+    "here": "{count} in the same spot"
   },
   "integrations": {
     "momentgardenDesc": "Import photos, videos and captions from a MomentGarden ZIP export. Each moment becomes a post on the selected contact's timeline.",
