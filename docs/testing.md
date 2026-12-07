@@ -31,7 +31,8 @@ docker compose --profile test run --rm backend-test npx vitest run test/api/even
 
 Use the helpers in `test/api/helpers.ts`:
 
-- `createFamily(['Ola', 'Kari'])` registers a tenant through `/api/auth/register` and invites the rest with login, like the app does. Each member gets a token minted with the app's own `generateAccessToken`, which skips 2FA.
+- `createFamily(['Ola', 'Kari'])` registers a tenant through `/api/auth/register` and invites the rest with login, like the app does. Open registration is off unless the system setting is on, so it turns `registration_enabled` on for the test database first. Each member gets a token minted with the app's own `generateAccessToken`, which skips 2FA.
+- Login, registration, invitations and member edits share a limit of 20 requests per 15 minutes per address. Behind the loopback proxy the address is read from `X-Forwarded-For`, so a file that makes many of them sends each from an address of its own (`freshAddress()` in `test/api/household.test.ts`).
 - `as(member).post(url).send(body)`: a supertest request with that member's token.
 - `settle()`: waits for work the routes do after responding (notifications, events).
 - To see which events a write sent, subscribe with `on('*', …)` from `src/events/bus.ts` (`test/api/people-writes.test.ts` has an `eventsOf()` helper). A write through a service sends its own event and no `v1.changed`.

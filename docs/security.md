@@ -317,7 +317,7 @@ Token-based, read-only display for TVs — conceptually similar to portal share 
 
 ## Rate Limiting
 - All API: 1000 req/15 min
-- Auth endpoints: 20 req/15 min (login, register, 2FA, forgot-password, invite, member-edit)
+- Auth endpoints: 20 req/15 min (login, register, 2FA, forgot-password, invite, member-edit, invitation lookup, accept and resend)
 - Portal API: 200 req/15 min
 - Portal auth: 20 req/15 min (login, link validation)
 
@@ -341,15 +341,41 @@ Token-based, read-only display for TVs — conceptually similar to portal share 
 - All data queries filter by `req.tenantId` from JWT — switching tenant switches all data context
 - Auto-created contact when user is invited to a new tenant
 - Membership is managed by tenant admins (invite) or system seed (migration)
+- **The role is per household.** In the home household it is `users.role` (which v1 reads); in any other household it is `tenant_members.role`. The auth middleware puts the role in the active household on `req.user.role`, `domain/auth/household.ts` (`roleIn`, `requireAdmin`) checks the same, and `/api/auth/me` and `/api/auth/my-tenants` show it. An admin of a household can change the role and linked person of a member whose home is elsewhere, but not their name, e-mail, password or sign-in (403). Moving the home role into `tenant_members` only would rewrite data, so it is not done.
+- **The last admin is counted per household**, with the rows locked in the transaction, so two admins stepping down at once cannot leave a household without one.
+
+## Who can sign in
+Only the household's members sign in. An invitation from an admin of the household is the only way in; the public pages that are shared out (such as a wish list) work without signing in.
+
+- **Open registration is off by default.** `POST /api/auth/register` and `GET /api/system/registration-status` read the system setting through one helper, `domain/auth/registration.ts`: a missing `registration_enabled` means off. The very first user of a fresh install may always register (or nobody could). A system admin can still turn registration on. API tests turn it on for the test database (`createFamily`), and a test checks that register is refused when the setting is missing.
 
 ## Member Invitation
-- Admin creates member via `/api/auth/invite` (admin role required)
+Admins add members in v2 (Innstillinger → Husstand og medlemmer) or v1, through `POST /api/auth/invite` (`domain/auth/members.ts`, admin of the household required). Without login (a child) only a name and a person are made.
+
+**By link (v2, `by_link: true`)**, in `domain/auth/invitations.ts`:
+- The member is a `users` row without a usable password, and inactive, until they accept. A row in `invitations` holds the SHA-256 hash of a 32-byte random token, never the token.
+- The admin chooses how long the link lasts: 7 days (the default), 30 days, or until it is used (`expires_at` null).
+- The e-mail has the link `<app>/v2/invite#<token>`. The token is after `#`, so it is never in a server or proxy log; the page sends it in a POST body. The answer to the admin has the link once, to share another way when e-mail is not set up.
+- `POST /api/auth/invitation` tells what a link is for (household, and the e-mail only while it can be used). `POST /api/auth/invitation/accept` sets the password the member chose, activates them, marks the invitation used and signs them in. The row is locked, so a link cannot be used twice. Expired, withdrawn or used links are refused (409); unknown ones are 404. Both are behind the login rate limiter.
+- Admins can send a new link (`POST /api/auth/members/:uuid/invitation`; the old one stops working) or withdraw it (`DELETE …/invitation`), also after it expired. Logged as `member.invite_resend` and `member.invite_revoke`; accepting as `member.invite_accept`.
+
+**With a password (v1)**, unchanged:
 - Password auto-generated (12-byte base64url) if not provided
 - `must_change_password` flag set when welcome email sent with credentials
 - On login, user is redirected to profile with forced password change prompt
 - Flag cleared after successful password change
-- Password sent in email only once (initial invite) — no resend option
+- Password sent in email only once (initial invite) — no resend option, and it does not expire; deactivating the member is how it is withdrawn
 - All login paths (direct, 2FA, passkey) check and enforce the flag
+- The welcome e-mail escapes the name, household and password in its HTML
+
+**Checks on members** (`PUT /api/auth/members/:uuid`): only admins of the household; nobody deactivates themselves; e-mail validated and unique; names cannot be emptied; a new password signs the member out everywhere and they are told by e-mail; turning off their two-factor needs the admin's own password; the linked person must be one the admin can see and not linked to another member (404, 409).
+
+## Trusted networks and the household's sessions
+- `PUT /api/auth/tenant/security` checks every entry: an IPv4 address, an IPv4 range (CIDR, /0–32) or a single IPv6 address. An IPv6 range is refused: `utils/ip.js` cannot match it, and it would have counted every IPv6 address as trusted.
+- `DELETE /api/auth/tenant-sessions/:uuid` (an admin signs a member out of one device) only finds sessions of members of the active household. Before the move to `domain/auth/household.ts` it always answered 500.
+
+## The bin
+Deleted people and posts can be restored or deleted for good from Innstillinger → Papirkurv (admins only in the UI, as v1). The bin shows only what the caller could see before it was deleted: people shared with the family or made by them, and sensitive people and posts only in sensitive mode. Deleting for good is always a user's choice after a danger confirm; it removes the person, their photos and fields, and their links in the other areas through those areas' own services in one transaction (posts and addresses stay), then the files.
 
 ## Audit Logging
 
@@ -366,6 +392,9 @@ Security-relevant events are persisted to the `audit_log` table via [utils/audit
 | `tenant.switch` | User switched active tenant |
 | `member.invite` | Admin added a new member (stores role, email, login_enabled) |
 | `member.update` | Admin changed another member's fields (stores the list of changed keys, never the new password) |
+| `member.invite_resend` | Admin sent a new invitation link (stores when it expires) |
+| `member.invite_revoke` | Admin withdrew an invitation |
+| `member.invite_accept` | An invited member chose a password and signed in |
 
 Rows capture `tenant_id`, `user_id`, `portal_guest_id`, `action`, `entity_type`, `entity_id`, structured `details` (JSON), `ip_address`, and `user_agent`. Pre-auth events (blocked IPs, failed logins without a matched user) have null `tenant_id` and `user_id` — migration 081 relaxed the schema so this works.
 

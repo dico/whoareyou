@@ -272,6 +272,8 @@ test('the hub has a tile per section, and admins get administration in v1', asyn
     /Varsler/,
     /Sikkerhet/,
     /AI-tilgang/,
+    /Husstand og medlemmer/,
+    /Papirkurv/,
     /Administrasjon/
   ]);
   await expect(tiles.filter({ hasText: 'Administrasjon' })).toHaveAttribute('href', '/settings');

@@ -44,7 +44,7 @@
           <Row
             title={t(section.label)}
             href={v2Path(section.path)}
-            current={path === section.path}
+            current={path === section.path || path.startsWith(`${section.path}/`)}
             compact
           >
             {#snippet start()}<section.icon />{/snippet}

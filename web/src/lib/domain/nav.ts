@@ -91,6 +91,9 @@ const V1_FALLBACK: Record<string, string> = {
   '/more': '/',
   '/notifications': '/',
   '/settings/security': '/profile',
+  '/settings/household': '/admin/tenant',
+  '/settings/household/security': '/admin/tenant',
+  '/settings/trash': '/admin/trash',
   '/_ui': '/'
 };
 
