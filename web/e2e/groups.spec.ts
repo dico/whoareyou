@@ -236,6 +236,29 @@ test('the map: a pin opens who lives there, and a name opens the person', async 
   await expect(page.getByRole('heading', { level: 1, name: 'Marte Haugen' })).toBeVisible();
 });
 
+test('on a phone the pins and the credit stay above the folded panel', async ({ page }) => {
+  await fakeGroups(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/v2/map');
+  const panel = page.getByRole('complementary');
+  await expect(panel.getByText('8 personer på 7 steder')).toBeVisible();
+  const pins = page.getByRole('region', { name: 'Kart' }).locator('.leaflet-marker-icon');
+  await expect(pins.first()).toBeVisible();
+  // The fit is animated: wait until the lowest pin has settled above the panel
+  await expect
+    .poll(async () => {
+      const top = (await panel.boundingBox())?.y ?? 0;
+      const bottoms = await pins.evaluateAll((all) =>
+        all.map((el) => el.getBoundingClientRect().bottom)
+      );
+      return Math.max(...bottoms) <= top;
+    })
+    .toBe(true);
+  const credit = await page.locator('.leaflet-control-attribution').boundingBox();
+  const top = (await panel.boundingBox())?.y ?? 0;
+  expect((credit?.y ?? 0) + (credit?.height ?? 0)).toBeLessThanOrEqual(top);
+});
+
 test('the map: Nære leaves out people who are not close', async ({ page }) => {
   await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 900 });

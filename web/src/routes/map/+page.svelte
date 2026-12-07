@@ -127,6 +127,8 @@
   const counts = $derived(placeCounts(shown));
 
   let panelExpanded = $state(false);
+  // On a phone the folded panel covers the bottom of the map.
+  let panelCover = $state(0);
 
   // A cluster on one spot (photos taken at home, say) is listed in the panel.
   let picked = $state<string[] | null>(null);
@@ -222,6 +224,25 @@
   {/if}
 {/snippet}
 
+<!-- The button under a selected group or photo -->
+{#snippet placeActions()}
+  {#if selected?.group}
+    <Button
+      size="sm"
+      variant="primary"
+      iconEnd={ArrowRight}
+      href={resolve('/groups/[uuid]', { uuid: selected.group.uuid })}
+    >
+      {t('map.openGroup')}
+    </Button>
+  {:else if selected?.photo}
+    {@const uuid = selected.photo.post_uuid}
+    <Button size="sm" variant="primary" iconEnd={ArrowRight} onclick={() => openPost(uuid)}>
+      {t('map.openPost')}
+    </Button>
+  {/if}
+{/snippet}
+
 <div class="map-page">
   <div class="tb">
     <div class="search">
@@ -265,6 +286,7 @@
         label={t('map.label')}
         storageKey="map"
         revealKey={params.q}
+        inset={panelCover}
       />
     </div>
 
@@ -275,7 +297,9 @@
           ? t('map.here', { count: pickedPlaces.length })
           : t('map.title')}
       bind:expanded={panelExpanded}
+      bind:cover={panelCover}
       resize={{ storageKey: 'map-panel', initial: 340, min: 280, max: 560 }}
+      actions={selected?.group || selected?.photo ? placeActions : undefined}
       onclose={selected
         ? () => select(null)
         : pickedPlaces.length
@@ -307,23 +331,6 @@
           <p class="muted">
             {#if loading}&nbsp;{:else}{countsText(counts)}{/if}
           </p>
-        {/if}
-      {/snippet}
-      {#snippet actions()}
-        {#if selected?.group}
-          <Button
-            size="sm"
-            variant="primary"
-            iconEnd={ArrowRight}
-            href={resolve('/groups/[uuid]', { uuid: selected.group.uuid })}
-          >
-            {t('map.openGroup')}
-          </Button>
-        {:else if selected?.photo}
-          {@const uuid = selected.photo.post_uuid}
-          <Button size="sm" variant="primary" iconEnd={ArrowRight} onclick={() => openPost(uuid)}>
-            {t('map.openPost')}
-          </Button>
         {/if}
       {/snippet}
       {#if selected?.photo}

@@ -3,7 +3,8 @@
   a row of actions and sections below. On a computer it can be dragged wider or narrower
   (`resize`), and the sections can adapt to its width with `@container panel (…)`. On a phone
   it is a sheet that peeks from the bottom with the head and actions showing; the grabber (or
-  a swipe up) opens the rest.
+  a swipe up) opens the rest. `cover` says how much of the surface the folded sheet hides, so a
+  map can keep its pins above it.
   Design: _design/a-oversikt/05-slektstre.html ".insp".
 -->
 <script lang="ts">
@@ -16,6 +17,7 @@
   let {
     label,
     expanded = $bindable(false),
+    cover = $bindable(0),
     resize,
     onclose,
     head,
@@ -25,6 +27,8 @@
     label: string;
     /** Phone only: the whole panel, not just the head. */
     expanded?: boolean;
+    /** Out: on a phone, the height in px the folded panel covers at the bottom; else 0. */
+    cover?: number;
     /** Width in px, and where it is kept when dragged. */
     resize?: { storageKey: string; initial: number; min: number; max: number };
     /** Shows a close button (not on a phone). */
@@ -36,6 +40,23 @@
 
   // svelte-ignore state_referenced_locally (the starting width; the handle changes it after)
   let width = $state(resize?.initial ?? 0);
+
+  let panel: HTMLElement;
+  // Measured while folded: opened, it covers the surface on purpose.
+  $effect(() => {
+    const phone = matchMedia('(width <= 767px)');
+    const measure = () => {
+      if (!phone.matches) cover = 0;
+      else if (!expanded) cover = panel.offsetHeight;
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    phone.addEventListener('change', measure);
+    return () => {
+      observer.disconnect();
+      phone.removeEventListener('change', measure);
+    };
+  });
 
   // A swipe on the grabber opens or closes the sheet.
   let startY: number | null = null;
@@ -52,6 +73,7 @@
 </script>
 
 <aside
+  bind:this={panel}
   class="panel"
   class:expanded
   aria-label={label}
