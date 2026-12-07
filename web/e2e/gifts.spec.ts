@@ -110,19 +110,46 @@ test('the plan at phone width, and the history in a sheet', async ({ page }) => 
   await expect(page).not.toHaveURL(/person=/);
 });
 
-for (const [name, path, text, width] of [
+// Each page light and dark: colours that only go wrong in the dark show up here. The plan's
+// light pictures are taken by the tests above.
+const PAGES = [
   ['events-phone', '/v2/gifts/events', 'Ella 8 år', 390],
   ['wishlists-desktop', '/v2/gifts/wishlists', 'Kaffekopper fra Figgjo', 1440],
   ['products-phone', '/v2/gifts/products', 'Kokebok: Norsk jul', 390]
-] as const) {
-  test(`gift page: ${name}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto(path);
-    await expect(page.getByText(text).first()).toBeVisible(FIRST);
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-    await expect(page).toHaveScreenshot(`gifts-${name}-light.png`, { fullPage: true });
+] as const;
+const DARK_ONLY = [
+  ['plan-desktop', '/v2/gifts?person=p-jonas', 'Nevø/Niese', 1440],
+  ['plan-phone', '/v2/gifts', 'Mangler gave', 390]
+] as const;
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(theme, () => {
+    test.use({ theme });
+
+    for (const [name, path, text, width] of theme === 'dark' ? [...PAGES, ...DARK_ONLY] : PAGES) {
+      test(`gift page: ${name}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        await expect(page.getByText(text).first()).toBeVisible(FIRST);
+        await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+        await expect(page).toHaveScreenshot(`gifts-${name}-${theme}.png`, { fullPage: true });
+      });
+    }
   });
 }
+
+test.describe('dark', () => {
+  test.use({ theme: 'dark' });
+
+  test('the gift sheet at phone width', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/v2/gifts');
+    await page.getByRole('button', { name: 'Legg til gave til Mats Berg' }).click(FIRST);
+    const sheet = page.getByRole('dialog', { name: 'Legg til gave' });
+    await expect(sheet.getByText('Ola Nordby')).toBeVisible();
+    await expect(page).toHaveScreenshot('gifts-sheet-phone-dark.png');
+  });
+});
 
 test('the gift sheet at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
