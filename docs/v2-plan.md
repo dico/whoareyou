@@ -332,7 +332,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - [ ] Kretser og merkelapper
 - [ ] Infoskjerm
 - [ ] Gavebudsjett per anledning: «Brukt 648 kr av 9 000 kr» som i utkast 03
-- [ ] Egne datoer på grupper («Juleavslutning», «Foreldremøte»): under «Kommer» og i fanen Hendelser
+- [x] Egne datoer på grupper («Juleavslutning», «Foreldremøte»): under «Kommer» og i fanen Hendelser
 - [ ] Egen innloggingsskjerm i v2, uten «Registrer deg»: bare de i husstanden logger inn, og invitasjon er eneste vei inn. Vurder fornyelsestoken i httpOnly-cookie i stedet for localStorage.
 - **Ferdig når (grupper og kart):** gruppesiden kan brukes på telefonen, Følg og Slutt å følge vises med en gang og på en annen enhet uten oppdatering, og kartet viser folk og åpner en person.
 
@@ -501,3 +501,6 @@ Brukeren vil ha disse, men ikke nå (5. desember). De kommer etter byttet i fase
 | 2026-12-05 | Språk og tema ligger både under «Hurtiginnstillinger» og på Profil, i den samme komponenten (`lib/domain/AppearanceSettings.svelte`) | Ett sted for logikken. Begge virker med en gang, uten ny innlasting. Profilflisen sier nå «Navn, e-post, sensitivt innhold og utlogging». |
 | 2026-12-05 | Seksjonsmenyen ved siden av innstillingssidene på desktop (fra 1100 px) blir. Den har ikke eget rullefelt, og står fast bare når vinduet er høyt nok til hele menyen. | Raskt å bytte mellom seksjoner. Eieren vil ikke ha rullefelt inni rullefelt. |
 | 2026-12-05 | «Logg ut» finnes bare på Profil, til høyre for «Rediger profil» i kortet øverst, og ikke lenger på Innstillinger eller nederst på Profil | Eieren ville ha den på profilen. Øverst ses den uten å rulle, både på telefon og desktop, og profilen nås fra avataren i toppfeltet og sidemenyen. |
+| 2026-12-07 | En gruppes egne datoer («Juleavslutning», «Foreldremøte») lagres i en ny tabell, `group_dates`: gruppe, tittel, dato, og valgfritt klokkeslett og notat («I gymsalen, ta med kake»). Bare `domain/groups` skriver den, hver endring sender `group.changed`, og datoene slettes sammen med gruppen. | Bare tillegg (migrering 092). Gruppesiden oppdateres allerede i sanntid av `group.changed`. |
+| 2026-12-07 | «Kommer» på gruppesiden viser bursdager og gruppens egne datoer de neste 60 dagene, de fire første. Samme dag kommer gruppens datoer først, etter klokkeslett. Fanen Hendelser viser det neste året, og «Tidligere» viser datoer som har vært, nyeste først. En dato legges til fra kalenderikonet på «Kommer», fra Hendelser eller fra ⋯-menyen, og åpnes for å endres eller slettes. | Som i utkast 07. Datoer som har vært, kan fortsatt rettes eller slettes. |
+| 2026-12-07 | En dato hører til én gruppe og vises bare på dens side, ikke på over- eller undergruppenes. Den gjentas ikke hvert år, og den vises ikke i «Snart» på Hjem ennå. | Det enkleste som dekker ønsket. En dato for hele skolen kan legges på skolen. Gjentakelse og «Snart» (utkast 01 viser juleavslutningen der) er åpne spørsmål til eieren. |

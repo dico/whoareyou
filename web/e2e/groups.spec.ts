@@ -1,10 +1,10 @@
 // Grupper, a group's page (draft 07) and Kart, with the API faked (./groups.ts) and plain map
 // tiles (fixtures.ts): pictures at phone and desktop width, search and follow on the list,
-// families, birthdays and the note on a class, a workplace opening on «Personer», a change
-// from another device arriving live, and the map opening a person.
+// families, birthdays and the note on a class, the group's own dates, a workplace opening on
+// «Personer», a change from another device arriving live, and the map opening a person.
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
-import { ADDRESS_MAP, CLASS_PAGE, GROUP_DIRECTORY, WORK_PAGE } from './groups.ts';
+import { ADDRESS_MAP, CLASS_PAGE, GROUP_DIRECTORY, WORK_PAGE, type FakeDate } from './groups.ts';
 import { PROFILES } from './profiles.ts';
 
 const WIDTHS = [
@@ -20,6 +20,9 @@ async function fakeGroups(page: Page) {
     'g-work': structuredClone(WORK_PAGE)
   };
   const puts: { uuid: string; body: Record<string, unknown> }[] = [];
+  /** Writes to the groups' own dates, in order. */
+  const dateWrites: { method: string; id: number | null; body: unknown }[] = [];
+  let nextDate = 100;
   let stream: Route | null = null;
 
   await page.route(
@@ -41,6 +44,29 @@ async function fakeGroups(page: Page) {
         return found
           ? route.fulfill({ json: found })
           : route.fulfill({ status: 404, json: { error: 'Company not found', code: 'not_found' } });
+      }
+      const method = route.request().method();
+      const newDate = /^\/api\/companies\/([^/]+)\/dates$/.exec(url.pathname);
+      if (method === 'POST' && newDate) {
+        const body = route.request().postDataJSON() as Omit<FakeDate, 'id'>;
+        const id = ++nextDate;
+        dateWrites.push({ method, id: null, body });
+        addDate(newDate[1] ?? '', { id, ...body });
+        return route.fulfill({ status: 201, json: { id } });
+      }
+      const oneDate = /^\/api\/companies\/dates\/(\d+)$/.exec(url.pathname);
+      if (oneDate) {
+        const id = Number(oneDate[1]);
+        const body =
+          method === 'PUT' ? (route.request().postDataJSON() as Partial<FakeDate>) : null;
+        dateWrites.push({ method, id, body });
+        for (const one of Object.values(pages)) {
+          const at = one.dates.findIndex((d) => d.id === id);
+          if (at < 0) continue;
+          const [old] = one.dates.splice(at, 1);
+          if (old && body) addDate(one.group.uuid, { ...old, ...body });
+        }
+        return route.fulfill({ status: 204 });
       }
       const put = /^\/api\/companies\/([^/]+)$/.exec(url.pathname);
       if (route.request().method() === 'PUT' && put) {
@@ -65,6 +91,14 @@ async function fakeGroups(page: Page) {
     if (group) Object.assign(group, body);
   }
 
+  /** A date added on the server (from this page or another device), kept by day and time. */
+  function addDate(uuid: string, date: FakeDate) {
+    const dates = pages[uuid]?.dates;
+    if (!dates) return;
+    dates.push(date);
+    dates.sort((a, b) => `${a.date} ${a.time ?? ''}`.localeCompare(`${b.date} ${b.time ?? ''}`));
+  }
+
   /** Another device changed something: the server says which queries to fetch again. */
   async function push(keys: string[][]) {
     await expect.poll(() => stream !== null).toBe(true);
@@ -77,7 +111,7 @@ async function fakeGroups(page: Page) {
     });
   }
 
-  return { puts, change, push };
+  return { puts, dateWrites, change, addDate, push };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -200,6 +234,93 @@ test('a change on another device shows at once', async ({ page }) => {
     'true'
   );
   await expect(page.getByText('Juleavslutning 17. desember.')).toBeVisible();
+});
+
+test('a group’s own dates: under «Kommer» and in «Hendelser», added, changed and removed', async ({
+  page
+}) => {
+  const api = await fakeGroups(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/groups/g-class');
+
+  // Juleavslutning comes with the birthdays, as in draft 07: the day, the time and the note.
+  const coming = page.locator('section', { has: page.getByRole('heading', { name: 'Kommer' }) });
+  await expect(coming.getByRole('button', { name: /Juleavslutning/ })).toContainText(
+    'Kl. 17:00 · I gymsalen · ta med kake'
+  );
+
+  // «Hendelser» has the year ahead, and the parents' meeting that has been.
+  await page.getByRole('link', { name: /Hendelser/ }).click();
+  const events = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Hendelser' })
+  });
+  await expect(events.getByRole('button', { name: /Juleavslutning/ })).toBeVisible();
+  await expect(events.getByRole('link', { name: /Ella fyller 9/ })).toBeVisible();
+  const earlier = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Tidligere' })
+  });
+  await expect(earlier.getByRole('button', { name: /Foreldremøte/ })).toContainText(
+    'Kl. 18:00 · I klasserommet'
+  );
+
+  // A new one needs what and when.
+  await events.getByRole('button', { name: 'Legg til dato' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Ny dato' });
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet.getByText('Skriv hva som skjer')).toBeVisible();
+  await expect(sheet.getByText('Velg en dato')).toBeVisible();
+  await sheet.getByLabel('Hva', { exact: true }).fill('Nissefest');
+  await sheet.getByLabel('Dato', { exact: true }).fill('2026-12-12');
+  await sheet.getByLabel(/^Klokkeslett/).fill('18:00');
+  await sheet.getByLabel(/^Hvor, eller hva/).fill('Ta med nisselue');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(coming.getByRole('button', { name: /Nissefest/ })).toContainText(
+    'Kl. 18:00 · Ta med nisselue'
+  );
+
+  // Changed: a row opens it.
+  await events.getByRole('button', { name: /Juleavslutning/ }).click();
+  const edit = page.getByRole('dialog', { name: 'Endre dato' });
+  await expect(edit.getByLabel('Hva', { exact: true })).toHaveValue('Juleavslutning');
+  await edit.getByLabel(/^Klokkeslett/).fill('17:30');
+  await edit.getByRole('button', { name: 'Lagre' }).click();
+  await expect(edit).toBeHidden();
+  await expect(events.getByRole('button', { name: /Juleavslutning/ })).toContainText('Kl. 17:30');
+
+  // Removed, after asking.
+  await events.getByRole('button', { name: /Nissefest/ }).click();
+  await edit.getByRole('button', { name: 'Slett datoen' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Slette Nissefest?' })
+    .getByRole('button', { name: 'Slett' })
+    .click();
+  await expect(page.getByText('Nissefest er slettet')).toBeVisible();
+  await expect(events.getByRole('button', { name: /Nissefest/ })).toHaveCount(0);
+
+  expect(api.dateWrites).toEqual([
+    {
+      method: 'POST',
+      id: null,
+      body: { title: 'Nissefest', date: '2026-12-12', time: '18:00', note: 'Ta med nisselue' }
+    },
+    {
+      method: 'PUT',
+      id: 2,
+      body: {
+        title: 'Juleavslutning',
+        date: '2026-12-17',
+        time: '17:30',
+        note: 'I gymsalen · ta med kake'
+      }
+    },
+    { method: 'DELETE', id: 101, body: null }
+  ]);
+
+  // One added on another device shows at once.
+  api.addDate('g-class', { id: 200, title: 'Dugnad', date: '2026-12-08', time: null, note: null });
+  await api.push([['contacts'], ['companies']]);
+  await expect(coming.getByRole('button', { name: /Dugnad/ })).toContainText('Om 3 dager');
 });
 
 test('a workplace opens on its people, and the note can be written', async ({ page }) => {

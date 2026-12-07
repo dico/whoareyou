@@ -152,7 +152,8 @@ describe('the group page', () => {
       { child: 'ella', parents: ['kari'] }
     ],
     others: ['turid'],
-    former_count: 0
+    former_count: 0,
+    dates: []
   };
 
   it('puts your family first, then the children by name', () => {

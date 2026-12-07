@@ -37,7 +37,13 @@ import apiTokenRoutes from './routes/api-tokens.js';
 import { filterVisiblePosts } from './utils/visibility.js';
 import { eventsRoute } from './http/routes/events.ts';
 import { contactDirectoryRoute, contactProfileRoute, relationshipGraphRoute } from './http/routes/contacts.ts';
-import { groupDirectoryRoute, groupPageRoute } from './http/routes/groups.ts';
+import {
+  addGroupDateRoute,
+  deleteGroupDateRoute,
+  groupDirectoryRoute,
+  groupPageRoute,
+  updateGroupDateRoute
+} from './http/routes/groups.ts';
 import { giftHistoryRoute, giftPlanningRoute } from './http/routes/gifts.ts';
 import {
   hideMemoryRoute,
@@ -168,6 +174,9 @@ app.get('/api/contacts/:uuid/profile', authenticate, tenantScope, contactProfile
 app.get('/api/relationships/graph', authenticate, tenantScope, relationshipGraphRoute);
 app.get('/api/companies/directory', authenticate, tenantScope, groupDirectoryRoute);
 app.get('/api/companies/:uuid/page', authenticate, tenantScope, groupPageRoute);
+app.post('/api/companies/:uuid/dates', authenticate, tenantScope, addGroupDateRoute);
+app.put('/api/companies/dates/:dateId', authenticate, tenantScope, updateGroupDateRoute);
+app.delete('/api/companies/dates/:dateId', authenticate, tenantScope, deleteGroupDateRoute);
 app.get('/api/gifts/planning', authenticate, tenantScope, giftPlanningRoute);
 app.get('/api/gifts/history/:contactUuid', authenticate, tenantScope, giftHistoryRoute);
 app.get('/api/posts/timeline', authenticate, tenantScope, timelineRoute);

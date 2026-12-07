@@ -28,6 +28,7 @@ export const OWNERS = {
   companies: 'domain/groups',
   company_photos: 'domain/groups',
   contact_companies: 'domain/groups',
+  group_dates: 'domain/groups',
 
   // labels
   labels: 'domain/labels',

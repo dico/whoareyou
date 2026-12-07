@@ -2,7 +2,7 @@
 // (members, children with their parents, and the rest). Writing goes through
 // service.ts, the only writer of the group tables (domain/ownership.ts).
 import { db } from '../../db.js';
-import type { GroupDirectory, GroupMembership, GroupPage, GroupPerson } from '../../contracts.ts';
+import type { GroupDate, GroupDirectory, GroupMembership, GroupPage, GroupPerson } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { ancestorPath, buildGroupTree, descendantIds } from '../../utils/group-tree.js';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
@@ -138,11 +138,29 @@ function ageOf(birthYear: number | null, month: number | null, day: number | nul
   return now.getFullYear() - birthYear - (birthdayPassed ? 0 : 1);
 }
 
+/** The group's own dates («Juleavslutning»), by day and time. Its subgroups' are on their own pages. */
+function loadDates(ctx: MemberCtx, groupId: number) {
+  return db('group_dates')
+    .where({ tenant_id: ctx.tenantId, company_id: groupId })
+    .select(
+      'id',
+      'title',
+      db.raw("DATE_FORMAT(`date`, '%Y-%m-%d') as `date`"),
+      db.raw("TIME_FORMAT(`time`, '%H:%i') as `time`"),
+      'note'
+    )
+    .orderBy([{ column: 'group_dates.date' }, { column: 'group_dates.time' }, { column: 'id' }]) as Promise<GroupDate[]>;
+}
+
 /** GET /api/companies/:uuid/page */
 export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
   const ctx = requireMember(anyCtx);
   const group = await findGroup(ctx, uuid);
-  const [circle, companies] = await Promise.all([loadCircle(ctx), loadCompanies(ctx)]);
+  const [circle, companies, dates] = await Promise.all([
+    loadCircle(ctx),
+    loadCompanies(ctx),
+    loadDates(ctx, group.id)
+  ]);
   const tree = treeOf(companies);
   const subtree = below(tree, group.id);
 
@@ -258,6 +276,7 @@ export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
         }))
       : null,
     others: result ? result.others.map(uuidOf) : [],
-    former_count: former.size
+    former_count: former.size,
+    dates
   };
 }
