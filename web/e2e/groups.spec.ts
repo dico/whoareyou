@@ -247,6 +247,60 @@ test('the map: Nære leaves out people who are not close', async ({ page }) => {
   await expect(page.getByRole('complementary').getByText('5 personer på 5 steder')).toBeVisible();
 });
 
+test('the map keeps your view when layers, Nære or the search change', async ({ page }) => {
+  await fakeGroups(page);
+  // Last time, the map was on Trondheim
+  await page.addInitScript(() =>
+    localStorage.setItem('way2-map:map', JSON.stringify({ lat: 63.43, lng: 10.41, zoom: 13 }))
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/v2/map');
+  const view = async () =>
+    JSON.parse((await page.evaluate(() => localStorage.getItem('way2-map:map'))) ?? 'null') as {
+      lat: number;
+      lng: number;
+      zoom: number;
+    };
+  await expect(page.locator('.leaflet-marker-icon').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Zoom inn', exact: true }).click();
+  await expect.poll(async () => (await view()).zoom).toBe(14);
+  const zoomed = await view();
+  /** Gives a fit time to happen (the map animates for 250 ms), then checks that none did. */
+  const stays = async () => {
+    await page.waitForTimeout(600);
+    const now = await view();
+    expect(now.zoom).toBe(zoomed.zoom);
+    expect(now.lat).toBeCloseTo(zoomed.lat, 4);
+    expect(now.lng).toBeCloseTo(zoomed.lng, 4);
+  };
+
+  const school = page
+    .getByRole('region', { name: 'Kart' })
+    .getByRole('button', { name: /^Lilleby skole/ });
+  await expect(school).toHaveCount(1);
+  await page.getByRole('button', { name: 'Vis på kartet' }).click();
+  const groups = page.getByRole('menuitemcheckbox', { name: 'Grupper' });
+  await expect(groups).toHaveAttribute('aria-checked', 'true');
+  await groups.click();
+  await expect(page).toHaveURL(/hide=groups/);
+  await expect(school).toHaveCount(0);
+  await stays();
+
+  await page.getByRole('link', { name: 'Nære' }).click();
+  await expect(page).toHaveURL(/show=close/);
+  await stays();
+
+  // A search that finds something in view leaves the map where it is …
+  const search = page.getByRole('searchbox', { name: 'Søk etter person eller sted' });
+  await search.fill('fjordgata');
+  await expect(page).toHaveURL(/q=fjordgata/);
+  await stays();
+  // … and one that finds only what is out of view brings it in (the cabin in Oppdal)
+  await search.fill('hyttestien');
+  await expect(page).toHaveURL(/q=hyttestien/);
+  await expect.poll(async () => (await view()).lat).toBeLessThan(63);
+});
+
 test('the person page shows a small map of the home, which opens Kart', async ({ page }) => {
   await fakeGroups(page);
   const ella = structuredClone(PROFILES['p-ella']);

@@ -76,6 +76,28 @@ describe('family_post', () => {
     for (const m of [ola, kari, per]) expect(await notificationsFor(m)).toEqual([]);
   });
 
+  it('goes from those who can no longer see the post when it is made private', async () => {
+    await clearNotifications();
+    const p = await post(ola, { body: 'Først for alle' });
+    await as(kari).post(`/api/posts/${p.uuid}/comments`).send({ body: 'Fint!' }).expect(201);
+    await settle();
+    expect(await notificationsFor(per)).toHaveLength(2);
+
+    const told: number[] = [];
+    const stop = on('notification.changed', (e) => {
+      told.push(e.data.userId);
+    });
+    await as(ola).put(`/api/posts/${p.uuid}`).send({ visibility: 'private' }).expect(200);
+    await settle();
+    stop();
+
+    expect(await notificationsFor(kari)).toEqual([]);
+    expect(await notificationsFor(per)).toEqual([]);
+    // Ola still sees his own post, so the comment on it stays
+    expect((await notificationsFor(ola)).map((n) => n.type)).toEqual(['family_comment']);
+    expect(told.sort((a, b) => a - b)).toEqual([kari.id, per.id].sort((a, b) => a - b));
+  });
+
   it('cuts the preview to 120 characters on one line', async () => {
     await clearNotifications();
     const long = 'a'.repeat(100) + '\n\n' + 'b'.repeat(100);

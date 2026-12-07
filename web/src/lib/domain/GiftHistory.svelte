@@ -81,6 +81,8 @@
           product_uuid: wish.product_uuid,
           event_uuid: occasion?.uuid ?? null,
           status: 'idea',
+          // Shared like every new gift in v2; the recipient does not see it until it is given.
+          visibility: 'shared',
           recipient_uuids: [data.person.uuid],
           wishlist_item_id: wish.id
         }

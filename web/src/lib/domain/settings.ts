@@ -1,11 +1,14 @@
-// The settings sections: the hub lists them, and on a computer the settings pages show them
-// as a menu beside the page. Administration of the family is still in v1 (phase 6, «Admin»).
+// The settings sections: the hub shows them as tiles, each in its own colour, and on a
+// computer the settings pages show them as a menu beside the page. Administration of the
+// family is still in v1 (phase 6, «Admin»).
 import type { Component } from 'svelte';
 import Bell from '@lucide/svelte/icons/bell';
 import Bot from '@lucide/svelte/icons/bot';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import UserRound from '@lucide/svelte/icons/user-round';
+import Wrench from '@lucide/svelte/icons/wrench';
 import type { MessageKey } from '#lib/i18n/i18n.svelte.ts';
+import type { TileColour } from '#lib/ui/tile.ts';
 
 export type SettingsPath =
   '/profile' | '/settings/notifications' | '/settings/security' | '/settings/ai-access';
@@ -15,6 +18,8 @@ export type SettingsSection = {
   label: MessageKey;
   desc: MessageKey;
   icon: Component;
+  /** The colour of its tile on the hub. */
+  tone: TileColour;
   /** Only admins (the server says no to others too). */
   admin?: boolean;
 };
@@ -24,28 +29,41 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     path: '/profile',
     label: 'account.sections.profile',
     desc: 'account.sections.profileDesc',
-    icon: UserRound
+    icon: UserRound,
+    tone: 'blue'
   },
   {
     path: '/settings/notifications',
     label: 'account.sections.notifications',
     desc: 'account.sections.notificationsDesc',
-    icon: Bell
+    icon: Bell,
+    tone: 'orange'
   },
   {
     path: '/settings/security',
     label: 'account.sections.security',
     desc: 'account.sections.securityDesc',
-    icon: ShieldCheck
+    icon: ShieldCheck,
+    tone: 'green'
   },
   {
     path: '/settings/ai-access',
     label: 'apiTokens.title',
     desc: 'apiTokens.cardDesc',
     icon: Bot,
+    tone: 'purple',
     admin: true
   }
 ];
+
+/** Family administration, for admins: v1's settings page until it moves (a plain href). */
+export const ADMIN_SECTION = {
+  href: '/settings',
+  label: 'account.sections.admin',
+  desc: 'account.sections.adminDesc',
+  icon: Wrench,
+  tone: 'teal'
+} as const satisfies Omit<SettingsSection, 'path' | 'admin'> & { href: string };
 
 type Who = { role: 'admin' | 'member'; is_system_admin: boolean } | undefined;
 
