@@ -1,9 +1,11 @@
 // Who is in the household: members with login, and members without (children), each
 // linked to a person (tenant_members.linked_contact_id, per household). Only the
 // household's admins list, invite and change them (household.ts, requireAdmin), with
-// v1's rules: nobody deactivates themselves, the only admin cannot step down, and a
+// v1's rules: nobody deactivates themselves and the only admin cannot step down. Each
+// household has its own role for a member (household.ts, roleIn); everything else about a
 // member is changed in their home household. An invitation is the only way in: open
-// registration is off unless a system admin turns it on (registration.ts).
+// registration is off unless a system admin turns it on (registration.ts), and an
+// invitation by link (invitations.ts) lasts as long as the admin chose.
 //
 // The only code besides account.ts (your own account) and v1's login and registration
 // that writes users and tenant_members (domain/ownership.ts). v1's routes call it.
@@ -18,11 +20,12 @@ import type {
   HouseholdInvited,
   HouseholdMemberChanges,
   HouseholdMembers,
+  HouseholdRole,
   MemberAccount,
   PersonWithPhoto
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
-import { AppError, ConflictError, NotFoundError, ValidationError } from '../../platform/errors.ts';
+import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { sendEmail } from '../../services/email.js';
 import { checkPassword, generatedPassword, hashPassword, unusablePasswordHash } from '../../utils/passwords.js';
@@ -31,6 +34,7 @@ import { visibleContacts } from '../contacts/access.ts';
 import { insertContact } from '../contacts/service.ts';
 import type { UserCtx } from './account.ts';
 import { requireAdmin } from './household.ts';
+import { createInvitation, invitationStatus, sendInvitation, type InvitationRow } from './invitations.ts';
 
 const photo = (table: string) =>
   db.raw(
@@ -46,6 +50,7 @@ type MemberRow = {
   first_name: string;
   last_name: string | null;
   role: 'admin' | 'member';
+  membership_role: 'admin' | 'member' | null;
   is_active: number | boolean;
   is_system_admin: number | boolean;
   totp_enabled: number | boolean;
@@ -56,7 +61,7 @@ type MemberRow = {
   linked_contact_first_name: string | null;
   linked_contact_last_name: string | null;
   avatar: string | null;
-};
+} & InvitationRow;
 
 /** GET /api/auth/members: everyone in the household, by first name. */
 export async function listMembers(anyCtx: Ctx): Promise<HouseholdMembers> {
@@ -66,6 +71,9 @@ export async function listMembers(anyCtx: Ctx): Promise<HouseholdMembers> {
       this.on('users.id', 'tenant_members.user_id').andOn('tenant_members.tenant_id', '=', db.raw('?', [ctx.tenantId]));
     })
     .leftJoin('contacts', 'tenant_members.linked_contact_id', 'contacts.id')
+    .leftJoin('invitations', function () {
+      this.on('invitations.user_id', 'users.id').andOn('invitations.tenant_id', 'tenant_members.tenant_id');
+    })
     .select(
       'users.id as user_id',
       'users.tenant_id as home_tenant_id',
@@ -74,6 +82,7 @@ export async function listMembers(anyCtx: Ctx): Promise<HouseholdMembers> {
       'users.first_name',
       'users.last_name',
       'users.role',
+      'tenant_members.role as membership_role',
       'users.is_active',
       'users.is_system_admin',
       'users.totp_enabled',
@@ -83,29 +92,35 @@ export async function listMembers(anyCtx: Ctx): Promise<HouseholdMembers> {
       'contacts.uuid as linked_contact_uuid',
       'contacts.first_name as linked_contact_first_name',
       'contacts.last_name as linked_contact_last_name',
-      photo('contacts')
+      photo('contacts'),
+      'invitations.expires_at as invitation_expires_at',
+      'invitations.sent_at as invitation_sent_at',
+      'invitations.accepted_at as invitation_accepted_at',
+      'invitations.revoked_at as invitation_revoked_at'
     )
     .orderBy('users.first_name')) as MemberRow[];
 
   const linked = rows.flatMap((m) => (m.linked_contact_id === null ? [] : [m.linked_contact_id]));
   const members: MemberAccount[] = [];
   for (const m of rows) {
+    const home = m.home_tenant_id === ctx.tenantId;
     const member: MemberAccount = {
       uuid: m.uuid,
       email: m.email,
       first_name: m.first_name,
       last_name: m.last_name,
-      role: m.role,
+      role: home ? m.role : (m.membership_role ?? 'member'),
       is_active: Boolean(m.is_active),
       is_system_admin: Boolean(m.is_system_admin),
       totp_enabled: Boolean(m.totp_enabled),
       last_login_at: m.last_login_at === null ? null : iso(m.last_login_at),
       created_at: iso(m.created_at),
-      managed_here: m.home_tenant_id === ctx.tenantId,
+      managed_here: home,
       linked_contact_uuid: m.linked_contact_uuid,
       linked_contact_first_name: m.linked_contact_first_name,
       linked_contact_last_name: m.linked_contact_last_name,
-      avatar: m.avatar
+      avatar: m.avatar,
+      invitation: invitationStatus(m)
     };
     if (m.linked_contact_id === null) {
       const suggested = await suggestPerson(ctx, m, linked);
@@ -175,32 +190,39 @@ export type Invited = HouseholdInvited & {
 };
 
 /**
- * POST /api/auth/invite: a new member with login (e-mail and a password, made when left
- * out), or without (a child). They get a person of their own, or `contact_uuid` links
- * one who is already there. `send_email` sends the password once, and they must change
- * it at the first login.
+ * POST /api/auth/invite: a new member with login, or without (a child). They get a person
+ * of their own, or `contact_uuid` links one who is already there.
+ * With login by link (v2): no password yet; the e-mail has a link where they choose one,
+ * which lasts as long as the admin chose, and the member stays inactive until then.
+ * With login the v1 way: a password (made when left out), which `send_email` sends once;
+ * they must change it at the first login.
  */
 export async function inviteMember(anyCtx: Ctx, input: HouseholdInvite): Promise<Invited> {
   const ctx = await requireAdmin(anyCtx);
   const loginEnabled = input.login_enabled !== false;
+  const byLink = loginEnabled && input.by_link === true;
   let email: string | null = null;
   let password: string | null = null;
   if (loginEnabled) {
     if (!input.email) throw new ValidationError('email is required', { email: 'email is required' });
     email = validateEmail(input.email) as string;
-    if (await db('users').where({ email }).first('id')) throw new ConflictError('Email already registered');
-    password = input.password || generatedPassword();
-    validatePassword(password);
+    if (await db('users').where({ email }).first('id')) {
+      throw new ConflictError('Email already registered');
+    }
+    if (!byLink) {
+      password = input.password || generatedPassword();
+      validatePassword(password);
+    }
   }
   const person = input.contact_uuid ? await personToLink(ctx, input.contact_uuid, null) : null;
   const firstName = input.first_name || person?.first_name || '';
   const lastName = input.last_name || person?.last_name || '';
   if (!firstName) throw new ValidationError('first_name is required', { first_name: 'first_name is required' });
-  const role = input.role === 'admin' ? 'admin' : 'member';
+  const role: HouseholdRole = input.role === 'admin' ? 'admin' : 'member';
   const passwordHash = password ? await hashPassword(password) : await unusablePasswordHash();
   const uuid = randomUUID();
 
-  const userId = await withTx(ctx, async (tx, emit) => {
+  const { userId, invitation } = await withTx(ctx, async (tx, emit) => {
     const [id] = (await tx('users').insert({
       uuid,
       tenant_id: ctx.tenantId,
@@ -210,39 +232,80 @@ export async function inviteMember(anyCtx: Ctx, input: HouseholdInvite): Promise
       last_name: lastName,
       role,
       language: input.language || 'en',
-      is_active: loginEnabled,
-      must_change_password: loginEnabled && Boolean(input.send_email)
+      is_active: loginEnabled && !byLink,
+      must_change_password: loginEnabled && !byLink && Boolean(input.send_email)
     })) as [number];
     const contactId =
       person?.id ?? (await insertContact(tx, emit, ctx, { first_name: firstName, last_name: lastName || null })).id;
     await tx('tenant_members').insert({ user_id: id, tenant_id: ctx.tenantId, role, linked_contact_id: contactId });
+    const made = byLink
+      ? await createInvitation(tx, { tenantId: ctx.tenantId, userId: id, invitedBy: ctx.userId, days: input.expires_in_days })
+      : null;
     emit('household.changed', {});
-    return id;
+    return { userId: id, invitation: made };
   });
 
+  const member = { uuid, email, first_name: firstName, last_name: lastName, role, is_active: loginEnabled && !byLink };
+  const audit = { userId, email, role, loginEnabled };
+  if (invitation && email) {
+    const sent = await sendInvitation(ctx.tenantId, {
+      to: email,
+      firstName,
+      token: invitation.token,
+      expiresAt: invitation.expiresAt,
+      language: input.language
+    });
+    return { member, invite_link: sent.link, email_sent: sent.sent, audit };
+  }
   if (loginEnabled && input.send_email && email && password) {
     void welcome(ctx, { to: email, firstName, password });
   }
-  return {
-    member: { uuid, email, first_name: firstName, last_name: lastName, role, is_active: loginEnabled },
-    audit: { userId, email, role, loginEnabled }
-  };
+  return { member, audit };
 }
 
 /** What changed for the audit log (never the password itself). */
 export type MemberChanged = { userId: number; uuid: string; changed: string[] };
 
+/** Only the role and the linked person belong to the membership; the rest is the member's own. */
+const PER_HOUSEHOLD = new Set(['role', 'linked_contact_uuid']);
+
 /**
  * PUT /api/auth/members/:uuid: name, e-mail (sign-in), a new password (signs them out
  * everywhere), role, login on or off, the linked person, and turning off two-factor (with
- * the admin's own password). Only members whose home is this household.
+ * the admin's own password). The role (in this household) and the linked person are
+ * changed for anyone in the household; the rest only for members whose home it is.
  */
 export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMemberChanges): Promise<MemberChanged> {
   const ctx = await requireAdmin(anyCtx);
-  const member = (await db('users').where({ uuid, tenant_id: ctx.tenantId }).first()) as
-    | { id: number; uuid: string; role: string; email: string | null; first_name: string }
+  const member = (await db('users')
+    .join('tenant_members', 'tenant_members.user_id', 'users.id')
+    .where({ 'users.uuid': uuid, 'tenant_members.tenant_id': ctx.tenantId })
+    .first(
+      'users.id',
+      'users.uuid',
+      'users.role',
+      'users.tenant_id',
+      'users.email',
+      'users.first_name',
+      'tenant_members.role as membership_role'
+    )) as
+    | {
+        id: number;
+        uuid: string;
+        role: string;
+        tenant_id: number;
+        email: string | null;
+        first_name: string;
+        membership_role: string | null;
+      }
     | undefined;
   if (!member) throw new NotFoundError('Member not found');
+  const home = member.tenant_id === ctx.tenantId;
+  const asked = Object.entries(patch).filter(([, v]) => v !== undefined).map(([k]) => k);
+  if (!home && asked.some((k) => !PER_HOUSEHOLD.has(k))) {
+    throw new ForbiddenError('This member is changed in their own household');
+  }
+  const roleHere = home ? member.role : (member.membership_role ?? 'member');
   const self = member.id === ctx.userId;
   if (self && patch.is_active === false) throw new AppError('Cannot deactivate yourself', 400);
 
@@ -260,7 +323,8 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
     validatePassword(patch.password);
     changes.password_hash = await hashPassword(patch.password);
   }
-  if (patch.role !== undefined) changes.role = patch.role;
+  // At home the role is users.role, which v1 reads (household.ts, roleIn).
+  if (patch.role !== undefined && home) changes.role = patch.role;
   if (patch.is_active !== undefined) changes.is_active = patch.is_active;
 
   let linkTo: number | null | undefined;
@@ -282,16 +346,25 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
   await withTx(ctx, async (tx, emit) => {
     // The only admin cannot step down. Counted with the admins locked, so two admins
     // stepping down at the same time cannot leave the household without one.
-    if (self && patch.role === 'member' && member.role === 'admin') {
-      const admins = await tx('users')
-        .where({ tenant_id: ctx.tenantId, role: 'admin', is_active: true })
+    if (self && patch.role === 'member' && roleHere === 'admin') {
+      const admins = await tx('tenant_members')
+        .join('users', 'users.id', 'tenant_members.user_id')
+        .where('tenant_members.tenant_id', ctx.tenantId)
+        .where('users.is_active', true)
+        .where((w) =>
+          w
+            .where((home) => home.whereRaw('users.tenant_id = tenant_members.tenant_id').where('users.role', 'admin'))
+            .orWhere((away) =>
+              away.whereRaw('users.tenant_id <> tenant_members.tenant_id').where('tenant_members.role', 'admin')
+            )
+        )
         .forUpdate()
-        .select('id');
+        .select('users.id');
       if (admins.length <= 1) throw new AppError('Cannot demote the only administrator', 400);
     }
     if (Object.keys(changes).length) await tx('users').where({ id: member.id }).update(changes);
     const membership = tx('tenant_members').where({ user_id: member.id, tenant_id: ctx.tenantId });
-    // tenant_members.role follows, so the household switcher shows the same role.
+    // The membership's role is the role here (at home it follows users.role).
     if (patch.role !== undefined) await membership.clone().update({ role: patch.role });
     if (linkTo !== undefined) await membership.clone().update({ linked_contact_id: linkTo });
     if (patch.password) await tx('sessions').where({ user_id: member.id, is_active: true }).update({ is_active: false });
@@ -304,6 +377,7 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
   if (patch.reset_2fa && to) void notice(to, member.first_name, 'two-factor');
 
   const changed = Object.keys(changes).filter((k) => k !== 'password_hash');
+  if (patch.role !== undefined && !home) changed.push('role');
   if (patch.password) changed.push('password');
   if (patch.reset_2fa) changed.push('reset_2fa');
   if (linkTo !== undefined) changed.push('linked_contact');

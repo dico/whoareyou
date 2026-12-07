@@ -23,13 +23,15 @@ import { app, as, createFamily, db, type Member } from './helpers.ts';
 const PASSWORD = 'test-passord-123';
 
 let ola: Member, kari: Member, per: Member;
-let nordby: number;
+let nordby: number, persHome: number;
 
 beforeAll(async () => {
   const family = await createFamily(['Ola', 'Kari']);
   [ola, kari] = family.members as [Member, Member];
   nordby = family.tenantId;
-  [per] = (await createFamily(['Per'])).members as [Member];
+  const other = await createFamily(['Per']);
+  [per] = other.members as [Member];
+  persHome = other.tenantId;
 });
 
 afterAll(async () => {
@@ -570,5 +572,166 @@ describe('stricter than v1', () => {
     const res = await as(liv).delete('/api/posts/trash').expect(200);
     expect(res.body.message).toBe('2 posts permanently deleted');
     await as(liv).get('/api/posts/trash').expect(200, { posts: [] });
+  });
+});
+
+describe('invitations by link', () => {
+  const tokenOf = (link: string) => link.slice(link.indexOf('#') + 1);
+  const lookup = (token: string) => request(app).post('/api/auth/invitation').set(freshAddress()).send({ token });
+  const accept = (token: string, password: string) =>
+    request(app).post('/api/auth/invitation/accept').set(freshAddress()).send({ token, password });
+  const resend = (by: Member, uuid: string, body: object = {}) =>
+    as(by).post(`/api/auth/members/${uuid}/invitation`).set(freshAddress()).send(body);
+  const withdraw = (by: Member, uuid: string) => as(by).delete(`/api/auth/members/${uuid}/invitation`);
+  const listed = async (uuid: string) =>
+    (await as(ola).get('/api/auth/members').expect(200)).body.members.find((m: { uuid: string }) => m.uuid === uuid);
+
+  it('lets the member in only when they have chosen a password', async () => {
+    const email = `sigrid-${tag()}@test.local`;
+    const res = await invite(ola, {
+      first_name: 'Sigrid',
+      last_name: 'Nordby',
+      email,
+      by_link: true,
+      expires_in_days: 30
+    }).expect(201);
+    HouseholdInvited.extend({ member: HouseholdInvited.shape.member.strict() }).strict().parse(res.body);
+    expect(res.body.invite_link).toMatch(/\/v2\/invite#[\w-]{40,}$/);
+    expect(res.body.email_sent).toBe(false); // no SMTP in the tests
+    expect(res.body.member).toMatchObject({ email, is_active: false });
+    const uuid = res.body.member.uuid as string;
+    const token = tokenOf(res.body.invite_link);
+    expect(await db('invitations').where({ token_hash: token }).first()).toBeUndefined(); // only the hash is kept
+
+    const pending = (await listed(uuid)).invitation;
+    expect(pending.status).toBe('pending');
+    const days = (new Date(pending.expires_at).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThan(30.1);
+
+    await request(app)
+      .post('/api/auth/login')
+      .set(freshAddress())
+      .send({ email, password: 'hva-som-helst-1' })
+      .expect(401);
+    const info = await lookup(token).expect(200);
+    expect(info.body).toMatchObject({ status: 'pending', household: 'Familien Nordby', email, first_name: 'Sigrid' });
+
+    await accept(token, 'kort').expect(400);
+    const signedIn = await accept(token, 'sigrids-passord-1').expect(200);
+    expect(signedIn.body.user).toMatchObject({ uuid, email });
+    const me = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${signedIn.body.token}`)
+      .expect(200);
+    expect(me.body.user.tenant_name).toBe('Familien Nordby');
+
+    await accept(token, 'sigrids-passord-2').expect(409);
+    expect((await lookup(token).expect(200)).body).toMatchObject({ status: 'accepted', email: null });
+    expect(await listed(uuid)).toMatchObject({ is_active: true, invitation: null });
+    await request(app)
+      .post('/api/auth/login')
+      .set(freshAddress())
+      .send({ email, password: 'sigrids-passord-1' })
+      .expect(200);
+  });
+
+  it('lasts as long as the admin chose, and a new link replaces the old one', async () => {
+    const res = await invite(ola, {
+      first_name: 'Ivar',
+      last_name: 'Nordby',
+      email: `ivar-${tag()}@test.local`,
+      by_link: true,
+      expires_in_days: 1
+    }).expect(201);
+    const uuid = res.body.member.uuid as string;
+    const old = tokenOf(res.body.invite_link);
+    const userId = (await db('users').where({ uuid }).first('id')).id as number;
+    await db('invitations').where({ user_id: userId }).update({ expires_at: new Date(Date.now() - 1000) });
+    expect((await lookup(old).expect(200)).body.status).toBe('expired');
+    expect((await accept(old, 'ivars-passord-1').expect(409)).body.error).toBe('The invitation has expired');
+    expect((await listed(uuid)).invitation.status).toBe('expired');
+
+    const again = await resend(ola, uuid, { expires_in_days: null }).expect(200);
+    expect(again.body).toMatchObject({ expires_at: null, email_sent: false });
+    await lookup(old).expect(404);
+    const fresh = tokenOf(again.body.invite_link);
+    expect((await lookup(fresh).expect(200)).body).toMatchObject({ status: 'pending', expires_at: null });
+    await accept(fresh, 'ivars-passord-1').expect(200);
+    await resend(ola, uuid).expect(409);
+  });
+
+  it('can be withdrawn and sent again, by admins of the household only', async () => {
+    const res = await invite(ola, {
+      first_name: 'Rolf',
+      last_name: 'Nordby',
+      email: `rolf-${tag()}@test.local`,
+      by_link: true
+    }).expect(201);
+    const uuid = res.body.member.uuid as string;
+    const token = tokenOf(res.body.invite_link);
+    const days = (new Date((await listed(uuid)).invitation.expires_at).getTime() - Date.now()) / 86_400_000;
+    expect(Math.round(days)).toBe(7); // a week when the admin does not choose
+
+    await resend(kari, uuid).expect(403);
+    await withdraw(kari, uuid).expect(403);
+    await withdraw(per, uuid).expect(404);
+    await withdraw(ola, uuid).expect(200);
+    expect((await lookup(token).expect(200)).body).toMatchObject({ status: 'revoked', email: null });
+    expect((await accept(token, 'rolfs-passord-1').expect(409)).body.error).toBe('The invitation has been withdrawn');
+    expect((await listed(uuid)).invitation.status).toBe('revoked');
+
+    const again = await resend(ola, uuid).expect(200);
+    await accept(tokenOf(again.body.invite_link), 'rolfs-passord-1').expect(200);
+  });
+
+  it('knows no link it did not make', async () => {
+    await lookup('finnes-ikke').expect(404);
+    await accept('finnes-ikke', 'et-langt-passord').expect(404);
+    await withdraw(ola, kari.uuid).expect(404); // invited the v1 way: no link
+  });
+});
+
+describe('each household has its own role', () => {
+  let away: string;
+
+  beforeAll(async () => {
+    // Kari is in Per's household too, as a member there.
+    await db('tenant_members').insert({ user_id: kari.id, tenant_id: persHome, role: 'member' });
+    const tenant = (await db('tenants').where({ id: persHome }).first('uuid')).uuid as string;
+    away = (await as(kari).post('/api/auth/switch-tenant').send({ tenant_uuid: tenant }).expect(200)).body.token;
+  });
+  const asAway = (r: request.Test) => r.set('Authorization', `Bearer ${away}`);
+
+  it('an admin there promotes a member whose home is elsewhere, but changes nothing else', async () => {
+    await asAway(request(app).get('/api/auth/members')).expect(403);
+    await editMember(per, kari.uuid, { role: 'admin' }).expect(200);
+    await editMember(per, kari.uuid, { first_name: 'Karianne' }).expect(403);
+    await editMember(per, kari.uuid, { is_active: false }).expect(403);
+
+    const there = (await as(per).get('/api/auth/members').expect(200)).body.members;
+    expect(there.find((m: { uuid: string }) => m.uuid === kari.uuid)).toMatchObject({
+      role: 'admin',
+      managed_here: false
+    });
+    await asAway(request(app).get('/api/auth/members')).expect(200);
+    expect((await asAway(request(app).get('/api/auth/me')).expect(200)).body.user.role).toBe('admin');
+  });
+
+  it('is still a member at home, and the household switcher shows both', async () => {
+    expect((await as(kari).get('/api/auth/me').expect(200)).body.user.role).toBe('member');
+    await as(kari).get('/api/auth/members').expect(403);
+    const tenants = (await as(kari).get('/api/auth/my-tenants').expect(200)).body.tenants;
+    expect(tenants.map((t: { role: string }) => t.role).sort()).toEqual(['admin', 'member']);
+    expect((await db('users').where({ id: kari.id }).first('role')).role).toBe('member');
+  });
+
+  it('may step down there while another admin is left', async () => {
+    await asAway(
+      request(app).put(`/api/auth/members/${kari.uuid}`).set(freshAddress()).send({ role: 'member' })
+    ).expect(200);
+    await asAway(request(app).get('/api/auth/members')).expect(403);
+    const res = await editMember(per, per.uuid, { role: 'member' }).expect(400);
+    expect(res.body.error).toBe('Cannot demote the only administrator');
   });
 });

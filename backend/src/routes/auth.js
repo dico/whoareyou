@@ -16,8 +16,8 @@ import { isTrustedIp, hasTrustedIpConfig, getClientIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
 import {
-  HouseholdInvite, HouseholdMemberPatch, HouseholdRename, HouseholdSecurityPatch, LanguageInput, ProfilePatch,
-  SensitiveModeInput,
+  HouseholdInvite, HouseholdMemberPatch, HouseholdRename, HouseholdSecurityPatch, InvitationAccept, InvitationLookup,
+  InvitationResend, LanguageInput, ProfilePatch, SensitiveModeInput,
 } from '../contracts.ts';
 import { setLanguage, setSensitiveMode, updateProfile } from '../domain/auth/account.ts';
 import { isFreshInstall, registrationOpen } from '../domain/auth/registration.ts';
@@ -25,6 +25,9 @@ import {
   endHouseholdSession, householdSecurity, householdSessions, renameHousehold, saveHouseholdSecurity,
 } from '../domain/auth/household.ts';
 import { inviteMember, listMembers, updateMember } from '../domain/auth/members.ts';
+import {
+  acceptInvitation, lookupInvitation, resendInvitation, revokeInvitation,
+} from '../domain/auth/invitations.ts';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import {
@@ -787,7 +790,8 @@ router.get('/me', authenticate, async (req, res, next) => {
     res.json({
       user: {
         uuid: user.uuid, email: user.email, first_name: user.first_name, last_name: user.last_name,
-        role: user.role, is_system_admin: !!user.is_system_admin, language: user.language,
+        // The role in the active household (each has its own; middleware/auth.js).
+        role: req.user.role, is_system_admin: !!user.is_system_admin, language: user.language,
         avatar, linked_contact_uuid,
         tenant_name: activeTenant?.name, tenant_uuid: activeTenant?.uuid,
         show_sensitive: !!req.showSensitive,
@@ -947,11 +951,17 @@ router.get('/my-tenants', authenticate, async (req, res, next) => {
     const memberships = await db('tenant_members')
       .join('tenants', 'tenant_members.tenant_id', 'tenants.id')
       .where({ 'tenant_members.user_id': req.user.id })
-      .select('tenants.uuid', 'tenants.name', 'tenant_members.role');
+      .select('tenants.id', 'tenants.uuid', 'tenants.name', 'tenant_members.role');
+    // At home the role is users.role (domain/auth/household.ts, roleIn).
+    const home = await db('users').where({ id: req.user.id }).first('tenant_id', 'role');
 
     const currentTenant = await db('tenants').where({ id: req.user.tenantId }).select('uuid').first();
     res.json({
-      tenants: memberships,
+      tenants: memberships.map((m) => ({
+        uuid: m.uuid,
+        name: m.name,
+        role: m.id === home?.tenant_id ? home.role : m.role || 'member',
+      })),
       current_uuid: currentTenant?.uuid,
     });
   } catch (err) { next(err); }
@@ -1091,7 +1101,7 @@ router.get('/members', authenticate, async (req, res, next) => {
 // POST /api/auth/invite — invite new member to tenant
 router.post('/invite', authenticate, async (req, res, next) => {
   try {
-    const { member, audit } = await inviteMember(ctxOf(req), parse(HouseholdInvite, req.body));
+    const { member, audit, ...link } = await inviteMember(ctxOf(req), parse(HouseholdInvite, req.body));
     logAuditFromReq(req, {
       action: 'member.invite',
       userId: req.user.id,
@@ -1103,9 +1113,10 @@ router.post('/invite', authenticate, async (req, res, next) => {
         email: audit.email,
         role: audit.role,
         login_enabled: audit.loginEnabled,
+        by_link: Boolean(link.invite_link),
       },
     });
-    res.status(201).json({ member });
+    res.status(201).json({ member, ...link });
   } catch (err) {
     next(err);
   }
@@ -1126,6 +1137,86 @@ router.put('/members/:uuid', authenticate, async (req, res, next) => {
       details: { target_uuid: result.uuid, changed: result.changed },
     });
     res.json({ message: 'Member updated' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Invitations by link (domain/auth/invitations.ts) ──
+
+// POST /api/auth/members/:uuid/invitation — a new link (admins)
+router.post('/members/:uuid/invitation', authenticate, async (req, res, next) => {
+  try {
+    const { userId, ...sent } = await resendInvitation(ctxOf(req), req.params.uuid, parse(InvitationResend, req.body ?? {}));
+    logAuditFromReq(req, {
+      action: 'member.invite_resend',
+      userId: req.user.id,
+      tenantId: req.user.tenantId,
+      entityType: 'user',
+      entityId: userId,
+      details: { target_uuid: req.params.uuid, expires_at: sent.expires_at },
+    });
+    res.json(sent);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/auth/members/:uuid/invitation — the link stops working (admins)
+router.delete('/members/:uuid/invitation', authenticate, async (req, res, next) => {
+  try {
+    const { userId } = await revokeInvitation(ctxOf(req), req.params.uuid);
+    logAuditFromReq(req, {
+      action: 'member.invite_revoke',
+      userId: req.user.id,
+      tenantId: req.user.tenantId,
+      entityType: 'user',
+      entityId: userId,
+      details: { target_uuid: req.params.uuid },
+    });
+    res.json({ message: 'Invitation withdrawn' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/invitation — what a link is for (no login). The token is in the body,
+// never in the URL, so it is not in any log.
+router.post('/invitation', async (req, res, next) => {
+  try {
+    res.json(await lookupInvitation(parse(InvitationLookup, req.body).token));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/invitation/accept — choose a password and sign in (no login)
+router.post('/invitation/accept', async (req, res, next) => {
+  try {
+    const { userId, tenantId } = await acceptInvitation(parse(InvitationAccept, req.body));
+    const user = await db('users').where({ id: userId }).first();
+    const { accessToken, refreshToken } = await createSession(user, req);
+    logAuditFromReq(req, {
+      action: 'member.invite_accept',
+      userId,
+      tenantId,
+      entityType: 'user',
+      entityId: userId,
+      details: { method: 'invitation' },
+    });
+    res.json({
+      token: accessToken,
+      refreshToken,
+      must_change_password: false,
+      user: {
+        uuid: user.uuid,
+        email: user.email,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        role: user.role,
+        is_system_admin: !!user.is_system_admin,
+      },
+    });
   } catch (err) {
     next(err);
   }

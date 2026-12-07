@@ -73,10 +73,11 @@ export const OWNERS = {
   user_notification_overrides: 'domain/notifications',
   push_subscriptions: 'domain/notifications',
 
-  // auth: accounts, tenants, sessions, passkeys and API tokens
+  // auth: accounts, tenants, sessions, passkeys, API tokens and invitations
   users: 'domain/auth',
   tenants: 'domain/auth',
   tenant_members: 'domain/auth',
+  invitations: 'domain/auth',
   sessions: 'domain/auth',
   passkeys: 'domain/auth',
   api_tokens: 'domain/auth',

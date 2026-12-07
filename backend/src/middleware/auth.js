@@ -23,11 +23,14 @@ async function authenticateApiToken(req, res, next, raw) {
     const user = await db('users').where({ id: row.user_id, is_active: true }).first();
     if (!user) return next(new AppError('User not found or inactive', 401));
 
-    // Token is bound to the tenant it was created in
+    // Token is bound to the tenant it was created in. The role is the one there: each
+    // household has its own (domain/auth/household.ts, roleIn).
+    let role = user.role;
     if (row.tenant_id !== user.tenant_id) {
       const membership = await db('tenant_members')
         .where({ user_id: user.id, tenant_id: row.tenant_id }).first();
       if (!membership) return next(new AppError('Tenant membership revoked', 403));
+      role = membership.role || 'member';
     }
 
     const denied = checkApiTokenAccess(req.method, req.originalUrl, row.scope);
@@ -46,7 +49,7 @@ async function authenticateApiToken(req, res, next, raw) {
       homeTenantId: user.tenant_id,
       tenantId: row.tenant_id,
       email: user.email,
-      role: user.role,
+      role,
       isSystemAdmin: false,
       sessionId: null,
     };
@@ -98,7 +101,10 @@ export async function authenticate(req, res, next) {
 
     const activeTenantId = payload.tenantId || user.tenant_id;
 
-    // Verify user is a member of the active tenant
+    // Verify user is a member of the active tenant. The role is the one there: each
+    // household has its own, users.role at home and the membership's elsewhere
+    // (domain/auth/household.ts, roleIn).
+    let role = user.role;
     if (activeTenantId !== user.tenant_id) {
       const membership = await db('tenant_members')
         .where({ user_id: user.id, tenant_id: activeTenantId })
@@ -106,6 +112,7 @@ export async function authenticate(req, res, next) {
       if (!membership) {
         return next(new AppError('Tenant membership revoked', 403));
       }
+      role = membership.role || 'member';
     }
 
     // Read sensitive-mode state from the session row. The toggle lives on
@@ -128,7 +135,7 @@ export async function authenticate(req, res, next) {
       homeTenantId: user.tenant_id,
       tenantId: activeTenantId,
       email: user.email,
-      role: user.role,
+      role,
       isSystemAdmin: !!user.is_system_admin,
       sessionId: payload.sid || null,
     };

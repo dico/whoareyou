@@ -22,6 +22,17 @@ export type HouseholdRename = z.infer<typeof HouseholdRename>;
 export const PersonWithPhoto = PersonRef.extend({ avatar: z.string().nullable() });
 export type PersonWithPhoto = z.infer<typeof PersonWithPhoto>;
 
+/**
+ * An invitation by link that is not accepted yet (an accepted one is not shown). `expires_at`
+ * null: the link does not expire.
+ */
+export const MemberInvitation = z.object({
+  status: z.enum(['pending', 'expired', 'revoked']),
+  expires_at: Timestamp.nullable(),
+  sent_at: Timestamp.nullable()
+});
+export type MemberInvitation = z.infer<typeof MemberInvitation>;
+
 /** One member in GET /api/auth/members. */
 export const MemberAccount = z.object({
   uuid: z.string(),
@@ -29,8 +40,9 @@ export const MemberAccount = z.object({
   email: z.string().nullable(),
   first_name: z.string(),
   last_name: z.string().nullable(),
+  /** Their role in this household (each household has its own). */
   role: HouseholdRole,
-  /** Whether they can sign in. Members without login are stored inactive. */
+  /** Whether they can sign in. Members without login, and invited ones, are stored inactive. */
   is_active: z.boolean(),
   is_system_admin: z.boolean(),
   totp_enabled: z.boolean(),
@@ -47,7 +59,9 @@ export const MemberAccount = z.object({
   /** The linked person's photo. */
   avatar: z.string().nullable(),
   /** For a member without a person: one with their e-mail, or else their exact name. */
-  suggested_contact: PersonWithPhoto.optional()
+  suggested_contact: PersonWithPhoto.optional(),
+  /** Invited by link and not in yet. */
+  invitation: MemberInvitation.nullable()
 });
 export type MemberAccount = z.infer<typeof MemberAccount>;
 
@@ -55,10 +69,16 @@ export type MemberAccount = z.infer<typeof MemberAccount>;
 export const HouseholdMembers = z.object({ members: z.array(MemberAccount) });
 export type HouseholdMembers = z.infer<typeof HouseholdMembers>;
 
+/** How long an invitation link lasts: a number of days, or null for no expiry. */
+export const InvitationLifetime = z.number().int().min(1).max(365).nullable();
+
 /**
- * POST /api/auth/invite (admins). With login (the default) the e-mail is needed and the
- * password is made when it is left out; `send_email` sends it in a welcome e-mail, and the
- * member must change it at the first login. Without login (a child) only the name.
+ * POST /api/auth/invite (admins). With login (the default) the e-mail is needed.
+ * `by_link` (v2): they get an e-mail with a link where they choose their own password;
+ * the link lasts `expires_in_days` (null: no expiry; 7 when left out), and the answer has
+ * the link once, to share some other way. Without `by_link` (v1) the password is made when
+ * it is left out; `send_email` sends it in a welcome e-mail, and the member must change it
+ * at the first login. Without login (a child) only the name.
  * `contact_uuid`: a person who is already in the household becomes the member, instead of
  * a new person with the same name; the name is taken from the person when it is left out.
  */
@@ -72,7 +92,9 @@ export const HouseholdInvite = z
     role: HouseholdRole.optional(),
     send_email: z.boolean().optional(),
     language: z.enum(['nb', 'en']).optional(),
-    contact_uuid: z.string().trim().min(1).max(36).optional()
+    contact_uuid: z.string().trim().min(1).max(36).optional(),
+    by_link: z.boolean().optional(),
+    expires_in_days: InvitationLifetime.optional()
   })
   .superRefine((input, issues) => {
     if (input.contact_uuid) return;
@@ -89,9 +111,52 @@ export const HouseholdInvited = z.object({
     last_name: z.string(),
     role: HouseholdRole,
     is_active: z.boolean()
-  })
+  }),
+  /** Invited by link: the link, shown this once. */
+  invite_link: z.string().optional(),
+  /** Invited by link: whether the e-mail with it went out. */
+  email_sent: z.boolean().optional()
 });
 export type HouseholdInvited = z.infer<typeof HouseholdInvited>;
+
+/** POST /api/auth/members/:uuid/invitation (admins): a new link (the old one stops working). */
+export const InvitationResend = z.object({
+  expires_in_days: InvitationLifetime.optional(),
+  language: z.enum(['nb', 'en']).optional()
+});
+export type InvitationResend = z.input<typeof InvitationResend>;
+
+export const InvitationSent = z.object({
+  /** Shown this once. */
+  invite_link: z.string(),
+  email_sent: z.boolean(),
+  expires_at: Timestamp.nullable()
+});
+export type InvitationSent = z.infer<typeof InvitationSent>;
+
+/** POST /api/auth/invitation (no login): what the link is for. Unknown links are 404. */
+export const InvitationLookup = z.object({ token: z.string().trim().min(1).max(200) });
+export type InvitationLookup = z.infer<typeof InvitationLookup>;
+
+export const InvitationInfo = z.object({
+  status: z.enum(['pending', 'expired', 'revoked', 'accepted']),
+  household: z.string(),
+  /** Only while it can be accepted. */
+  email: z.string().nullable(),
+  first_name: z.string().nullable(),
+  expires_at: Timestamp.nullable()
+});
+export type InvitationInfo = z.infer<typeof InvitationInfo>;
+
+/**
+ * POST /api/auth/invitation/accept (no login): they choose a password and are signed in,
+ * as after a login. Refused (409) when the link has expired, was withdrawn or was used.
+ */
+export const InvitationAccept = z.object({
+  token: z.string().trim().min(1).max(200),
+  password: z.string().max(200)
+});
+export type InvitationAccept = z.infer<typeof InvitationAccept>;
 
 /**
  * PUT /api/auth/members/:uuid (admins): only what is sent changes. Nobody deactivates

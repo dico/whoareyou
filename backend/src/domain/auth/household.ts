@@ -7,6 +7,7 @@ import net from 'node:net';
 import { db } from '../../db.js';
 import type {
   HouseholdRename,
+  HouseholdRole,
   HouseholdSecurity,
   HouseholdSecurityPatch,
   HouseholdSession,
@@ -19,16 +20,34 @@ import { getCountryForIp } from '../../services/geolocation.js';
 import { requireUser, type UserCtx } from './account.ts';
 
 /**
- * An admin of the household, signed in with a session (never an API token). As in v1,
- * the role is the user's own (users.role), and a system admin counts as an admin, except
- * for the household's sessions (`systemAdmins: false`), which v1 shows to admins only.
+ * The user's role in a household. Each household has its own: in their home household it
+ * is users.role (as in v1, which reads it there), in any other the membership's
+ * (tenant_members.role). null: not in the household.
+ */
+export async function roleIn(userId: number, tenantId: number): Promise<HouseholdRole | null> {
+  const user = (await db('users').where({ id: userId }).first('role', 'tenant_id')) as
+    | { role: HouseholdRole; tenant_id: number }
+    | undefined;
+  if (!user) return null;
+  if (user.tenant_id === tenantId) return user.role;
+  const membership = (await db('tenant_members').where({ user_id: userId, tenant_id: tenantId }).first('role')) as
+    | { role: HouseholdRole | null }
+    | undefined;
+  return membership ? (membership.role ?? 'member') : null;
+}
+
+/**
+ * An admin of this household, signed in with a session (never an API token): the role in
+ * this household (roleIn). A system admin counts as an admin, except for the household's
+ * sessions (`systemAdmins: false`), which v1 shows to admins only.
  */
 export async function requireAdmin(anyCtx: Ctx, { systemAdmins = true } = {}): Promise<UserCtx> {
   const ctx = requireUser(anyCtx);
-  const user = (await db('users').where({ id: ctx.userId }).first('role', 'is_system_admin')) as
-    | { role: string; is_system_admin: number | boolean }
+  const user = (await db('users').where({ id: ctx.userId }).first('is_system_admin')) as
+    | { is_system_admin: number | boolean }
     | undefined;
-  const admin = user?.role === 'admin' || (systemAdmins && Boolean(user?.is_system_admin));
+  const admin =
+    (await roleIn(ctx.userId, ctx.tenantId)) === 'admin' || (systemAdmins && Boolean(user?.is_system_admin));
   if (!admin) throw new ForbiddenError('Admin access required');
   return ctx;
 }
