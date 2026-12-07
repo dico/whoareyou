@@ -2,13 +2,14 @@
 // (docs/v2-plan.md §4.2 and §5.1). domain/posts sends 'post.created' and
 // 'comment.created' for every door (app, portal, import, API tokens), and the
 // rule for the event's source says whether anyone is told. Each member's own
-// settings still apply (utils/notification-prefs.js: tryCreateNotification).
+// settings still apply (domain/notifications/service.ts: tryCreateNotification),
+// and only that area writes the notifications.
 // The rules are tested per source in test/api/post-notifications.test.ts.
 import { db } from '../../db.js';
+import { removePostNotifications, tryCreateNotification } from '../../domain/notifications/service.ts';
 import type { Source } from '../../platform/ctx.ts';
 import { sendDigestsForTenant } from '../../services/notification-email.js';
 import { sendPortalDigestsForTenant } from '../../services/portal-notification-email.js';
-import { tryCreateNotification } from '../../utils/notification-prefs.js';
 import { postAudienceUserIds } from '../../utils/visibility.js';
 import { on, type AppEvent } from '../bus.ts';
 
@@ -167,14 +168,7 @@ async function onPostUpdated(event: AppEvent<'post.updated'>): Promise<void> {
   const post = await postBy({ uuid: event.data.uuid, tenant_id: event.tenantId });
   if (!post) return;
   const keep = (await postAudienceUserIds(post, event.tenantId)) as number[];
-  await db('notifications')
-    .where({ tenant_id: event.tenantId })
-    .whereIn('type', ['family_post', 'family_comment'])
-    .where('body', 'like', `${post.uuid}|%`)
-    .modify((q) => {
-      if (keep.length) q.whereNotIn('user_id', keep);
-    })
-    .del();
+  await removePostNotifications(event.tenantId, post.uuid, keep);
 }
 
 export function subscribeNotifications(): () => void {

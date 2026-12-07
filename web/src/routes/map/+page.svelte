@@ -3,7 +3,8 @@
   search and Alle / Nære on top, the map, and a panel that lists the places or, when a pin is
   picked, who lives there with a way to their page. On a phone the panel peeks from the
   bottom. The search, Nære, hidden layers and the picked place live in the URL; where the map
-  was is kept between visits (MapView). Places and pins come from lib/domain/places.ts.
+  was is kept between visits, and changing what is shown never moves it (MapView). Places and
+  pins come from lib/domain/places.ts.
   Design: no draft; built like _design/a-oversikt/05-slektstre.html (toolbar, canvas, panel)
   and v1's map (frontend/js/pages/map.js).
 -->
@@ -77,7 +78,8 @@
     if (q.trim() === written.trim()) return;
     const timer = setTimeout(() => {
       written = q;
-      void go({ q });
+      // A new search lists what it found, so a picked place gives way
+      void go({ q, at: null });
     }, 300);
     return () => clearTimeout(timer);
   });
@@ -105,7 +107,8 @@
   const onMap = $derived(
     selected && !shown.some((p) => p.id === selected.id) ? [...shown, selected] : shown
   );
-  const markers = $derived(markersFor(onMap, mediaUrl));
+  // No pins until every layer has loaded, so the first fit sees them all.
+  const markers = $derived(loading ? [] : markersFor(onMap, mediaUrl));
   const counts = $derived(placeCounts(shown));
 
   let panelExpanded = $state(false);
@@ -123,15 +126,17 @@
     }))
   );
 
+  // Buttons, not links: the menu shows a check box only on those.
   const layerItems: MenuItem[] = $derived(
     MAP_LAYERS.map((layer: MapLayer) => ({
       label: t(`map.${layer}`),
       checked: !params.hide.includes(layer),
-      href: hrefWith({
-        hide: params.hide.includes(layer)
-          ? params.hide.filter((l) => l !== layer)
-          : [...params.hide, layer]
-      })
+      onselect: () =>
+        void go({
+          hide: params.hide.includes(layer)
+            ? params.hide.filter((l) => l !== layer)
+            : [...params.hide, layer]
+        })
     }))
   );
 
@@ -179,7 +184,7 @@
         onselect={select}
         label={t('map.label')}
         storageKey="map"
-        fitKey="{params.q}|{params.show}|{params.hide.join()}"
+        revealKey={params.q}
       />
     </div>
 

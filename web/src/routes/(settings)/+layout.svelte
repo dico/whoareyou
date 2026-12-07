@@ -1,7 +1,8 @@
 <!--
-  Profile and settings. On a computer the sections are a menu beside the page (it can be
-  dragged wider); on a phone or tablet the hub (/settings) is the menu and each page has a
-  back link to it. Family administration is still in v1.
+  Profile and settings. The hub (/settings) shows the sections as tiles at every width, and
+  each page has a back link to it. On a computer the pages also have the sections as a menu
+  beside them (it can be dragged wider, and has no scroll area of its own). Family
+  administration is still in v1.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -10,7 +11,7 @@
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { SETTINGS_PATH, v2Path, withoutBase } from '#lib/domain/nav.ts';
-  import { isAdmin, sectionsFor } from '#lib/domain/settings.ts';
+  import { ADMIN_SECTION, isAdmin, sectionsFor } from '#lib/domain/settings.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import List from '#lib/ui/List.svelte';
   import ResizeHandle from '#lib/ui/ResizeHandle.svelte';
@@ -50,8 +51,9 @@
           </Row>
         {/each}
         {#if isAdmin(me.data?.user)}
-          <Row title={t('account.sections.admin')} href="/settings" compact>
-            {#snippet start()}<ExternalLink />{/snippet}
+          <Row title={t(ADMIN_SECTION.label)} href={ADMIN_SECTION.href} compact>
+            {#snippet start()}<ADMIN_SECTION.icon />{/snippet}
+            {#snippet end()}<ExternalLink />{/snippet}
           </Row>
         {/if}
       </List>
@@ -74,14 +76,26 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The menu flows with the page and never scrolls on its own; it stays in view only when
+     the window is tall enough for all of it. */
   .sections {
     position: sticky;
     top: var(--s4);
   }
 
+  @media (height < 26rem) {
+    .sections {
+      position: static;
+    }
+  }
+
   .content {
     min-width: 0;
     max-width: 48rem;
+  }
+
+  .hub .content {
+    max-width: 56rem;
   }
 
   @media (width <= 1099px) {

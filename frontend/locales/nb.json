@@ -1133,13 +1133,14 @@
     "sections": {
       "label": "Innstillinger",
       "profile": "Profil",
-      "profileDesc": "Navn, e-post, språk, tema og sensitivt innhold",
+      "profileDesc": "Navn, e-post, sensitivt innhold og utlogging",
       "notifications": "Varsler",
       "notificationsDesc": "Hva du får varsel om, og hvordan",
       "security": "Sikkerhet",
       "securityDesc": "Passord, tofaktor, passnøkler og innloggede enheter",
       "admin": "Administrasjon",
-      "adminDesc": "Medlemmer, familieportal og verktøy (i gamle versjonen)"
+      "adminDesc": "Medlemmer, familieportal og verktøy (i gamle versjonen)",
+      "quick": "Hurtiginnstillinger"
     },
     "profile": {
       "appearance": "Språk og utseende",
@@ -1726,8 +1727,9 @@
       "addGiver": "Legg til giver",
       "occasion": "Hendelse",
       "noOccasion": "Ingen ennå (løs idé)",
-      "shared": "Del med familien",
-      "sharedHint": "Den som får gaven, ser den ikke før den er gitt.",
+      "shared": "Delt med familien",
+      "sharedHint": "Skjules for mottakeren til den er gitt. Slå av for å holde den for deg selv.",
+      "sharedHintIncoming": "Alle i familien ser den. Slå av for å holde den for deg selv.",
       "needTitle": "Velg eller skriv hva gaven er.",
       "needName": "Skriv et navn.",
       "needWish": "Velg eller skriv hva ønsket er.",

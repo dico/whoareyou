@@ -6,6 +6,7 @@
   import Palette from '@lucide/svelte/icons/palette';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import {
+    inBottomBar,
     NAV,
     NOTIFICATIONS_PATH,
     SETTINGS_PATH,
@@ -20,7 +21,9 @@
   import { setTheme, theme, type Theme } from '#lib/ui/theme.svelte.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
-  const items = NAV.filter((item) => !item.bottom);
+  // What the bottom bar does not have today (Minner in November and December).
+  const today = new Date();
+  const items = NAV.filter((item) => !inBottomBar(item, today));
 
   const themes: { value: Theme; label: string }[] = $derived([
     { value: 'light', label: t('ui.theme.light') },

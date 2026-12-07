@@ -4,13 +4,16 @@
   current zoom are gathered into one with a count; a tap on it zooms in. The selected pin is
   never gathered. Zoom and «fit all» buttons sit in the corner. With `interactive={false}`
   it is a small still picture of one place (the person page's «Bor»), the draft's ".mini-map".
-  The page can call fit(), zoomBy(step) and show(id) (bind:this). Tiles are dimmed in the
+  The map keeps the user's view: it fits the pins only the first time (when no view was kept),
+  with the fit button, when a newly selected pin is out of view, or when `revealKey` changes
+  (a new search) and none of the pins is in view. New pins from a filter or a layer never move
+  it. The page can call fit(), zoomBy(step) and show(id) (bind:this). Tiles are dimmed in the
   dark theme. Pins and their markup: map.ts.
   Design: _design/a-oversikt/02-person.html ".mini-map"; v1 frontend/js/pages/map.js.
 -->
 <script lang="ts">
   import type * as Leaflet from 'leaflet';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Minus from '@lucide/svelte/icons/minus';
   import Plus from '@lucide/svelte/icons/plus';
   import Scan from '@lucide/svelte/icons/scan';
@@ -29,7 +32,7 @@
     onselect,
     label,
     interactive = true,
-    fitKey = '',
+    revealKey = '',
     storageKey,
     zoom: startZoom = 15
   }: {
@@ -41,8 +44,8 @@
     label: string;
     /** false: a still picture without buttons, drag or zoom. */
     interactive?: boolean;
-    /** When this changes, the map is fitted to the pins again (a new search, say). */
-    fitKey?: string;
+    /** When this changes (a new search) and none of the pins is in view, the map fits them. */
+    revealKey?: string;
     /** Keeps where the map was between visits ('way2-map:<key>'). */
     storageKey?: string;
     /** The zoom for a single pin. */
@@ -63,7 +66,14 @@
   let map: Leaflet.Map | null = null;
   let layer: Leaflet.LayerGroup | null = null;
   let level = $state(0);
-  let fittedFor: string | null = null;
+  /** Whether a view was kept from the last visit, read before the map moves at all. */
+  let kept = false;
+  /** The first view is set (kept, or fitted to the first pins). */
+  let placed = false;
+  let revealedFor = '';
+  let shownFor: string | null = null;
+  /** A pin tapped on the map: it is in view already, so selecting it does not move the map. */
+  let tapped: string | null = null;
 
   const key = $derived(storageKey ? `way2-map:${storageKey}` : null);
 
@@ -109,7 +119,9 @@
             : `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">${t('map.attribution')}</a>`
         })
         .addTo(m);
-      const start = savedView() ?? HOME;
+      const saved = interactive ? savedView() : null;
+      kept = saved !== null;
+      const start = saved ?? HOME;
       m.setView([start.lat, start.lng], start.zoom);
       m.on('zoomend', () => (level = m.getZoom()));
       m.on('moveend', () => {
@@ -134,16 +146,21 @@
     };
   });
 
-  /** Fits all pins in view (or centres the one pin). */
-  export function fit() {
-    if (!map || !L || markers.length === 0) return;
-    if (markers.length === 1) {
-      const only = markers[0];
+  /** Fits these pins in view (or centres the one pin). */
+  function fitTo(pins: readonly MapMarker[]) {
+    if (!map || !L || pins.length === 0) return;
+    if (pins.length === 1) {
+      const only = pins[0];
       if (only) map.setView([only.lat, only.lng], startZoom);
       return;
     }
-    const bounds = L.latLngBounds(markers.map((m) => [m.lat, m.lng] as [number, number]));
+    const bounds = L.latLngBounds(pins.map((m) => [m.lat, m.lng] as [number, number]));
     map.fitBounds(bounds, { padding: [PIN, PIN], maxZoom: startZoom });
+  }
+
+  /** Fits all pins in view (or centres the one pin). */
+  export function fit() {
+    fitTo(markers);
   }
 
   /** Zooms one step in (1) or out (-1). */
@@ -160,20 +177,43 @@
     else if (!map.getBounds().pad(-0.1).contains(at)) map.panTo(at);
   }
 
-  // The first pins fit the map, unless a kept view says where it was; a new fitKey fits again.
-  $effect(() => {
-    if (!L || markers.length === 0) return;
-    const want = fitKey;
-    if (fittedFor === want) return;
-    const first = fittedFor === null;
-    fittedFor = want;
-    if (first && interactive && savedView()) return;
-    fit();
-  });
+  /** Pins other than the selected one (which stays on the map whatever the filters say). */
+  const others = () => markers.filter((p) => p.id !== selected);
 
-  // A pin picked from a list elsewhere comes into view.
+  function anyInView(pins: readonly MapMarker[]): boolean {
+    const view = map?.getBounds();
+    return Boolean(view && pins.some((p) => view.contains([p.lat, p.lng])));
+  }
+
+  // Where the map looks. The first pins fit it, unless a view was kept from the last visit (a
+  // search in the address still fits when nothing it found is in that view). After that it
+  // moves only for a new search that found nothing in view, and to bring a pin picked from a
+  // list or a link into view. Pins coming and going with filters and layers never move it.
   $effect(() => {
-    if (L && selected) show(selected);
+    const id = selected;
+    const reveal = revealKey;
+    if (!L || !map || markers.length === 0) return;
+    untrack(() => {
+      const found = others();
+      if (!placed) {
+        placed = true;
+        revealedFor = reveal;
+        shownFor = id;
+        if (!kept) fit();
+        else if (reveal && found.length && !anyInView(found)) fitTo(found);
+        if (id) show(id);
+        return;
+      }
+      if (reveal !== revealedFor) {
+        revealedFor = reveal;
+        if (found.length && !anyInView(found)) fitTo(found);
+      }
+      if (id !== shownFor) {
+        shownFor = id;
+        if (id && id !== tapped) show(id);
+      }
+      tapped = null;
+    });
   });
 
   // Draws the pins, gathered by what is close at this zoom.
@@ -219,7 +259,12 @@
       zIndexOffset: on ? 1000 : 0,
       riseOnHover: true
     });
-    if (onselect) marker.on('click', () => onselect(p.id));
+    if (onselect) {
+      marker.on('click', () => {
+        tapped = p.id;
+        onselect(p.id);
+      });
+    }
     marker.addTo(group);
     const node = marker.getElement();
     if (node && interactive) {

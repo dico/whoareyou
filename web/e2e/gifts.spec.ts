@@ -68,6 +68,31 @@ test('the gift sheet at phone width', async ({ page }) => {
   await expect(page).toHaveScreenshot('gifts-sheet-phone-light.png');
 });
 
+test('in November and December Gaver is in the phone’s bottom bar, and Minner under Mer', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/gifts');
+  const bar = page.getByRole('navigation', { name: 'Hovedmeny' });
+  await expect(bar.getByRole('link')).toHaveText(['Hjem', 'Personer', 'Gaver', 'Mer'], FIRST);
+  await expect(bar.getByRole('link', { name: 'Gaver' })).toHaveAttribute('aria-current', 'page');
+  await bar.getByRole('link', { name: 'Mer' }).click();
+  await page.getByRole('link', { name: 'Minner' }).click();
+  await expect(page).toHaveURL(/\/v2\/memories$/);
+  await expect(bar.getByRole('link', { name: 'Mer' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('the rest of the year Minner is in the bottom bar, and Gaver under Mer', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-06-15T12:00:00+02:00'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/gifts');
+  const bar = page.getByRole('navigation', { name: 'Hovedmeny' });
+  await expect(bar.getByRole('link')).toHaveText(['Hjem', 'Personer', 'Minner', 'Mer'], FIRST);
+  await expect(bar.getByRole('link', { name: 'Mer' })).toHaveAttribute('aria-current', 'page');
+  await bar.getByRole('link', { name: 'Mer' }).click();
+  await expect(page.getByRole('link', { name: 'Gaver' })).toBeVisible();
+});
+
 test('the plan: who needs a gift, has an idea or is ready, and what is spent', async ({ page }) => {
   await page.goto('/v2/gifts');
   await expect(page.getByText('2 av 7')).toBeVisible(FIRST);
@@ -107,6 +132,7 @@ test('«Velg» makes a wish this Christmas’s idea', async ({ page }) => {
       product_uuid: null,
       event_uuid: 'e-jul26',
       status: 'idea',
+      visibility: 'shared',
       recipient_uuids: ['p-jonas'],
       wishlist_item_id: 2
     }
@@ -123,6 +149,9 @@ test('«Legg til» gives a gift from the family to the person', async ({ page })
   await sheet.getByRole('combobox', { name: 'Gave' }).fill('Kaffe');
   await page.getByRole('option', { name: 'Kaffekvern' }).click();
   await expect(sheet.getByLabel('Pris')).toHaveValue('1290');
+  // Shared with the family by default, and the sheet says the recipient will not see it.
+  await expect(sheet.getByRole('switch', { name: 'Delt med familien' })).toBeChecked();
+  await expect(sheet).toContainText('Skjules for mottakeren til den er gitt.');
   await sheet.getByRole('button', { name: 'Lagre' }).click();
   await expect(sheet).toBeHidden();
   expect(sentTo('POST', '/api/gifts/orders')).toEqual([
@@ -134,7 +163,7 @@ test('«Legg til» gives a gift from the family to the person', async ({ page })
       status: 'idea',
       price: 1290,
       notes: null,
-      visibility: 'private',
+      visibility: 'shared',
       recipient_uuids: ['p-mats'],
       giver_uuids: ['p-kari', 'p-ola'],
       recipient_company_uuids: [],
@@ -177,14 +206,14 @@ test('occasions: coming and past, and a new one starts as Christmas', async ({ p
   await expect(page.getByRole('heading', { name: 'Kommende hendelser' })).toBeVisible(FIRST);
   await expect(page.getByRole('link', { name: /Jul 2026/ })).toHaveAttribute(
     'href',
-    '/v2/gifts?event=e-jul26'
+    '/v2/gifts/events/e-jul26'
   );
   await page.getByRole('button', { name: 'Ny hendelse' }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Ny hendelse' });
   await expect(sheet.getByLabel('Navn på hendelse')).toHaveValue('Jul 2026');
   await expect(sheet.getByLabel('Dato')).toHaveValue('2026-12-24');
   await sheet.getByRole('button', { name: 'Lagre' }).click();
-  await expect(page).toHaveURL(/\/v2\/gifts\?event=new-uuid/);
+  await expect(page).toHaveURL(/\/v2\/gifts\/events\/new-uuid$/);
   expect(sentTo('POST', '/api/gifts/events')).toEqual([
     {
       name: 'Jul 2026',
@@ -196,9 +225,48 @@ test('occasions: coming and past, and a new one starts as Christmas', async ({ p
   ]);
 });
 
-test('v1’s links to an occasion and to the ideas open the plan', async ({ page }) => {
-  await page.goto('/v2/gifts/events/e-jul26');
-  await expect(page).toHaveURL(/\/v2\/gifts\?event=e-jul26$/, FIRST);
+test('an occasion opened from Hendelser stays under Hendelser', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/gifts/events');
+  await page.getByRole('link', { name: /Ella 8 år/ }).click(FIRST);
+  await expect(page).toHaveURL(/\/v2\/gifts\/events\/e-ella26$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Ella 8 år' })).toBeVisible();
+  const pills = page.getByRole('group', { name: 'Gaver' });
+  await expect(pills.getByRole('link', { name: 'Hendelser' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+
+  // Another occasion from the menu is still under Hendelser.
+  await page.getByRole('button', { name: /Ella 8 år/ }).click();
+  await page.getByRole('menuitemradio', { name: /Jul 2026/ }).click();
+  await expect(page).toHaveURL(/\/v2\/gifts\/events\/e-jul26$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Jul 2026' })).toBeVisible();
+  await expect(pills.getByRole('link', { name: 'Hendelser' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+
+  // Someone’s history keeps the occasion in the path.
+  await page.getByRole('link', { name: 'Jonas Berg' }).click();
+  await expect(page).toHaveURL(/\/v2\/gifts\/events\/e-jul26\?person=p-jonas$/);
+
+  await page.getByRole('link', { name: 'Hendelser', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/v2\/gifts\/events$/);
+});
+
+test('Planlegging switches occasion on its own page', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/gifts');
+  await page.getByRole('button', { name: /Jul 2026/ }).click(FIRST);
+  await page.getByRole('menuitemradio', { name: /Ella 8 år/ }).click();
+  await expect(page).toHaveURL(/\/v2\/gifts\?event=e-ella26$/);
+  await expect(
+    page.getByRole('group', { name: 'Gaver' }).getByRole('link', { name: 'Planlegging' })
+  ).toHaveAttribute('aria-current', 'page');
+});
+
+test('v1’s link to the ideas opens the plan', async ({ page }) => {
   await page.goto('/v2/gifts/planning');
   await expect(page).toHaveURL(/\/v2\/gifts$/, FIRST);
 });
