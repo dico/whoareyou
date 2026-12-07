@@ -96,6 +96,8 @@ export const GiftEventInput = z.object({
   event_date: OptionalDate.optional(),
   notes: OptionalText(65_000).optional(),
   directions: KnownDirections,
+  /** What the family means to spend on gifts, in kroner; '', 0 and null mean none. */
+  budget: OptionalPrice.optional(),
   honoree_contact_uuid: OptionalUuid.optional(),
   honoree_contact_uuids: Uuids.optional()
 });
@@ -464,7 +466,9 @@ export const GiftOccasion = z.object({
   event_type: GiftEventType,
   date: z.string().nullable(),
   directions: GiftEventDirections,
-  honorees: z.array(GiftHonoree)
+  honorees: z.array(GiftHonoree),
+  /** What the family means to spend on gifts here; null when no budget is set. */
+  budget: Money.nullable()
 });
 export type GiftOccasion = z.infer<typeof GiftOccasion>;
 

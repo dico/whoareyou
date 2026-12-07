@@ -46,7 +46,8 @@ const christmas: GiftOccasion = {
   event_type: 'christmas',
   date: '2026-12-24',
   directions: 'both',
-  honorees: []
+  honorees: [],
+  budget: null
 };
 
 const now = new Date(2026, 11, 3, 15, 0);

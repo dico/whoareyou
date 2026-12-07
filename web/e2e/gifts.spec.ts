@@ -296,6 +296,7 @@ test('occasions: coming and past, and a new one starts as Christmas', async ({ p
       event_type: 'christmas',
       event_date: '2026-12-24',
       directions: 'both',
+      budget: null,
       honoree_contact_uuids: []
     }
   ]);
@@ -574,4 +575,32 @@ test.describe('a shared wishlist, opened without a login', () => {
       page.getByRole('heading', { level: 1, name: 'Denne ønskelisten er ikke delt lenger' })
     ).toBeVisible(FIRST);
   });
+});
+
+test('the plan shows what is spent of the budget, set on the occasion', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/gifts');
+  await expect(page.getByText('av 9 000 kr')).toBeVisible(FIRST);
+  await expect(page.getByText('8 352 kr igjen')).toBeVisible();
+  await page.getByRole('button', { name: /Jul 2026/ }).click();
+  await page.getByRole('menuitem', { name: 'Rediger hendelse' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Rediger hendelse' });
+  await expect(sheet.getByLabel('Budsjett')).toHaveValue('9000');
+  await sheet.getByLabel('Budsjett').fill('10 000');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet).toBeHidden();
+  expect(sentTo('PUT', '/api/gifts/events/e-jul26')).toEqual([
+    expect.objectContaining({ name: 'Jul 2026', budget: 10000 })
+  ]);
+});
+
+test('an occasion without a budget offers to set one', async ({ page }) => {
+  await page.goto('/v2/gifts?event=e-ella26');
+  await page.getByRole('button', { name: 'Sett budsjett' }).click(FIRST);
+  const sheet = page.getByRole('dialog', { name: 'Rediger hendelse' });
+  await expect(sheet.getByLabel('Budsjett')).toHaveValue('');
+  await sheet.getByLabel('Budsjett').fill('mye');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet.getByText('Skriv et beløp, for eksempel 9000.')).toBeVisible();
+  expect(sentTo('PUT', '/api/gifts/events/e-ella26')).toEqual([]);
 });

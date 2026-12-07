@@ -1639,6 +1639,10 @@
     "swapNeedProduct": "Velg eller skriv inn et produkt, eller ta et bilde.",
     "swapSaving": "Bytter...",
     "plan": {
+      "spentOf": "av {budget}",
+      "budgetLeft": "{amount} igjen",
+      "budgetOver": "{amount} over budsjettet",
+      "setBudget": "Sett budsjett",
       "pickOccasion": "Velg hendelse",
       "switch": "Bytt",
       "readyLabel": "Klare",
@@ -1720,6 +1724,9 @@
       "noProduct": "Uten produkt"
     },
     "sheet": {
+      "budget": "Budsjett",
+      "budgetHint": "Hva dere vil bruke på gaver her, i kroner",
+      "budgetInvalid": "Skriv et beløp, for eksempel 9000.",
       "give": "Vi gir",
       "get": "Vi får",
       "addRecipient": "Legg til mottaker",

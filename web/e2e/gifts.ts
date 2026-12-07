@@ -24,16 +24,24 @@ export const CHRISTMAS = {
   event_type: 'christmas',
   date: '2026-12-24',
   directions: 'both',
-  honorees: []
+  honorees: [],
+  budget: '9000.00' as string | null
 };
-const LAST_CHRISTMAS = { ...CHRISTMAS, uuid: 'e-jul25', name: 'Jul 2025', date: '2025-12-24' };
+const LAST_CHRISTMAS = {
+  ...CHRISTMAS,
+  uuid: 'e-jul25',
+  name: 'Jul 2025',
+  date: '2025-12-24',
+  budget: null
+};
 const ELLA_BIRTHDAY = {
   uuid: 'e-ella26',
   name: 'Ella 8 år',
   event_type: 'birthday',
   date: '2026-04-02',
   directions: 'incoming',
-  honorees: [person('p-ella', 'Ella', 'Nordby')]
+  honorees: [person('p-ella', 'Ella', 'Nordby')],
+  budget: null
 };
 
 function gift(uuid: string, title: string, extra: object = {}) {

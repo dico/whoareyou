@@ -173,6 +173,8 @@ export type EventValues = {
   event_date: string | null;
   directions?: GiftEventDirections;
   notes?: string | null;
+  /** Kroner; null clears it. */
+  budget?: number | null;
   honoree_contact_uuids?: string[];
 };
 

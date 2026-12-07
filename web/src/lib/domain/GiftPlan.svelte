@@ -73,6 +73,9 @@
   const data = $derived(plan.data);
   const occasion = $derived(data?.occasion ?? null);
   const groups = $derived(byState(data?.people ?? []));
+  /** What the family means to spend here, and what is left of it (below zero: over). */
+  const budget = $derived(occasion?.budget ? Number(occasion.budget) : null);
+  const budgetLeft = $derived(budget === null ? 0 : budget - (data?.totals.spent ?? 0));
 
   // The history sits beside the plan on a wide screen, in a sheet on smaller ones.
   const wide = new MediaQuery('(width >= 980px)');
@@ -149,6 +152,10 @@
   }
   function newEvent() {
     eventEdit = null;
+    eventOpen = true;
+  }
+  function editEvent(o: GiftOccasion) {
+    eventEdit = o;
     eventOpen = true;
   }
 
@@ -289,7 +296,23 @@
       </div>
       <div>
         <div class="k">{t('gifts.plan.spent')}</div>
-        <div class="v">{formatKroner(data.totals.spent)}</div>
+        <div class="v">
+          {formatKroner(data.totals.spent)}
+          {#if budget !== null}
+            <small>{t('gifts.plan.spentOf', { budget: formatKroner(budget) })}</small>
+          {/if}
+        </div>
+        {#if budget !== null}
+          <div class="money" class:over={budgetLeft < 0}>
+            {budgetLeft < 0
+              ? t('gifts.plan.budgetOver', { amount: formatKroner(-budgetLeft) })
+              : t('gifts.plan.budgetLeft', { amount: formatKroner(budgetLeft) })}
+          </div>
+        {:else if occasion}
+          <button type="button" class="money set" onclick={() => editEvent(occasion)}>
+            {t('gifts.plan.setBudget')}
+          </button>
+        {/if}
       </div>
       <div>
         <div class="k">{t('gifts.plan.left')}</div>
@@ -485,6 +508,26 @@
 
   .bar {
     margin-top: var(--s2);
+  }
+
+  .money {
+    margin-top: var(--s1);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .money.over {
+    color: var(--bad);
+    font-weight: 550;
+  }
+
+  .set {
+    color: var(--primary);
+    font-weight: 550;
+  }
+
+  .set:hover {
+    text-decoration: underline;
   }
 
   .plan {

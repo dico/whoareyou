@@ -1639,6 +1639,10 @@
     "swapNeedProduct": "Pick or type a product, or take a photo.",
     "swapSaving": "Swapping...",
     "plan": {
+      "spentOf": "of {budget}",
+      "budgetLeft": "{amount} left",
+      "budgetOver": "{amount} over budget",
+      "setBudget": "Set a budget",
       "pickOccasion": "Choose occasion",
       "switch": "Switch",
       "readyLabel": "Ready",
@@ -1720,6 +1724,9 @@
       "noProduct": "No product"
     },
     "sheet": {
+      "budget": "Budget",
+      "budgetHint": "What you mean to spend on gifts here, in kroner",
+      "budgetInvalid": "Write an amount, for example 9000.",
       "give": "We give",
       "get": "We get",
       "addRecipient": "Add recipient",
