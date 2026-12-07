@@ -5,9 +5,11 @@
   history noticed. On smaller screens it is a sheet.
   Two pages show it: Planlegging (/gifts, the next occasion or ?event=) and an occasion
   opened from Hendelser (/gifts/events/<uuid>, with «Hendelser» as the current pill and a
-  link back). Switching occasion stays on the same page.
+  link back). Switching occasion stays on the same page. ?add=gift (the + sheet) opens the
+  gift sheet.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -86,6 +88,7 @@
     // A one-off copy to build a link from, not state.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const next = new URLSearchParams(page.url.search);
+    next.delete('add');
     if (change.person !== undefined) {
       if (change.person) next.set('person', change.person);
       else next.delete('person');
@@ -137,6 +140,15 @@
     eventEdit = null;
     eventOpen = true;
   }
+
+  // The + sheet links here with ?add=gift: a new gift for the occasion shown, once it is known.
+  $effect(() => {
+    if (page.url.searchParams.get('add') !== 'gift' || !data) return;
+    untrack(() => {
+      addGift();
+      void go({}, true);
+    });
+  });
 
   const occasionItems: MenuItem[] = $derived([
     ...(data?.occasions ?? []).slice(0, 12).map((o) => ({

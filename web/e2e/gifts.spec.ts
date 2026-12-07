@@ -191,7 +191,18 @@ test('«Bytt produkt» gives one gift a new product with a photo', async ({ page
       'base64'
     )
   });
-  await expect(sheet.getByRole('img', { name: 'Produktbilde' })).toBeVisible();
+  // PhotoInput shows the photo; a second one takes its place.
+  await expect(sheet.getByRole('img', { name: 'lego.png' })).toBeVisible();
+  await sheet.locator('input[type=file][capture]').setInputFiles({
+    name: 'lego-2.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    )
+  });
+  await expect(sheet.getByRole('img', { name: 'lego-2.png' })).toBeVisible();
+  await expect(sheet.getByRole('img', { name: 'lego.png' })).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Bytt produkt' }).click();
   await expect(sheet).toBeHidden();
   expect(sentTo('POST', '/api/gifts/products')).toEqual([{ name: 'Lego Technic 42150' }]);
@@ -294,6 +305,42 @@ test('wishlists: ours and others’, with the fulfilled ones tucked away', async
   expect(sentTo('POST', '/api/gifts/wishlists/new-uuid/items')).toEqual([
     { title: 'Hodelykt', product_uuid: null, notes: null }
   ]);
+});
+
+test('a new product with a picture from PhotoInput', async ({ page }) => {
+  await page.goto('/v2/gifts/products');
+  await page.getByRole('button', { name: 'Nytt produkt' }).click(FIRST);
+  const sheet = page.getByRole('dialog', { name: 'Nytt produkt' });
+  await sheet.getByLabel('Produktnavn').fill('Termokopp');
+  await sheet.locator('input[type=file]:not([capture])').setInputFiles({
+    name: 'kopp.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    )
+  });
+  await expect(sheet.getByRole('img', { name: 'kopp.png' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet).toBeHidden();
+  expect(sentTo('POST', '/api/gifts/products')).toEqual([
+    { name: 'Termokopp', default_price: null, url: null, description: null, image_url: null }
+  ]);
+  expect(sent.some((s) => s.path === '/api/gifts/products/pr-new/image')).toBe(true);
+});
+
+test('«Gave» in the + sheet opens the gift sheet for the next occasion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/gifts/wishlists');
+  await page
+    .getByRole('navigation', { name: 'Hovedmeny' })
+    .getByRole('button', { name: 'Legg til' })
+    .click(FIRST);
+  await page.getByRole('dialog', { name: 'Legg til' }).getByRole('link', { name: 'Gave' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Legg til gave' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('combobox', { name: 'Hendelse' })).toHaveValue('e-jul26');
+  await expect(page).toHaveURL(/\/v2\/gifts$/);
 });
 
 test('products: search by name', async ({ page }) => {

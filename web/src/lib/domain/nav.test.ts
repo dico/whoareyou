@@ -63,4 +63,9 @@ describe('v2Href', () => {
     const post = ADD_ACTIONS.find((a) => a.label === 'shell.add.post');
     expect(post?.v2).toBe('/?compose=post');
   });
+
+  it('opens the gift sheet on Planlegging from the + sheet', () => {
+    const gift = ADD_ACTIONS.find((a) => a.label === 'shell.add.gift');
+    expect(gift?.v2).toBe('/gifts?add=gift');
+  });
 });

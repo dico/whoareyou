@@ -1,7 +1,7 @@
 <!--
   Photos for a form: pick files, take one with the camera (phones), or drop them on the box
-  on a desktop. The chosen ones show as previews that can be removed. Cropping is not here
-  yet (see docs/v2-plan.md §4.5).
+  on a desktop. The chosen ones show as previews that can be removed. With `max={1}` it holds
+  one picture, and a new one replaces it. Cropping is not here yet (see docs/v2-plan.md §4.5).
   Replaces v1's media-picker.js.
 -->
 <script lang="ts">
@@ -49,9 +49,12 @@
     };
   });
 
+  const single = $derived(max === 1);
+
   function add(list: FileList | null | undefined) {
     if (!list?.length) return;
-    files = [...files, ...Array.from(list)].slice(0, max);
+    // One picture: the new one takes the old one's place.
+    files = single ? Array.from(list).slice(0, 1) : [...files, ...Array.from(list)].slice(0, max);
   }
 
   function chosen(event: Event) {
@@ -87,14 +90,14 @@
   >
     <div class="buttons">
       <Button size="sm" icon={ImagePlus} onclick={() => picker?.click()}>
-        {t('ui.photoInput.choose')}
+        {single ? t('ui.photoInput.chooseOne') : t('ui.photoInput.choose')}
       </Button>
       {#if camera}
         <Button size="sm" variant="ghost" icon={Camera} onclick={() => shooter?.click()}>
           {t('ui.photoInput.camera')}
         </Button>
       {/if}
-      <span class="or">{t('ui.photoInput.drop')}</span>
+      <span class="or">{single ? t('ui.photoInput.dropOne') : t('ui.photoInput.drop')}</span>
     </div>
     {#if previews.length}
       <ul class="previews" aria-label={t('ui.photoInput.chosen', { count: previews.length })}>
@@ -120,7 +123,7 @@
     {/if}
   </div>
   {#if hint}<p class="hint">{hint}</p>{/if}
-  <input bind:this={picker} type="file" {accept} multiple hidden onchange={chosen} />
+  <input bind:this={picker} type="file" {accept} multiple={!single} hidden onchange={chosen} />
   <input
     bind:this={shooter}
     type="file"

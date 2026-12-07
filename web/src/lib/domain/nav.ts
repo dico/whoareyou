@@ -73,7 +73,7 @@ export type AddAction = {
 export const ADD_ACTIONS: AddAction[] = [
   { label: 'shell.add.post', icon: MessageCircle, v1: '/', v2: '/?compose=post' },
   { label: 'shell.add.photos', icon: Camera, v1: '/', v2: '/?compose=photos' },
-  { label: 'shell.add.gift', icon: Gift, v1: '/gifts' },
+  { label: 'shell.add.gift', icon: Gift, v1: '/gifts', v2: '/gifts?add=gift' },
   { label: 'shell.add.person', icon: UserPlus, v1: '/contacts' },
   { label: 'shell.add.reminder', icon: BellPlus, v1: '/' },
   { label: 'shell.add.event', icon: CalendarHeart, v1: '/contacts' }

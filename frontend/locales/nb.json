@@ -2113,8 +2113,10 @@
   "ui": {
     "photoInput": {
       "choose": "Velg bilder",
+      "chooseOne": "Velg bilde",
       "camera": "Ta bilde",
       "drop": "eller slipp dem her",
+      "dropOne": "eller slipp det her",
       "remove": "Fjern {name}",
       "chosen": "{count} valgt"
     },
