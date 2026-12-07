@@ -306,7 +306,11 @@ describe('GET /api/calendar/upcoming', () => {
     const list = strictUpcoming(res.body);
     expect(list).toMatchObject({ from: '2026-12-05', days: 21 });
     expect(
-      list.items.map((i) => [i.kind, i.date, i.kind === 'gift_event' ? i.event.name : i.person.first_name])
+      list.items.map((i) => [
+        i.kind,
+        i.date,
+        i.kind === 'gift_event' ? i.event.name : i.kind === 'group_date' ? i.event.title : i.person.first_name
+      ])
     ).toEqual([
       ['birthday', '2026-12-12', 'Jonas'],
       ['anniversary', '2026-12-15', 'Ola'],

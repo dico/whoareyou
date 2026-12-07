@@ -1,11 +1,14 @@
 // A group's own dates («Juleavslutning», «Foreldremøte») next to the birthdays on the group
 // page (draft 07): «Kommer» has what comes in the next weeks, «Hendelser» the year ahead and
-// the dates that have been. Apart from the page so it can be unit tested.
+// the dates that have been. A parent group's dates come along, marked with its name. Also
+// the words for a group date in «Snart» on Hjem (draft 01): «Ellas klasse, 3B · kl. 17:00».
+// Apart from the pages so it can be unit tested.
 import type { GroupDate, GroupPage } from '#contracts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
-import { daysBetween, formatAgo, formatTimeOfDay, parseDay } from '#lib/ui/format.ts';
+import { daysBetween, formatAgo, formatList, formatTimeOfDay, parseDay } from '#lib/ui/format.ts';
 import {
   inDaysText,
+  typeLabel,
   upcomingBirthdays,
   upcomingTitle,
   UPCOMING_DAYS,
@@ -53,18 +56,51 @@ export function pastDates(page: GroupPage, now = new Date()): Coming[] {
     .reverse();
 }
 
+/** «kl. 17:00», from HH:MM. */
+export function clockText(time: string): string {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number);
+  return t('groupDates.at', { time: formatTimeOfDay(new Date(2000, 0, 1, hours, minutes)) });
+}
+
+const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+
 /** «Kl. 17:00 · I gymsalen, ta med kake», or nothing. */
-export function dateSub(event: GroupDate): string {
-  const [hours = 0, minutes = 0] = event.time?.split(':').map(Number) ?? [];
-  const time = event.time
-    ? t('groupDates.at', { time: formatTimeOfDay(new Date(2000, 0, 1, hours, minutes)) })
-    : '';
+export function dateSub(event: Pick<GroupDate, 'time' | 'note'>): string {
+  const time = event.time ? capitalize(clockText(event.time)) : '';
   return [time, event.note ?? ''].filter(Boolean).join(' · ');
 }
 
-/** «Juleavslutning», «Noah fyller 8». */
+/** «Juleavslutning», «Juleavslutning · Haukås skole» (a parent group's), «Noah fyller 8». */
 export function comingTitle(c: Coming): string {
-  return c.kind === 'date' ? c.event.title : upcomingTitle(c.birthday);
+  if (c.kind === 'birthday') return upcomingTitle(c.birthday);
+  return c.event.group ? `${c.event.title} · ${c.event.group.name}` : c.event.title;
+}
+
+/** «Ellas», «Jonas'» (and «Ella's» in English). */
+export function possessive(name: string): string {
+  return /s$/i.test(name)
+    ? t('groupDates.possessiveS', { name })
+    : t('groupDates.possessive', { name });
+}
+
+// Types with a word that reads well after a name: «Ellas klasse», not «Karis bedrift».
+const WHOSE_TYPES = new Set(['class', 'school', 'team', 'club', 'association']);
+
+/**
+ * Whose group a date in «Snart» is: «Ellas klasse, 3B», «Ella og Noahs lag, Byåsen J2018».
+ * Just the name when none of your family is in it (you, or a group you follow) or the type
+ * has no such word.
+ */
+export function whoseGroup(
+  group: { name: string; type: string },
+  family: readonly { first_name: string }[]
+): string {
+  if (!family.length || !WHOSE_TYPES.has(group.type)) return group.name;
+  return t('groupDates.whose', {
+    whose: possessive(formatList(family.map((p) => p.first_name))),
+    type: typeLabel(group.type).toLocaleLowerCase(),
+    group: group.name
+  });
 }
 
 /**

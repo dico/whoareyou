@@ -92,13 +92,14 @@ const member = (title: string | null = null, start_date: string | null = null) =
   member: { link_id: ++link, title, start_date, group: null }
 });
 
-/** A date of a group's own («Juleavslutning»). */
+/** A date of a group's own («Juleavslutning»), or of a group above it (`group`). */
 export type FakeDate = {
   id: number;
   title: string;
   date: string;
   time: string | null;
   note: string | null;
+  group: { uuid: string; name: string } | null;
 };
 
 /** 3B: seven children, their parents (you and Ola among them), and the teacher. */
@@ -155,15 +156,31 @@ export const CLASS_PAGE = {
   ],
   others: ['p-turid'],
   former_count: 2,
-  // Juleavslutning as in draft 07, and a parents' meeting that has been.
+  // Juleavslutning as in draft 07, a parents' meeting that has been, and the school's concert.
   dates: [
-    { id: 1, title: 'Foreldremøte', date: '2026-11-12', time: '18:00', note: 'I klasserommet' },
+    {
+      id: 1,
+      title: 'Foreldremøte',
+      date: '2026-11-12',
+      time: '18:00',
+      note: 'I klasserommet',
+      group: null
+    },
     {
       id: 2,
       title: 'Juleavslutning',
       date: '2026-12-17',
       time: '17:00',
-      note: 'I gymsalen · ta med kake'
+      note: 'I gymsalen · ta med kake',
+      group: null
+    },
+    {
+      id: 3,
+      title: 'Vinterkonsert',
+      date: '2027-02-10',
+      time: null,
+      note: null,
+      group: { uuid: 'g-school', name: 'Lilleby skole' }
     }
   ] as FakeDate[]
 };

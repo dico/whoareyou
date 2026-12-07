@@ -46,11 +46,16 @@ test('Snart, reminders and the memory of the day', async ({ page }) => {
   ).toBeVisible();
 
   const soon = page.getByRole('region', { name: 'Snart' });
-  await expect(soon.getByRole('listitem')).toHaveCount(4);
+  await expect(soon.getByRole('listitem')).toHaveCount(5);
   await expect(soon.getByRole('link', { name: /Leif fyller 70/ })).toContainText('Gave kjøpt');
   await expect(soon.getByRole('link', { name: /Ola fyller 40/ })).toContainText('Ingen gave ennå');
   await expect(soon.getByRole('link', { name: /Ola og Kari, 16 år/ })).toContainText('Bryllupsdag');
   await expect(soon.getByRole('link', { name: /Jul 2026/ })).toContainText('14 av 22 gaver klare');
+  // A date of Ella's class, as in draft 01
+  const party = soon.getByRole('link', { name: /Juleavslutning/ });
+  await expect(party).toContainText('Ellas klasse, 3B · kl. 17:00');
+  await expect(party).toContainText('Ta med kake');
+  await expect(party).toHaveAttribute('href', '/v2/groups/g-class');
   await expect(soon.getByRole('link', { name: /Leif fyller 70/ })).toHaveAttribute(
     'href',
     '/v2/contacts/p-leif'

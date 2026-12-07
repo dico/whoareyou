@@ -202,6 +202,13 @@ export const UPCOMING = {
       gift: 'none'
     },
     {
+      kind: 'group_date',
+      date: '2026-12-17',
+      event: { id: 2, title: 'Juleavslutning', time: '17:00', note: 'Ta med kake' },
+      group: { uuid: 'g-class', name: '3B', type: 'class' },
+      family: [{ uuid: 'p-ella', first_name: 'Ella', last_name: 'Nordby' }]
+    },
+    {
       kind: 'anniversary',
       date: '2026-12-19',
       person: { uuid: 'p-ola', first_name: 'Ola', last_name: 'Nordby', avatar: null },

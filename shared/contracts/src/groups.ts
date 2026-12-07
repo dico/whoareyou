@@ -80,7 +80,9 @@ export const GroupDate = z.object({
   /** HH:MM, or null for no set time. */
   time: z.string().nullable(),
   /** Where, or what to bring: «I gymsalen, ta med kake». */
-  note: z.string().nullable()
+  note: z.string().nullable(),
+  /** The group above it whose date it is («Juleavslutning · Haukås skole»); null for its own. */
+  group: GroupRef.nullable()
 });
 export type GroupDate = z.infer<typeof GroupDate>;
 
@@ -119,7 +121,10 @@ export const GroupPage = z.object({
   others: z.array(z.string()),
   /** People who were members before (end date set). */
   former_count: z.number().int(),
-  /** The group's own dates, by day and time, past ones too (a subgroup's are on its page). */
+  /**
+   * The group's own dates and those of the groups above it, by day and time, past ones too.
+   * A subgroup's dates are on its own page only.
+   */
   dates: z.array(GroupDate)
 });
 export type GroupPage = z.infer<typeof GroupPage>;

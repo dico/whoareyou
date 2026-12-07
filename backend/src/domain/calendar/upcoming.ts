@@ -11,6 +11,7 @@ import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle } from '../contacts/queries.ts';
 import { selfContactId, visibleOrders } from '../gifts/access.ts';
 import { addDays, formatDay, parseDay } from '../posts/memories.ts';
+import { ancestorIds, loadGroupTree } from '../../utils/group-tree.js';
 
 /**
  * The first day on or after `from` with this month and day, if it falls
@@ -69,6 +70,78 @@ async function birthdayGifts(ctx: MemberCtx, selfId: number | null, from: Date, 
 }
 
 const DAY = 86_400_000;
+
+type Circle = Awaited<ReturnType<typeof loadCircle>>;
+
+type GroupDateRow = {
+  id: number;
+  title: string;
+  date: string;
+  time: string | null;
+  note: string | null;
+  company_id: number;
+  uuid: string;
+  name: string;
+  type: string;
+};
+
+/**
+ * Dates of the groups you or your family are in (a subgroup counts: Ella in 3B gets Lilleby
+ * skole's dates) and the groups you follow, with the dates of the groups above them. Each
+ * says who of your family is in the group, for «Ellas klasse, 3B».
+ */
+async function groupDates(ctx: MemberCtx, circle: Circle, from: Date, to: Date): Promise<UpcomingItem[]> {
+  const rows = (await db('group_dates')
+    .join('companies', 'group_dates.company_id', 'companies.id')
+    .where('group_dates.tenant_id', ctx.tenantId)
+    .where('group_dates.date', '>=', formatDay(from))
+    .where('group_dates.date', '<', formatDay(to))
+    .select(
+      'group_dates.id',
+      'group_dates.title',
+      db.raw("DATE_FORMAT(group_dates.`date`, '%Y-%m-%d') as `date`"),
+      db.raw("TIME_FORMAT(group_dates.`time`, '%H:%i') as `time`"),
+      'group_dates.note',
+      'group_dates.company_id',
+      'companies.uuid',
+      'companies.name',
+      'companies.type'
+    )
+    .orderBy([{ column: 'group_dates.time' }, { column: 'group_dates.id' }])) as GroupDateRow[];
+  if (!rows.length) return [];
+
+  const tree = await loadGroupTree(ctx.tenantId);
+  const upFrom = (id: number) => [id, ...(ancestorIds(tree, id) as number[])];
+  const shown = new Set<number>();
+  const familyIn = new Map<number, Set<number>>();
+  for (const m of circle.memberships) {
+    if (!circle.closeness.family.has(m.contactId) || !circle.people.has(m.contactId)) continue;
+    for (const id of upFrom(m.groupId)) {
+      shown.add(id);
+      if (m.contactId === circle.selfId) continue;
+      const set = familyIn.get(id) ?? new Set<number>();
+      set.add(m.contactId);
+      familyIn.set(id, set);
+    }
+  }
+  for (const g of circle.groups) if (g.is_followed) for (const id of upFrom(g.id)) shown.add(id);
+
+  const rank = (id: number) => circle.closeness.family.get(id) ?? 0;
+  return rows
+    .filter((r) => shown.has(r.company_id))
+    .map((r) => ({
+      kind: 'group_date' as const,
+      date: r.date,
+      event: { id: r.id, title: r.title, time: r.time, note: r.note },
+      group: { uuid: r.uuid, name: r.name, type: r.type },
+      family: [...(familyIn.get(r.company_id) ?? [])]
+        .sort((a, b) => rank(a) - rank(b))
+        .flatMap((id) => {
+          const p = circle.people.get(id);
+          return p ? [{ uuid: p.uuid, first_name: p.first_name, last_name: p.last_name }] : [];
+        })
+    }));
+}
 
 /** GET /api/calendar/upcoming */
 export async function upcoming(anyCtx: Ctx, query: UpcomingQuery): Promise<Upcoming> {
@@ -179,7 +252,10 @@ export async function upcoming(anyCtx: Ctx, query: UpcomingQuery): Promise<Upcom
     }
   }
 
-  const ORDER: Record<UpcomingItem['kind'], number> = { birthday: 0, anniversary: 1, gift_event: 2 };
+  items.push(...(await groupDates(ctx, circle, from, to)));
+
+  // On the same day: birthdays, anniversaries, group dates (by time), then gift occasions
+  const ORDER: Record<UpcomingItem['kind'], number> = { birthday: 0, anniversary: 1, group_date: 2, gift_event: 3 };
   items.sort((a, b) => a.date.localeCompare(b.date) || ORDER[a.kind] - ORDER[b.kind]);
   return { from: formatDay(from), days, items };
 }
