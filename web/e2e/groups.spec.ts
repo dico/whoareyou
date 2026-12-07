@@ -1,7 +1,8 @@
 // Grupper, a group's page (draft 07) and Kart, with the API faked (./groups.ts) and plain map
 // tiles (fixtures.ts): pictures at phone and desktop width, search and follow on the list,
-// families, birthdays and the note on a class, a workplace opening on «Personer», a change
-// from another device arriving live, and the map opening a person.
+// families, birthdays and the note on a class, the class's Tidslinje and a post written to it,
+// a workplace opening on «Personer», a change from another device arriving live, and the map
+// opening a person.
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { ADDRESS_MAP, CLASS_PAGE, GROUP_DIRECTORY, WORK_PAGE } from './groups.ts';
@@ -11,6 +12,18 @@ const WIDTHS = [
   ['phone', 390],
   ['desktop', 1440]
 ] as const;
+
+/** Loads every photo now (they are lazy), so the screenshot has them all. */
+async function loadPhotos(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      [...document.images].map((img) => {
+        img.loading = 'eager';
+        return img.decode().catch(() => undefined);
+      })
+    )
+  );
+}
 
 /** Answers the group and map routes; follows and notes are kept for the test. */
 async function fakeGroups(page: Page) {
@@ -101,6 +114,16 @@ for (const [device, width] of WIDTHS) {
     await expect(page).toHaveScreenshot(`group-class-${device}-light.png`, { fullPage: true });
   });
 
+  test(`a class's Tidslinje at ${device} width`, async ({ page }) => {
+    await fakeGroups(page);
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/v2/groups/g-class?tab=timeline');
+    await expect(page.locator('[data-post]')).toHaveCount(3);
+    await expect(page.getByText('Luciakostymene er klare.', { exact: false })).toBeVisible();
+    await loadPhotos(page);
+    await expect(page).toHaveScreenshot(`group-timeline-${device}-light.png`);
+  });
+
   test(`the map at ${device} width`, async ({ page }) => {
     await fakeGroups(page);
     await page.setViewportSize({ width, height: 800 });
@@ -187,6 +210,36 @@ test('a class: families with yours first, birthdays coming up, the note and foll
   await page.getByRole('link', { name: /Hendelser/ }).click();
   await expect(page).toHaveURL(/tab=events/);
   await expect(page.getByRole('link', { name: /Ella fyller 9/ })).toBeVisible();
+});
+
+test('a class: its Tidslinje, and a post written to the class', async ({ page }) => {
+  await fakeGroups(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/groups/g-class');
+  await page.getByRole('link', { name: /Tidslinje\s*3/ }).click();
+  await expect(page).toHaveURL(/tab=timeline/);
+  const posts = page.locator('[data-post]');
+  await expect(posts).toHaveCount(3);
+  // Newest first, and no «i 3B» on each post: this is 3B
+  await expect(posts.first()).toHaveAttribute('data-post', 't-hall');
+  await expect(posts.getByRole('link', { name: '3B', exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Innlegg', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
+  await expect(sheet.getByText('Kari Nordby til 3B')).toBeVisible();
+  const text = sheet.getByRole('textbox', { name: 'Hva har skjedd?' });
+  await expect(text).toHaveAttribute('placeholder', /^Hva skjer i 3B\?/);
+  await text.fill('Husk refleksvest på turen fredag.');
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/posts'));
+  await sheet.getByRole('button', { name: 'Del' }).click();
+  expect((await sent).postDataJSON()).toMatchObject({
+    body: 'Husk refleksvest på turen fredag.',
+    company_uuid: 'g-class',
+    visibility: 'shared'
+  });
+  await expect(sheet).toBeHidden();
+  await expect(posts).toHaveCount(4);
+  await expect(posts.first()).toContainText('Husk refleksvest på turen fredag.');
 });
 
 test('a change on another device shows at once', async ({ page }) => {

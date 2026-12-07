@@ -1,9 +1,10 @@
 <!--
   A group (draft 07): a class is families, not a flat list. The children with the parents you
   actually talk to, yours first; birthdays coming up; a note («Bursdager: hele klassen …»);
-  and «Følg», which makes everyone in it close. Groups that are not about children (a
-  workplace) open on «Personer». Who is a child and whose parent comes from the backend
-  (domain/groups/families.ts); the words and order from lib/domain/groups.ts.
+  the posts in it (Tidslinje, and «Innlegg» to write one); and «Følg», which makes everyone
+  in it close. Groups that are not about children (a workplace) open on «Personer». Who is
+  a child and whose parent comes from the backend (domain/groups/families.ts); the words and
+  order from lib/domain/groups.ts.
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
@@ -14,6 +15,7 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Link2 from '@lucide/svelte/icons/link-2';
   import LogOut from '@lucide/svelte/icons/log-out';
+  import PenLine from '@lucide/svelte/icons/pen-line';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Search from '@lucide/svelte/icons/search';
   import Star from '@lucide/svelte/icons/star';
@@ -31,6 +33,8 @@
     groupPageQuery
   } from '#lib/api/queries/groups.ts';
   import { graphQuery } from '#lib/api/queries/relationships.ts';
+  import Composer from '#lib/domain/Composer.svelte';
+  import ComposerPrompt from '#lib/domain/ComposerPrompt.svelte';
   import FamilyCard from '#lib/domain/FamilyCard.svelte';
   import GroupSheet from '#lib/domain/GroupSheet.svelte';
   import {
@@ -54,7 +58,9 @@
   import MemberRow from '#lib/domain/MemberRow.svelte';
   import MemberSheet from '#lib/domain/MemberSheet.svelte';
   import { fold, fullName, type PickPerson } from '#lib/domain/people.ts';
+  import type { ComposerStart } from '#lib/domain/posts.ts';
   import RelationSheet from '#lib/domain/RelationSheet.svelte';
+  import Timeline from '#lib/domain/Timeline.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -100,10 +106,10 @@
   });
 
   // Tabs live in the URL (?tab=); a group about children opens on its families.
-  type Tab = 'families' | 'people' | 'events';
+  type Tab = 'families' | 'people' | 'timeline' | 'events';
   const tab: Tab = $derived.by(() => {
     const wanted = page.url.searchParams.get('tab');
-    if (wanted === 'people' || wanted === 'events') return wanted;
+    if (wanted === 'people' || wanted === 'timeline' || wanted === 'events') return wanted;
     return data?.families ? 'families' : 'people';
   });
   const tabHref = (to: Tab) => `${resolve('/groups/[uuid]', { uuid })}?tab=${to}`;
@@ -136,6 +142,17 @@
       count: people.length,
       current: tab === 'people'
     },
+    // Only with posts in it, as on a person's page
+    ...(data && (data.post_count > 0 || tab === 'timeline')
+      ? [
+          {
+            href: tabHref('timeline'),
+            label: t('timeline.tabs.timeline'),
+            count: data.post_count,
+            current: tab === 'timeline'
+          }
+        ]
+      : []),
     {
       href: tabHref('events'),
       label: t('groups.page.events'),
@@ -163,6 +180,14 @@
   });
 
   const toPerson = (other: string) => resolve('/contacts/[uuid]', { uuid: other });
+
+  // A post in the group: from «Innlegg», the ⋯ menu or the Tidslinje tab.
+  let composing = $state(false);
+  let start = $state<ComposerStart>('text');
+  function compose(at: ComposerStart = 'text') {
+    start = at;
+    composing = true;
+  }
 
   // Sheets
   let sheetMode = $state<'edit' | 'note'>('edit');
@@ -256,6 +281,7 @@
   }
 
   const menu: MenuItem[] = $derived([
+    { label: t('timeline.composer.title'), icon: PenLine, onselect: () => compose() },
     { label: t('groups.page.edit'), icon: Pencil, onselect: () => openGroup('edit') },
     { label: t('groups.addMember'), icon: UserPlus, onselect: () => openMember(false) },
     ...(data?.families
@@ -296,6 +322,9 @@
     {#if line}<p class="line">{line}</p>{/if}
     {#if group.description}<p class="desc">{group.description}</p>{/if}
     {#snippet actions()}
+      <Button variant="tinted" icon={PenLine} onclick={() => compose()}>
+        {t('timeline.composer.button')}
+      </Button>
       <Button
         icon={Star}
         pressed={group.is_followed}
@@ -320,7 +349,7 @@
 
   <div class="layout">
     <div class="main">
-      {#if tab !== 'events'}
+      {#if tab === 'families' || tab === 'people'}
         <div class="tools">
           <div class="find">
             <Input
@@ -408,6 +437,15 @@
             </Card>
           </div>
         {/if}
+      {:else if tab === 'timeline'}
+        <Timeline group={group.uuid} scope="all" showScope={false}>
+          {#snippet composer()}
+            <ComposerPrompt
+              onopen={compose}
+              text={t('timeline.composer.placeholderGroup', { name: group.name })}
+            />
+          {/snippet}
+        </Timeline>
       {:else}
         <Card title={t('groups.page.events')}>
           {#if allBirthdays.length}
@@ -487,6 +525,7 @@
   </div>
 
   <GroupSheet bind:open={groupOpen} mode={sheetMode} {group} />
+  <Composer bind:open={composing} {start} group={{ uuid: group.uuid, name: group.name }} />
   <MemberSheet
     bind:open={memberOpen}
     {group}
