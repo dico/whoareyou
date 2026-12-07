@@ -3,8 +3,10 @@ import {
   AddressMap,
   ContactCreated,
   GroupCreated,
+  GroupDateCreated,
   GroupDirectory,
   GroupPage,
+  type GroupDateInput,
   type GroupPatch
 } from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
@@ -108,5 +110,20 @@ export const addMember = mutation({
 export const endMembership = mutation({
   fn: (v: { linkId: number; today: string }) =>
     apiSend('PUT', `/companies/employees/${v.linkId}`, { end_date: v.today }),
+  invalidates: () => [['contacts']]
+});
+
+/** Saves a date of the group's own («Juleavslutning»): a new one when there is no id. */
+export const saveGroupDate = mutation({
+  fn: async (v: { group: string; id?: number; values: GroupDateInput }): Promise<void> => {
+    if (v.id) await apiSend('PUT', `/companies/dates/${v.id}`, v.values);
+    else await apiSend('POST', `/companies/${v.group}/dates`, v.values, GroupDateCreated);
+  },
+  invalidates: () => [['contacts']],
+  silent: true
+});
+
+export const deleteGroupDate = mutation({
+  fn: (v: { id: number }) => apiSend('DELETE', `/companies/dates/${v.id}`),
   invalidates: () => [['contacts']]
 });

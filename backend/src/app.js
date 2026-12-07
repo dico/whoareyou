@@ -37,9 +37,22 @@ import apiTokenRoutes from './routes/api-tokens.js';
 import { filterVisiblePosts } from './utils/visibility.js';
 import { eventsRoute } from './http/routes/events.ts';
 import { contactDirectoryRoute, contactProfileRoute, relationshipGraphRoute } from './http/routes/contacts.ts';
-import { groupDirectoryRoute, groupPageRoute } from './http/routes/groups.ts';
+import {
+  addGroupDateRoute,
+  deleteGroupDateRoute,
+  groupDirectoryRoute,
+  groupPageRoute,
+  updateGroupDateRoute
+} from './http/routes/groups.ts';
 import { giftHistoryRoute, giftPlanningRoute } from './http/routes/gifts.ts';
-import { hideMemoryRoute, memoryDayRoute, timelineRoute, upcomingRoute } from './http/routes/posts.ts';
+import {
+  hideMemoryRoute,
+  memoryDayRoute,
+  photoMapRoute,
+  postViewRoute,
+  timelineRoute,
+  upcomingRoute
+} from './http/routes/posts.ts';
 import { startSubscribers } from './events/subscribers/index.ts';
 import { v1Bridge } from './events/v1-bridge.ts';
 
@@ -164,10 +177,15 @@ app.get('/api/contacts/:uuid/profile', authenticate, tenantScope, contactProfile
 app.get('/api/relationships/graph', authenticate, tenantScope, relationshipGraphRoute);
 app.get('/api/companies/directory', authenticate, tenantScope, groupDirectoryRoute);
 app.get('/api/companies/:uuid/page', authenticate, tenantScope, groupPageRoute);
+app.post('/api/companies/:uuid/dates', authenticate, tenantScope, addGroupDateRoute);
+app.put('/api/companies/dates/:dateId', authenticate, tenantScope, updateGroupDateRoute);
+app.delete('/api/companies/dates/:dateId', authenticate, tenantScope, deleteGroupDateRoute);
 app.get('/api/gifts/planning', authenticate, tenantScope, giftPlanningRoute);
 app.get('/api/gifts/history/:contactUuid', authenticate, tenantScope, giftHistoryRoute);
 app.get('/api/posts/timeline', authenticate, tenantScope, timelineRoute);
 app.get('/api/posts/memories/day', authenticate, tenantScope, memoryDayRoute);
+app.get('/api/posts/map', authenticate, tenantScope, photoMapRoute);
+app.get('/api/posts/:uuid/view', authenticate, tenantScope, postViewRoute);
 app.post('/api/posts/:uuid/hide-memory', authenticate, tenantScope, hideMemoryRoute);
 app.delete('/api/posts/:uuid/hide-memory', authenticate, tenantScope, hideMemoryRoute);
 app.get('/api/calendar/upcoming', authenticate, tenantScope, upcomingRoute);

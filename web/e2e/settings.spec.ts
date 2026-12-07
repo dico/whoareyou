@@ -273,6 +273,8 @@ test('the hub has a tile per section, and admins get administration in v1', asyn
     /Sikkerhet/,
     /AI-tilgang/,
     /Husstand og medlemmer/,
+    /Kretser/,
+    /Merkelapper/,
     /Papirkurv/,
     /Administrasjon/
   ]);

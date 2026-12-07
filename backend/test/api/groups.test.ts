@@ -313,6 +313,19 @@ describe('v2: the group page', () => {
     expect(p.people.map((x) => x.first_name)).not.toContain('Lene');
   });
 
+  it('counts the posts you can see in the group and the groups under it', async () => {
+    await as(ola).post('/api/posts').send({ body: 'Foreldremøte', company_uuid: klass }).expect(201);
+    await as(kari).post('/api/posts').send({ body: 'Skolens dag', company_uuid: school }).expect(201);
+    await as(kari)
+      .post('/api/posts')
+      .send({ body: 'Bare for Kari', company_uuid: klass, visibility: 'private' })
+      .expect(201);
+    await settle(); // the posts' notifications, so they do not land in a later test
+    expect((await page(klass)).post_count).toBe(1);
+    expect((await page(school)).post_count).toBe(2);
+    expect((await page(klass, kari)).post_count).toBe(2);
+  });
+
   it('is null for families in a workplace', async () => {
     const work = await group('Kontoret', 'company');
     await join(work, uuids.Marte!);

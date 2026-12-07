@@ -1,7 +1,8 @@
 <!--
   The timeline (draft 01): «Nære | Alle», posts a page at a time, and what «Nære» left out
-  as one line at the end. Used on Hjem and on a person's Tidslinje tab (`contact`). New
-  posts from other devices come in through realtime (the query is under ['posts']).
+  as one line at the end. Used on Hjem and on a person's (`contact`) and a group's (`group`)
+  Tidslinje tab. New posts from other devices come in through realtime (the query is under
+  ['posts']).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -24,18 +25,21 @@
   let {
     scope = $bindable('close'),
     contact = null,
+    group = null,
     showScope = true,
     composer
   }: {
     scope?: TimelineScope;
     /** Only posts about or tagging this person. */
     contact?: string | null;
+    /** Only posts in this group and the groups under it. */
+    group?: string | null;
     showScope?: boolean;
     /** Above the posts: the box that opens the composer. */
     composer?: Snippet;
   } = $props();
 
-  const feed = createInfiniteQuery(() => timelineQuery(scope, contact));
+  const feed = createInfiniteQuery(() => timelineQuery(scope, { contact, group }));
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: showScope }));
 
   const posts = $derived(feed.data?.pages.flatMap((page) => page.posts) ?? []);
@@ -104,7 +108,7 @@
     {#if posts.length}
       <div class="posts">
         {#each posts as post (post.uuid)}
-          <PostCard {post} />
+          <PostCard {post} inGroup={group} />
         {/each}
       </div>
     {:else if !hidden.count}

@@ -100,6 +100,8 @@ const V1_FALLBACK: Record<string, string> = {
   '/settings/household': '/admin/tenant',
   '/settings/household/security': '/admin/tenant',
   '/settings/trash': '/admin/trash',
+  '/settings/circles': '/admin/tenant',
+  '/settings/labels': '/admin/labels',
   '/_ui': '/'
 };
 

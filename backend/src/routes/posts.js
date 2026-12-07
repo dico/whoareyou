@@ -13,7 +13,7 @@ import {
   addComment, createPost, deletePost, emptyPostBin, purgePost, removeComment, restorePost, setAuthor,
   setImportedAuthor, toggleReaction, updatePost,
 } from '../domain/posts/service.ts';
-import { listPostBin } from '../domain/posts/queries.ts';
+import { listPostBin, photoMap } from '../domain/posts/queries.ts';
 
 const router = Router();
 
@@ -391,49 +391,22 @@ router.get('/memories', async (req, res, next) => {
   }
 });
 
-// GET /api/posts/geo — photos with GPS coordinates for map
+// GET /api/posts/geo — photos with GPS coordinates for v1's map. The same photos as v2's
+// GET /api/posts/map (domain/posts), in v1's shape.
 router.get('/geo', async (req, res, next) => {
   try {
-    const photos = await db('post_media')
-      .join('posts', 'post_media.post_id', 'posts.id')
-      .where({ 'posts.tenant_id': req.tenantId })
-      .whereNull('posts.deleted_at')
-      .whereNotNull('post_media.latitude')
-      .whereNotNull('post_media.longitude')
-      .where('post_media.file_type', 'like', 'image/%')
-      .modify(filterVisiblePosts(req))
-      .modify(filterSensitivePosts(req))
-      .select(
-        'post_media.thumbnail_path', 'post_media.file_path',
-        'post_media.latitude', 'post_media.longitude', 'post_media.taken_at',
-        'post_media.original_name',
-        'posts.uuid as post_uuid', 'posts.body as post_body', 'posts.contact_id'
-      )
-      .orderBy('post_media.taken_at', 'desc');
-
-    // Resolve contact names for posts
-    const contactIds = [...new Set(photos.map(p => p.contact_id).filter(Boolean))];
-    const contactMap = new Map();
-    if (contactIds.length) {
-      const contacts = await db('contacts').where({ tenant_id: req.tenantId }).whereIn('id', contactIds).select('id', 'uuid', 'first_name', 'last_name');
-      for (const c of contacts) contactMap.set(c.id, c);
-    }
-
+    const { photos } = await photoMap(ctxFromRequest(req));
     res.json({
-      photos: photos.map(p => {
-        const contact = p.contact_id ? contactMap.get(p.contact_id) : null;
-        return {
-          thumbnail_path: p.thumbnail_path,
-          file_path: p.file_path,
-          latitude: p.latitude,
-          longitude: p.longitude,
-          taken_at: p.taken_at,
-          original_name: p.original_name,
-          post_uuid: p.post_uuid,
-          post_body: p.post_body,
-          contact: contact ? { uuid: contact.uuid, first_name: contact.first_name, last_name: contact.last_name } : null,
-        };
-      }),
+      photos: photos.map((p) => ({
+        thumbnail_path: p.thumbnail_path,
+        file_path: p.file_path,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        taken_at: p.taken_at,
+        post_uuid: p.post_uuid,
+        post_body: p.body,
+        contact: p.about ? { uuid: p.about.uuid, first_name: p.about.first_name, last_name: p.about.last_name } : null,
+      })),
     });
   } catch (err) { next(err); }
 });

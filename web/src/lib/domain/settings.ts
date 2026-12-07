@@ -1,14 +1,16 @@
 // The settings sections: the hub shows them as tiles, each in its own colour, and on a
-// computer the settings pages show them as a menu beside the page. The household, its
-// members and the bin are here for admins; the rest of v1's administration (circles, the
-// family portal, tools) is still in v1 (phase 6, «Admin»).
+// computer the settings pages show them as a menu beside the page. The household and its
+// members, circles, labels and the bin are here for admins; the rest of v1's administration
+// (the family portal, tools) is still in v1 (phase 6, «Admin»).
 import type { Component } from 'svelte';
 import Bell from '@lucide/svelte/icons/bell';
 import Bot from '@lucide/svelte/icons/bot';
 import House from '@lucide/svelte/icons/house';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
+import Tags from '@lucide/svelte/icons/tags';
 import Trash2 from '@lucide/svelte/icons/trash-2';
 import UserRound from '@lucide/svelte/icons/user-round';
+import UsersRound from '@lucide/svelte/icons/users-round';
 import Wrench from '@lucide/svelte/icons/wrench';
 import type { MessageKey } from '#lib/i18n/i18n.svelte.ts';
 import type { TileColour } from '#lib/ui/tile.ts';
@@ -19,6 +21,8 @@ export type SettingsPath =
   | '/settings/security'
   | '/settings/ai-access'
   | '/settings/household'
+  | '/settings/circles'
+  | '/settings/labels'
   | '/settings/trash';
 
 export type SettingsSection = {
@@ -67,7 +71,23 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     label: 'household.pageTitle',
     desc: 'household.pageDesc',
     icon: House,
+    tone: 'teal',
+    admin: true
+  },
+  {
+    path: '/settings/circles',
+    label: 'circles.title',
+    desc: 'circles.cardDesc',
+    icon: UsersRound,
     tone: 'pink',
+    admin: true
+  },
+  {
+    path: '/settings/labels',
+    label: 'labels.title',
+    desc: 'labels.cardDesc',
+    icon: Tags,
+    tone: 'orange',
     admin: true
   },
   {
@@ -75,7 +95,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     label: 'household.trashTitle',
     desc: 'household.trashSectionDesc',
     icon: Trash2,
-    tone: 'orange',
+    tone: 'purple',
     admin: true
   }
 ];

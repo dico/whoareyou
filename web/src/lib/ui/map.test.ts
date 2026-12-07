@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clusterHtml, clusterPoints, pinHtml } from './map.ts';
+import { clusterHtml, clusterPhoto, clusterPoints, pinHtml } from './map.ts';
 
 describe('clusterPoints', () => {
   it('gathers points close to each other and keeps the rest apart', () => {
@@ -59,5 +59,16 @@ describe('pinHtml', () => {
       pinHtml({ id: '1', lat: 0, lng: 0, label: 'x', text: 'A', src: '/a"b.jpg' }, false)
     ).toContain('<img src="/a&quot;b.jpg" alt="">');
     expect(clusterHtml(7)).toBe('<span class="pin cluster">7</span>');
+  });
+
+  it('shows the first photo of a cluster of photos, with the count', () => {
+    const photo = (id: string, src: string) =>
+      ({ id, lat: 0, lng: 0, label: id, text: '', src, shape: 'photo' }) as const;
+    const home = { id: 'a1', lat: 0, lng: 0, label: 'a1', text: 'MH' };
+    expect(clusterPhoto([photo('p1', '/1.jpg'), photo('p2', '/2.jpg')])).toBe('/1.jpg');
+    expect(clusterPhoto([photo('p1', '/1.jpg'), home])).toBeNull();
+    expect(clusterHtml(2, '/1.jpg')).toBe(
+      '<span class="pin photo stack"><img src="/1.jpg" alt=""><span class="count">2</span></span>'
+    );
   });
 });

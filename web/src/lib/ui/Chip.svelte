@@ -1,40 +1,64 @@
 <!--
   A person or thing as a pill: optional avatar or icon, a label, a link, and an optional
   remove button (chosen people in a picker). PersonChip in lib/domain builds on this.
+  With `onclick` it is a button, which can open a Menu (pass the trigger props, and a chevron
+  as `iconEnd`); `active` tints it when a setting differs from the usual (the composer).
   Design: _design/a-oversikt app.css ".chip".
 -->
 <script lang="ts">
   import type { Component } from 'svelte';
+  import type { HTMLButtonAttributes } from 'svelte/elements';
   import X from '@lucide/svelte/icons/x';
   import Avatar from './Avatar.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
+
+  type Props = Omit<HTMLButtonAttributes, 'children' | 'onclick'> & {
+    label: string;
+    avatar?: { name: string; src?: string | null };
+    icon?: Component;
+    /** After the label, e.g. a chevron when it opens a menu. */
+    iconEnd?: Component;
+    href?: string;
+    onclick?: (event: MouseEvent) => void;
+    onremove?: () => void;
+    /** Tinted: a setting changed from its usual value. */
+    active?: boolean;
+  };
 
   let {
     label,
     avatar,
     icon: Icon,
+    iconEnd: IconEnd,
     href,
     onclick,
-    onremove
-  }: {
-    label: string;
-    avatar?: { name: string; src?: string | null };
-    icon?: Component;
-    href?: string;
-    onclick?: () => void;
-    onremove?: () => void;
-  } = $props();
+    onremove,
+    active = false,
+    ...rest
+  }: Props = $props();
 </script>
 
-<span class="chip" class:lead={avatar || Icon} class:removable={onremove}>
+<span
+  class="chip"
+  class:lead={avatar || Icon}
+  class:removable={onremove}
+  class:trail={IconEnd}
+  class:active
+>
   {#if avatar}
     <Avatar name={avatar.name} src={avatar.src} size="xs" />
   {:else if Icon}
     <span class="icon"><Icon /></span>
   {/if}
-  {#if href}<a {href}>{label}</a>{:else if onclick}<button type="button" class="open" {onclick}>
+  {#if href}<a {href}>{label}</a>{:else if onclick}<button
+      type="button"
+      class="open"
+      {onclick}
+      {...rest}
+    >
       {label}
     </button>{:else}<span>{label}</span>{/if}
+  {#if IconEnd}<span class="icon end"><IconEnd /></span>{/if}
   {#if onremove}
     <button
       type="button"
@@ -91,6 +115,10 @@
     padding-left: 3px;
   }
 
+  .trail {
+    padding-right: 6px;
+  }
+
   .removable {
     padding-right: 3px;
   }
@@ -108,7 +136,14 @@
     height: 15px;
   }
 
+  .end {
+    width: auto;
+    margin-left: -2px;
+  }
+
+  /* Above the button's click area (.open::after) */
   .remove {
+    position: relative;
     display: inline-grid;
     place-items: center;
     width: 22px;
@@ -125,5 +160,15 @@
   .remove :global(.lucide) {
     width: 14px;
     height: 14px;
+  }
+
+  .active {
+    background: var(--primary-subtle);
+    color: var(--primary);
+  }
+
+  .active .icon,
+  .active .remove {
+    color: var(--primary);
   }
 </style>

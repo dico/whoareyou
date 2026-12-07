@@ -14,8 +14,11 @@ export type MapMarker = {
   hue?: number;
   /** A photo instead of the text (already resolved, with the login if it needs one). */
   src?: string | null;
-  /** Round for people, square for groups and places, a dot for one place on a small map. */
-  shape?: 'round' | 'square' | 'dot';
+  /**
+   * Round for people, square for groups and places, a framed picture for a photo (`src`),
+   * a dot for one place on a small map.
+   */
+  shape?: 'round' | 'square' | 'photo' | 'dot';
   /** A small number on the pin: how many live there. Shown from 2. */
   count?: number;
 };
@@ -96,7 +99,19 @@ export function pinHtml(marker: MapMarker, selected: boolean): string {
   return `<span class="${classes}" style="--h:${marker.hue ?? 230}">${inner}${count}</span>`;
 }
 
-/** A cluster's markup: how many places are gathered there. */
-export function clusterHtml(count: number): string {
+/**
+ * A cluster's markup: how many are gathered there. A cluster of photos shows the first of
+ * them (`src`) with the count on it.
+ */
+export function clusterHtml(count: number, src?: string | null): string {
+  if (src) {
+    return `<span class="pin photo stack"><img src="${escape(src)}" alt=""><span class="count">${count}</span></span>`;
+  }
   return `<span class="pin cluster">${count}</span>`;
+}
+
+/** A photo cluster's picture: the first photo, when every pin in it is a photo. */
+export function clusterPhoto(items: readonly MapMarker[]): string | null {
+  const [first] = items;
+  return first?.src && items.every((m) => m.shape === 'photo') ? first.src : null;
 }

@@ -1,79 +1,216 @@
 <!--
-  Writing a post: text where «@» suggests people to mention (close people first), photos
-  (PhotoInput), a place, and «Bare for meg». Opened from Hjem, the + sheet and a person's
-  page (then the post is about that person). Mentions are saved as v1's @[uuid:Name], so v1
-  shows them too.
+  Writing a post, laid out like v1's composer in v2's look: you and who it is for («Kari
+  Nordby → Ella»), who sees it and the day as chips, a big text field where «@» suggests
+  people (close people first), the photos and people on it, and a toolbar for photos, people
+  and place with «Del». A dialog on a desktop; on a phone the whole screen, with «Del» at the
+  top where the keyboard cannot cover it. Opened from Hjem, the + sheet, a person's page
+  (about them) and a group's page (in the group). Mentions are saved as v1's @[uuid:Name], so
+  v1 shows them too.
 -->
 <script lang="ts">
+  import { tick, untrack } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import CalendarDays from '@lucide/svelte/icons/calendar-days';
+  import Camera from '@lucide/svelte/icons/camera';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Globe from '@lucide/svelte/icons/globe';
+  import House from '@lucide/svelte/icons/house';
+  import ImagePlus from '@lucide/svelte/icons/image-plus';
+  import Lock from '@lucide/svelte/icons/lock';
   import MapPin from '@lucide/svelte/icons/map-pin';
-  import type { DirectoryPerson } from '#contracts';
+  import UserPlus from '@lucide/svelte/icons/user-plus';
+  import UsersRound from '@lucide/svelte/icons/users-round';
+  import X from '@lucide/svelte/icons/x';
+  import type { DirectoryPerson, PostVisibility } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
+  import { myCirclesQuery } from '#lib/api/queries/circles.ts';
   import { sharePost, type NewPost } from '#lib/api/queries/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
   import Chip from '#lib/ui/Chip.svelte';
+  import Combobox from '#lib/ui/Combobox.svelte';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import FormError from '#lib/ui/FormError.svelte';
+  import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
+  import type { MenuItem } from '#lib/ui/menu.ts';
   import PhotoInput from '#lib/ui/PhotoInput.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Textarea from '#lib/ui/Textarea.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
-  import Toggle from '#lib/ui/Toggle.svelte';
+  import { isoToday } from './groups.ts';
   import { contextText, fullName } from './people.ts';
-  import { mentionAt, mentionsIn, suggestPeople, toMarkup, type Mention } from './posts.ts';
+  import {
+    dayLabel,
+    mentionAt,
+    mentionsIn,
+    peopleOnPost,
+    suggestPeople,
+    toMarkup,
+    type ComposerStart,
+    type Mention
+  } from './posts.ts';
 
   let {
     open = $bindable(false),
     about,
-    photosFirst = false
+    group,
+    start = 'text'
   }: {
     open: boolean;
     /** The person the post is about (opened from their page). */
     about?: { uuid: string; first_name: string; last_name: string | null };
-    /** Opened to upload photos: the photos come first. */
-    photosFirst?: boolean;
+    /** The group the post is in (opened from its page). */
+    group?: { uuid: string; name: string };
+    /** What to start with: writing, the photos («Bilder») or the place. */
+    start?: ComposerStart;
   } = $props();
 
+  const formId = $props.id();
   const share = createMutation(() => sharePost);
+  const me = createQuery(meQuery);
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: open }));
+  const circleList = createQuery(() => ({ ...myCirclesQuery(), enabled: open }));
   const people: DirectoryPerson[] = $derived(directory.data?.people ?? []);
+  const user = $derived(me.data?.user);
+  const myName = $derived(user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '');
+
+  type Audience =
+    | { visibility: Exclude<PostVisibility, 'circle'> }
+    | { visibility: 'circle'; circle: { uuid: string; name: string } };
 
   let text = $state('');
   let mentions = $state<Mention[]>([]);
+  let tags = $state<Mention[]>([]);
   let files = $state<File[]>([]);
   let place = $state('');
-  let privateOnly = $state(false);
-  let aboutKept = $state(true);
+  let placeOpen = $state(false);
+  let tagOpen = $state(false);
+  let tagQuery = $state('');
+  let audience = $state<Audience>({ visibility: 'shared' });
+  let day = $state('');
+  let today = $state(isoToday());
   let failure = $state('');
   let typing = $state<{ start: number; query: string } | null>(null);
   let active = $state(0);
-  let area: HTMLTextAreaElement | null = null;
+  let dragging = $state(false);
+  let form = $state<HTMLFormElement>();
+  let area = $state<HTMLTextAreaElement>();
+  let placeInput = $state<HTMLInputElement>();
+  let dayInput = $state<HTMLInputElement>();
+  let tagRow = $state<HTMLDivElement>();
+  /** What the toolbar asks of the photo field (its exported functions). */
+  type PhotoField = {
+    pick(): void;
+    shoot(): void;
+    add(list: FileList | readonly File[] | null | undefined): void;
+  };
+  let photos = $state<PhotoField>();
 
-  // A fresh form each time the sheet opens
-  $effect(() => {
+  // A fresh form each time it opens, before the sheet shows it; then the right place in focus.
+  $effect.pre(() => {
     if (!open) return;
-    text = '';
-    mentions = [];
-    files = [];
-    place = '';
-    privateOnly = false;
-    aboutKept = true;
-    failure = '';
-    typing = null;
+    untrack(() => {
+      text = '';
+      mentions = [];
+      tags = [];
+      files = [];
+      place = '';
+      placeOpen = start === 'place';
+      tagOpen = false;
+      tagQuery = '';
+      audience = { visibility: 'shared' };
+      day = '';
+      today = isoToday();
+      failure = '';
+      typing = null;
+      dragging = false;
+      void tick().then(() => {
+        // Straight to the photos, as v1 did; the browser allows it while the tap is fresh
+        if (start === 'photos') photos?.pick();
+        else if (start === 'place') placeInput?.focus();
+        else area?.focus();
+      });
+    });
   });
 
-  const suggestions = $derived(
-    typing
+  const named = $derived(mentionsIn(text, mentions));
+  const onPost = $derived(peopleOnPost(named, tags, about?.uuid));
+  const others = $derived(people.filter((p) => p.uuid !== about?.uuid));
+  const suggestions = $derived(typing ? suggestPeople(others, typing.query) : []);
+  const tagOptions = $derived(
+    tagQuery.trim()
       ? suggestPeople(
-          people.filter((p) => p.uuid !== about?.uuid),
-          typing.query
+          others.filter((p) => !onPost.some((m) => m.uuid === p.uuid)),
+          tagQuery
         )
       : []
   );
-  const tagged = $derived(mentionsIn(text, mentions));
+  const target = $derived(about?.first_name ?? group?.name ?? null);
+  const placeholder = $derived(
+    about
+      ? t('timeline.composer.placeholderAbout', { name: about.first_name })
+      : group
+        ? t('timeline.composer.placeholderGroup', { name: group.name })
+        : t('timeline.composer.placeholder')
+  );
+  /** Opened for photos and none chosen yet: the photo box comes first. */
+  const photosFirst = $derived(start === 'photos' && files.length === 0);
+  const dirty = $derived(text.trim() !== '' || files.length > 0);
+  const dayText = $derived(dayLabel(day || null));
+
+  const avatarOf = (uuid: string) => mediaUrl(people.find((p) => p.uuid === uuid)?.avatar);
+
+  // Who sees it (v1's visibility picker): everyone, the family, only you, or a circle.
+  const LEVELS = [
+    {
+      visibility: 'shared',
+      icon: Globe,
+      label: 'visibility.shared',
+      hint: 'visibility.sharedHint'
+    },
+    {
+      visibility: 'family',
+      icon: House,
+      label: 'visibility.family',
+      hint: 'visibility.familyHint'
+    },
+    {
+      visibility: 'private',
+      icon: Lock,
+      label: 'visibility.private',
+      hint: 'visibility.privateHint'
+    }
+  ] as const;
+  const circles = $derived(circleList.data?.circles ?? []);
+  const audienceItems: MenuItem[] = $derived([
+    ...LEVELS.map((level) => ({
+      label: t(level.label),
+      hint: t(level.hint),
+      icon: level.icon,
+      selected: audience.visibility === level.visibility,
+      onselect: () => (audience = { visibility: level.visibility })
+    })),
+    ...(circles.length ? [{ heading: t('visibility.circles') }] : []),
+    ...circles.map((circle) => ({
+      label: circle.name,
+      hint: t('visibility.circleHint', { name: circle.name }),
+      icon: UsersRound,
+      selected: audience.visibility === 'circle' && audience.circle.uuid === circle.uuid,
+      onselect: () => (audience = { visibility: 'circle', circle })
+    }))
+  ]);
+  const shown = $derived.by(() => {
+    const now = audience;
+    if (now.visibility === 'circle') return { label: now.circle.name, icon: UsersRound };
+    const level = LEVELS.find((l) => l.visibility === now.visibility) ?? LEVELS[0];
+    return { label: t(level.label), icon: level.icon };
+  });
 
   /** The name written after @: the first name, unless someone else has it too. */
   function mentionName(person: DirectoryPerson): string {
@@ -81,8 +218,8 @@
     return same > 1 ? fullName(person) : person.first_name;
   }
 
-  function track(event: Event) {
-    area = event.currentTarget as HTMLTextAreaElement;
+  function track() {
+    if (!area) return;
     typing = mentionAt(area.value, area.selectionStart);
     active = 0;
   }
@@ -105,6 +242,12 @@
   }
 
   function keys(event: KeyboardEvent) {
+    // Ctrl/Cmd+Enter shares (v1)
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      form?.requestSubmit();
+      return;
+    }
     if (!suggestions.length) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -116,27 +259,102 @@
       event.preventDefault();
       pick(person);
     } else if (event.key === 'Escape') {
+      // Closes the list, not the sheet
       event.preventDefault();
       event.stopPropagation();
       typing = null;
     }
   }
 
+  function untag(uuid: string) {
+    mentions = mentions.filter((m) => m.uuid !== uuid);
+    tags = tags.filter((m) => m.uuid !== uuid);
+  }
+
+  function tag(person: DirectoryPerson) {
+    if (!tags.some((m) => m.uuid === person.uuid)) {
+      tags = [...tags, { uuid: person.uuid, name: fullName(person) }];
+    }
+    tagQuery = '';
+  }
+
+  async function toggleTag() {
+    tagOpen = !tagOpen;
+    if (!tagOpen) return;
+    await tick();
+    tagRow?.querySelector('input')?.focus();
+  }
+
+  async function showPlace() {
+    placeOpen = true;
+    await tick();
+    placeInput?.focus();
+  }
+
+  function removePlace() {
+    place = '';
+    placeOpen = false;
+  }
+
+  /** The browser's own date picker, which is the best one on phones. */
+  function pickDay() {
+    try {
+      dayInput?.showPicker();
+    } catch {
+      dayInput?.focus();
+    }
+  }
+
+  // Photos dropped anywhere on the form (a desktop)
+  const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
+  function dragOver(event: DragEvent) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragging = true;
+  }
+  function dragLeave(event: DragEvent) {
+    const into = event.relatedTarget;
+    if (!(into instanceof Node) || !form?.contains(into)) dragging = false;
+  }
+  function drop(event: DragEvent) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragging = false;
+    photos?.add(event.dataTransfer?.files);
+  }
+
+  /** Before closing by hand: written text and chosen photos are not thrown away by mistake. */
+  async function mayClose(): Promise<boolean> {
+    if (share.isPending) return false;
+    if (!dirty) return true;
+    return confirmDialog({
+      title: t('posts.discardTitle'),
+      text: t('posts.discardConfirm'),
+      confirmLabel: t('posts.discard'),
+      danger: true
+    });
+  }
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
+    if (share.isPending) return;
     failure = '';
-    const body = toMarkup(text, tagged).trim();
+    const body = toMarkup(text, named).trim();
     if (!body && !files.length) {
       failure = t('timeline.composer.empty');
+      area?.focus();
       return;
     }
     const post: NewPost = {
       body,
-      contact_uuids: tagged.map((m) => m.uuid).filter((uuid) => uuid !== about?.uuid),
+      contact_uuids: onPost.map((m) => m.uuid),
       place: place.trim() || null,
-      visibility: privateOnly ? 'private' : 'shared'
+      visibility: audience.visibility
     };
-    if (about && aboutKept) post.about_contact_uuid = about.uuid;
+    if (audience.visibility === 'circle') post.circle_uuid = audience.circle.uuid;
+    if (about) post.about_contact_uuid = about.uuid;
+    if (group) post.company_uuid = group.uuid;
+    if (day && day !== today) post.post_date = day;
     share.mutate(
       { post, files },
       {
@@ -154,21 +372,85 @@
   }
 </script>
 
-<Sheet
-  bind:open
-  title={about && aboutKept
-    ? t('timeline.composer.titleAbout', { name: about.first_name })
-    : t('timeline.composer.title')}
->
-  <form id="composer" class="form" class:photos-first={photosFirst} onsubmit={submit} novalidate>
-    <FormError message={failure} />
+<Sheet bind:open full size="lg" title={t('timeline.composer.title')} beforeClose={mayClose}>
+  {#snippet action()}
+    <span class="narrow">
+      <Button variant="primary" size="sm" type="submit" form={formId} loading={share.isPending}>
+        {t('timeline.composer.share')}
+      </Button>
+    </span>
+  {/snippet}
+
+  <form
+    bind:this={form}
+    id={formId}
+    class="form"
+    class:dragging
+    onsubmit={submit}
+    ondragover={dragOver}
+    ondragleave={dragLeave}
+    ondrop={drop}
+    novalidate
+  >
+    <div class="author">
+      <Avatar name={myName || '?'} src={mediaUrl(user?.avatar)} size="lg" />
+      <div class="who">
+        <p class="name">
+          <span>{myName}</span>
+          {#if target}
+            <ArrowRight aria-hidden="true" />
+            <span class="sr-only">{t('timeline.composer.to')}</span>
+            <span>{target}</span>
+          {/if}
+        </p>
+        <div class="settings">
+          <Menu label={t('timeline.composer.audience')} items={audienceItems} align="start" inSheet>
+            {#snippet trigger(props)}
+              <Chip
+                label={shown.label}
+                icon={shown.icon}
+                iconEnd={ChevronDown}
+                active={audience.visibility !== 'shared'}
+                aria-label={t('timeline.composer.audienceNow', { who: shown.label })}
+                {...props}
+              />
+            {/snippet}
+          </Menu>
+          <span class="day">
+            <Chip
+              label={dayText}
+              icon={CalendarDays}
+              iconEnd={day ? undefined : ChevronDown}
+              active={day !== ''}
+              aria-label={t('timeline.composer.dayNow', { day: dayText })}
+              onclick={pickDay}
+              onremove={day ? () => (day = '') : undefined}
+            />
+            <input
+              bind:this={dayInput}
+              bind:value={day}
+              class="day-input"
+              type="date"
+              max={today}
+              tabindex="-1"
+              aria-hidden="true"
+              onchange={() => {
+                if (day === today) day = '';
+              }}
+            />
+          </span>
+        </div>
+      </div>
+    </div>
+
     <div class="write">
       <Textarea
+        bare
         label={t('timeline.composer.text')}
-        hint={t('timeline.composer.textHint')}
+        {placeholder}
         bind:value={text}
+        bind:element={area}
         rows={4}
-        autofocus={!photosFirst}
         oninput={track}
         onclick={track}
         onkeydown={keys}
@@ -186,8 +468,8 @@
                 onclick={() => pick(person)}
               >
                 <Avatar name={fullName(person)} src={mediaUrl(person.avatar)} size="sm" />
-                <span class="who">
-                  <span class="name">{fullName(person)}</span>
+                <span class="person">
+                  <span class="person-name">{fullName(person)}</span>
                   {#if person.context}<span class="sub">{contextText(person.context)}</span>{/if}
                 </span>
               </button>
@@ -195,48 +477,121 @@
           {/each}
         </ul>
       {/if}
-      {#if (about && aboutKept) || tagged.length}
-        <div class="chips" aria-label={t('timeline.composer.mentioned')} role="group">
-          {#if about && aboutKept}
-            <Chip
-              label={t('timeline.composer.about', { name: about.first_name })}
-              avatar={{ name: fullName(about) }}
-              onremove={() => (aboutKept = false)}
-            />
-          {/if}
-          {#each tagged as mention (mention.uuid)}
-            <Chip
-              label={mention.name}
-              avatar={{ name: mention.name }}
-              onremove={() => (mentions = mentions.filter((m) => m.uuid !== mention.uuid))}
-            />
-          {/each}
+    </div>
+
+    <div class="photos" class:first={photosFirst}>
+      <PhotoInput
+        bind:this={photos}
+        bind:files
+        label={t('timeline.composer.photos')}
+        bare={!photosFirst}
+      />
+    </div>
+
+    {#if onPost.length}
+      <div class="chips" role="group" aria-label={t('timeline.composer.people')}>
+        {#each onPost as m (m.uuid)}
+          <Chip
+            label={m.name}
+            avatar={{ name: m.name, src: avatarOf(m.uuid) }}
+            onremove={() => untag(m.uuid)}
+          />
+        {/each}
+      </div>
+    {/if}
+
+    {#if tagOpen}
+      <div class="row" bind:this={tagRow}>
+        <div class="grow">
+          <Combobox
+            label={t('timeline.composer.tag')}
+            hideLabel
+            placeholder={t('timeline.composer.tagSearch')}
+            icon={UserPlus}
+            bind:query={tagQuery}
+            items={tagOptions}
+            key={(p: DirectoryPerson) => p.uuid}
+            text={fullName}
+            onselect={tag}
+          >
+            {#snippet item(person: DirectoryPerson)}
+              <span class="option">
+                <Avatar name={fullName(person)} src={mediaUrl(person.avatar)} size="sm" />
+                <span class="person">
+                  <span class="person-name">{fullName(person)}</span>
+                  {#if person.context}<span class="sub">{contextText(person.context)}</span>{/if}
+                </span>
+              </span>
+            {/snippet}
+          </Combobox>
         </div>
-      {/if}
-    </div>
-    <div class="photos">
-      <PhotoInput label={t('timeline.composer.photos')} bind:files />
-    </div>
-    <Input
-      label={t('timeline.composer.place')}
-      placeholder={t('timeline.composer.placeHint')}
-      bind:value={place}
-      icon={MapPin}
-      optional
-      maxlength={200}
-      autocomplete="off"
-    />
-    <Toggle
-      label={t('timeline.composer.private')}
-      hint={t('timeline.composer.privateHint')}
-      bind:checked={privateOnly}
-    />
+        <IconButton icon={X} label={t('ui.close')} onclick={() => (tagOpen = false)} />
+      </div>
+    {/if}
+
+    {#if placeOpen}
+      <Input
+        label={t('timeline.composer.place')}
+        hideLabel
+        placeholder={t('timeline.composer.placeHint')}
+        icon={MapPin}
+        bind:value={place}
+        bind:element={placeInput}
+        maxlength={200}
+        autocomplete="off"
+        onkeydown={(event: KeyboardEvent) => {
+          // Enter here is not «Del»
+          if (event.key === 'Enter') event.preventDefault();
+        }}
+      >
+        {#snippet end()}
+          <IconButton
+            icon={X}
+            size="sm"
+            label={t('timeline.composer.placeRemove')}
+            onclick={removePlace}
+          />
+        {/snippet}
+      </Input>
+    {/if}
+
+    <FormError message={failure} />
   </form>
+
   {#snippet footer()}
-    <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
-    <Button variant="primary" type="submit" form="composer" loading={share.isPending}>
-      {t('timeline.composer.share')}
-    </Button>
+    <div class="toolbar">
+      <div class="tools">
+        <IconButton
+          icon={ImagePlus}
+          label={t('timeline.composer.addPhotos')}
+          onclick={() => photos?.pick()}
+        />
+        <span class="touch">
+          <IconButton
+            icon={Camera}
+            label={t('ui.photoInput.camera')}
+            onclick={() => photos?.shoot()}
+          />
+        </span>
+        <IconButton
+          icon={UserPlus}
+          label={t('timeline.composer.tag')}
+          aria-pressed={tagOpen}
+          onclick={toggleTag}
+        />
+        <IconButton
+          icon={MapPin}
+          label={t('timeline.composer.addPlace')}
+          aria-pressed={placeOpen}
+          onclick={showPlace}
+        />
+      </div>
+      <span class="wide">
+        <Button variant="primary" type="submit" form={formId} loading={share.isPending}>
+          {t('timeline.composer.share')}
+        </Button>
+      </span>
+    </div>
   {/snippet}
 </Sheet>
 
@@ -244,16 +599,80 @@
   .form {
     display: flex;
     flex-direction: column;
-    gap: var(--s4);
+    gap: var(--s3);
+    border-radius: var(--radius-md);
+    transition:
+      background var(--fast),
+      outline-color var(--fast);
+    outline: 2px dashed transparent;
+    outline-offset: var(--s2);
   }
 
-  .photos-first .photos {
-    order: -1;
+  .form.dragging {
+    outline-color: var(--primary);
+    background: var(--primary-subtle);
+  }
+
+  /* You, who it is for, and the two settings that change how it is shown */
+  .author {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s3);
+    order: -2;
+  }
+
+  .who {
+    display: grid;
+    gap: var(--s1);
+    min-width: 0;
+  }
+
+  .name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s1);
+    font-weight: 600;
+    line-height: var(--leading-tight);
+  }
+
+  .name :global(.lucide) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    color: var(--text-3);
+  }
+
+  .settings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+
+  .day {
+    position: relative;
+    display: inline-flex;
+  }
+
+  /* The browser's date picker opens from here, under the chip */
+  .day-input {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .write {
     display: grid;
     gap: var(--s2);
+  }
+
+  .photos.first {
+    order: -1;
   }
 
   .suggestions {
@@ -282,12 +701,19 @@
     background: var(--surface-hover);
   }
 
-  .who {
+  .option {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    min-width: 0;
+  }
+
+  .person {
     display: grid;
     min-width: 0;
   }
 
-  .name {
+  .person-name {
     font-weight: 550;
   }
 
@@ -303,5 +729,53 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* The toolbar: tools on the left, «Del» on the right (in the header on a phone) */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+  }
+
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    margin-left: calc(-1 * var(--s2));
+  }
+
+  .narrow,
+  .touch {
+    display: none;
+  }
+
+  /* «Ta bilde» only where there is a camera to open */
+  @media (hover: none) and (pointer: coarse) {
+    .touch {
+      display: contents;
+    }
+  }
+
+  @media (width <= 767px) {
+    .narrow {
+      display: contents;
+    }
+
+    .wide {
+      display: none;
+    }
   }
 </style>

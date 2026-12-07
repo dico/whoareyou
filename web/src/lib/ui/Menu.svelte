@@ -16,6 +16,7 @@
     label,
     align = 'end',
     at = $bindable(null),
+    inSheet = false,
     trigger
   }: {
     items: MenuItem[];
@@ -24,6 +25,8 @@
     align?: 'start' | 'end';
     /** Open at this point (viewport coordinates); set back to null when the menu closes. */
     at?: { x: number; y: number } | null;
+    /** Inside a Sheet: a popover on a phone too, since a second sheet would close the first. */
+    inSheet?: boolean;
     trigger?: Snippet<[TriggerProps]>;
   } = $props();
 
@@ -44,7 +47,7 @@
   const phone = () => matchMedia('(width <= 767px)').matches;
 
   function show(box: Box) {
-    if (phone()) {
+    if (phone() && !inSheet) {
       sheetOpen = true;
       return;
     }
@@ -138,6 +141,12 @@
   }
 </script>
 
+{#snippet text(item: MenuAction)}
+  {#if item.icon}<item.icon />{/if}{#if item.hint}<span class="text">
+      <span>{item.label}</span><small>{item.hint}</small>
+    </span>{:else}<span>{item.label}</span>{/if}
+{/snippet}
+
 {#if trigger}
   {@render trigger({
     'aria-haspopup': 'menu',
@@ -172,7 +181,7 @@
         class:danger={item.danger}
         onclick={() => choose(item)}
       >
-        {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
+        {@render text(item)}
         {#if item.kbd}<kbd>{item.kbd}</kbd>{/if}
       </a>
     {:else}
@@ -186,7 +195,7 @@
         aria-disabled={item.disabled}
         onclick={() => choose(item)}
       >
-        {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
+        {@render text(item)}
         {#if item.kbd}<kbd>{item.kbd}</kbd>{/if}
         {#if item.checked !== undefined}<span class="check" class:on={item.checked}>
             <Check />
@@ -196,47 +205,49 @@
   {/each}
 </div>
 
-<Sheet bind:open={sheetOpen} title={label} onclose={() => (at = null)}>
-  <ul class="sheet-list">
-    {#each items as item, i (i)}
-      {#if isAction(item)}
-        <li>
-          {#if item.href && !item.disabled}
-            <a
-              href={item.href}
-              class="sheet-item"
-              class:danger={item.danger}
-              onclick={() => choose(item)}
-            >
-              {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
-            </a>
-          {:else}
-            <button
-              type="button"
-              class="sheet-item"
-              class:danger={item.danger}
-              disabled={item.disabled}
-              role={item.checked === undefined && item.selected === undefined
-                ? undefined
-                : roleOf(item)}
-              aria-checked={item.checked ?? item.selected}
-              onclick={() => choose(item)}
-            >
-              {#if item.icon}<item.icon />{/if}<span>{item.label}</span>
-              {#if item.checked !== undefined}
-                <span class="check" class:on={item.checked}><Check /></span>
-              {:else if item.selected}
-                <span class="picked"><Check /></span>
-              {/if}
-            </button>
-          {/if}
-        </li>
-      {:else if 'separator' in item}
-        <li class="sep" role="separator"></li>
-      {/if}
-    {/each}
-  </ul>
-</Sheet>
+{#if !inSheet}
+  <Sheet bind:open={sheetOpen} title={label} onclose={() => (at = null)}>
+    <ul class="sheet-list">
+      {#each items as item, i (i)}
+        {#if isAction(item)}
+          <li>
+            {#if item.href && !item.disabled}
+              <a
+                href={item.href}
+                class="sheet-item"
+                class:danger={item.danger}
+                onclick={() => choose(item)}
+              >
+                {@render text(item)}
+              </a>
+            {:else}
+              <button
+                type="button"
+                class="sheet-item"
+                class:danger={item.danger}
+                disabled={item.disabled}
+                role={item.checked === undefined && item.selected === undefined
+                  ? undefined
+                  : roleOf(item)}
+                aria-checked={item.checked ?? item.selected}
+                onclick={() => choose(item)}
+              >
+                {@render text(item)}
+                {#if item.checked !== undefined}
+                  <span class="check" class:on={item.checked}><Check /></span>
+                {:else if item.selected}
+                  <span class="picked"><Check /></span>
+                {/if}
+              </button>
+            {/if}
+          </li>
+        {:else if 'separator' in item}
+          <li class="sep" role="separator"></li>
+        {/if}
+      {/each}
+    </ul>
+  </Sheet>
+{/if}
 
 <style>
   .sheet-list {
@@ -317,6 +328,23 @@
 
   .item > span:not(.check, .picked) {
     flex: 1;
+  }
+
+  /* A label with a line under it (who sees a post: «Synlig for familie og portalgjester») */
+  .text {
+    display: grid;
+  }
+
+  .text small {
+    color: var(--text-3);
+    font-size: var(--t-xs);
+  }
+
+  /* A menu that stays a popover on a phone (inSheet): fingers need room */
+  @media (pointer: coarse) {
+    .item {
+      min-height: var(--tap);
+    }
   }
 
   .check {

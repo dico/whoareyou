@@ -71,6 +71,19 @@ export const GroupPerson = PersonRef.extend({
 });
 export type GroupPerson = z.infer<typeof GroupPerson>;
 
+/** A date of the group's own: «Juleavslutning», «Foreldremøte». */
+export const GroupDate = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  /** YYYY-MM-DD */
+  date: z.string(),
+  /** HH:MM, or null for no set time. */
+  time: z.string().nullable(),
+  /** Where, or what to bring: «I gymsalen, ta med kake». */
+  note: z.string().nullable()
+});
+export type GroupDate = z.infer<typeof GroupDate>;
+
 /** A child in the group and their parents (uuids into `people`). */
 export const GroupFamily = z.object({ child: z.string(), parents: z.array(z.string()) });
 export type GroupFamily = z.infer<typeof GroupFamily>;
@@ -105,7 +118,11 @@ export const GroupPage = z.object({
   /** With families: members who are neither a child nor a child's parent (a teacher, a coach). */
   others: z.array(z.string()),
   /** People who were members before (end date set). */
-  former_count: z.number().int()
+  former_count: z.number().int(),
+  /** Posts in the group and the groups under it that you can see (its Tidslinje tab). */
+  post_count: z.number().int(),
+  /** The group's own dates, by day and time, past ones too (a subgroup's are on its page). */
+  dates: z.array(GroupDate)
 });
 export type GroupPage = z.infer<typeof GroupPage>;
 
@@ -169,3 +186,39 @@ export const GroupFromLabel = z.object({
   delete_label: Yes.optional()
 });
 export type GroupFromLabel = z.infer<typeof GroupFromLabel>;
+
+/** A real calendar day, YYYY-MM-DD (not 31 February). */
+const Day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((day) => {
+    const date = new Date(`${day}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day;
+  }, 'Not a date');
+
+/** A time of day, HH:MM (seconds are dropped); '' and null mean none. */
+const OptionalTime = z.preprocess(
+  (v) => (v === '' ? null : v),
+  z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/)
+    .transform((time) => time.slice(0, 5))
+    .nullable()
+);
+
+/** POST /api/companies/:uuid/dates: a date of the group's own. */
+export const GroupDateInput = z.object({
+  title: z.string().trim().min(1).max(200),
+  date: Day,
+  time: OptionalTime.optional(),
+  note: OptionalText(500).optional()
+});
+export type GroupDateInput = z.infer<typeof GroupDateInput>;
+
+/** PUT /api/companies/dates/:dateId: only what is sent changes. */
+export const GroupDatePatch = GroupDateInput.partial();
+export type GroupDatePatch = z.infer<typeof GroupDatePatch>;
+
+/** POST /api/companies/:uuid/dates answers with the new date's id. */
+export const GroupDateCreated = z.object({ id: z.number().int() });
+export type GroupDateCreated = z.infer<typeof GroupDateCreated>;

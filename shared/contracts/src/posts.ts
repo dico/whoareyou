@@ -74,6 +74,8 @@ export const TimelineQuery = z.object({
   scope: TimelineScope.catch('all'),
   /** Only posts about or tagging this person (their Tidslinje tab). */
   contact: z.string().trim().min(1).optional(),
+  /** Only posts in this group and the groups under it (its Tidslinje tab). */
+  group: z.string().trim().min(1).optional(),
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(50).catch(20)
 });
@@ -88,7 +90,7 @@ export const HiddenPosts = z.object({
 export type HiddenPosts = z.infer<typeof HiddenPosts>;
 
 /**
- * GET /api/posts/timeline?scope=close|all&contact=<uuid>&cursor=<next>&limit=20
+ * GET /api/posts/timeline?scope=close|all&contact=<uuid>&group=<uuid>&cursor=<next>&limit=20
  * Newest first. `others` counts what scope=close left out between the newest
  * and the oldest post on this page (to the end, on the last page).
  */
@@ -142,6 +144,38 @@ export type GalleryImage = z.infer<typeof GalleryImage>;
 
 export const Gallery = z.object({ images: z.array(GalleryImage) });
 export type Gallery = z.infer<typeof Gallery>;
+
+/** A photo with a position from its file (GPS), on a post the caller can see: the map's photo layer. */
+export const MapPhoto = z.object({
+  /** The photo's id (post_media). */
+  id: z.number().int(),
+  post_uuid: z.string(),
+  latitude: z.number(),
+  longitude: z.number(),
+  file_path: z.string(),
+  medium_path: z.string().nullable(),
+  thumbnail_path: z.string().nullable(),
+  /** The day it was taken, from the file (YYYY-MM-DD), if known. */
+  taken_at: z.string().nullable(),
+  post_date: Timestamp,
+  /** The post's text, v1's markup. */
+  body: z.string(),
+  place: z.string().nullable(),
+  /** Who the post is about, and who is tagged, as far as the caller can see them. */
+  about: PostPerson.nullable(),
+  people: z.array(PostPerson),
+  /** Shown under «Nære», by the timeline's rule. */
+  close: z.boolean()
+});
+export type MapPhoto = z.infer<typeof MapPhoto>;
+
+/** GET /api/posts/map: newest first. */
+export const PhotoMap = z.object({ photos: z.array(MapPhoto) });
+export type PhotoMap = z.infer<typeof PhotoMap>;
+
+/** GET /api/posts/:uuid/view: one post as the timeline shows it. */
+export const PostView = z.object({ post: TimelinePost });
+export type PostView = z.infer<typeof PostView>;
 
 // ── Writing ─────────────────────────────────────────────────────────────────
 // Lenient like v1: a missing body is '', an unknown visibility is 'shared'.
@@ -199,6 +233,14 @@ export type PostPatch = z.infer<typeof PostPatch>;
 /** POST /api/posts answers with the new post; v2 needs only its uuid (to add photos). */
 export const PostCreated = z.object({ post: z.object({ uuid: z.string() }) });
 export type PostCreated = z.infer<typeof PostCreated>;
+
+/**
+ * POST /api/posts/:uuid/media (v1) answers with the files and the day most of the photos
+ * were taken (YYYY-MM-DD, from EXIF; null when none or today). v2 reads only the day, and
+ * anything else counts as no day: the photos are saved either way.
+ */
+export const MediaAdded = z.object({ suggestedDate: z.string().nullable().catch(null) });
+export type MediaAdded = z.infer<typeof MediaAdded>;
 
 /** POST /api/posts/:uuid/comments and the portal's. */
 export const CommentInput = z.object({ body: z.string().trim().min(1).max(10_000) });

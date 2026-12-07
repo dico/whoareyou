@@ -1,6 +1,6 @@
 <!--
   A button that is only an icon. `label` is required: it is the accessible name and the tooltip.
-  `badge` shows a dot, or a number when it is one (unread notifications).
+  `badge` shows a dot, or a number when it is one (unread notifications). `aria-pressed` tints it.
   Design: _design/a-oversikt app.css ".icon-btn".
 -->
 <script lang="ts">
@@ -69,6 +69,12 @@
   .icon-btn:hover {
     background: var(--surface-2);
     color: var(--text);
+  }
+
+  /* A tool that is on (aria-pressed), e.g. the composer's place */
+  .icon-btn[aria-pressed='true'] {
+    background: var(--primary-subtle);
+    color: var(--primary);
   }
 
   .icon-btn:disabled {

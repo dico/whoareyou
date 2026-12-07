@@ -1,7 +1,7 @@
 <!--
   One post in the timeline (draft 01): who wrote it and who it is about («Kari med Jonas og
-  Ella»), when and where, the text with mentions as links, photos, a link card, and likes and
-  comments. The ⋯ menu opens the post in v1 or deletes it.
+  Ella»), when and where (and in which group), the text with mentions as links, photos, a link
+  card, and likes and comments. The ⋯ menu opens the post in v1 or deletes it.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -27,7 +27,14 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { headline, isImage, nameOf, parseBody } from './posts.ts';
 
-  let { post }: { post: TimelinePost } = $props();
+  let {
+    post,
+    inGroup = null
+  }: {
+    post: TimelinePost;
+    /** Shown on this group's page: its name is left out, a subgroup's is not. */
+    inGroup?: string | null;
+  } = $props();
 
   const react = createMutation(() => toggleReaction);
   const remove = createMutation(() => deletePost);
@@ -91,8 +98,13 @@
       <p class="meta">
         <span>{formatAgo(post.post_date)}</span>
         {#if post.place}<span class="dot">·</span><MapPin /><span>{post.place}</span>{/if}
-        {#if post.group}
-          <span class="dot">·</span><span>{post.group.name}</span>
+        {#if post.group && post.group.uuid !== inGroup}
+          <span class="dot">·</span><a
+            class="group"
+            href={resolve('/groups/[uuid]', { uuid: post.group.uuid })}
+          >
+            {post.group.name}
+          </a>
         {/if}
         {#if post.visibility === 'private'}
           <span class="dot">·</span><Lock /><span>{t('timeline.post.private')}</span>
@@ -221,6 +233,10 @@
   .meta :global(svg) {
     width: var(--icon-sm);
     height: var(--icon-sm);
+  }
+
+  .group:hover {
+    color: var(--primary);
   }
 
   .text {

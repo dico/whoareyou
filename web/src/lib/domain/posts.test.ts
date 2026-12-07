@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DirectoryPerson, MemoryPost, PostPerson, UpcomingItem } from '#contracts';
 import {
+  dayLabel,
   dayParts,
   greeting,
   groupByYear,
@@ -8,6 +9,7 @@ import {
   mentionAt,
   mentionsIn,
   parseBody,
+  peopleOnPost,
   plainText,
   restOf,
   soonTitle,
@@ -83,6 +85,25 @@ describe('mentions', () => {
       'Åse'
     ]);
     expect(suggestPeople(people, 'ber', 2)).toHaveLength(2);
+  });
+});
+
+describe('the composer', () => {
+  it('puts everyone named or tagged on the post once, without the one it is about', () => {
+    const ella = { uuid: 'p-ella', name: 'Ella' };
+    const ola = { uuid: 'p-ola', name: 'Ola' };
+    const leif = { uuid: 'p-leif', name: 'Leif' };
+    expect(peopleOnPost([ella, ola], [ola, leif])).toEqual([ella, ola, leif]);
+    expect(peopleOnPost([ella], [leif], 'p-ella')).toEqual([leif]);
+  });
+
+  it('says the day in words, with the year only when it is another', () => {
+    const now = new Date(2026, 11, 5, 12);
+    expect(dayLabel(null, now)).toBe('I dag');
+    expect(dayLabel('2026-12-05', now)).toBe('I dag');
+    expect(dayLabel('2026-12-04', now)).toBe('I går');
+    expect(dayLabel('2026-11-28', now)).toBe('28. nov.');
+    expect(dayLabel('2024-11-28', now)).toBe('28. november 2024');
   });
 });
 

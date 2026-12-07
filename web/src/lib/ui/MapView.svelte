@@ -1,14 +1,16 @@
 <!--
-  A map with pins: people where they live, groups where they meet. Leaflet with OpenStreetMap
-  tiles, loaded only when a map is shown (leaflet.ts). Pins that sit close together at the
-  current zoom are gathered into one with a count; a tap on it zooms in. The selected pin is
-  never gathered. Zoom and «fit all» buttons sit in the corner. With `interactive={false}`
+  A map with pins: people where they live, groups where they meet, photos where they were
+  taken. Leaflet with OpenStreetMap tiles, loaded only when a map is shown (leaflet.ts). Pins
+  that sit close together at the current zoom are gathered into one with a count (a cluster of
+  photos shows the first one); a tap on it zooms in, or, when zooming in would not split it
+  (the same spot), hands its pins to `onpick` for a list. The selected pin is never gathered. Zoom and «fit all» buttons sit in the corner. With `interactive={false}`
   it is a small still picture of one place (the person page's «Bor»), the draft's ".mini-map".
   The map keeps the user's view: it fits the pins only the first time (when no view was kept),
   with the fit button, when a newly selected pin is out of view, or when `revealKey` changes
   (a new search) and none of the pins is in view. New pins from a filter or a layer never move
-  it. The page can call fit(), zoomBy(step) and show(id) (bind:this). Tiles are dimmed in the
-  dark theme. Pins and their markup: map.ts.
+  it. `inset` is what covers the bottom of the map (a panel peeking on a phone): fitting, «in
+  view» and the map's credit leave it out. The page can call fit(), zoomBy(step) and show(id)
+  (bind:this). Tiles are dimmed in the dark theme. Pins and their markup: map.ts.
   Design: _design/a-oversikt/02-person.html ".mini-map"; v1 frontend/js/pages/map.js.
 -->
 <script lang="ts">
@@ -20,6 +22,7 @@
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import {
     clusterHtml,
+    clusterPhoto,
     clusterPoints,
     pinHtml,
     type MapMarker,
@@ -30,9 +33,11 @@
     markers,
     selected = null,
     onselect,
+    onpick,
     label,
     interactive = true,
     revealKey = '',
+    inset = 0,
     storageKey,
     zoom: startZoom = 15
   }: {
@@ -40,12 +45,16 @@
     /** The id of the selected pin: drawn larger, never gathered, kept in view. */
     selected?: string | null;
     onselect?: (id: string) => void;
+    /** A cluster that zooming in would not split was tapped: the ids of its pins. */
+    onpick?: (ids: string[]) => void;
     /** The map's accessible name. */
     label: string;
     /** false: a still picture without buttons, drag or zoom. */
     interactive?: boolean;
     /** When this changes (a new search) and none of the pins is in view, the map fits them. */
     revealKey?: string;
+    /** Pixels at the bottom covered by something on top of the map, such as a peeking panel. */
+    inset?: number;
     /** Keeps where the map was between visits ('way2-map:<key>'). */
     storageKey?: string;
     /** The zoom for a single pin. */
@@ -146,16 +155,36 @@
     };
   });
 
+  /** The map's centre that puts this point in the middle of the part that is not covered. */
+  function centreFor(at: [number, number], zoom: number): Leaflet.LatLng | [number, number] {
+    if (!map || !inset) return at;
+    return map.unproject(map.project(at, zoom).add([0, inset / 2]), zoom);
+  }
+
+  /** What can be seen: the map without the covered strip at the bottom. */
+  function visibleBounds(): Leaflet.LatLngBounds | null {
+    if (!map || !L) return null;
+    const size = map.getSize();
+    return L.latLngBounds(
+      map.containerPointToLatLng([0, 0]),
+      map.containerPointToLatLng([size.x, Math.max(0, size.y - inset)])
+    );
+  }
+
   /** Fits these pins in view (or centres the one pin). */
   function fitTo(pins: readonly MapMarker[]) {
     if (!map || !L || pins.length === 0) return;
     if (pins.length === 1) {
       const only = pins[0];
-      if (only) map.setView([only.lat, only.lng], startZoom);
+      if (only) map.setView(centreFor([only.lat, only.lng], startZoom), startZoom);
       return;
     }
     const bounds = L.latLngBounds(pins.map((m) => [m.lat, m.lng] as [number, number]));
-    map.fitBounds(bounds, { padding: [PIN, PIN], maxZoom: startZoom });
+    map.fitBounds(bounds, {
+      paddingTopLeft: [PIN, PIN],
+      paddingBottomRight: [PIN, PIN + inset],
+      maxZoom: startZoom
+    });
   }
 
   /** Fits all pins in view (or centres the one pin). */
@@ -173,22 +202,27 @@
     const marker = markers.find((m) => m.id === id);
     if (!map || !marker) return;
     const at: [number, number] = [marker.lat, marker.lng];
-    if (map.getZoom() < 13) map.setView(at, Math.max(map.getZoom(), 14));
-    else if (!map.getBounds().pad(-0.1).contains(at)) map.panTo(at);
+    if (map.getZoom() < 13) {
+      const zoom = Math.max(map.getZoom(), 14);
+      map.setView(centreFor(at, zoom), zoom);
+    } else if (!visibleBounds()?.pad(-0.1).contains(at)) {
+      map.panTo(centreFor(at, map.getZoom()));
+    }
   }
 
   /** Pins other than the selected one (which stays on the map whatever the filters say). */
   const others = () => markers.filter((p) => p.id !== selected);
 
   function anyInView(pins: readonly MapMarker[]): boolean {
-    const view = map?.getBounds();
+    const view = visibleBounds();
     return Boolean(view && pins.some((p) => view.contains([p.lat, p.lng])));
   }
 
   // Where the map looks. The first pins fit it, unless a view was kept from the last visit (a
-  // search in the address still fits when nothing it found is in that view). After that it
-  // moves only for a new search that found nothing in view, and to bring a pin picked from a
-  // list or a link into view. Pins coming and going with filters and layers never move it.
+  // search in the address still fits when nothing it found is in that view) or a pin is
+  // selected (a link from the person page), which is brought into view. After that it moves
+  // only for a new search that found nothing in view, and to bring a pin picked from a list
+  // into view. Pins coming and going with filters and layers never move it.
   $effect(() => {
     const id = selected;
     const reveal = revealKey;
@@ -199,9 +233,9 @@
         placed = true;
         revealedFor = reveal;
         shownFor = id;
-        if (!kept) fit();
+        if (id && markers.some((p) => p.id === id)) show(id);
+        else if (!kept) fit();
         else if (reveal && found.length && !anyInView(found)) fitTo(found);
-        if (id) show(id);
         return;
       }
       if (reveal !== revealedFor) {
@@ -227,7 +261,8 @@
 
     const loose = markers.filter((p) => p.id !== selected);
     const pick = markers.find((p) => p.id === selected);
-    const gather = interactive && zoom < MAX_ZOOM;
+    // Also at the closest zoom: pins on the same spot (photos taken at home) become one.
+    const gather = interactive;
     const placed = loose.map((p) => {
       const at = m.project([p.lat, p.lng], zoom);
       return { item: p, x: at.x, y: at.y };
@@ -281,10 +316,11 @@
     items: MapMarker[],
     at: Leaflet.LatLng
   ) {
-    const text = t('map.cluster', { count: items.length });
+    const photo = clusterPhoto(items);
+    const text = t(photo ? 'map.clusterPhotos' : 'map.cluster', { count: items.length });
     const marker = lib.marker(at, {
       icon: lib.divIcon({
-        html: clusterHtml(items.length),
+        html: clusterHtml(items.length, photo),
         className: 'map-icon',
         iconSize: [PIN, PIN],
         iconAnchor: [PIN / 2, PIN / 2]
@@ -294,7 +330,24 @@
     });
     marker.on('click', () => {
       const bounds = lib.latLngBounds(items.map((p) => [p.lat, p.lng] as [number, number]));
-      m.fitBounds(bounds, { padding: [PIN * 2, PIN * 2], maxZoom: MAX_ZOOM });
+      const padding = PIN * 2;
+      // Would they still be gathered at the zoom that fits them? Then list them instead.
+      const zoom = Math.min(
+        m.getBoundsZoom(bounds, false, lib.point(padding * 2, padding * 2 + inset)),
+        MAX_ZOOM
+      );
+      const placed = items.map((p) => {
+        const xy = m.project([p.lat, p.lng], zoom);
+        return { item: p, x: xy.x, y: xy.y };
+      });
+      if (onpick && clusterPoints(placed, CELL).length === 1) onpick(items.map((p) => p.id));
+      else {
+        m.fitBounds(bounds, {
+          paddingTopLeft: [padding, padding],
+          paddingBottomRight: [padding, padding + inset],
+          maxZoom: MAX_ZOOM
+        });
+      }
     });
     marker.addTo(group);
     const node = marker.getElement();
@@ -303,7 +356,13 @@
   }
 </script>
 
-<div class="map" class:still={!interactive} role="region" aria-label={label}>
+<div
+  class="map"
+  class:still={!interactive}
+  role="region"
+  aria-label={label}
+  style:--map-inset="{inset}px"
+>
   <div class="leaflet" bind:this={el}></div>
   {#if interactive}
     <div class="zoom">
@@ -364,6 +423,11 @@
     filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
   }
 
+  /* The credit stays above a panel that covers the bottom */
+  .map :global(.leaflet-bottom) {
+    bottom: var(--map-inset, 0);
+  }
+
   .map :global(.leaflet-control-attribution) {
     padding: 0 var(--s1);
     background: color-mix(in sRGB, var(--surface) 80%, transparent);
@@ -414,6 +478,19 @@
 
   .map :global(.pin.square) {
     border-radius: var(--radius-md);
+  }
+
+  /* A photo: a small framed picture; a cluster of photos looks like a pile */
+  .map :global(.pin.photo) {
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+  }
+
+  .map :global(.pin.photo.stack) {
+    box-shadow:
+      3px 3px 0 -1px var(--surface),
+      3px 3px 0 0 var(--border-strong),
+      var(--shadow-md);
   }
 
   .map :global(.map-icon:hover .pin),

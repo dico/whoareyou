@@ -4,7 +4,7 @@
 import type { RequestHandler } from 'express';
 import { MemoryDayQuery, TimelineQuery, UpcomingQuery } from '../../contracts.ts';
 import { upcoming } from '../../domain/calendar/upcoming.ts';
-import { memoryDay, timeline } from '../../domain/posts/queries.ts';
+import { memoryDay, photoMap, postView, timeline } from '../../domain/posts/queries.ts';
 import { hideMemory } from '../../domain/posts/service.ts';
 import { ctxFromRequest } from '../../platform/ctx.ts';
 import { parse } from '../parse.ts';
@@ -22,6 +22,24 @@ export const timelineRoute: RequestHandler = async (req, res, next) => {
 export const memoryDayRoute: RequestHandler = async (req, res, next) => {
   try {
     res.json(await memoryDay(ctxFromRequest(req), parse(MemoryDayQuery, req.query)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/posts/map: the map's photo layer */
+export const photoMapRoute: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await photoMap(ctxFromRequest(req)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/posts/:uuid/view */
+export const postViewRoute: RequestHandler<{ uuid: string }> = async (req, res, next) => {
+  try {
+    res.json(await postView(ctxFromRequest(req), req.params.uuid));
   } catch (err) {
     next(err);
   }

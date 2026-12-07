@@ -7,11 +7,14 @@ import {
 } from './settings.ts';
 
 describe('sectionsFor', () => {
-  it('shows AI access to admins only', () => {
+  it('shows AI access, circles and labels to admins only', () => {
     const member = { role: 'member' as const, is_system_admin: false };
     const admin = { role: 'admin' as const, is_system_admin: false };
     expect(sectionsFor(member).map((s) => s.path)).not.toContain('/settings/ai-access');
-    expect(sectionsFor(admin).map((s) => s.path)).toContain('/settings/ai-access');
+    expect(sectionsFor(admin).map((s) => s.path)).toEqual(
+      expect.arrayContaining(['/settings/ai-access', '/settings/circles', '/settings/labels'])
+    );
+    expect(sectionsFor(member).map((s) => s.path)).not.toContain('/settings/circles');
     expect(sectionsFor({ ...member, is_system_admin: true }).map((s) => s.path)).toContain(
       '/settings/ai-access'
     );

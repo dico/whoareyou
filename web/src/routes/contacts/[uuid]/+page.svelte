@@ -44,6 +44,7 @@
   import { v2Path } from '#lib/domain/nav.ts';
   import { contextText, fullName } from '#lib/domain/people.ts';
   import { addressPlaceId, pointOf } from '#lib/domain/places.ts';
+  import type { ComposerStart } from '#lib/domain/posts.ts';
   import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -214,9 +215,9 @@
 
   // A post about them: from «Innlegg», the ⋯ menu or the Tidslinje tab.
   let composing = $state(false);
-  let photosFirst = $state(false);
-  function compose(photos = false) {
-    photosFirst = photos;
+  let start = $state<ComposerStart>('text');
+  function compose(at: ComposerStart = 'text') {
+    start = at;
     composing = true;
   }
 
@@ -513,7 +514,7 @@
     </div>
   {/if}
   <PersonSheet bind:open={personOpen} {person} />
-  <Composer bind:open={composing} {photosFirst} about={person} />
+  <Composer bind:open={composing} {start} about={person} />
   <ContactFieldSheet bind:open={fieldOpen} uuid={person.uuid} field={editField} />
   <AddressSheet
     bind:open={addressOpen}

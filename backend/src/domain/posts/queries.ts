@@ -1,5 +1,5 @@
-// Reading posts for v2: the timeline (home and a person's Tidslinje tab) and
-// memories. Writing goes through service.ts. Who may see a post is decided in
+// Reading posts for v2: the timeline (home, a person's and a group's Tidslinje
+// tab) and memories. Writing goes through service.ts. Who may see a post is decided in
 // access.ts; who is close is decided in contacts/closeness.ts.
 import type { Knex } from 'knex';
 import { db } from '../../db.js';
@@ -7,7 +7,9 @@ import type {
   HiddenPosts,
   MemoryDay,
   MemoryDayQuery,
+  PhotoMap,
   PostPerson,
+  PostView,
   TimelinePage,
   TimelinePost,
   TimelineQuery,
@@ -15,6 +17,7 @@ import type {
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
+import { descendantIds, loadGroupTree } from '../../utils/group-tree.js';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle, toIso } from '../contacts/queries.ts';
 import { postsInBin, visiblePosts } from './access.ts';
@@ -306,6 +309,33 @@ function aboutPerson(contactId: number) {
   };
 }
 
+/** In one of these groups (a group and the groups under it). */
+function inGroups(groupIds: readonly number[]) {
+  return (q: Knex.QueryBuilder) => {
+    q.whereIn('posts.company_id', groupIds);
+  };
+}
+
+/** The group with this uuid and the groups under it, or 404. */
+async function groupAndBelow(ctx: MemberCtx, uuid: string): Promise<number[]> {
+  const tree = (await loadGroupTree(ctx.tenantId)) as {
+    byId: Map<number, { id: number; uuid: string }>;
+  };
+  const group = [...tree.byId.values()].find((g) => g.uuid === uuid);
+  if (!group) throw new NotFoundError('Group not found');
+  return descendantIds(tree, group.id) as number[];
+}
+
+/** How many posts you can see in these groups (a group's Tidslinje tab). */
+export async function groupPostCount(ctx: MemberCtx, groupIds: readonly number[]): Promise<number> {
+  if (!groupIds.length) return 0;
+  const [row] = (await db('posts')
+    .modify(visiblePosts(ctx))
+    .modify(inGroups(groupIds))
+    .count('posts.id as n')) as { n: number | string }[];
+  return Number(row?.n ?? 0);
+}
+
 /**
  * GET /api/posts/timeline. With scope=close the posts about others are left
  * out here, so a page is always full, and `others` says what was left out
@@ -317,6 +347,7 @@ export async function timeline(anyCtx: Ctx, query: TimelineQuery): Promise<Timel
   const circle = await loadCircle(ctx);
   const person = query.contact ? circle.contacts.find((c) => c.uuid === query.contact) : undefined;
   if (query.contact && !person) throw new NotFoundError('Contact not found');
+  const groupIds = query.group ? await groupAndBelow(ctx, query.group) : null;
 
   const { limit } = query;
   const onlyClose = query.scope === 'close';
@@ -331,6 +362,7 @@ export async function timeline(anyCtx: Ctx, query: TimelineQuery): Promise<Timel
       .modify(visiblePosts(ctx))
       .modify((q) => {
         if (person) q.modify(aboutPerson(person.id));
+        if (groupIds) q.modify(inGroups(groupIds));
       })
       .modify(after(cursor))
       .orderBy([
@@ -507,5 +539,90 @@ export async function listPostBin(anyCtx: Ctx): Promise<{ posts: TrashedPost[] }
       deleted_at: toIso(r.deleted_at),
       media_count: Number(r.media_count)
     }))
+  };
+}
+
+// ── One post, and the map's photos ──────────────────────────────────────────
+
+/** GET /api/posts/:uuid/view: one post the caller can see, as the timeline shows it. */
+export async function postView(anyCtx: Ctx, uuid: string): Promise<PostView> {
+  const ctx = requireMember(anyCtx);
+  const row = (await db('posts')
+    .modify(visiblePosts(ctx))
+    .where('posts.uuid', uuid)
+    .select(COLUMNS)
+    .first()) as Row | undefined;
+  if (!row) throw new NotFoundError('Post not found');
+  const [post] = await assemble(ctx, await loadCircle(ctx), [row]);
+  if (!post) throw new NotFoundError('Post not found');
+  return { post };
+}
+
+type PhotoRow = Row & {
+  media_id: number;
+  file_path: string;
+  medium_path: string | null;
+  thumbnail_path: string | null;
+  latitude: string | number;
+  longitude: string | number;
+  taken_at: string | null;
+};
+
+/**
+ * GET /api/posts/map: photos with a position from the file (GPS), on posts the
+ * caller can see (visibility and sensitive mode as everywhere), newest first.
+ * Who the post is about and whether it is close follow the timeline's rules.
+ */
+export async function photoMap(anyCtx: Ctx): Promise<PhotoMap> {
+  const ctx = requireMember(anyCtx);
+  const rows = (await db('post_media')
+    .join('posts', 'post_media.post_id', 'posts.id')
+    .modify(visiblePosts(ctx))
+    .where('post_media.file_type', 'like', 'image/%')
+    .whereNotNull('post_media.latitude')
+    .whereNotNull('post_media.longitude')
+    // A camera without a fix may write 0, 0
+    .whereNot((q) => q.where('post_media.latitude', 0).andWhere('post_media.longitude', 0))
+    .orderBy([
+      { column: 'post_media.taken_at', order: 'desc' },
+      { column: 'posts.post_date', order: 'desc' },
+      { column: 'post_media.id', order: 'desc' }
+    ])
+    .select(
+      ...COLUMNS,
+      'post_media.id as media_id',
+      'post_media.file_path',
+      'post_media.medium_path',
+      'post_media.thumbnail_path',
+      'post_media.latitude',
+      'post_media.longitude',
+      db.raw("DATE_FORMAT(post_media.taken_at, '%Y-%m-%d') as taken_at")
+    )) as PhotoRow[];
+  if (!rows.length) return { photos: [] };
+
+  const [circle, tags] = await Promise.all([loadCircle(ctx), tagsOf([...new Set(rows.map((r) => r.id))])]);
+  return {
+    photos: rows.map((r) => {
+      const tagged = tags.get(r.id) ?? [];
+      return {
+        id: r.media_id,
+        post_uuid: r.uuid,
+        latitude: Number(r.latitude),
+        longitude: Number(r.longitude),
+        file_path: r.file_path,
+        medium_path: r.medium_path,
+        thumbnail_path: r.thumbnail_path,
+        taken_at: r.taken_at,
+        post_date: toIso(r.post_date),
+        body: r.body ?? '',
+        place: r.place,
+        about: personOf(circle, r.contact_id),
+        people: tagged
+          .filter((id) => id !== r.contact_id)
+          .map((id) => personOf(circle, id))
+          .filter((person) => person !== null),
+        close: isClosePost(circle, r, tagged)
+      };
+    })
   };
 }
