@@ -15,3 +15,5 @@ export * from './account.ts';
 export * from './gifts.ts';
 export * from './posts.ts';
 export * from './calendar.ts';
+export * from './circles.ts';
+export * from './labels.ts';

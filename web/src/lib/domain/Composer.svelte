@@ -26,7 +26,8 @@
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
-  import { circlesQuery, sharePost, type NewPost } from '#lib/api/queries/posts.ts';
+  import { myCirclesQuery } from '#lib/api/queries/circles.ts';
+  import { sharePost, type NewPost } from '#lib/api/queries/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -74,7 +75,7 @@
   const share = createMutation(() => sharePost);
   const me = createQuery(meQuery);
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: open }));
-  const circleList = createQuery(() => ({ ...circlesQuery(), enabled: open }));
+  const circleList = createQuery(() => ({ ...myCirclesQuery(), enabled: open }));
   const people: DirectoryPerson[] = $derived(directory.data?.people ?? []);
   const user = $derived(me.data?.user);
   const myName = $derived(user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '');

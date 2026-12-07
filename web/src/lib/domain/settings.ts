@@ -5,13 +5,20 @@ import type { Component } from 'svelte';
 import Bell from '@lucide/svelte/icons/bell';
 import Bot from '@lucide/svelte/icons/bot';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
+import Tags from '@lucide/svelte/icons/tags';
 import UserRound from '@lucide/svelte/icons/user-round';
+import UsersRound from '@lucide/svelte/icons/users-round';
 import Wrench from '@lucide/svelte/icons/wrench';
 import type { MessageKey } from '#lib/i18n/i18n.svelte.ts';
 import type { TileColour } from '#lib/ui/tile.ts';
 
 export type SettingsPath =
-  '/profile' | '/settings/notifications' | '/settings/security' | '/settings/ai-access';
+  | '/profile'
+  | '/settings/notifications'
+  | '/settings/security'
+  | '/settings/ai-access'
+  | '/settings/circles'
+  | '/settings/labels';
 
 export type SettingsSection = {
   path: SettingsPath;
@@ -52,6 +59,22 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     desc: 'apiTokens.cardDesc',
     icon: Bot,
     tone: 'purple',
+    admin: true
+  },
+  {
+    path: '/settings/circles',
+    label: 'circles.title',
+    desc: 'circles.cardDesc',
+    icon: UsersRound,
+    tone: 'pink',
+    admin: true
+  },
+  {
+    path: '/settings/labels',
+    label: 'labels.title',
+    desc: 'labels.cardDesc',
+    icon: Tags,
+    tone: 'orange',
     admin: true
   }
 ];

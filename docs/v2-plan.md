@@ -329,7 +329,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - [ ] **Først:** offentlig ønskeliste: delingslenke laget i v2, og den offentlige siden i v2, så en ønskeliste kan sendes til besteforeldre
 - [ ] Opprydding: duplikate kontakter og adresser, manglende familiekoblinger og relasjonskonsistens
 - [ ] Eksport: sikkerhetskopi av alle data
-- [ ] Kretser og merkelapper
+- [x] Kretser og merkelapper: to sider under Innstillinger for administratorer, med det v1 kunne
 - [ ] Infoskjerm
 - [ ] Gavebudsjett per anledning: «Brukt 648 kr av 9 000 kr» som i utkast 03
 - [ ] Egne datoer på grupper («Juleavslutning», «Foreldremøte»): under «Kommer» og i fanen Hendelser
@@ -485,6 +485,10 @@ Brukeren vil ha disse, men ikke nå (5. desember). De kommer etter byttet i fase
 | 2026-12-05 | Nye valg i `lib/ui` for skrivearket: `Sheet` med `full`, `beforeClose` og `action`; `Menu` med `inSheet` og `hint`; `Chip` med `iconEnd` og `active`; `Textarea bare`; `PhotoInput bare` med `pick()`, `shoot()` og `add()`; og trykket utseende på `IconButton` (`aria-pressed`). De vises ikke på `/v2/_ui` ennå. | Utvidet det som fantes i stedet for å lage nye komponenter. Ikke på `/_ui` ennå, for å unngå konflikter i stilguidebildene mens flere jobber samtidig. |
 | 2026-12-05 | Sidene åpner skjemaet med `start` (`text`, `photos` eller `place`) i stedet for `photosFirst`. «Bilder» prøver å åpne filvelgeren med en gang. | Ett valg for hvor man begynner, fra knappene i `ComposerPrompt` |
 | 2026-12-05 | Ikke med fra v1s skjema ennå: dokumenter, «sensitivt», lenkeforhåndsvisning mens man skriver, og «Tagg medlemmer» i en gruppe | Egne oppgaver. Eier må si om de trengs. |
+| 2026-12-07 | Kretser og merkelapper ligger i v2 under Innstillinger, som to fliser for administratorer (`/settings/circles` og `/settings/labels`). I v1 lå de under Administrasjon. Sidene bruker v1-rutene med nye kontrakter (`circles.ts`, `labels.ts`) og API-tester. Ingen ny tabell eller ny logikk i backend. | Samme data og regler som v1. Tabellene skrives fortsatt av v1-rutene til `domain/circles` og `domain/labels` finnes, som før. |
+| 2026-12-07 | Skriveskjemaet og Kretser leser de samme kretsene: begge spørringene ligger under `['circles']` (`queries/circles.ts`), og en endret krets gjør også `['posts']` utdatert, fordi den endrer hvem som ser innlegg. `MyCircles` er flyttet fra `posts.ts` til `circles.ts`. | En krets som lages eller endres i innstillingene, vises i «Hvem ser innlegget» med en gang |
+| 2026-12-07 | Merkelapper: listen, så én merkelapp om gangen (`?label=`) med personene, der man kan legge til og fjerne. v1s to lister side om side med Flytt og Kopier er blitt arket «Flytt eller kopier» (til hvilken merkelapp, flytt eller kopier, og hvem). Fargen velges blant v1s åtte farger, og en annen farge fra v1 beholdes. «Konverter til gruppe» og Slett ligger i ⋯-menyen. Nye deler i `lib/domain`: `CircleSheet`, `LabelSheet`, `LabelTransferSheet` og `LabelGroupSheet`. | Én kolonne virker på telefon, og ingenting fra v1 er tatt bort |
+| 2026-12-07 | Merkelapper vises ennå ikke på personsiden i v2, og personlisten kan ikke filtreres på dem | Var ikke del av oppgaven. Eier må si om det trengs. |
 | 2026-12-05 | `PhotoInput` har ikke beskjæring ennå | Innlegg trenger det ikke. Profilbilde og «Bytt produkt» kan legge det til når de flyttes. |
 | 2026-12-05 | «Snart» ligger under spørringsnøkkelen `['contacts', 'upcoming']`. Sanntidsabonnenten nevner den også når gaver eller livshendelser endres (`ALSO_SHOWN_IN`). | Endringer i personer, gaver og hendelser oppdaterer kortene uten egen kode. Fase 5 må beholde koblingen når gaver får egne hendelser. |
 | 2026-12-05 | Hjem: lenken «Kalender», «Del med Line» i Minner og «Søk i tidslinjen» fra utkastene er ikke laget | Det finnes ingen kalender- eller delingsside i v2 ennå, og søket finnes i `SearchPalette` |

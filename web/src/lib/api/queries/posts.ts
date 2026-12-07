@@ -3,7 +3,6 @@ import {
   Gallery,
   MediaAdded,
   MemoryDay,
-  MyCircles,
   PostCreated,
   TimelinePage,
   type PostVisibility,
@@ -50,14 +49,6 @@ export const galleryQuery = (contact: string) =>
     queryFn: ({ signal }) =>
       apiGet(`/posts/gallery?contact=${encodeURIComponent(contact)}`, Gallery, { signal }),
     staleTime: 60_000
-  });
-
-/** The circles you are in: «Hvem ser det» offers them after Alle, Familie and Bare meg. */
-export const circlesQuery = () =>
-  queryOptions({
-    queryKey: ['circles', 'mine'] as const,
-    queryFn: ({ signal }) => apiGet('/circles/mine', MyCircles, { signal }),
-    staleTime: 5 * 60_000
   });
 
 /** What the composer sends (POST /api/posts, see PostInput). */

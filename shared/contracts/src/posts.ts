@@ -210,12 +210,6 @@ export type PostCreated = z.infer<typeof PostCreated>;
 export const MediaAdded = z.object({ suggestedDate: z.string().nullable().catch(null) });
 export type MediaAdded = z.infer<typeof MediaAdded>;
 
-/** GET /api/circles/mine (v1): the circles you are in, for who may see a post. */
-export const MyCircles = z.object({
-  circles: z.array(z.object({ uuid: z.string(), name: z.string() }))
-});
-export type MyCircles = z.infer<typeof MyCircles>;
-
 /** POST /api/posts/:uuid/comments and the portal's. */
 export const CommentInput = z.object({ body: z.string().trim().min(1).max(10_000) });
 export type CommentInput = z.infer<typeof CommentInput>;
