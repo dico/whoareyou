@@ -60,6 +60,14 @@ export const PROFILE_PATH = '/profile';
 /** The style guide (plan §4.6): every component in every state. */
 export const STYLE_GUIDE_PATH = '/_ui';
 
+/**
+ * Pages for anyone with a link, without a login and without the app around them
+ * (routes/(public)): a shared wishlist, /w/<token>.
+ */
+export function isPublicPath(path: string): boolean {
+  return path.startsWith('/w/');
+}
+
 export type AddAction = {
   label: MessageKey;
   icon: Component;
@@ -73,7 +81,7 @@ export type AddAction = {
 export const ADD_ACTIONS: AddAction[] = [
   { label: 'shell.add.post', icon: MessageCircle, v1: '/', v2: '/?compose=post' },
   { label: 'shell.add.photos', icon: Camera, v1: '/', v2: '/?compose=photos' },
-  { label: 'shell.add.gift', icon: Gift, v1: '/gifts' },
+  { label: 'shell.add.gift', icon: Gift, v1: '/gifts', v2: '/gifts?add=gift' },
   { label: 'shell.add.person', icon: UserPlus, v1: '/contacts' },
   { label: 'shell.add.reminder', icon: BellPlus, v1: '/' },
   { label: 'shell.add.event', icon: CalendarHeart, v1: '/contacts' }

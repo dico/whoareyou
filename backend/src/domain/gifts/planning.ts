@@ -42,6 +42,7 @@ type EventRow = {
   event_type: GiftOccasion['event_type'];
   event_date: Date | string | null;
   directions: GiftOccasion['directions'];
+  budget: string | null;
 };
 
 type OrderRow = {
@@ -81,7 +82,7 @@ const ORDER_COLUMNS = [
 async function loadEvents(ctx: MemberCtx): Promise<EventRow[]> {
   return (await db('gift_events')
     .where('tenant_id', ctx.tenantId)
-    .select('id', 'uuid', 'name', 'event_type', 'event_date', 'directions')
+    .select('id', 'uuid', 'name', 'event_type', 'event_date', 'directions', 'budget')
     .orderByRaw('event_date IS NULL, event_date DESC, id DESC')) as EventRow[];
 }
 
@@ -148,7 +149,8 @@ function toOccasion(e: EventRow, honorees: ReadonlyMap<number, Honoree[]>): Gift
     event_type: e.event_type,
     date: e.event_date === null ? null : dayOf(e.event_date),
     directions: e.directions || 'both',
-    honorees: (honorees.get(e.id) ?? []).map(publicHonoree)
+    honorees: (honorees.get(e.id) ?? []).map(publicHonoree),
+    budget: e.budget
   };
 }
 

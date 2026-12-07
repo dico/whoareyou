@@ -11,6 +11,9 @@ import {
   nextChristmas,
   occasionLine,
   priceOf,
+  shareFor,
+  shareTitle,
+  shareUrl,
   statusTone,
   thingTitle,
   whenText,
@@ -43,7 +46,8 @@ const christmas: GiftOccasion = {
   event_type: 'christmas',
   date: '2026-12-24',
   directions: 'both',
-  honorees: []
+  honorees: [],
+  budget: null
 };
 
 const now = new Date(2026, 11, 3, 15, 0);
@@ -137,5 +141,24 @@ describe('gift rules on the page', () => {
     expect(
       thingTitle({ product: { uuid: 'p', name: 'Kokebok', image_url: null, default_price: null } })
     ).toBe('Kokebok');
+  });
+});
+
+describe('share links', () => {
+  it('are /w/<token> at the root, like v1, so they survive v2 moving to /', () => {
+    expect(shareUrl('ab12', 'https://whoareyou.example')).toBe('https://whoareyou.example/w/ab12');
+  });
+
+  it('are titled by whose lists they show', () => {
+    expect(shareTitle(['Ola', 'Kari'])).toBe('Ønskelisten til Ola og Kari');
+    expect(shareTitle([])).toBe('Ønskelister');
+  });
+
+  it('a person’s link is the one just for them, or else one they are on', () => {
+    const both = { uuid: 's1', contacts: [{ uuid: 'ola' }, { uuid: 'kari' }] };
+    const ola = { uuid: 's2', contacts: [{ uuid: 'ola' }] };
+    expect(shareFor('ola', [both, ola])).toBe(ola);
+    expect(shareFor('kari', [both, ola])).toBe(both);
+    expect(shareFor('jonas', [both, ola])).toBeUndefined();
   });
 });

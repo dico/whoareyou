@@ -1,6 +1,8 @@
 // Gaver (draft 03) with the gift API faked: the Christmas plan at phone and desktop width,
 // someone's history (what they got and from whom), adding a gift, «Velg» on a wish,
-// «Bytt produkt» with a photo, occasions, wishlists, products and the person page's card.
+// «Bytt produkt» with a photo, occasions, wishlists and their share links, the page a link
+// shows without a login, products and the person page's card.
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { fakeGifts, JONAS_HISTORY, type Sent } from './gifts.ts';
 import { PROFILES } from './profiles.ts';
@@ -29,6 +31,69 @@ test('the plan at desktop width, with Jonas’s history beside it', async ({ pag
   await expect(page).toHaveScreenshot('gifts-plan-desktop-light.png', { fullPage: true });
 });
 
+// A row's background reaches the card's edges and rounded corners, with no stripe under it.
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(theme, () => {
+    test.use({ theme });
+
+    test('the picked person is the last row of «Mangler gave»', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto('/v2/gifts?person=p-per');
+      const missing = page
+        .locator('section')
+        .filter({ has: page.getByRole('heading', { name: 'Mangler gave', exact: true }) })
+        .last();
+      await expect(missing.getByRole('link', { name: 'Per Nordby' })).toHaveAttribute(
+        'aria-current',
+        'true',
+        FIRST
+      );
+      await expect(missing).toHaveScreenshot(`gifts-plan-picked-last-${theme}.png`);
+      // Hovering the last row of the next group looks the same at the corners.
+      const ideas = page
+        .locator('section')
+        .filter({ has: page.getByRole('heading', { name: 'Har idé', exact: true }) })
+        .last();
+      await ideas.getByRole('listitem').last().hover();
+      await expect(ideas).toHaveScreenshot(`gifts-plan-hover-last-${theme}.png`);
+    });
+  });
+}
+
+// No scrolling inside scrolling: the history scrolls with the page, and stops where it can
+// be seen (at the top when it fits, with its end in view when it is taller than the screen).
+test('a history taller than the screen scrolls with the page to its end', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/v2/gifts?person=p-jonas');
+  const history = page.getByRole('complementary', { name: 'Gavehistorikk' });
+  await expect(history.getByRole('heading', { name: 'Jonas Berg' })).toBeVisible(FIRST);
+  const scrollsInside = await history.evaluate((panel) =>
+    [panel, ...panel.querySelectorAll('*')].some(
+      (el) =>
+        el.scrollHeight > el.clientHeight + 1 &&
+        ['auto', 'scroll'].includes(getComputedStyle(el).overflowY)
+    )
+  );
+  expect(scrollsInside).toBe(false);
+  await expect(history).toHaveCSS('position', 'sticky');
+  expect(await history.evaluate((el) => parseFloat(getComputedStyle(el).top))).toBeLessThan(0);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(history.getByText('Lue og votter')).toBeInViewport();
+  const box = await history.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(600);
+  await expect(page).toHaveScreenshot('gifts-plan-history-scrolled-light.png');
+});
+
+test('a history that fits stays at the top while the plan scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/v2/gifts?person=p-mats');
+  const history = page.getByRole('complementary', { name: 'Gavehistorikk' });
+  await expect(history.getByRole('heading', { name: 'Mats Berg' })).toBeVisible(FIRST);
+  await expect(history).toHaveCSS('top', '24px');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(history.getByRole('heading', { name: 'Mats Berg' })).toBeInViewport();
+});
+
 test('the plan at phone width, and the history in a sheet', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/v2/gifts');
@@ -45,19 +110,46 @@ test('the plan at phone width, and the history in a sheet', async ({ page }) => 
   await expect(page).not.toHaveURL(/person=/);
 });
 
-for (const [name, path, text, width] of [
+// Each page light and dark: colours that only go wrong in the dark show up here. The plan's
+// light pictures are taken by the tests above.
+const PAGES = [
   ['events-phone', '/v2/gifts/events', 'Ella 8 år', 390],
   ['wishlists-desktop', '/v2/gifts/wishlists', 'Kaffekopper fra Figgjo', 1440],
   ['products-phone', '/v2/gifts/products', 'Kokebok: Norsk jul', 390]
-] as const) {
-  test(`gift page: ${name}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto(path);
-    await expect(page.getByText(text).first()).toBeVisible(FIRST);
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-    await expect(page).toHaveScreenshot(`gifts-${name}-light.png`, { fullPage: true });
+] as const;
+const DARK_ONLY = [
+  ['plan-desktop', '/v2/gifts?person=p-jonas', 'Nevø/Niese', 1440],
+  ['plan-phone', '/v2/gifts', 'Mangler gave', 390]
+] as const;
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(theme, () => {
+    test.use({ theme });
+
+    for (const [name, path, text, width] of theme === 'dark' ? [...PAGES, ...DARK_ONLY] : PAGES) {
+      test(`gift page: ${name}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        await expect(page.getByText(text).first()).toBeVisible(FIRST);
+        await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+        await expect(page).toHaveScreenshot(`gifts-${name}-${theme}.png`, { fullPage: true });
+      });
+    }
   });
 }
+
+test.describe('dark', () => {
+  test.use({ theme: 'dark' });
+
+  test('the gift sheet at phone width', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/v2/gifts');
+    await page.getByRole('button', { name: 'Legg til gave til Mats Berg' }).click(FIRST);
+    const sheet = page.getByRole('dialog', { name: 'Legg til gave' });
+    await expect(sheet.getByText('Ola Nordby')).toBeVisible();
+    await expect(page).toHaveScreenshot('gifts-sheet-phone-dark.png');
+  });
+});
 
 test('the gift sheet at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -191,7 +283,18 @@ test('«Bytt produkt» gives one gift a new product with a photo', async ({ page
       'base64'
     )
   });
-  await expect(sheet.getByRole('img', { name: 'Produktbilde' })).toBeVisible();
+  // PhotoInput shows the photo; a second one takes its place.
+  await expect(sheet.getByRole('img', { name: 'lego.png' })).toBeVisible();
+  await sheet.locator('input[type=file][capture]').setInputFiles({
+    name: 'lego-2.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    )
+  });
+  await expect(sheet.getByRole('img', { name: 'lego-2.png' })).toBeVisible();
+  await expect(sheet.getByRole('img', { name: 'lego.png' })).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Bytt produkt' }).click();
   await expect(sheet).toBeHidden();
   expect(sentTo('POST', '/api/gifts/products')).toEqual([{ name: 'Lego Technic 42150' }]);
@@ -220,6 +323,7 @@ test('occasions: coming and past, and a new one starts as Christmas', async ({ p
       event_type: 'christmas',
       event_date: '2026-12-24',
       directions: 'both',
+      budget: null,
       honoree_contact_uuids: []
     }
   ]);
@@ -296,6 +400,42 @@ test('wishlists: ours and others’, with the fulfilled ones tucked away', async
   ]);
 });
 
+test('a new product with a picture from PhotoInput', async ({ page }) => {
+  await page.goto('/v2/gifts/products');
+  await page.getByRole('button', { name: 'Nytt produkt' }).click(FIRST);
+  const sheet = page.getByRole('dialog', { name: 'Nytt produkt' });
+  await sheet.getByLabel('Produktnavn').fill('Termokopp');
+  await sheet.locator('input[type=file]:not([capture])').setInputFiles({
+    name: 'kopp.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    )
+  });
+  await expect(sheet.getByRole('img', { name: 'kopp.png' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet).toBeHidden();
+  expect(sentTo('POST', '/api/gifts/products')).toEqual([
+    { name: 'Termokopp', default_price: null, url: null, description: null, image_url: null }
+  ]);
+  expect(sent.some((s) => s.path === '/api/gifts/products/pr-new/image')).toBe(true);
+});
+
+test('«Gave» in the + sheet opens the gift sheet for the next occasion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/gifts/wishlists');
+  await page
+    .getByRole('navigation', { name: 'Hovedmeny' })
+    .getByRole('button', { name: 'Legg til' })
+    .click(FIRST);
+  await page.getByRole('dialog', { name: 'Legg til' }).getByRole('link', { name: 'Gave' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Legg til gave' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('combobox', { name: 'Hendelse' })).toHaveValue('e-jul26');
+  await expect(page).toHaveURL(/\/v2\/gifts$/);
+});
+
 test('products: search by name', async ({ page }) => {
   await page.goto('/v2/gifts/products');
   await expect(page.getByRole('button', { name: /Kaffekvern/ })).toBeVisible(FIRST);
@@ -348,4 +488,146 @@ test('no gift card for someone you do not give gifts to', async ({ page }) => {
   await page.goto('/v2/contacts/p-ella');
   await expect(page.getByRole('heading', { level: 1, name: 'Ella Nordby' })).toBeVisible(FIRST);
   await expect(page.getByRole('heading', { name: 'Gaver' })).toHaveCount(0);
+});
+
+test('«Del» makes a link to a wishlist, copies it with one tap, and stops it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/gifts/wishlists');
+  await expect(page.getByRole('heading', { name: 'Delte lenker' })).toBeVisible(FIRST);
+  await expect(page.getByText('2 ønsker · delt med lenke')).toBeVisible();
+  const karis = page.getByRole('listitem').filter({ hasText: 'Delt siden 20. november 2026' });
+  await expect(karis).toContainText('Kari');
+  await karis.getByRole('button', { name: 'Kopier lenken' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Lenken er kopiert' })).toBeVisible();
+
+  // Ola has no link: one is made for his list.
+  await page.getByRole('button', { name: 'Del ønskelisten til Ola Nordby' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Del ønskelister med lenke' });
+  await expect(sheet.getByRole('switch', { name: 'Ola Nordby' })).toBeChecked();
+  await expect(sheet.getByRole('switch', { name: 'Kari Nordby' })).not.toBeChecked();
+  await sheet.getByRole('button', { name: 'Lag lenke' }).click();
+  const made = page.getByRole('dialog', { name: 'Delt med lenke' });
+  await expect(made.getByText(/\/w\/tok-new$/)).toBeVisible();
+  expect(sentTo('POST', '/api/gifts/wishlist-shares')).toEqual([{ contact_uuids: ['p-ola'] }]);
+  await made.getByRole('button', { name: 'Kopier lenken' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Lenken er kopiert' })).toHaveCount(2);
+
+  await made.getByRole('button', { name: 'Slutt å dele' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Slutt å dele' }).click();
+  await expect(made).toBeHidden();
+  expect(sentTo('DELETE', '/api/gifts/wishlist-shares/s-new')).toHaveLength(1);
+  await expect(page.getByText('Lenken virker ikke lenger')).toBeVisible();
+});
+
+test('a link can show more lists, at the same address', async ({ page }) => {
+  await page.goto('/v2/gifts/wishlists');
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Delt siden 20. november 2026' })
+    .getByRole('button', { name: 'Endre' })
+    .click(FIRST);
+  const sheet = page.getByRole('dialog', { name: 'Delt med lenke' });
+  await expect(sheet.getByText(/\/w\/tok-kari$/)).toBeVisible();
+  await sheet.getByRole('switch', { name: 'Ola Nordby' }).check();
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  expect(sentTo('PUT', '/api/gifts/wishlist-shares/s-kari')).toEqual([
+    { contact_uuids: ['p-kari', 'p-ola'] }
+  ]);
+  await expect(page.getByText('Lenken viser nå listene du valgte')).toBeVisible();
+});
+
+test('the share sheet at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/gifts/wishlists');
+  await page.getByRole('button', { name: 'Del ønskelisten til Kari Nordby' }).click(FIRST);
+  const sheet = page.getByRole('dialog', { name: 'Delt med lenke' });
+  await expect(sheet.getByText('Delt siden 20. november 2026')).toBeVisible();
+  await expect(sheet.getByRole('switch', { name: 'Kari Nordby' })).toBeChecked();
+  await expect(page).toHaveScreenshot('gifts-share-phone-light.png');
+});
+
+// The page a link shows: no login, no menus, made for the phone.
+test.describe('a shared wishlist, opened without a login', () => {
+  test.use({ signedIn: false });
+
+  const pictures = (page: Page) =>
+    page.waitForFunction(() => [...document.images].every((img) => img.complete));
+
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(theme, () => {
+      test.use({ theme });
+
+      test('one person’s list at phone width', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/v2/w/tok-kari');
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Ønskelisten til Kari' })
+        ).toBeVisible(FIRST);
+        await expect(page).toHaveTitle('Ønskelisten til Kari');
+        await expect(page.getByRole('navigation', { name: 'Hovedmeny' })).toHaveCount(0);
+        const cups = page.getByRole('listitem').filter({ hasText: 'Kaffekopper fra Figgjo' });
+        await expect(cups).toContainText('Hvite, gjerne fire');
+        await expect(cups).toContainText('450 kr');
+        await expect(cups.getByRole('link', { name: 'Se i butikken' })).toHaveAttribute(
+          'href',
+          'https://www.figgjo.no/'
+        );
+        await pictures(page);
+        await expect(page).toHaveScreenshot(`gifts-public-phone-${theme}.png`, { fullPage: true });
+      });
+
+      test('several people’s lists at desktop width', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/v2/w/tok-family');
+        await expect(page.getByRole('heading', { level: 1, name: 'Ønskelister' })).toBeVisible(
+          FIRST
+        );
+        await expect(page.getByRole('navigation', { name: 'Hvem' }).getByRole('link')).toHaveText([
+          'Jonas',
+          'Kari'
+        ]);
+        await expect(page.getByRole('heading', { level: 2, name: 'Jonas Berg' })).toBeVisible();
+        await pictures(page);
+        await expect(page).toHaveScreenshot(`gifts-public-desktop-${theme}.png`, {
+          fullPage: true
+        });
+      });
+    });
+  }
+
+  test('a link that was stopped says so', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/v2/w/stopped');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Denne ønskelisten er ikke delt lenger' })
+    ).toBeVisible(FIRST);
+  });
+});
+
+test('the plan shows what is spent of the budget, set on the occasion', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/gifts');
+  await expect(page.getByText('av 9 000 kr')).toBeVisible(FIRST);
+  await expect(page.getByText('8 352 kr igjen')).toBeVisible();
+  await page.getByRole('button', { name: /Jul 2026/ }).click();
+  await page.getByRole('menuitem', { name: 'Rediger hendelse' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Rediger hendelse' });
+  await expect(sheet.getByLabel('Budsjett')).toHaveValue('9000');
+  await sheet.getByLabel('Budsjett').fill('10 000');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet).toBeHidden();
+  expect(sentTo('PUT', '/api/gifts/events/e-jul26')).toEqual([
+    expect.objectContaining({ name: 'Jul 2026', budget: 10000 })
+  ]);
+});
+
+test('an occasion without a budget offers to set one', async ({ page }) => {
+  await page.goto('/v2/gifts?event=e-ella26');
+  await page.getByRole('button', { name: 'Sett budsjett' }).click(FIRST);
+  const sheet = page.getByRole('dialog', { name: 'Rediger hendelse' });
+  await expect(sheet.getByLabel('Budsjett')).toHaveValue('');
+  await sheet.getByLabel('Budsjett').fill('mye');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet.getByText('Skriv et beløp, for eksempel 9000.')).toBeVisible();
+  expect(sentTo('PUT', '/api/gifts/events/e-ella26')).toEqual([]);
 });

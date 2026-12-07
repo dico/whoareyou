@@ -4,14 +4,10 @@
   one gift and every other gift keeps the generic one. The new product can be one from
   before, a new one by name or from a shop link, or a photo taken with the phone's camera.
   The photo goes on the new product (a product that has a picture keeps it).
-  Open item: the plain file inputs become PhotoInput (phase 4) once that is merged.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import Camera from '@lucide/svelte/icons/camera';
-  import ImageIcon from '@lucide/svelte/icons/image';
-  import X from '@lucide/svelte/icons/x';
   import type { GiftCard } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import {
@@ -23,7 +19,7 @@
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import FormError from '#lib/ui/FormError.svelte';
-  import IconButton from '#lib/ui/IconButton.svelte';
+  import PhotoInput from '#lib/ui/PhotoInput.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import ProductPicker from './ProductPicker.svelte';
@@ -47,21 +43,19 @@
   const save = createMutation(() => saveGift);
 
   let thing = $state<PickedThing | null>(null);
-  let photo = $state<File | null>(null);
-  let preview = $state('');
+  let photos = $state<File[]>([]);
+  const photo = $derived(photos[0] ?? null);
   let failure = $state('');
   let saving = $state(false);
   // A product made by an earlier try that then failed (on the photo, say): used again on retry.
   let made: { key: string; uuid: string; name: string } | null = null;
-  let camera = $state<HTMLInputElement>();
-  let files = $state<HTMLInputElement>();
 
   // Start empty each time it opens.
   $effect.pre(() => {
     if (!open) return;
     untrack(() => {
       thing = null;
-      setPhoto(null);
+      photos = [];
       failure = '';
       made = null;
     });
@@ -79,24 +73,12 @@
   // A product that has a picture keeps it: a photo would change it on every gift.
   const hasPicture = $derived(Boolean(thing && 'product' in thing && thing.product.image_url));
 
-  function setPhoto(file: File | null) {
-    if (preview) URL.revokeObjectURL(preview);
-    photo = file;
-    preview = file ? URL.createObjectURL(file) : '';
-  }
-
-  function picked(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      failure = t('gifts.swapNotImage');
-      return;
-    }
-    failure = '';
-    setPhoto(file);
-  }
+  // Only pictures: a file dropped on the box can be anything.
+  $effect(() => {
+    if (!photos.some((file) => !file.type.startsWith('image/'))) return;
+    photos = photos.filter((file) => file.type.startsWith('image/'));
+    failure = t('gifts.swapNotImage');
+  });
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -168,36 +150,13 @@
       newText={(name: string) => t('gifts.createProduct', { name })}
     />
     {#if !hasPicture}
-      <div class="photo">
-        {#if preview}
-          <div class="preview">
-            <img src={preview} alt={t('gifts.productImage')} />
-            <IconButton
-              icon={X}
-              label={t('gifts.removePhoto')}
-              size="sm"
-              onclick={() => setPhoto(null)}
-            />
-          </div>
-        {:else}
-          <div class="buttons">
-            <Button icon={Camera} onclick={() => camera?.click()}>{t('gifts.takePhoto')}</Button>
-            <Button icon={ImageIcon} variant="ghost" onclick={() => files?.click()}>
-              {t('gifts.choosePhoto')}
-            </Button>
-          </div>
-        {/if}
-        <p class="hint">{t('gifts.swapPhotoHint')}</p>
-        <input
-          bind:this={camera}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          onchange={picked}
-        />
-        <input bind:this={files} type="file" accept="image/*" hidden onchange={picked} />
-      </div>
+      <PhotoInput
+        label={t('gifts.productImage')}
+        hint={t('gifts.swapPhotoHint')}
+        bind:files={photos}
+        accept="image/*"
+        max={1}
+      />
     {/if}
   </form>
   {#snippet footer()}
@@ -232,39 +191,8 @@
     font-weight: 550;
   }
 
-  .meta,
-  .hint {
+  .meta {
     color: var(--text-2);
     font-size: var(--t-sm);
-  }
-
-  .photo {
-    display: grid;
-    gap: var(--s2);
-  }
-
-  .buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2);
-  }
-
-  .preview {
-    position: relative;
-    justify-self: start;
-  }
-
-  .preview img {
-    display: block;
-    max-width: 100%;
-    max-height: 12rem;
-    border-radius: var(--radius-md);
-  }
-
-  .preview :global(.icon-btn) {
-    position: absolute;
-    top: var(--s1);
-    right: var(--s1);
-    background: var(--surface);
   }
 </style>
