@@ -40,7 +40,7 @@
   const name = $derived(fullName(person));
 </script>
 
-<Card>
+<Card flush>
   <div class="head">
     <Avatar {name} src={mediaUrl(person.avatar)} />
     <div class="who">

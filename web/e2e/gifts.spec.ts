@@ -29,6 +29,35 @@ test('the plan at desktop width, with Jonas’s history beside it', async ({ pag
   await expect(page).toHaveScreenshot('gifts-plan-desktop-light.png', { fullPage: true });
 });
 
+// A row's background reaches the card's edges and rounded corners, with no stripe under it.
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(theme, () => {
+    test.use({ theme });
+
+    test('the picked person is the last row of «Mangler gave»', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto('/v2/gifts?person=p-per');
+      const missing = page
+        .locator('section')
+        .filter({ has: page.getByRole('heading', { name: 'Mangler gave', exact: true }) })
+        .last();
+      await expect(missing.getByRole('link', { name: 'Per Nordby' })).toHaveAttribute(
+        'aria-current',
+        'true',
+        FIRST
+      );
+      await expect(missing).toHaveScreenshot(`gifts-plan-picked-last-${theme}.png`);
+      // Hovering the last row of the next group looks the same at the corners.
+      const ideas = page
+        .locator('section')
+        .filter({ has: page.getByRole('heading', { name: 'Har idé', exact: true }) })
+        .last();
+      await ideas.getByRole('listitem').last().hover();
+      await expect(ideas).toHaveScreenshot(`gifts-plan-hover-last-${theme}.png`);
+    });
+  });
+}
+
 test('the plan at phone width, and the history in a sheet', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/v2/gifts');

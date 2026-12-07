@@ -320,7 +320,7 @@
                 </button>
               {/if}
             </div>
-            <Card>
+            <Card flush>
               <ul class="rows">
                 {#each showAll[group.state] ? list : list.slice(0, LIMIT) as entry (entry.person.uuid)}
                   <GiftRow
@@ -343,7 +343,7 @@
             <h2>{t('gifts.plan.received')}</h2>
             <Tag>{data.received.length}</Tag>
           </div>
-          <Card>
+          <Card flush>
             <ul class="rows">
               {#each data.received as gift (gift.uuid)}
                 <li>
