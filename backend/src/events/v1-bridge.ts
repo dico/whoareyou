@@ -14,8 +14,11 @@ import { eventFor, publish } from './bus.ts';
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-/** Areas whose writes are about sessions or guests, not the family's data. */
-const SKIP = new Set(['auth', 'portal', 'public', 'events', 'system', 'export']);
+/**
+ * Areas whose writes are about sessions or guests, not the family's data, and reports,
+ * which POST only to read (the contact overview would otherwise refresh itself forever).
+ */
+const SKIP = new Set(['auth', 'portal', 'public', 'events', 'system', 'export', 'reports']);
 
 export function areaOf(originalUrl: string): string | null {
   const match = /^\/api\/([a-z][a-z0-9-]*)/.exec(originalUrl);
