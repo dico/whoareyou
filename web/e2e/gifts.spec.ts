@@ -58,6 +58,40 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+// No scrolling inside scrolling: the history scrolls with the page, and stops where it can
+// be seen (at the top when it fits, with its end in view when it is taller than the screen).
+test('a history taller than the screen scrolls with the page to its end', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/v2/gifts?person=p-jonas');
+  const history = page.getByRole('complementary', { name: 'Gavehistorikk' });
+  await expect(history.getByRole('heading', { name: 'Jonas Berg' })).toBeVisible(FIRST);
+  const scrollsInside = await history.evaluate((panel) =>
+    [panel, ...panel.querySelectorAll('*')].some(
+      (el) =>
+        el.scrollHeight > el.clientHeight + 1 &&
+        ['auto', 'scroll'].includes(getComputedStyle(el).overflowY)
+    )
+  );
+  expect(scrollsInside).toBe(false);
+  await expect(history).toHaveCSS('position', 'sticky');
+  expect(await history.evaluate((el) => parseFloat(getComputedStyle(el).top))).toBeLessThan(0);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(history.getByText('Lue og votter')).toBeInViewport();
+  const box = await history.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(600);
+  await expect(page).toHaveScreenshot('gifts-plan-history-scrolled-light.png');
+});
+
+test('a history that fits stays at the top while the plan scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/v2/gifts?person=p-mats');
+  const history = page.getByRole('complementary', { name: 'Gavehistorikk' });
+  await expect(history.getByRole('heading', { name: 'Mats Berg' })).toBeVisible(FIRST);
+  await expect(history).toHaveCSS('top', '24px');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(history.getByRole('heading', { name: 'Mats Berg' })).toBeInViewport();
+});
+
 test('the plan at phone width, and the history in a sheet', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/v2/gifts');

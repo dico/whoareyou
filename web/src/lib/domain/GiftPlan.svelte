@@ -2,7 +2,9 @@
   Gaver (draft 03): the plan for one occasion, with who still needs a gift, who has an idea
   and who is ready, what is spent, and what the family got. Picking someone (?person=) shows
   their history beside the plan: what they got and from whom, their wishlist and what the
-  history noticed. On smaller screens it is a sheet.
+  history noticed. The history has no scroll area of its own: it scrolls with the page. One
+  that fits on the screen stays in view while the plan scrolls; a taller one scrolls along
+  until its end is in view, and stays there. On smaller screens it is a sheet.
   Two pages show it: Planlegging (/gifts, the next occasion or ?event=) and an occasion
   opened from Hendelser (/gifts/events/<uuid>, with «Hendelser» as the current pill and a
   link back). Switching occasion stays on the same page. ?add=gift (the + sheet) opens the
@@ -15,6 +17,7 @@
   import { page } from '$app/state';
   import { createQuery } from '@tanstack/svelte-query';
   import { MediaQuery } from 'svelte/reactivity';
+  import { innerHeight } from 'svelte/reactivity/window';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Gift from '@lucide/svelte/icons/gift';
@@ -74,6 +77,14 @@
   // The history sits beside the plan on a wide screen, in a sheet on smaller ones.
   const wide = new MediaQuery('(width >= 980px)');
   let panelWidth = $state(400);
+  let panelHeight = $state(0);
+  /** Space above and below the history when it stays in view: --s6. */
+  const GAP = 24;
+  /**
+   * Where the history stops as the page scrolls: at the top when it fits on the screen, or,
+   * when it is taller, once its end is in view (a negative top).
+   */
+  const panelTop = $derived(Math.min(GAP, (innerHeight.current ?? 0) - panelHeight - GAP));
   /** Whose history shows: the one picked, or on a wide screen the first on the plan. */
   const selected = $derived(
     personParam ?? (wide.current ? (data?.people[0]?.person.uuid ?? null) : null)
@@ -364,7 +375,13 @@
     </div>
 
     {#if wide.current && selected}
-      <aside class="history" aria-label={t('gifts.history')} style:width="{panelWidth}px">
+      <aside
+        class="history"
+        aria-label={t('gifts.history')}
+        style:width="{panelWidth}px"
+        style:top="{panelTop}px"
+        bind:offsetHeight={panelHeight}
+      >
         <ResizeHandle
           bind:width={panelWidth}
           initial={400}
@@ -376,11 +393,9 @@
           storageKey="gifts-history"
         />
         <Card>
-          <div class="scroll">
-            {#key selected}
-              <GiftHistory uuid={selected} {occasion} onedit={editGift} />
-            {/key}
-          </div>
+          {#key selected}
+            <GiftHistory uuid={selected} {occasion} onedit={editGift} />
+          {/key}
         </Card>
       </aside>
     {/if}
@@ -573,14 +588,7 @@
 
   .history {
     position: sticky;
-    top: var(--s6);
     min-width: 0;
-  }
-
-  .scroll {
-    max-height: calc(100dvh - 180px);
-    overflow: auto;
-    scrollbar-width: thin;
   }
 
   @media (width <= 979px) {
