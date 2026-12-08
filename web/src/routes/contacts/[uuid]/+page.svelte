@@ -1,34 +1,54 @@
 <!--
-  A person (drafts 02 and 02b). The page adapts to who they are: most people are
-  acquaintances, so they get «Slik kjenner dere hverandre» and contact buttons; family gets
-  the family card. Which sections exist is decided by the backend (domain/contacts/profile.ts),
-  never guessed here, and empty sections are left out.
+  A person (draft 02, reworked after the owner's feedback on 8 December). The timeline is the
+  page, as in v1: «Skriv noe om …» and their posts, with their life events as milestones.
+  Beside it on a computer is a column that scrolls with the page (no scroll of its own, as
+  wide as you drag it): «Om» with the facts and Kontaktinfo, Familie, and Gaver when gifts
+  matter for them. On a phone and a tablet it is one column with the tabs Tidslinje, Om and
+  Bilder. Bilder is there only when their posts have photos. Life events, reminders, labels
+  and the rest are added from the ⋯ menu; a reminder shows only while it is active. Which
+  sections have something is decided by the backend (domain/contacts/profile.ts).
 -->
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { innerHeight } from 'svelte/reactivity/window';
+  import Bell from '@lucide/svelte/icons/bell';
+  import BellRing from '@lucide/svelte/icons/bell-ring';
   import Cake from '@lucide/svelte/icons/cake';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
-  import Handshake from '@lucide/svelte/icons/handshake';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import House from '@lucide/svelte/icons/house';
+  import ImageIcon from '@lucide/svelte/icons/image';
   import Link2 from '@lucide/svelte/icons/link-2';
+  import Lock from '@lucide/svelte/icons/lock';
   import Mail from '@lucide/svelte/icons/mail';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
+  import Milestone from '@lucide/svelte/icons/milestone';
   import Network from '@lucide/svelte/icons/network';
   import PenLine from '@lucide/svelte/icons/pen-line';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Phone from '@lucide/svelte/icons/phone';
   import Plus from '@lucide/svelte/icons/plus';
   import Star from '@lucide/svelte/icons/star';
-  import StickyNote from '@lucide/svelte/icons/sticky-note';
+  import TagIcon from '@lucide/svelte/icons/tag';
+  import Trash from '@lucide/svelte/icons/trash-2';
   import UserX from '@lucide/svelte/icons/user-x';
   import Users from '@lucide/svelte/icons/users';
-  import type { ContactAddress, ContactField } from '#contracts';
+  import type {
+    ContactAddress,
+    ContactField,
+    ContactProfile,
+    ProfileLifeEvent,
+    ProfileReminder
+  } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
-  import { followPerson, profileQuery } from '#lib/api/queries/contacts.ts';
+  import { deletePerson, followPerson, profileQuery } from '#lib/api/queries/contacts.ts';
+  import { overridesQuery } from '#lib/api/queries/notifications.ts';
   import { galleryQuery } from '#lib/api/queries/posts.ts';
   import { graphQuery } from '#lib/api/queries/relationships.ts';
   import AddressSheet from '#lib/domain/AddressSheet.svelte';
@@ -36,43 +56,53 @@
   import ComposerPrompt from '#lib/domain/ComposerPrompt.svelte';
   import ContactFieldSheet from '#lib/domain/ContactFieldSheet.svelte';
   import FamilySummary from '#lib/domain/FamilySummary.svelte';
+  import LifeEventSheet from '#lib/domain/LifeEventSheet.svelte';
+  import NotificationOverrideSheet from '#lib/domain/NotificationOverrideSheet.svelte';
+  import PersonAbout from '#lib/domain/PersonAbout.svelte';
   import PersonGifts from '#lib/domain/PersonGifts.svelte';
+  import PersonLabelsSheet from '#lib/domain/PersonLabelsSheet.svelte';
   import PersonSheet from '#lib/domain/PersonSheet.svelte';
-  import type { PickPerson } from '#lib/domain/people.ts';
+  import ProfilePhotos from '#lib/domain/ProfilePhotos.svelte';
   import RelationSheet from '#lib/domain/RelationSheet.svelte';
+  import ReminderLine from '#lib/domain/ReminderLine.svelte';
+  import ReminderSheet from '#lib/domain/ReminderSheet.svelte';
   import Timeline from '#lib/domain/Timeline.svelte';
-  import { groupIcon } from '#lib/domain/groups.ts';
-  import { v2Path } from '#lib/domain/nav.ts';
-  import { contextText, fullName } from '#lib/domain/people.ts';
+  import { fieldHref } from '#lib/domain/contact-info.ts';
+  import { isoToday } from '#lib/domain/groups.ts';
+  import { activeReminders } from '#lib/domain/life.ts';
+  import { contextText, fullName, type PickPerson } from '#lib/domain/people.ts';
   import { allowed, deniedText } from '#lib/domain/permissions.ts';
-  import { addressPlaceId, pointOf } from '#lib/domain/places.ts';
   import type { ComposerStart } from '#lib/domain/posts.ts';
-  import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
-  import { ageOn, formatAgo, formatLongDate, nextBirthday } from '#lib/ui/format.ts';
+  import { ageOn, nextBirthday } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
-  import List from '#lib/ui/List.svelte';
-  import MapView from '#lib/ui/MapView.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Photo from '#lib/ui/Photo.svelte';
-  import Row from '#lib/ui/Row.svelte';
+  import PhotoViewer from '#lib/ui/PhotoViewer.svelte';
+  import ResizeHandle from '#lib/ui/ResizeHandle.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Tabs from '#lib/ui/Tabs.svelte';
+  import Tag from '#lib/ui/Tag.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
 
   const uuid = $derived(page.params.uuid ?? '');
   const profile = createQuery(() => profileQuery(uuid));
   const follow = createMutation(() => followPerson);
+  const remove = createMutation(() => deletePerson);
 
   const data = $derived(profile.data);
   const person = $derived(data?.person);
-  // Changing the person is as the role allows: anyone, only people they added, or nobody
-  // (lib/domain/permissions.ts). Addresses and relations are not part of it.
+  // Changing or deleting the person is as the role allows: anyone, only people they added, or
+  // nobody (lib/domain/permissions.ts). Addresses and relations are not part of it.
   const me = createQuery(() => meQuery());
   const mayEdit = $derived(allowed(me.data?.permissions, 'contacts.edit', person?.mine));
+  const mayDelete = $derived(allowed(me.data?.permissions, 'contacts.delete', person?.mine));
   const name = $derived(person ? fullName(person) : '');
   const v1Page = $derived(`/contacts/${uuid}`);
   const back = $derived({ href: resolve('/contacts'), label: t('people.title') });
@@ -83,10 +113,13 @@
       data?.addresses.find((a) => !a.moved_out_at)
   );
 
-  /** «Forelder til Line · 9 år · Trondheim» */
+  /** «“Jonte” · Forelder til Line · 9 år · Trondheim» */
   const line = $derived.by(() => {
     if (!person) return '';
-    const parts = [person.is_self ? t('people.profile.you') : contextText(person.context)];
+    const parts = [
+      person.nickname ? `«${person.nickname}»` : '',
+      person.is_self ? t('people.profile.you') : contextText(person.context)
+    ];
     if (person.birth_year && !person.deceased_date) {
       parts.push(
         t('people.profile.age', {
@@ -117,45 +150,15 @@
       : t('people.profile.birthdayIn', { days: next.inDays });
   });
 
+  const today = isoToday();
+  const reminders = $derived(activeReminders(data?.reminders ?? [], today));
+
   const phone = $derived(data?.fields.find((f) => f.type === 'phone'));
   const email = $derived(data?.fields.find((f) => f.type === 'email'));
   const familyRelations = $derived(data?.relations.filter((r) => r.category === 'family') ?? []);
-  const currentGroups = $derived(data?.groups.filter((g) => !g.end_date) ?? []);
-
-  function fieldLabel(field: ContactField): string {
-    const key = `fieldTypes.${field.type}`;
-    return field.label || (hasMessage(key) ? t(key) : field.type);
-  }
-
-  function fieldHref(field: ContactField): string | undefined {
-    if (!field.protocol) return undefined;
-    const value = field.type === 'phone' ? field.value.replace(/\s+/g, '') : field.value;
-    return field.protocol.includes(':') ? `${field.protocol}${value}` : value;
-  }
-
-  // A small still map under «Bor», when the home address has a position; it opens Kart.
-  const homePoint = $derived(home ? pointOf(home) : null);
-  const homeOnMap = $derived(
-    home ? resolve('/map') + `?at=${addressPlaceId(home.address_id)}` : resolve('/map')
-  );
-
-  function addressText(a: ContactAddress): string {
-    const place = [a.postal_code, a.city].filter(Boolean).join(' ');
-    return [a.street, place].filter(Boolean).join(', ');
-  }
-
-  const birthdayText = $derived.by(() => {
-    if (!person?.birth_day || !person.birth_month) {
-      return person?.birth_year ? String(person.birth_year) : null;
-    }
-    const date = new Date(person.birth_year ?? 2000, person.birth_month - 1, person.birth_day);
-    return formatLongDate(date, Boolean(person.birth_year));
-  });
-
   const toPerson = (other: string) => resolve('/contacts/[uuid]', { uuid: other });
 
-  // Editing: the «Om» card turns its rows into buttons, and each opens its sheet.
-  let editing = $state(false);
+  // The sheets, each opened from the ⋯ menu, «Om» or the timeline.
   let personOpen = $state(false);
   let fieldOpen = $state(false);
   let editField = $state<ContactField | undefined>();
@@ -163,8 +166,13 @@
   let editAddress = $state<ContactAddress | undefined>();
   let relationOpen = $state(false);
   let relationsWanted = $state(false);
-
-  const currentAddresses = $derived(data?.addresses.filter((a) => !a.moved_out_at) ?? []);
+  let lifeOpen = $state(false);
+  let editLife = $state<ProfileLifeEvent | undefined>();
+  let reminderOpen = $state(false);
+  let editReminder = $state<ProfileReminder | undefined>();
+  let labelsOpen = $state(false);
+  let photosOpen = $state(false);
+  let notifyOpen = $state(false);
 
   function openField(field?: ContactField) {
     editField = field;
@@ -181,31 +189,67 @@
     relationOpen = true;
   }
 
+  function openLife(event?: ProfileLifeEvent) {
+    editLife = event;
+    lifeOpen = true;
+  }
+
+  function openReminder(reminder?: ProfileReminder) {
+    editReminder = reminder;
+    reminderOpen = true;
+  }
+
   // Who can be picked as a relative: everyone, yourself included. Loaded on first use.
   const graph = createQuery(() => ({ ...graphQuery(), enabled: relationsWanted }));
   const pickable: PickPerson[] = $derived(graph.data?.people ?? []);
-  // Tabs (draft 02): only those with something in them. The tab is in the URL (?tab=).
+  const PARTNER_TYPES = ['spouse', 'partner', 'cohabitant', 'boyfriend_girlfriend'];
+  const partners: PickPerson[] = $derived(
+    data?.relations.filter((r) => PARTNER_TYPES.includes(r.type)).map((r) => r.person) ?? []
+  );
+
+  // Exceptions for notifications about them (Varsler → Unntak), loaded when asked for.
+  const overrides = createQuery(() => ({ ...overridesQuery(), enabled: notifyOpen }));
+  const theirOverrides = $derived(
+    overrides.data?.overrides.filter((o) => o.contact_uuid === uuid) ?? []
+  );
+
+  // A computer has the column beside the timeline; smaller screens have «Om» as a tab.
+  const wide = new MediaQuery('(width >= 980px)');
+  let sideWidth = $state(360);
+  let sideHeight = $state(0);
+  /** Space above and below the column when it stays in view: --s6. */
+  const GAP = 24;
+  /** Where the column stops as the page scrolls: at the top, or once its end is in view. */
+  const sideTop = $derived(Math.min(GAP, (innerHeight.current ?? 0) - sideHeight - GAP));
+
+  // Tabs (in the URL, ?tab=): Tidslinje first, Om on smaller screens, Bilder with photos.
   const gallery = createQuery(() => galleryQuery(uuid));
   const images = $derived(gallery.data?.images ?? []);
-  type Tab = 'overview' | 'timeline' | 'photos';
+  type Tab = 'timeline' | 'about' | 'photos';
   const tab: Tab = $derived.by(() => {
     const wanted = page.url.searchParams.get('tab');
-    return wanted === 'timeline' || wanted === 'photos' ? wanted : 'overview';
+    if (wanted === 'photos') return 'photos';
+    if (wanted === 'about' && !wide.current) return 'about';
+    return 'timeline';
   });
   const tabHref = (to: Tab) =>
-    resolve('/contacts/[uuid]', { uuid }) + (to === 'overview' ? '' : `?tab=${to}`);
+    resolve('/contacts/[uuid]', { uuid }) + (to === 'timeline' ? '' : `?tab=${to}`);
   type TabLink = { href: string; label: string; count?: number; current: boolean };
   const tabs: TabLink[] = $derived.by(() => {
     if (!data) return [];
     const items: TabLink[] = [
-      { href: tabHref('overview'), label: t('timeline.tabs.overview'), current: tab === 'overview' }
-    ];
-    if (data.counts.posts > 0 || tab === 'timeline') {
-      items.push({
+      {
         href: tabHref('timeline'),
         label: t('timeline.tabs.timeline'),
-        count: data.counts.posts,
+        count: data.counts.posts || undefined,
         current: tab === 'timeline'
+      }
+    ];
+    if (!wide.current) {
+      items.push({
+        href: tabHref('about'),
+        label: t('people.tabs.about'),
+        current: tab === 'about'
       });
     }
     if (images.length > 0 || tab === 'photos') {
@@ -219,7 +263,19 @@
     return items;
   });
 
-  // A post about them: from «Innlegg», the ⋯ menu or the Tidslinje tab.
+  // The photos from their timeline, large one at a time.
+  let galleryOpen = $state(false);
+  let galleryAt = $state(0);
+  const galleryPhotos = $derived(
+    images.map((image) => ({
+      src: mediaUrl(image.file_path),
+      thumb: mediaUrl(image.thumbnail_path ?? image.file_path),
+      alt: image.post_body ? image.post_body.slice(0, 120) : '',
+      caption: image.post_body ? image.post_body.slice(0, 200) : undefined
+    }))
+  );
+
+  // A post about them: from «Innlegg», the ⋯ menu or «Skriv noe om …».
   let composing = $state(false);
   let start = $state<ComposerStart>('text');
   function compose(at: ComposerStart = 'text') {
@@ -227,19 +283,89 @@
     composing = true;
   }
 
-  const PARTNER_TYPES = ['spouse', 'partner', 'cohabitant', 'boyfriend_girlfriend'];
-  const partners: PickPerson[] = $derived(
-    data?.relations.filter((r) => PARTNER_TYPES.includes(r.type)).map((r) => r.person) ?? []
-  );
+  async function drop() {
+    if (!person) return;
+    const ok = await confirmDialog({
+      title: t('people.profile.deleteConfirm', { name }),
+      text: t('people.profile.deleteText'),
+      confirmLabel: t('people.profile.delete'),
+      danger: true
+    });
+    if (!ok) return;
+    const gone = name;
+    remove.mutate(
+      { uuid: person.uuid },
+      {
+        onSuccess: () => {
+          toast(t('people.profile.deleted', { name: gone }), { tone: 'ok' });
+          void goto(resolve('/contacts'));
+        }
+      }
+    );
+  }
 </script>
+
+{#snippet side(d: ContactProfile)}
+  <div class="cards">
+    <PersonAbout
+      data={d}
+      onedit={() => (personOpen = true)}
+      canEdit={mayEdit}
+      onfield={openField}
+      onaddress={openAddress}
+      onlabels={() => (labelsOpen = true)}
+    />
+    {#if d.sections.family}
+      <Card title={t('people.profile.family')} count={familyRelations.length}>
+        {#snippet action()}
+          <IconButton
+            icon={Plus}
+            label={t('people.relation.add')}
+            size="sm"
+            variant="ghost"
+            onclick={openRelation}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Network}
+            href={resolve('/tree') + `?person=${d.person.uuid}`}
+          >
+            {t('people.tree')}
+          </Button>
+        {/snippet}
+        <FamilySummary relations={familyRelations} hrefFor={toPerson} />
+      </Card>
+    {/if}
+    {#if d.sections.gifts}
+      <PersonGifts uuid={d.person.uuid} />
+    {/if}
+  </div>
+{/snippet}
 
 {#if person && data}
   <PageHeader title={name} {back} hero>
     {#snippet lead()}
-      <Avatar {name} src={mediaUrl(person.avatar)} size="xxl" />
+      <button
+        type="button"
+        class="portrait"
+        aria-label={t('people.photos.open', { name })}
+        onclick={() => (photosOpen = true)}
+      >
+        <Avatar {name} src={mediaUrl(person.avatar)} size="xxl" />
+      </button>
     {/snippet}
     {#if line}<p class="line">{line}</p>{/if}
-    {#if birthday}<p class="next"><Cake />{birthday}</p>{/if}
+    {#if birthday || reminders.length || person.visibility === 'private' || person.is_sensitive}
+      <div class="tags">
+        {#if birthday}<span class="next"><Cake />{birthday}</span>{/if}
+        <ReminderLine {reminders} {today} onopen={openReminder} />
+        {#if person.visibility === 'private'}
+          <Tag icon={Lock}>{t('people.edit.visPrivate')}</Tag>
+        {/if}
+        {#if person.is_sensitive}<Tag icon={EyeOff}>{t('people.edit.sensitive')}</Tag>{/if}
+      </div>
+    {/if}
     {#snippet actions()}
       {#if person.family || person.is_self}
         <Button variant="tinted" icon={PenLine} onclick={() => compose()}>
@@ -248,12 +374,16 @@
       {/if}
       {#if !person.family && !person.is_self}
         {#if phone}
-          <Button href={fieldHref(phone)} icon={Phone}>{t('people.profile.call')}</Button>
-          <Button href={`sms:${phone.value.replace(/\s+/g, '')}`} icon={MessageCircle}>
+          <Button href={fieldHref(phone) ?? undefined} icon={Phone}>
+            {t('people.profile.call')}
+          </Button>
+          <Button href={`sms:${phone.value.replace(/[^\d+]/g, '')}`} icon={MessageCircle}>
             {t('people.profile.sms')}
           </Button>
         {:else if email}
-          <Button href={fieldHref(email)} icon={Mail}>{t('people.profile.email')}</Button>
+          <Button href={fieldHref(email) ?? undefined} icon={Mail}>
+            {t('people.profile.email')}
+          </Button>
         {/if}
         <Button
           icon={Star}
@@ -270,13 +400,43 @@
           mayEdit
             ? { label: t('people.profile.edit'), icon: Pencil, onselect: () => (personOpen = true) }
             : { label: t('people.profile.edit'), icon: Pencil, disabled: true, hint: deniedText() },
+          { separator: true },
+          { label: t('lifeEvents.add'), icon: Milestone, onselect: () => openLife() },
+          { label: t('people.reminder.add'), icon: BellRing, onselect: () => openReminder() },
           mayEdit
             ? { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() }
             : { label: t('people.edit.addField'), icon: Phone, disabled: true, hint: deniedText() },
           { label: t('people.edit.addAddress'), icon: House, onselect: () => openAddress() },
           { label: t('people.relation.add'), icon: Users, onselect: openRelation },
+          { label: t('people.labels.menu'), icon: TagIcon, onselect: () => (labelsOpen = true) },
+          {
+            label: t('photos.profilePhoto'),
+            icon: ImageIcon,
+            onselect: () => (photosOpen = true)
+          },
+          ...(person.is_self
+            ? []
+            : [
+                {
+                  label: t('notifications.contactMenu'),
+                  icon: Bell,
+                  onselect: () => (notifyOpen = true)
+                }
+              ]),
           { separator: true },
-          { label: t('shell.v1.open'), icon: Link2, href: v1Page }
+          { label: t('shell.v1.open'), icon: Link2, href: v1Page },
+          ...(person.is_self
+            ? []
+            : [
+                {
+                  label: t('people.profile.delete'),
+                  icon: Trash,
+                  danger: true,
+                  ...(mayDelete
+                    ? { onselect: () => void drop() }
+                    : { disabled: true, hint: deniedText() })
+                }
+              ])
         ]}
       >
         {#snippet trigger(props)}
@@ -286,245 +446,82 @@
     {/snippet}
   </PageHeader>
 
-  {#if tabs.length > 1}
-    <div class="tabs">
-      <Tabs items={tabs} label={t('timeline.tabs.label', { name })} />
-    </div>
-  {/if}
+  <div class="layout" class:wide={wide.current}>
+    <div class="main">
+      {#if tabs.length > 1}
+        <div class="tabs">
+          <Tabs items={tabs} label={t('timeline.tabs.label', { name })} />
+        </div>
+      {/if}
 
-  {#if tab === 'timeline'}
-    <div class="tab-body">
-      <Timeline contact={person.uuid} scope="all" showScope={false}>
-        {#snippet composer()}
-          <ComposerPrompt
-            onopen={compose}
-            text={t('timeline.composer.titleAbout', { name: person.first_name })}
-          />
-        {/snippet}
-      </Timeline>
-    </div>
-  {:else if tab === 'photos'}
-    {#if images.length}
-      <ul class="gallery">
-        {#each images as image (image.file_path)}
-          <li>
-            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a photo file -->
-            <a href={mediaUrl(image.file_path)} target="_blank" rel="noopener">
-              <Photo
-                src={mediaUrl(image.thumbnail_path ?? image.file_path)}
-                alt={image.post_body ? image.post_body.slice(0, 120) : ''}
-                ratio="1 / 1"
-              />
-            </a>
-          </li>
-        {/each}
-      </ul>
-    {:else if gallery.isSuccess}
-      <EmptyState title={t('timeline.photosEmpty')} />
-    {/if}
-  {:else}
-    <div class="layout">
-      <div class="main">
-        {#if data.sections.how_we_know}
-          <Card title={t('people.profile.howWeKnow')}>
-            {#if currentGroups.length}
-              <List>
-                {#each currentGroups as group (group.link_id)}
-                  {@const Icon = groupIcon(group.company_type)}
-                  <Row
-                    title={group.company_name}
-                    sub={group.title ?? undefined}
-                    href={v2Path(`/groups/${group.company_uuid}`)}
-                  >
-                    {#snippet start()}<span class="tile"><Icon /></span>{/snippet}
-                  </Row>
-                {/each}
-              </List>
-            {/if}
-            {#if person.how_we_met}
-              <p class="met"><Handshake />{person.how_we_met}</p>
-            {/if}
-          </Card>
-        {/if}
-
-        {#if data.sections.timeline}
-          <Card
-            title={person.family || person.is_self
-              ? t('people.profile.recent')
-              : t('people.profile.mentioned')}
-            count={data.counts.posts}
-          >
-            {#snippet action()}
-              <Button size="sm" variant="ghost" href={tabHref('timeline')}>
-                {t('people.profile.all', { count: data.counts.posts })}
-              </Button>
-            {/snippet}
-            <List>
-              {#each data.recent_posts as post (post.uuid)}
-                <Row href={tabHref('timeline')}>
-                  <span class="post">{post.body}</span>
-                  <span class="post-meta">
-                    {[formatAgo(post.post_date), post.author].filter(Boolean).join(' · ')}
-                  </span>
-                </Row>
-              {/each}
-            </List>
-          </Card>
-        {/if}
-
-        {#if data.sections.gifts}
-          <PersonGifts {uuid} />
-        {/if}
-
-        {#if editing || birthdayText || home || currentGroups.length || data.fields.length || person.notes}
-          <Card title={t('people.profile.about', { name: person.first_name })}>
-            {#snippet action()}
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={editing ? undefined : Pencil}
-                pressed={editing}
-                disabled={!mayEdit && !editing}
-                title={mayEdit ? undefined : deniedText()}
-                onclick={() => (editing = !editing)}
-              >
-                {editing ? t('people.edit.done') : t('people.edit.edit')}
-              </Button>
-            {/snippet}
-            <List>
-              {#if birthdayText || editing}
-                <Row
-                  title={birthdayText ?? t('people.edit.birthday')}
-                  sub={birthdayText ? t('people.profile.birthday') : undefined}
-                  onclick={editing ? () => (personOpen = true) : undefined}
+      {#if tab === 'about'}
+        {@render side(data)}
+      {:else if tab === 'photos'}
+        {#if images.length}
+          <ul class="gallery">
+            {#each images as image, i (image.file_path)}
+              <li>
+                <button
+                  type="button"
+                  aria-label={t('ui.photoOf', { n: i + 1, count: images.length })}
+                  onclick={() => {
+                    galleryAt = i;
+                    galleryOpen = true;
+                  }}
                 >
-                  {#snippet start()}<span class="tile grey"><Cake /></span>{/snippet}
-                  {#snippet end()}{#if editing}<Pencil class="edit-mark" />{/if}{/snippet}
-                </Row>
-              {/if}
-              {#if editing}
-                {#each currentAddresses as address (address.address_id)}
-                  <Row
-                    title={addressText(address)}
-                    sub={t('people.profile.lives')}
-                    onclick={() => openAddress(address)}
-                  >
-                    {#snippet start()}<span class="tile grey"><House /></span>{/snippet}
-                    {#snippet end()}<Pencil class="edit-mark" />{/snippet}
-                  </Row>
-                {/each}
-              {:else if home}
-                <Row title={addressText(home)} sub={t('people.profile.lives')}>
-                  {#snippet start()}<span class="tile grey"><House /></span>{/snippet}
-                </Row>
-              {/if}
-              {#if !data.sections.how_we_know}
-                {#each currentGroups as group (group.link_id)}
-                  {@const Icon = groupIcon(group.company_type)}
-                  <Row
-                    title={group.company_name}
-                    sub={group.title ?? undefined}
-                    href={v2Path(`/groups/${group.company_uuid}`)}
-                  >
-                    {#snippet start()}<span class="tile grey"><Icon /></span>{/snippet}
-                  </Row>
-                {/each}
-              {/if}
-              {#each data.fields as field (field.id)}
-                <Row
-                  title={field.value}
-                  sub={fieldLabel(field)}
-                  href={editing ? undefined : fieldHref(field)}
-                  onclick={editing ? () => openField(field) : undefined}
-                >
-                  {#snippet start()}
-                    <span class="tile grey">
-                      {#if field.type === 'phone'}<Phone />{:else if field.type === 'email'}<Mail
-                        />{:else}<Link2 />{/if}
-                    </span>
-                  {/snippet}
-                  {#snippet end()}{#if editing}<Pencil class="edit-mark" />{/if}{/snippet}
-                </Row>
-              {/each}
-              {#if editing}
-                <Row title={t('people.edit.addField')} onclick={() => openField()}>
-                  {#snippet start()}<span class="tile"><Plus /></span>{/snippet}
-                </Row>
-                <Row title={t('people.edit.addAddress')} onclick={() => openAddress()}>
-                  {#snippet start()}<span class="tile"><Plus /></span>{/snippet}
-                </Row>
-                <Row title={t('people.profile.edit')} onclick={() => (personOpen = true)}>
-                  {#snippet start()}<span class="tile"><Pencil /></span>{/snippet}
-                </Row>
-              {/if}
-            </List>
-            {#if home && homePoint && !editing}
-              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-              <a class="mini-map" href={homeOnMap} title={t('map.showOnMap')}>
-                <MapView
-                  markers={[
-                    {
-                      id: addressPlaceId(home.address_id),
-                      ...homePoint,
-                      label: addressText(home),
-                      text: '',
-                      shape: 'dot'
-                    }
-                  ]}
-                  label={t('map.showOnMap')}
-                  interactive={false}
-                />
-              </a>
-            {/if}
-            {#if person.notes}
-              <div class="note">
-                <StickyNote />
-                <p>{person.notes}</p>
-              </div>
-            {/if}
-          </Card>
+                  <Photo
+                    src={mediaUrl(image.thumbnail_path ?? image.file_path)}
+                    alt={image.post_body ? image.post_body.slice(0, 120) : ''}
+                    ratio="1 / 1"
+                  />
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {:else if gallery.isSuccess}
+          <EmptyState title={t('timeline.photosEmpty')} />
         {/if}
-      </div>
+      {:else}
+        <Timeline
+          contact={person.uuid}
+          scope="all"
+          showScope={false}
+          lifeEvents={data.life_events}
+          onlifeevent={openLife}
+        >
+          {#snippet composer()}
+            <ComposerPrompt
+              onopen={compose}
+              text={t('people.profile.writeAbout', { name: person.first_name })}
+            />
+          {/snippet}
+        </Timeline>
+      {/if}
+    </div>
 
-      <aside class="side">
-        {#if data.sections.family}
-          <Card title={t('people.profile.family')} count={familyRelations.length}>
-            {#snippet action()}
-              <IconButton
-                icon={Plus}
-                label={t('people.relation.add')}
-                size="sm"
-                variant="ghost"
-                onclick={openRelation}
-              />
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={Network}
-                href={resolve('/tree') + `?person=${person.uuid}`}
-              >
-                {t('people.tree')}
-              </Button>
-            {/snippet}
-            <FamilySummary relations={familyRelations} hrefFor={toPerson} />
-          </Card>
-        {/if}
-        {#if data.household.length}
-          <Card title={t('people.profile.livesWith')}>
-            <List>
-              {#each data.household as other (other.uuid)}
-                <Row title={fullName(other)} href={toPerson(other.uuid)} compact>
-                  {#snippet start()}
-                    <Avatar name={fullName(other)} src={mediaUrl(other.avatar)} size="sm" />
-                  {/snippet}
-                </Row>
-              {/each}
-            </List>
-          </Card>
-        {/if}
+    {#if wide.current}
+      <aside
+        class="side"
+        aria-label={t('people.profile.about', { name: person.first_name })}
+        style:width="{sideWidth}px"
+        style:top="{sideTop}px"
+        bind:offsetHeight={sideHeight}
+      >
+        <ResizeHandle
+          bind:width={sideWidth}
+          initial={360}
+          min={300}
+          max={560}
+          edge="left"
+          from="tablet"
+          label={t('ui.resize')}
+          storageKey="person-side"
+        />
+        {@render side(data)}
       </aside>
-    </div>
-  {/if}
+    {/if}
+  </div>
+
   <PersonSheet bind:open={personOpen} {person} />
   <Composer bind:open={composing} {start} about={person} />
   <ContactFieldSheet bind:open={fieldOpen} uuid={person.uuid} field={editField} />
@@ -541,6 +538,23 @@
     {partners}
     exclude={data.relations.map((r) => r.person.uuid)}
   />
+  <LifeEventSheet bind:open={lifeOpen} {person} event={editLife} />
+  <ReminderSheet bind:open={reminderOpen} {person} reminder={editReminder} />
+  <PersonLabelsSheet bind:open={labelsOpen} {person} current={data.labels} />
+  <ProfilePhotos bind:open={photosOpen} {person} {name} photos={data.photos} />
+  <PhotoViewer
+    bind:open={galleryOpen}
+    bind:index={galleryAt}
+    title={t('timeline.tabs.photos')}
+    photos={galleryPhotos}
+  />
+  {#if notifyOpen && overrides.isSuccess}
+    <NotificationOverrideSheet
+      bind:open={notifyOpen}
+      person={{ uuid: person.uuid, name, avatar: person.avatar }}
+      current={theirOverrides}
+    />
+  {/if}
 {:else if notFound}
   <PageHeader title={t('people.profile.notFound')} {back} />
   <Card>
@@ -575,11 +589,30 @@
     color: var(--text-2);
   }
 
+  .portrait {
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: none;
+    cursor: pointer;
+  }
+
+  .portrait:hover {
+    opacity: 0.92;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    margin-top: var(--s3);
+  }
+
   .next {
     display: inline-flex;
     align-items: center;
     gap: var(--s2);
-    margin-top: var(--s3);
     padding: var(--s1) var(--s3) var(--s1) var(--s2);
     border-radius: var(--radius-full);
     background: var(--accent-subtle);
@@ -588,82 +621,38 @@
     font-weight: 600;
   }
 
-  .next :global(svg),
-  .met :global(svg),
-  .note :global(svg),
-  .tile :global(svg) {
+  .next :global(svg) {
     width: var(--icon-sm);
     height: var(--icon-sm);
     flex-shrink: 0;
   }
 
   .layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 20rem;
-    align-items: start;
+    display: flex;
+    align-items: flex-start;
     gap: var(--s6);
   }
 
-  .main,
+  .main {
+    flex: 1;
+    min-width: 0;
+    max-width: 42rem;
+  }
+
+  .layout.wide .main {
+    max-width: none;
+  }
+
   .side {
-    display: grid;
-    gap: var(--s4);
+    position: sticky;
+    flex-shrink: 0;
     min-width: 0;
   }
 
-  .tile {
+  .cards {
     display: grid;
-    place-items: center;
-    width: var(--control-h-sm);
-    height: var(--control-h-sm);
-    border-radius: var(--radius-md);
-    background: var(--primary-subtle);
-    color: var(--primary);
-  }
-
-  .tile.grey {
-    background: var(--surface-2);
-    color: var(--text-2);
-  }
-
-  :global(.edit-mark) {
-    width: var(--icon-sm);
-    height: var(--icon-sm);
-    color: var(--text-3);
-  }
-
-  .mini-map {
-    display: block;
-    margin: var(--s1) var(--card-pad) var(--s3);
-  }
-
-  .met,
-  .note {
-    display: flex;
-    gap: var(--s3);
-    padding: var(--s3) var(--card-pad) var(--card-pad);
-    color: var(--text-2);
-    white-space: pre-line;
-  }
-
-  .met :global(svg),
-  .note :global(svg) {
-    margin-top: var(--s1);
-  }
-
-  .post {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  .post-meta {
-    display: block;
-    margin-top: var(--s1);
-    color: var(--text-3);
-    font-size: var(--t-sm);
+    gap: var(--s4);
+    min-width: 0;
   }
 
   .loading {
@@ -673,11 +662,7 @@
   }
 
   .tabs {
-    margin-bottom: var(--s6);
-  }
-
-  .tab-body {
-    max-width: 42rem;
+    margin-bottom: var(--s4);
   }
 
   .gallery {
@@ -689,23 +674,25 @@
     list-style: none;
   }
 
-  .gallery a {
+  .gallery button {
     display: block;
+    width: 100%;
+    padding: 0;
     overflow: hidden;
+    border: 0;
     border-radius: var(--radius-md);
+    cursor: pointer;
   }
 
-  .gallery a:hover {
+  .gallery button:hover {
     opacity: 0.9;
   }
 
-  @media (width <= 1099px) {
-    .layout {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
   @media (width <= 767px) {
+    .tags {
+      justify-content: center;
+    }
+
     .tabs {
       margin: 0 calc(-1 * var(--s4)) var(--s4);
       padding: 0 var(--s2);

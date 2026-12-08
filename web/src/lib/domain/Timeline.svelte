@@ -1,7 +1,7 @@
 <!--
   The timeline (draft 01): «Nære | Alle», posts a page at a time, and what «Nære» left out
   as one line at the end. Used on Hjem and on a person's (`contact`) and a group's (`group`)
-  Tidslinje tab. New posts from other devices come in through realtime (the query is under
+  Tidslinje tab. On a person's page their life events are milestones among the posts, by date. New posts from other devices come in through realtime (the query is under
   ['posts']).
 -->
 <script lang="ts">
@@ -9,7 +9,7 @@
   import { resolve } from '$app/paths';
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
   import MessagesSquare from '@lucide/svelte/icons/messages-square';
-  import type { HiddenPosts, TimelineScope } from '#contracts';
+  import type { HiddenPosts, ProfileLifeEvent, TimelineScope } from '#contracts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { timelineQuery } from '#lib/api/queries/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -19,6 +19,8 @@
   import HiddenNote from '#lib/ui/HiddenNote.svelte';
   import ScopeSwitch from '#lib/ui/ScopeSwitch.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
+  import LifeEventRow from './LifeEventRow.svelte';
+  import { placeMilestones } from './life.ts';
   import { fullName, searchFor } from './people.ts';
   import PostCard from './PostCard.svelte';
 
@@ -26,6 +28,8 @@
     scope = $bindable('close'),
     contact = null,
     group = null,
+    lifeEvents = [],
+    onlifeevent,
     showScope = true,
     composer,
     action
@@ -35,6 +39,10 @@
     contact?: string | null;
     /** Only posts in this group and the groups under it. */
     group?: string | null;
+    /** A person's life events, shown as milestones among the posts by date. */
+    lifeEvents?: readonly ProfileLifeEvent[];
+    /** Opens a life event. */
+    onlifeevent?: (event: ProfileLifeEvent) => void;
     showScope?: boolean;
     /** Above the posts: the box that opens the composer. */
     composer?: Snippet;
@@ -46,6 +54,13 @@
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: showScope }));
 
   const posts = $derived(feed.data?.pages.flatMap((page) => page.posts) ?? []);
+  const milestones = $derived(
+    placeMilestones(
+      posts.map((p) => p.post_date),
+      lifeEvents,
+      feed.isSuccess && !feed.hasNextPage
+    )
+  );
   const followed = $derived(
     directory.data?.people.filter((p) => p.followed && !p.family).length ?? null
   );
@@ -109,13 +124,20 @@
       {/snippet}
     </EmptyState>
   {:else}
-    {#if posts.length}
+    {#if posts.length || lifeEvents.length}
       <div class="posts">
-        {#each posts as post (post.uuid)}
+        {#each posts as post, i (post.uuid)}
+          {#each milestones.before[i] ?? [] as event (event.uuid)}
+            <LifeEventRow {event} onopen={onlifeevent} />
+          {/each}
           <PostCard {post} inGroup={group} />
         {/each}
+        {#each milestones.after as event (event.uuid)}
+          <LifeEventRow {event} onopen={onlifeevent} />
+        {/each}
       </div>
-    {:else if !hidden.count}
+    {/if}
+    {#if !posts.length && !hidden.count}
       <EmptyState
         icon={MessagesSquare}
         title={scope === 'close' && showScope

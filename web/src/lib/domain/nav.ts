@@ -108,6 +108,7 @@ const V1_FALLBACK: Record<string, string> = {
   '/settings/household': '/admin/tenant',
   '/settings/household/security': '/admin/tenant',
   '/settings/trash': '/admin/trash',
+  '/settings/cleanup': '/admin/duplicates',
   '/settings/signage': '/admin/signage',
   '/settings/circles': '/admin/tenant',
   '/settings/labels': '/admin/labels',

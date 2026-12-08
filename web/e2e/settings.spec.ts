@@ -278,6 +278,7 @@ test('the hub has a tile per section, and admins get administration in v1', asyn
     /Kretser/,
     /Merkelapper/,
     /Papirkurv/,
+    /Opprydding/,
     /Eksporter data/,
     /Administrasjon/
   ]);

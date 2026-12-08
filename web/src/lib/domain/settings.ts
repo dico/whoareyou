@@ -1,6 +1,6 @@
 // The settings sections: the hub shows them as tiles, each in its own colour, and on a
 // computer the settings pages show them as a menu beside the page. The household and its
-// members and AI access are for admins; circles, labels, the bin and export for whoever the
+// members and AI access are for admins; circles, labels, the bin, clean-up (Opprydding) and export for whoever the
 // household's roles let (lib/domain/permissions.ts). The rest of v1's administration (the
 // family portal, tools) is still in v1 (phase 6, «Admin»).
 import type { Component } from 'svelte';
@@ -9,6 +9,7 @@ import Bot from '@lucide/svelte/icons/bot';
 import House from '@lucide/svelte/icons/house';
 import DatabaseBackup from '@lucide/svelte/icons/database-backup';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
+import Sparkles from '@lucide/svelte/icons/sparkles';
 import Tags from '@lucide/svelte/icons/tags';
 import Trash2 from '@lucide/svelte/icons/trash-2';
 import Tv from '@lucide/svelte/icons/tv';
@@ -30,6 +31,7 @@ export type SettingsPath =
   | '/settings/circles'
   | '/settings/labels'
   | '/settings/trash'
+  | '/settings/cleanup'
   | '/settings/export';
 
 export type SettingsSection = {
@@ -112,6 +114,14 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     desc: 'household.trashSectionDesc',
     icon: Trash2,
     tone: 'purple',
+    permission: 'cleanup'
+  },
+  {
+    path: '/settings/cleanup',
+    label: 'cleanup.title',
+    desc: 'cleanup.cardDesc',
+    icon: Sparkles,
+    tone: 'green',
     permission: 'cleanup'
   },
   {

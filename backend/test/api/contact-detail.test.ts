@@ -6,8 +6,12 @@ import {
   ContactDetail,
   ContactProfile,
   ContextLine,
+  ProfileLabel,
+  ProfileLifeEvent,
+  ProfilePhoto,
   ProfilePost,
   ProfileRelation,
+  ProfileReminder,
   ContactField,
   ContactGroupLink,
   ContactLabel,
@@ -97,6 +101,41 @@ beforeAll(async () => {
   const label = (await as(ola).post('/api/labels').send({ name: 'Nabo' }).expect(201)).body.label;
   await as(ola).post(`/api/labels/${label.id}/contacts`).send({ contact_uuid: jonas });
 
+  // Jonas moved with Mia, and a reminder about him: one done, one not, and a birthday one.
+  const lifeTypes = (await as(ola).get('/api/life-events/types')).body.types as { id: number; name: string }[];
+  await as(ola)
+    .post('/api/life-events')
+    .send({
+      contact_uuid: jonas,
+      event_type_id: lifeTypes.find((t) => t.name === 'moved')!.id,
+      event_date: '2024-08-01',
+      description: 'Til Trondheim',
+      linked_contact_uuids: [mia]
+    })
+    .expect(201);
+  for (const [title, done] of [
+    ['Spør om skidagen', false],
+    ['Kjøp gave', true]
+  ] as const) {
+    const { reminder } = (
+      await as(ola).post('/api/reminders').send({ title, reminder_date: '2026-12-10', contact_uuid: jonas }).expect(201)
+    ).body;
+    if (done) await as(ola).put(`/api/reminders/${reminder.id}`).send({ is_completed: true }).expect(200);
+  }
+  const contactId = (await db('contacts').where({ uuid: jonas }).first('id', 'tenant_id')) as {
+    id: number;
+    tenant_id: number;
+  };
+  await db('reminders').insert({
+    tenant_id: contactId.tenant_id,
+    contact_id: contactId.id,
+    title: 'Bursdag',
+    reminder_date: '2017-03-14',
+    created_by: ola.id,
+    is_recurring: true,
+    is_birthday: true
+  });
+
   lise = await create({ first_name: 'Lise', how_we_met: 'Foreldremøtet i 1. klasse' });
   await as(ola)
     .post('/api/posts')
@@ -175,7 +214,13 @@ describe('GET /api/contacts/:uuid/profile', () => {
     household: ContactProfile.shape.household.element.strict().array(),
     recent_posts: ProfilePost.strict().array(),
     counts: ContactProfile.shape.counts.strict(),
-    sections: ContactProfile.shape.sections.strict()
+    sections: ContactProfile.shape.sections.strict(),
+    photos: ProfilePhoto.strict().array(),
+    labels: ProfileLabel.strict().array(),
+    life_events: ProfileLifeEvent.extend({ people: ProfileLifeEvent.shape.people.element.strict().array() })
+      .strict()
+      .array(),
+    reminders: ProfileReminder.strict().array()
   }).strict();
 
   it('sends a family member with the sections that have something in them', async () => {
@@ -207,6 +252,27 @@ describe('GET /api/contacts/:uuid/profile', () => {
       notes: true,
       gifts: false
     });
+    expect(profile.photos).toEqual([]);
+    expect(profile.labels).toEqual([expect.objectContaining({ name: 'Nabo', category: 'group' })]);
+    expect(profile.life_events).toEqual([
+      expect.objectContaining({
+        type: 'moved',
+        date: '2024-08-01',
+        description: 'Til Trondheim',
+        people: [expect.objectContaining({ first_name: 'Mia' })]
+      })
+    ]);
+    // Not the one that is done, nor the birthday (the page shows the birthday itself).
+    expect(profile.reminders).toEqual([
+      { id: expect.any(Number), title: 'Spør om skidagen', next_date: '2026-12-10', is_recurring: false }
+    ]);
+  });
+
+  it('shows a life event on the others it is about too', async () => {
+    const profile = ContactProfile.parse((await as(ola).get(`/api/contacts/${mia}/profile`)).body);
+    expect(profile.life_events).toEqual([
+      expect.objectContaining({ type: 'moved', people: [expect.objectContaining({ first_name: 'Jonas' })] })
+    ]);
   });
 
   it('explains how you know an acquaintance', async () => {

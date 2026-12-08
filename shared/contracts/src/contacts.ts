@@ -269,10 +269,70 @@ export const ProfileSections = z.object({
   family: z.boolean(),
   timeline: z.boolean(),
   notes: z.boolean(),
-  /** The gift card: for people the family gives to, when an occasion is under six weeks away. */
+  /**
+   * The gift card: when they have gifts or wishes, or the family gives to them and an occasion
+   * is under six weeks away. Gifts matter for few people.
+   */
   gifts: z.boolean()
 });
 export type ProfileSections = z.infer<typeof ProfileSections>;
+
+/** A picture of the person; the primary one is their avatar. */
+export const ProfilePhoto = z.object({
+  id: z.number().int(),
+  file_path: z.string(),
+  thumbnail_path: z.string().nullable(),
+  is_primary: z.boolean()
+});
+export type ProfilePhoto = z.infer<typeof ProfilePhoto>;
+
+/** A label on the person: a group label («Klassen») or an interest («Dinosaurer»). */
+export const ProfileLabel = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  color: z.string().nullable(),
+  category: z.enum(['group', 'interest'])
+});
+export type ProfileLabel = z.infer<typeof ProfileLabel>;
+
+/** Something that happened in their life (married, moved, a new job …): a milestone in the timeline. */
+export const ProfileLifeEvent = z.object({
+  uuid: z.string(),
+  /** The type's key (married, moved …) or a family's own name. */
+  type: z.string(),
+  icon: z.string().nullable(),
+  color: z.string().nullable(),
+  /** YYYY-MM-DD */
+  date: z.string(),
+  description: z.string().nullable(),
+  remind_annually: z.boolean(),
+  /** The others it is about: whose event it is when that is someone else, and those linked. */
+  people: z.array(PersonRef)
+});
+export type ProfileLifeEvent = z.infer<typeof ProfileLifeEvent>;
+
+/** A reminder that is not done, and when it comes next (a yearly one comes back). */
+export const ProfileReminder = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  /** YYYY-MM-DD */
+  next_date: z.string(),
+  is_recurring: z.boolean()
+});
+export type ProfileReminder = z.infer<typeof ProfileReminder>;
+
+/** GET /api/life-events/types: the kinds of life event, the family's own included. */
+export const LifeEventTypes = z.object({
+  types: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string(),
+      icon: z.string().nullable(),
+      color: z.string().nullable()
+    })
+  )
+});
+export type LifeEventTypes = z.infer<typeof LifeEventTypes>;
 
 /** GET /api/contacts/:uuid/profile: v2's person page. */
 export const ContactProfile = z.object({
@@ -305,7 +365,14 @@ export const ContactProfile = z.object({
   household: z.array(PersonRef.extend({ avatar: z.string().nullable() })),
   recent_posts: z.array(ProfilePost),
   counts: z.object({ posts: z.number().int(), photos: z.number().int() }),
-  sections: ProfileSections
+  sections: ProfileSections,
+  /** Their pictures, the primary first. */
+  photos: z.array(ProfilePhoto),
+  labels: z.array(ProfileLabel),
+  /** Newest first. */
+  life_events: z.array(ProfileLifeEvent),
+  /** Open reminders, the next first. */
+  reminders: z.array(ProfileReminder)
 });
 export type ContactProfile = z.infer<typeof ContactProfile>;
 

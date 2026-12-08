@@ -5,6 +5,27 @@ import { MEMORIES, TIMELINE, fakePosts } from './posts.ts';
 import { PROFILES, basicProfile } from './profiles.ts';
 import { GRAPH, RELATIONSHIP_TYPES } from './tree.ts';
 
+/** Kinds of contact info (GET /api/contacts/field-types/list), as v1's migrations make them. */
+const FIELD_TYPES = (
+  [
+    ['phone', 'tel:'],
+    ['email', 'mailto:'],
+    ['website', null],
+    ['facebook', null],
+    ['instagram', 'https://instagram.com/'],
+    ['linkedin', null],
+    ['x', null]
+  ] as const
+).map(([name, protocol], i) => ({ id: i + 1, name, icon: null, protocol, is_system: 1 }));
+
+/** Kinds of life event (GET /api/life-events/types). */
+const LIFE_EVENT_TYPES = ['married', 'moved', 'new_job', 'child_born', 'other'].map((name, i) => ({
+  id: i + 1,
+  name,
+  icon: null,
+  color: null
+}));
+
 /** A token v2 accepts without asking the server (it only reads exp). */
 const payload = Buffer.from(JSON.stringify({ userId: 1, exp: 4102444800 })).toString('base64url');
 export const FAKE_TOKEN = `e30.${payload}.sig`;
@@ -239,6 +260,7 @@ export async function fakeApi(page: Page) {
   const directory = structuredClone(DIRECTORY);
   const graph = structuredClone(GRAPH);
   const edits: Record<string, Record<string, unknown>> = {};
+  const addedFields: Record<string, object[]> = {};
   let nextId = 1000;
   const profileOf = (uuid: string) => {
     const inGraph = graph.people.find((p) => p.uuid === uuid);
@@ -246,6 +268,7 @@ export async function fakeApi(page: Page) {
     if (!base) return undefined;
     const profile = structuredClone(base);
     Object.assign(profile.person, edits[uuid]);
+    profile.fields = [...((profile.fields as object[]) ?? []), ...(addedFields[uuid] ?? [])];
     return profile;
   };
   // Only the API at the root: Vite serves app modules under /v2/src/lib/api/ too.
@@ -295,6 +318,37 @@ export async function fakeApi(page: Page) {
         };
         graph.relationships.push(relationship);
         return route.fulfill({ status: 201, json: { relationship } });
+      }
+      if (url.pathname === '/api/contacts/field-types/list') {
+        return route.fulfill({ json: { types: FIELD_TYPES } });
+      }
+      if (url.pathname === '/api/life-events/types') {
+        return route.fulfill({ json: { types: LIFE_EVENT_TYPES } });
+      }
+      const fieldAdded = /^\/api\/contacts\/([^/]+)\/fields$/.exec(url.pathname);
+      if (method === 'POST' && fieldAdded) {
+        const uuid = fieldAdded[1] ?? '';
+        const body = route.request().postDataJSON() as { field_type_id: number; value: string };
+        const type = FIELD_TYPES.find((t) => t.id === body.field_type_id);
+        const field = {
+          id: ++nextId,
+          value: body.value,
+          label: null,
+          type: type?.name ?? 'other',
+          icon: null,
+          protocol: type?.protocol ?? null
+        };
+        (addedFields[uuid] ??= []).push(field);
+        return route.fulfill({ status: 201, json: { field } });
+      }
+      if (method === 'POST' && url.pathname === '/api/life-events') {
+        return route.fulfill({ status: 201, json: { uuid: `le-${++nextId}` } });
+      }
+      if (method === 'POST' && url.pathname === '/api/reminders') {
+        return route.fulfill({ status: 201, json: { reminder: { id: ++nextId } } });
+      }
+      if (/^\/api\/(reminders|life-events)\/[^/]+$/.test(url.pathname)) {
+        return route.fulfill({ json: { message: 'Saved' } });
       }
       const profile = /^\/api\/contacts\/([^/]+)\/profile$/.exec(url.pathname);
       if (profile) {

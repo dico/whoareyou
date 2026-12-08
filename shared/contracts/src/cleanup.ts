@@ -1,0 +1,286 @@
+// Opprydding (Innstillinger → Opprydding, admins): people who may be the same person, the
+// same address stored twice, family links that seem to be missing, and relationships that
+// do not add up. The lists only hold people the caller may see. v1's routes, with v1's
+// shapes, so v1's pages work until the switch; v2 adds the merge preview.
+import { z } from 'zod';
+import { Timestamp } from './common.ts';
+
+/** A person in a list. */
+export const CleanupPerson = z.object({
+  uuid: z.string(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  avatar: z.string().nullable()
+});
+export type CleanupPerson = z.infer<typeof CleanupPerson>;
+
+// ---- People who may be the same person ----
+
+/** Why two people look alike (v1's words; duplicates.reason.* in the locale files). */
+export const DuplicateReason = z.enum([
+  'exact_name',
+  'first_name',
+  'last_name',
+  'similar_last_name',
+  'similar_first_name',
+  'similar_full_name',
+  'fuzzy_name',
+  'birth_year',
+  'birthday',
+  'email',
+  'phone'
+]);
+export type DuplicateReason = z.infer<typeof DuplicateReason>;
+
+export const DuplicatePerson = CleanupPerson.extend({ birth_year: z.number().int().nullable() });
+export type DuplicatePerson = z.infer<typeof DuplicatePerson>;
+
+/** Two people who may be the same, with how sure (50–100) and why. */
+export const DuplicatePair = z.object({
+  contact1: DuplicatePerson,
+  contact2: DuplicatePerson,
+  score: z.number().int(),
+  reasons: z.array(DuplicateReason)
+});
+export type DuplicatePair = z.infer<typeof DuplicatePair>;
+
+/** GET /api/contacts/tools/duplicates: the surest first, without the pairs marked «not the same». */
+export const PeopleDuplicates = z.object({ duplicates: z.array(DuplicatePair) });
+export type PeopleDuplicates = z.infer<typeof PeopleDuplicates>;
+
+/** A pair marked «not the same person» (v1's flat shape). */
+export const DismissedDuplicate = z.object({
+  contact1_uuid: z.string(),
+  contact1_first: z.string(),
+  contact1_last: z.string().nullable(),
+  contact1_avatar: z.string().nullable(),
+  contact2_uuid: z.string(),
+  contact2_first: z.string(),
+  contact2_last: z.string().nullable(),
+  contact2_avatar: z.string().nullable(),
+  created_at: Timestamp
+});
+export type DismissedDuplicate = z.infer<typeof DismissedDuplicate>;
+
+/** GET /api/contacts/tools/dismissed-duplicates: the newest first. */
+export const DismissedDuplicates = z.object({ dismissed: z.array(DismissedDuplicate) });
+export type DismissedDuplicates = z.infer<typeof DismissedDuplicates>;
+
+/** POST /api/contacts/tools/dismiss-duplicate and restore-duplicate. */
+export const DuplicateDismissal = z.object({
+  contact1_uuid: z.string().min(1),
+  contact2_uuid: z.string().min(1)
+});
+export type DuplicateDismissal = z.infer<typeof DuplicateDismissal>;
+
+/** The answer to a dismissal or a restore. */
+export const CleanupDone = z.object({ success: z.literal(true) });
+export type CleanupDone = z.infer<typeof CleanupDone>;
+
+// ---- Merging two people ----
+
+/** GET /api/contacts/tools/merge-preview (query) and POST /api/contacts/tools/merge (body). */
+export const MergeInput = z.object({
+  keep_uuid: z.string().min(1),
+  merge_uuid: z.string().min(1)
+});
+export type MergeInput = z.infer<typeof MergeInput>;
+
+/** What a moved row is about. */
+export const MergeArea = z.enum([
+  'posts',
+  'photos',
+  'fields',
+  'addresses',
+  'groups',
+  'labels',
+  'relationships',
+  'lifeEvents',
+  'gifts',
+  'reminders',
+  'portal',
+  'account',
+  'other'
+]);
+export type MergeArea = z.infer<typeof MergeArea>;
+
+/** The person's own fields that are filled in from the one who goes when they are empty. */
+export const MergeField = z.enum([
+  'last_name',
+  'nickname',
+  'birth_year',
+  'birth_month',
+  'birth_day',
+  'deceased_date',
+  'how_we_met',
+  'notes'
+]);
+export type MergeField = z.infer<typeof MergeField>;
+
+/**
+ * What a merge does (or did): `merge` goes to the bin and everything about them is the
+ * person `keep`'s from then on. The preview runs the same merge and rolls it back, so
+ * the two agree row for row.
+ */
+export const MergeReport = z.object({
+  keep: CleanupPerson,
+  merge: CleanupPerson,
+  /**
+   * Rows per area: `moved` now point at `keep`; `dropped` were the same as one `keep`
+   * already had (the same phone number, group, relationship …) and are deleted.
+   */
+  counts: z.array(z.object({ area: MergeArea, moved: z.number().int(), dropped: z.number().int() })),
+  /** Relationships between the two, deleted (nobody is related to themselves). */
+  between: z.number().int(),
+  /** «Not the same person» and dismissed family suggestions about `merge`, forgotten. */
+  forgotten: z.number().int(),
+  /** `keep`'s empty fields filled in from `merge`. */
+  filled: z.array(MergeField),
+  /** Fields both have, with different values: `keep`'s stay. */
+  differ: z.array(MergeField),
+  /** `keep` becomes followed (Følg), because `merge` was. */
+  favorite: z.boolean(),
+  /** `keep` becomes sensitive, because `merge` was. */
+  sensitive: z.boolean(),
+  /** Who may see them, when it differs: `keep`'s stays. */
+  visibility: z.object({ keep: z.string(), merge: z.string() }).nullable()
+});
+export type MergeReport = z.infer<typeof MergeReport>;
+
+// ---- The same address twice ----
+
+/** Someone linked to an address in a duplicate group. */
+export const AddressResident = z.object({
+  address_id: z.number().int(),
+  uuid: z.string(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  moved_out_at: Timestamp.nullable()
+});
+export type AddressResident = z.infer<typeof AddressResident>;
+
+/** One of the copies: whether it has a point on the map, and who lives (or lived) there. */
+export const DuplicateAddress = z.object({
+  id: z.number().int(),
+  has_coords: z.boolean(),
+  contacts: z.array(AddressResident),
+  /** People linked to it whom the caller may not see. A merge moves them too. */
+  others: z.number().int()
+});
+export type DuplicateAddress = z.infer<typeof DuplicateAddress>;
+
+/** Addresses with the same street, postcode and town. */
+export const AddressDuplicateGroup = z.object({
+  street: z.string().nullable(),
+  postal_code: z.string().nullable(),
+  city: z.string().nullable(),
+  addresses: z.array(DuplicateAddress)
+});
+export type AddressDuplicateGroup = z.infer<typeof AddressDuplicateGroup>;
+
+/** GET /api/addresses/duplicates */
+export const AddressDuplicates = z.object({
+  duplicates: z.array(AddressDuplicateGroup),
+  total: z.number().int()
+});
+export type AddressDuplicates = z.infer<typeof AddressDuplicates>;
+
+/** POST /api/addresses/merge (admins): the others become `keep_id`. */
+export const AddressMergeInput = z.object({
+  keep_id: z.number().int().positive(),
+  merge_ids: z.array(z.number().int().positive()).min(1)
+});
+export type AddressMergeInput = z.infer<typeof AddressMergeInput>;
+
+/**
+ * What the address merge did: `moved` links now point at the kept address, `dropped`
+ * were people already linked to it, and `removed` addresses are deleted.
+ */
+export const AddressMerged = z.object({
+  message: z.string(),
+  moved: z.number().int(),
+  dropped: z.number().int(),
+  removed: z.number().int()
+});
+export type AddressMerged = z.infer<typeof AddressMerged>;
+
+// ---- Family links that seem to be missing ----
+
+/** Which rule found a suggestion (relationships.reason.* in the locale files, camelCase). */
+export const SuggestionReason = z.enum([
+  'siblings',
+  'partner_children',
+  'grandparent',
+  'grandparent_partner',
+  'uncle_aunt',
+  'nephew_niece',
+  'cousin',
+  'in_law'
+]);
+export type SuggestionReason = z.infer<typeof SuggestionReason>;
+
+/**
+ * «contact1 is contact2's `suggested_type`»: accepted as POST /api/relationships with
+ * contact = contact2, related = contact1 (a row (A, B, T) means «B is A's T»).
+ */
+export const FamilySuggestion = z.object({
+  contact1: CleanupPerson,
+  contact2: CleanupPerson,
+  suggested_type: z.string(),
+  reason: SuggestionReason,
+  type_id: z.number().int().nullable()
+});
+export type FamilySuggestion = z.infer<typeof FamilySuggestion>;
+
+/** GET /api/relationships/suggestions: from relationships between people the caller may see. */
+export const FamilySuggestions = z.object({ suggestions: z.array(FamilySuggestion) });
+export type FamilySuggestions = z.infer<typeof FamilySuggestions>;
+
+/** POST /api/relationships/suggestions/dismiss and restore. */
+export const SuggestionDismissal = z.object({
+  contact1_uuid: z.string().min(1),
+  contact2_uuid: z.string().min(1),
+  suggested_type: z.string().min(1)
+});
+export type SuggestionDismissal = z.infer<typeof SuggestionDismissal>;
+
+/** A dismissed suggestion (v1's flat shape). */
+export const DismissedSuggestion = DismissedDuplicate.extend({ suggested_type: z.string() });
+export type DismissedSuggestion = z.infer<typeof DismissedSuggestion>;
+
+/** GET /api/relationships/suggestions/dismissed: the newest first. */
+export const DismissedSuggestions = z.object({ dismissed: z.array(DismissedSuggestion) });
+export type DismissedSuggestions = z.infer<typeof DismissedSuggestions>;
+
+/** The answer to a suggestion dismissed or restored (v1's). */
+export const SuggestionDone = z.object({ message: z.string() });
+export type SuggestionDone = z.infer<typeof SuggestionDone>;
+
+// ---- Relationships that do not add up ----
+
+export const IssuePerson = CleanupPerson.extend({ birth_year: z.number().int().nullable() });
+export type IssuePerson = z.infer<typeof IssuePerson>;
+
+/**
+ * A relationship row that looks wrong: «contact2 is contact1's `rel_type`» as stored.
+ * self: someone related to themselves; duplicate: the same pair and type twice; age: the
+ * birth years do not fit; direction: the family (or the birth years) says the other way
+ * round, and `suggest_swap` says turning it around fixes it.
+ */
+export const ConsistencyIssue = z.object({
+  type: z.enum(['self', 'duplicate', 'age', 'direction']),
+  severity: z.enum(['high', 'medium', 'low']),
+  rel_id: z.number().int(),
+  contact1: IssuePerson,
+  contact2: IssuePerson,
+  rel_type: z.string(),
+  /** v1's English sentence. v2 writes its own from the fields. */
+  message: z.string(),
+  reason: z.enum(['birth_year', 'generation', 'pet']).optional(),
+  suggest_swap: z.boolean().optional()
+});
+export type ConsistencyIssue = z.infer<typeof ConsistencyIssue>;
+
+/** GET /api/relationships/consistency: the most serious first. */
+export const ConsistencyIssues = z.object({ issues: z.array(ConsistencyIssue) });
+export type ConsistencyIssues = z.infer<typeof ConsistencyIssues>;

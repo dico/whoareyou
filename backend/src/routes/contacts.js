@@ -7,11 +7,13 @@ import { getLinkedContactId } from '../utils/tenant.js';
 import { filterVisibleContacts, filterVisiblePosts } from '../utils/visibility.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
-import { ContactFieldInput, ContactFieldPatch, ContactInput, ContactPatch } from '../contracts.ts';
+import { ContactFieldInput, ContactFieldPatch, ContactInput, ContactPatch, DuplicateDismissal, MergeInput } from '../contracts.ts';
 import { addField, createContact, removeField, updateContact, updateField } from '../domain/contacts/service.ts';
 import { contactDetailRoute, savedContact } from '../http/routes/contacts.ts';
 import { emptyBin, listBin, purgeContact, restoreContact } from '../domain/contacts/bin.ts';
 import { requirePermission } from '../domain/auth/permissions.ts';
+import { dismissDuplicate, dismissedDuplicates, findDuplicates, restoreDuplicate } from '../domain/contacts/duplicates.ts';
+import { mergeContacts, mergePreview } from '../domain/contacts/merge.ts';
 
 const router = Router();
 
@@ -525,303 +527,48 @@ router.delete('/tools/empty-trash', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// GET /api/contacts/tools/duplicates — find potential duplicate contacts
+// Opprydding (domain/contacts/duplicates.ts and merge.ts): only people the caller may see.
+// GET /api/contacts/tools/duplicates — people who may be the same person
 router.get('/tools/duplicates', async (req, res, next) => {
   try {
-    const contacts = await db('contacts')
-      .where({ tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .select('id', 'uuid', 'first_name', 'last_name', 'birth_year', 'birth_month', 'birth_day',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`));
-
-    // Get contact fields (email, phone) for matching
-    const fields = await db('contact_fields')
-      .join('contact_field_types', 'contact_fields.field_type_id', 'contact_field_types.id')
-      .whereIn('contact_fields.contact_id', contacts.map(c => c.id))
-      .whereIn('contact_field_types.name', ['email', 'phone'])
-      .select('contact_fields.contact_id', 'contact_field_types.name as type', 'contact_fields.value');
-
-    const fieldsByContact = new Map();
-    for (const f of fields) {
-      if (!fieldsByContact.has(f.contact_id)) fieldsByContact.set(f.contact_id, []);
-      fieldsByContact.get(f.contact_id).push(f);
-    }
-
-    // Compare all pairs
-    const duplicates = [];
-    const normalize = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const normalizePhone = (s) => (s || '').replace(/[\s\-().+]/g, '');
-
-    // Levenshtein distance — number of single-character edits to transform a into b
-    function levenshtein(a, b) {
-      if (!a.length) return b.length;
-      if (!b.length) return a.length;
-      const matrix = [];
-      for (let i = 0; i <= b.length; i++) matrix[i] = [i];
-      for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
-      for (let i = 1; i <= b.length; i++) {
-        for (let j = 1; j <= a.length; j++) {
-          matrix[i][j] = b[i - 1] === a[j - 1]
-            ? matrix[i - 1][j - 1]
-            : Math.min(matrix[i - 1][j - 1] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j] + 1);
-        }
-      }
-      return matrix[b.length][a.length];
-    }
-
-    for (let i = 0; i < contacts.length; i++) {
-      for (let j = i + 1; j < contacts.length; j++) {
-        const a = contacts[i], b = contacts[j];
-        let score = 0;
-        const reasons = [];
-
-        const aFirst = normalize(a.first_name), bFirst = normalize(b.first_name);
-        const aLast = normalize(a.last_name), bLast = normalize(b.last_name);
-        const aFull = `${aFirst} ${aLast}`.trim(), bFull = `${bFirst} ${bLast}`.trim();
-
-        // Exact name match
-        if (aFirst === bFirst && aLast === bLast && aFirst) {
-          score += 80;
-          reasons.push('exact_name');
-        }
-        // First name match + similar last name
-        else if (aFirst === bFirst && aFirst.length > 1) {
-          score += 30;
-          reasons.push('first_name');
-          // Last name similarity
-          if (aLast && bLast && (aLast.includes(bLast) || bLast.includes(aLast))) {
-            score += 30;
-            reasons.push('similar_last_name');
-          } else if (aLast === bLast) {
-            score += 40;
-            reasons.push('last_name');
-          }
-        }
-        // Last name match only
-        else if (aLast === bLast && aLast && aLast.length > 2) {
-          // Check if first names are similar (one contains the other, e.g. "Jon" vs "Jonathan")
-          if (aFirst && bFirst && (aFirst.includes(bFirst) || bFirst.includes(aFirst))) {
-            score += 50;
-            reasons.push('similar_first_name');
-          }
-        }
-        // Full name comparison (handles different first/last splits, e.g. "Geir Trang"+"Olsen" vs "Geir"+"Trang")
-        else if (aFull.length > 3 && bFull.length > 3 && (aFull.includes(bFull) || bFull.includes(aFull))) {
-          score += 60;
-          reasons.push('similar_full_name');
-        }
-
-        // Fuzzy match: same last name + similar first name (1-2 edits, e.g. "Øivind"/"Øyvind")
-        if (score === 0 && aLast === bLast && aLast && aFirst.length > 2 && bFirst.length > 2) {
-          const dist = levenshtein(aFirst, bFirst);
-          const maxLen = Math.max(aFirst.length, bFirst.length);
-          if (dist <= 2 && dist / maxLen <= 0.3) {
-            score += 60;
-            reasons.push('fuzzy_name');
-          }
-        }
-        // Fuzzy match: same first name + similar last name (1-2 edits)
-        if (score === 0 && aFirst === bFirst && aFirst && aLast.length > 2 && bLast.length > 2) {
-          const dist = levenshtein(aLast, bLast);
-          const maxLen = Math.max(aLast.length, bLast.length);
-          if (dist <= 2 && dist / maxLen <= 0.3) {
-            score += 60;
-            reasons.push('fuzzy_name');
-          }
-        }
-
-        if (score < 30) continue;
-
-        // Birthday match bonus
-        if (a.birth_year && a.birth_year === b.birth_year) {
-          score += 10;
-          reasons.push('birth_year');
-        }
-        if (a.birth_month && a.birth_month === b.birth_month && a.birth_day && a.birth_day === b.birth_day) {
-          score += 15;
-          reasons.push('birthday');
-        }
-
-        // Email/phone match bonus
-        const aFields = fieldsByContact.get(a.id) || [];
-        const bFields = fieldsByContact.get(b.id) || [];
-        for (const af of aFields) {
-          for (const bf of bFields) {
-            if (af.type === 'email' && bf.type === 'email' && normalize(af.value) === normalize(bf.value)) {
-              score += 30;
-              reasons.push('email');
-            }
-            if (af.type === 'phone' && bf.type === 'phone' && normalizePhone(af.value) === normalizePhone(bf.value)) {
-              score += 25;
-              reasons.push('phone');
-            }
-          }
-        }
-
-        if (score >= 50) {
-          duplicates.push({
-            contact1: { uuid: a.uuid, first_name: a.first_name, last_name: a.last_name, avatar: a.avatar, birth_year: a.birth_year },
-            contact2: { uuid: b.uuid, first_name: b.first_name, last_name: b.last_name, avatar: b.avatar, birth_year: b.birth_year },
-            score: Math.min(score, 100),
-            reasons,
-          });
-        }
-      }
-    }
-
-    // Filter out dismissed duplicates
-    const dismissed = await db('dismissed_duplicates')
-      .where({ tenant_id: req.tenantId })
-      .select('contact1_id', 'contact2_id');
-    const dismissedSet = new Set(dismissed.map(d =>
-      `${Math.min(d.contact1_id, d.contact2_id)}-${Math.max(d.contact1_id, d.contact2_id)}`
-    ));
-
-    const contactIdByUuid = new Map(contacts.map(c => [c.uuid, c.id]));
-    const filtered = duplicates.filter(d => {
-      const id1 = contactIdByUuid.get(d.contact1.uuid);
-      const id2 = contactIdByUuid.get(d.contact2.uuid);
-      if (!id1 || !id2) return true;
-      return !dismissedSet.has(`${Math.min(id1, id2)}-${Math.max(id1, id2)}`);
-    });
-
-    // Sort by score descending
-    filtered.sort((a, b) => b.score - a.score);
-    res.json({ duplicates: filtered });
+    res.json(await findDuplicates(ctxFromRequest(req)));
   } catch (err) { next(err); }
 });
 
-// POST /api/contacts/tools/dismiss-duplicate — dismiss a duplicate pair
+// POST /api/contacts/tools/dismiss-duplicate — «not the same person»
 router.post('/tools/dismiss-duplicate', async (req, res, next) => {
   try {
-    const { contact1_uuid, contact2_uuid } = req.body;
-    if (!contact1_uuid || !contact2_uuid) throw new AppError('contact1_uuid and contact2_uuid required', 400);
-
-    const c1 = await db('contacts').where({ uuid: contact1_uuid, tenant_id: req.tenantId }).first();
-    const c2 = await db('contacts').where({ uuid: contact2_uuid, tenant_id: req.tenantId }).first();
-    if (!c1 || !c2) throw new AppError('Contact not found', 404);
-
-    const minId = Math.min(c1.id, c2.id);
-    const maxId = Math.max(c1.id, c2.id);
-
-    const existing = await db('dismissed_duplicates')
-      .where({ tenant_id: req.tenantId, contact1_id: minId, contact2_id: maxId })
-      .first();
-
-    if (!existing) {
-      await db('dismissed_duplicates').insert({
-        tenant_id: req.tenantId,
-        contact1_id: minId,
-        contact2_id: maxId,
-        dismissed_by: req.user.id,
-      });
-    }
-
-    res.json({ success: true });
+    res.json(await dismissDuplicate(ctxFromRequest(req), parse(DuplicateDismissal, req.body)));
   } catch (err) { next(err); }
 });
 
-// POST /api/contacts/tools/restore-duplicate — restore a dismissed duplicate
+// POST /api/contacts/tools/restore-duplicate — back in the list
 router.post('/tools/restore-duplicate', async (req, res, next) => {
   try {
-    const { contact1_uuid, contact2_uuid } = req.body;
-    const c1 = await db('contacts').where({ uuid: contact1_uuid, tenant_id: req.tenantId }).first();
-    const c2 = await db('contacts').where({ uuid: contact2_uuid, tenant_id: req.tenantId }).first();
-    if (!c1 || !c2) throw new AppError('Contact not found', 404);
-
-    await db('dismissed_duplicates')
-      .where({ tenant_id: req.tenantId, contact1_id: Math.min(c1.id, c2.id), contact2_id: Math.max(c1.id, c2.id) })
-      .del();
-
-    res.json({ success: true });
+    res.json(await restoreDuplicate(ctxFromRequest(req), parse(DuplicateDismissal, req.body)));
   } catch (err) { next(err); }
 });
 
-// GET /api/contacts/tools/dismissed-duplicates — list dismissed duplicates
+// GET /api/contacts/tools/dismissed-duplicates — pairs marked «not the same person»
 router.get('/tools/dismissed-duplicates', async (req, res, next) => {
   try {
-    const dismissed = await db('dismissed_duplicates')
-      .where({ 'dismissed_duplicates.tenant_id': req.tenantId })
-      .join('contacts as c1', 'dismissed_duplicates.contact1_id', 'c1.id')
-      .join('contacts as c2', 'dismissed_duplicates.contact2_id', 'c2.id')
-      .select(
-        'c1.uuid as contact1_uuid', 'c1.first_name as contact1_first', 'c1.last_name as contact1_last',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = c1.id AND cp.is_primary = true LIMIT 1) as contact1_avatar`),
-        'c2.uuid as contact2_uuid', 'c2.first_name as contact2_first', 'c2.last_name as contact2_last',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = c2.id AND cp.is_primary = true LIMIT 1) as contact2_avatar`),
-        'dismissed_duplicates.created_at'
-      )
-      .orderBy('dismissed_duplicates.created_at', 'desc');
-
-    res.json({ dismissed });
+    res.json(await dismissedDuplicates(ctxFromRequest(req)));
   } catch (err) { next(err); }
 });
 
-// POST /api/contacts/tools/merge — merge two contacts into one
+// GET /api/contacts/tools/merge-preview?keep_uuid=&merge_uuid= — what a merge would do (admins)
+router.get('/tools/merge-preview', async (req, res, next) => {
+  try {
+    const input = parse(MergeInput, req.query);
+    res.json(await mergePreview(ctxFromRequest(req), input.keep_uuid, input.merge_uuid));
+  } catch (err) { next(err); }
+});
+
+// POST /api/contacts/tools/merge — merge_uuid becomes part of keep_uuid (admins)
 router.post('/tools/merge', async (req, res, next) => {
   try {
-    const { keep_uuid, merge_uuid } = req.body;
-    if (!keep_uuid || !merge_uuid) throw new AppError('keep_uuid and merge_uuid required', 400);
-
-    const keep = await db('contacts').where({ uuid: keep_uuid, tenant_id: req.tenantId }).whereNull('deleted_at').first();
-    const merge = await db('contacts').where({ uuid: merge_uuid, tenant_id: req.tenantId }).whereNull('deleted_at').first();
-    if (!keep || !merge) throw new AppError('Contact not found', 404);
-
-    await db.transaction(async (trx) => {
-      // Move posts from merge → keep
-      await trx('posts').where({ contact_id: merge.id, tenant_id: req.tenantId }).update({ contact_id: keep.id });
-      await trx('post_contacts').where({ contact_id: merge.id }).update({ contact_id: keep.id }).catch(() => {});
-
-      // Move relationships (avoid duplicates)
-      const mergeRels = await trx('relationships').where({ contact_id: merge.id, tenant_id: req.tenantId });
-      for (const r of mergeRels) {
-        const exists = await trx('relationships').where({ contact_id: keep.id, related_contact_id: r.related_contact_id, relationship_type_id: r.relationship_type_id }).first();
-        if (!exists) await trx('relationships').where({ id: r.id }).update({ contact_id: keep.id }).catch(() => {});
-        else await trx('relationships').where({ id: r.id }).del();
-      }
-      const mergeInvRels = await trx('relationships').where({ related_contact_id: merge.id, tenant_id: req.tenantId });
-      for (const r of mergeInvRels) {
-        const exists = await trx('relationships').where({ related_contact_id: keep.id, contact_id: r.contact_id, relationship_type_id: r.relationship_type_id }).first();
-        if (!exists) await trx('relationships').where({ id: r.id }).update({ related_contact_id: keep.id }).catch(() => {});
-        else await trx('relationships').where({ id: r.id }).del();
-      }
-
-      // Move fields (avoid duplicates by type+value)
-      const mergeFields = await trx('contact_fields').where({ contact_id: merge.id });
-      const keepFields = await trx('contact_fields').where({ contact_id: keep.id });
-      for (const f of mergeFields) {
-        const exists = keepFields.find(kf => kf.field_type_id === f.field_type_id && kf.value === f.value);
-        if (!exists) await trx('contact_fields').where({ id: f.id }).update({ contact_id: keep.id }).catch(() => {});
-        else await trx('contact_fields').where({ id: f.id }).del();
-      }
-
-      // Move addresses, photos, companies, labels, life events, reactions, comments
-      await trx('contact_addresses').where({ contact_id: merge.id }).update({ contact_id: keep.id }).catch(() => {});
-      await trx('contact_photos').where({ contact_id: merge.id }).update({ contact_id: keep.id }).catch(() => {});
-      await trx('contact_companies').where({ contact_id: merge.id }).update({ contact_id: keep.id }).catch(() => {});
-      await trx('contact_labels').where({ contact_id: merge.id }).update({ contact_id: keep.id }).catch(() => {});
-      await trx('life_events').where({ contact_id: merge.id }).update({ contact_id: keep.id }).catch(() => {});
-      await trx('life_event_contacts').where({ contact_id: merge.id }).update({ contact_id: keep.id }).catch(() => {});
-      await trx('post_reactions').where({ contact_id: merge.id }).update({ contact_id: keep.id }).catch(() => {});
-      await trx('post_comments').where({ contact_id: merge.id }).update({ contact_id: keep.id }).catch(() => {});
-
-      // Fill in missing fields on keep from merge
-      const updates = {};
-      if (!keep.last_name && merge.last_name) updates.last_name = merge.last_name;
-      if (!keep.nickname && merge.nickname) updates.nickname = merge.nickname;
-      if (!keep.birth_year && merge.birth_year) updates.birth_year = merge.birth_year;
-      if (!keep.birth_month && merge.birth_month) updates.birth_month = merge.birth_month;
-      if (!keep.birth_day && merge.birth_day) updates.birth_day = merge.birth_day;
-      if (!keep.how_we_met && merge.how_we_met) updates.how_we_met = merge.how_we_met;
-      if (!keep.notes && merge.notes) updates.notes = merge.notes;
-      if (!keep.deceased_date && merge.deceased_date) updates.deceased_date = merge.deceased_date;
-      if (Object.keys(updates).length) await trx('contacts').where({ id: keep.id }).update(updates);
-
-      // Soft-delete the merged contact
-      await trx('contacts').where({ id: merge.id }).update({ deleted_at: trx.fn.now() });
-    });
-
-    res.json({ message: 'Contacts merged', kept: keep_uuid });
+    const input = parse(MergeInput, req.body);
+    res.json(await mergeContacts(ctxFromRequest(req), input.keep_uuid, input.merge_uuid));
   } catch (err) { next(err); }
 });
 
