@@ -39,3 +39,10 @@ test('the app is installable: manifest, icons and the service worker are at the 
     expect(res.status(), path).toBe(200);
   }
 });
+
+test('a link from before the switch, under /v2, keeps its token after #', async ({ page }) => {
+  await page.goto('/v2/settings/labels');
+  await expect(page).toHaveURL(/\/settings\/labels$/);
+  await page.goto('/v2/reset-password#abc123');
+  await expect(page).toHaveURL(/\/reset-password#abc123$/);
+});

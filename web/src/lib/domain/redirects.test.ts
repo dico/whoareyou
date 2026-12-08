@@ -29,6 +29,14 @@ describe('redirectFor', () => {
     );
   });
 
+  it('takes away /v2, where the app lived before the switch', () => {
+    expect(redirectFor('/v2')).toBe('/');
+    expect(redirectFor('/v2/')).toBe('/');
+    expect(redirectFor('/v2/contacts/0b5e', '?tab=photos')).toBe('/contacts/0b5e?tab=photos');
+    expect(redirectFor('/v2/timeline', '?post=p1')).toBe('/?post=p1');
+    expect(redirectFor('/v2x')).toBeNull();
+  });
+
   it('accepts a trailing slash', () => {
     expect(redirectFor('/timeline/')).toBe('/');
   });

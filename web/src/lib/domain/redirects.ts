@@ -19,6 +19,9 @@ const MOVED: Record<string, string> = {
   '/admin/relationships': '/settings/cleanup?tab=family'
 };
 
+/** v2 lived under /v2 until the switch: bookmarks and the home screen may still have it. */
+const UNDER_V2 = /^\/v2(\/.*)?$/;
+
 /** A person's posts had a page of their own in v1; in the app they are a tab on the person. */
 const PERSON_POSTS = /^\/contacts\/([^/]+)\/posts$/;
 
@@ -27,6 +30,11 @@ const PERSON_POSTS = /^\/contacts\/([^/]+)\/posts$/;
  * The target's own query wins over the old one (`tab`).
  */
 export function redirectFor(pathname: string, search = ''): string | null {
+  const v2 = UNDER_V2.exec(pathname);
+  if (v2) {
+    const rest = v2[1] || '/';
+    return redirectFor(rest, search) ?? rest + search;
+  }
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   const posts = PERSON_POSTS.exec(path);
   const target = posts ? `/contacts/${posts[1]}?tab=timeline` : MOVED[path];
