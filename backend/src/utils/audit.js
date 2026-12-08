@@ -17,6 +17,8 @@ import { getClientIp } from './ip.js';
  *   session.revoke         — admin or user killed a session (or all their others)
  *   session.left_trusted_network — a session made on the trusted network was
  *                            used from outside and downgraded to a normal one
+ *   session.refresh_reuse  — a refresh token that was already swapped out came back (a
+ *                            copy): the whole session was ended (domain/auth/sessions.ts)
  *   tenant.switch          — user switched active tenant
  *   member.invite          — admin invited a new tenant member
  *   member.update          — admin changed another member's role / flags

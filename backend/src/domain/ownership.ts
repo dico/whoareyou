@@ -86,6 +86,7 @@ export const OWNERS = {
   invitations: 'domain/auth',
   household_permissions: 'domain/auth',
   sessions: 'domain/auth',
+  retired_refresh_tokens: 'domain/auth',
   passkeys: 'domain/auth',
   api_tokens: 'domain/auth',
 

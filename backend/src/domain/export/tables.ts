@@ -127,6 +127,7 @@ export const BACKUP_TABLES: Readonly<Record<string, BackupTable>> = {
 /** Tables that are not in the backup, and why. */
 export const LEFT_OUT: Readonly<Record<string, string>> = {
   sessions: 'logins on devices: everyone logs in again after a restore',
+  retired_refresh_tokens: 'hashes of refresh tokens the sessions swapped out (reuse detection)',
   portal_sessions: 'portal guests’ logins on devices',
   passkeys: 'passkeys belong to a device and are made again',
   api_tokens: 'AI keys are secrets and are made again',

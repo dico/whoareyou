@@ -40,8 +40,8 @@ import {
   clearRefreshCookie, cookieRequest, readRefreshCookie, sameSite, setRefreshCookie,
 } from '../http/refresh-cookie.ts';
 import {
-  endSessionById, endSessionOfRefreshToken, householdOf, leaveTrustedNetwork, rotateRefreshToken,
-  sessionOfRefreshToken, setSessionHousehold,
+  endReusedSession, endSessionById, endSessionOfRefreshToken, householdOf, leaveTrustedNetwork, noteActivity,
+  rotateRefreshToken, sessionOfRefreshToken, setSessionHousehold,
 } from '../domain/auth/sessions.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import {
@@ -261,7 +261,21 @@ router.post('/refresh', cookieRequest, async (req, res, next) => {
     // localStorage, before the cookie) is ignored: every session from then was ended at the
     // switch (migration 119).
     const raw = readRefreshCookie(req);
-    const found = raw ? await sessionOfRefreshToken(raw) : null;
+    let found = raw ? await sessionOfRefreshToken(raw) : null;
+    if (found?.reused) {
+      // A token that was swapped out came back: a copy. The session ends for everyone holding it.
+      const ended = await endReusedSession(found.session);
+      if (ended) {
+        logAuditFromReq(req, {
+          action: 'session.refresh_reuse',
+          userId: ended.userId,
+          tenantId: ended.tenantId,
+          entityType: 'session',
+          details: { session: ended.uuid, token: found.token },
+        });
+      }
+      found = null;
+    }
     const user = found && await db('users').where({ id: found.session.user_id, is_active: true }).first();
     if (!found || !user) {
       clearRefreshCookie(req, res);
@@ -294,6 +308,7 @@ router.post('/refresh', cookieRequest, async (req, res, next) => {
 
     const rotated = await rotateRefreshToken(found);
     if (rotated) setRefreshCookie(req, res, rotated, expiresAt);
+    await noteActivity(session.id, { ip: getClientIp(req) || 'unknown', userAgent: req.headers['user-agent'] || '' });
 
     // In the household the session switched to, while still a member there.
     const tenantId = await householdOf(session, user.tenant_id);

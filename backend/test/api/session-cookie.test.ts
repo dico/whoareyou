@@ -51,6 +51,25 @@ const refresh = (cookie?: string) => {
   return cookie ? r.set('Cookie', cookie) : r;
 };
 const tenantOf = (token: string) => (jwt.decode(token) as { tenantId: number }).tenantId;
+/** The session of an answer with an access token. */
+const sidOf = (res: request.Response) => (jwt.decode(res.body.token) as { sid: string }).sid;
+/** As if the session's last swap was `minutes` ago. */
+const backdate = (sid: string, minutes: number) => {
+  const at = new Date(Date.now() - minutes * 60_000);
+  return db('sessions').where({ uuid: sid }).update({ refresh_rotated_at: at, refresh_previous_at: at });
+};
+/** The details of the session.refresh_reuse entries for a session (the audit log is written after the answer). */
+async function reuseAudits(sid: string) {
+  for (let i = 0; i < 20; i++) {
+    const rows = (await db('audit_log').where({ action: 'session.refresh_reuse' }).select('details')) as { details: unknown }[];
+    const mine = rows
+      .map((r) => (typeof r.details === 'string' ? JSON.parse(r.details) : r.details) as { session: string })
+      .filter((d) => d.session === sid);
+    if (mine.length) return mine;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return [];
+}
 
 describe('signing in', () => {
   it('sets the refresh token as an httpOnly, SameSite=Strict cookie for /api/auth, and not in the body', async () => {
@@ -112,27 +131,80 @@ describe('refresh', () => {
     await request(app).get('/api/auth/me').set('Authorization', `Bearer ${res.body.token}`).expect(200);
   });
 
-  it('lets the token before a swap in until the new one is used, then never again', async () => {
+  it('gives another tab with the token before a swap an access token and no cookie, for a minute', async () => {
     const c0 = cookieOf(await login(await emailOf(liv)).expect(200));
     const c1 = cookieOf(await refresh(c0).expect(200));
-    // Another tab at the same moment, with the old cookie: a token, and no new cookie.
     const twin = await refresh(c0).expect(200);
     expect(cookieLine(twin)).toBeUndefined();
-    // The new one is used: the old one is done with.
-    const c2 = cookieOf(await refresh(c1).expect(200));
-    await refresh(c0).expect(401);
-    await refresh(c2).expect(200);
+    expect(twin.body.token).toBeTruthy();
+    await refresh(c1).expect(200);
   });
 
-  it('gives the old token a new cookie again when the last answer was lost', async () => {
+  it('gives the token before a new cookie again when the last answer was lost, for ten minutes', async () => {
     const c0 = cookieOf(await login(await emailOf(liv)).expect(200));
-    const lost = cookieOf(await refresh(c0).expect(200));
-    const sid = (jwt.decode((await refresh(c0)).body.token) as { sid: string }).sid;
-    await db('sessions').where({ uuid: sid }).update({ refresh_rotated_at: new Date(Date.now() - 5 * 60_000) });
+    const lost = await refresh(c0).expect(200);
+    await backdate(sidOf(lost), 9);
     const again = cookieOf(await refresh(c0).expect(200));
-    expect(again).not.toBe(lost);
+    expect(again).not.toBe(cookieOf(lost));
     await refresh(again).expect(200);
-    await refresh(lost).expect(401);
+  });
+
+  it('ends the session when the token before comes back after ten minutes', async () => {
+    const c0 = cookieOf(await login(await emailOf(liv)).expect(200));
+    const r1 = await refresh(c0).expect(200);
+    await backdate(sidOf(r1), 11);
+    await refresh(c0).expect(401);
+    // Ended for the one with the newest cookie as well, and its access token stops at once.
+    await refresh(cookieOf(r1)).expect(401);
+    await request(app).get('/api/auth/me').set('Authorization', `Bearer ${r1.body.token}`).expect(401);
+    expect(await reuseAudits(sidOf(r1))).toEqual([{ session: sidOf(r1), token: 'previous' }]);
+  });
+
+  it('does not start the ten minutes again when the token before gets a new cookie', async () => {
+    const c0 = cookieOf(await login(await emailOf(liv)).expect(200));
+    const r1 = await refresh(c0).expect(200);
+    await backdate(sidOf(r1), 9);
+    const again = cookieOf(await refresh(c0).expect(200));
+    // Two minutes later: eleven since c0 was swapped out, though only two since the last swap.
+    await db('sessions')
+      .where({ uuid: sidOf(r1) })
+      .update({
+        refresh_rotated_at: new Date(Date.now() - 2 * 60_000),
+        refresh_previous_at: new Date(Date.now() - 11 * 60_000)
+      });
+    await refresh(c0).expect(401);
+    await refresh(again).expect(401);
+  });
+
+  it('ends the session when a token that was swapped out for good comes back', async () => {
+    const c0 = cookieOf(await login(await emailOf(liv)).expect(200));
+    const r1 = await refresh(c0).expect(200);
+    // c1 is used: c0 is done with, even within the minute.
+    const c2 = cookieOf(await refresh(cookieOf(r1)).expect(200));
+    await refresh(c0).expect(401);
+    await refresh(c2).expect(401);
+    expect(await reuseAudits(sidOf(r1))).toEqual([{ session: sidOf(r1), token: 'retired' }]);
+  });
+
+  it('ends the session when the cookie that never arrived comes back after all', async () => {
+    const c0 = cookieOf(await login(await emailOf(liv)).expect(200));
+    const lost = await refresh(c0).expect(200);
+    await backdate(sidOf(lost), 5);
+    const again = cookieOf(await refresh(c0).expect(200));
+    await refresh(cookieOf(lost)).expect(401);
+    await refresh(again).expect(401);
+  });
+
+  it('notes where and with what the session is used now', async () => {
+    const c0 = cookieOf(await login(await emailOf(liv)).set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0').expect(200));
+    const res = await refresh(c0)
+      .set('X-Forwarded-For', '10.99.1.7')
+      .set('User-Agent', 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0')
+      .expect(200);
+    const row = await db('sessions').where({ uuid: sidOf(res) }).first('ip_address', 'user_agent', 'device_label');
+    expect(row.ip_address).toBe('10.99.1.7');
+    expect(row.user_agent).toContain('Firefox/130.0');
+    expect(row.device_label).toMatch(/^Firefox 130 on Linux/);
   });
 
   it('is 401 without a cookie or with an unknown one, and clears a bad one', async () => {
