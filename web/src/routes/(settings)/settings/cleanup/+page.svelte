@@ -1,11 +1,13 @@
 <!--
   Opprydding (admins): v1's clean-up tools in five tabs (?tab=). Personer: people who may be
   the same, merged in a sheet that shows what the merge will do. Adresser: the same address
-  stored more than once. Familie: family links that seem to be missing. Relasjoner: rows
-  that do not add up, turned around or deleted. Like innlegg: the same moment stored once per
-  child (the MomentGarden import), merged into the oldest post. Every change asks first and says exactly
-  what it changes; «not the same» and «not right» set a pair aside at once, with «Angre»,
-  until it is brought back.
+  stored more than once. Familie: family links that seem to be missing, answered «Ja» or «Nei»
+  (or added as another kind from ⋯: a stepparent, not a parent). Relasjoner: rows that do not
+  add up, turned around or deleted. Like innlegg: the same moment stored once per child (the
+  MomentGarden import), merged into the oldest post. Merging and deleting ask first and say
+  exactly what they change; the rest («Ja», «Nei», «Snu», «not the same») happens at once,
+  with «Angre». A name opens the person in the quick view (PersonPeek); ⌘/Ctrl-click opens
+  their page.
 -->
 <script lang="ts">
   import { page } from '$app/state';
@@ -15,10 +17,11 @@
   import Check from '@lucide/svelte/icons/check';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Merge from '@lucide/svelte/icons/merge';
-  import Plus from '@lucide/svelte/icons/plus';
+  import Replace from '@lucide/svelte/icons/replace';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Undo2 from '@lucide/svelte/icons/undo-2';
+  import X from '@lucide/svelte/icons/x';
   import type { CleanupPerson, DuplicatePair, DuplicatePerson } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
@@ -58,9 +61,12 @@
   } from '#lib/domain/cleanup.ts';
   import MergeSheet from '#lib/domain/MergeSheet.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
+  import { peekLink } from '#lib/domain/peek.svelte.ts';
   import { fullName } from '#lib/domain/people.ts';
   import { plainText } from '#lib/domain/posts.ts';
+  import type { RelationChoice } from '#lib/domain/relations.ts';
   import { isAdmin } from '#lib/domain/settings.ts';
+  import SuggestAsSheet from '#lib/domain/SuggestAsSheet.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -248,21 +254,46 @@
 
   type Suggestion = { contact1: CleanupPerson; contact2: CleanupPerson; suggested_type: string };
 
-  async function add(s: Suggestion) {
-    const sentence = relationSentence(s.contact1, s.suggested_type, s.contact2);
-    const ok = await confirmDialog({
-      title: t('cleanup.family.addQuestion', { sentence }),
-      text: t('cleanup.family.addText'),
-      confirmLabel: t('cleanup.family.add')
-    });
-    if (!ok) return;
+  /**
+   * «Ja», or «Legg til som …» with another kind: «contact1 is contact2's choice». Happens at
+   * once (the row goes), with «Angre» in the toast, which deletes the new relationship again.
+   */
+  function add(
+    s: Suggestion,
+    choice: RelationChoice = { type: s.suggested_type, inverse: false },
+    word = choice.type
+  ) {
+    const sentence = relationSentence(s.contact1, word, s.contact2);
     accept.mutate(
-      { contact1: s.contact1.uuid, contact2: s.contact2.uuid, type: s.suggested_type },
-      { onSuccess: () => toast(t('cleanup.family.added', { sentence }), { tone: 'ok' }) }
+      { contact1: s.contact1.uuid, contact2: s.contact2.uuid, ...choice },
+      {
+        onSuccess: ({ id }) =>
+          toast(t('cleanup.family.added', { sentence }), {
+            tone: 'ok',
+            action: {
+              label: t('ui.undo'),
+              run: () =>
+                remove.mutate(
+                  { id },
+                  { onSuccess: () => toast(t('cleanup.family.undone', { sentence })) }
+                )
+            }
+          })
+      }
     );
   }
 
-  /** Happens at once, with «Angre» in the toast: no relation changes. */
+  let addingAs = $state(false);
+  let addAs = $state<Suggestion | null>(null);
+  function openAddAs(s: Suggestion) {
+    addAs = s;
+    addingAs = true;
+  }
+  function addAsChoice(choice: RelationChoice, word: string) {
+    if (addAs) add(addAs, choice, word);
+  }
+
+  /** «Nei»: set aside at once, with «Angre» in the toast. No relation changes. */
   function suggestionAside(s: Suggestion, restore = false) {
     const sentence = relationSentence(s.contact1, s.suggested_type, s.contact2);
     setSuggestion.mutate(
@@ -293,20 +324,22 @@
   /** As stored: «contact2 is contact1's type». */
   const storedSentence = (i: Issue) => relationSentence(i.contact2, i.rel_type, i.contact1);
 
-  async function turnAround(i: Issue) {
-    const ok = await confirmDialog({
-      title: t('cleanup.relations.swapQuestion'),
-      text: t('cleanup.relations.swapText', {
-        now: storedSentence(i),
-        after: relationSentence(i.contact1, i.rel_type, i.contact2)
-      }),
-      confirmLabel: t('cleanup.relations.swap')
-    });
-    if (ok)
-      swap.mutate(
-        { id: i.rel_id },
-        { onSuccess: () => toast(t('cleanup.relations.swapped'), { tone: 'ok' }) }
-      );
+  /** Happens at once, with «Angre» in the toast, which turns it back. */
+  function turnAround(i: Issue, back = false) {
+    const sentence = back
+      ? storedSentence(i)
+      : relationSentence(i.contact1, i.rel_type, i.contact2);
+    const done = back ? 'cleanup.relations.swappedBack' : 'cleanup.relations.swapped';
+    swap.mutate(
+      { id: i.rel_id },
+      {
+        onSuccess: () =>
+          toast(t(done, { sentence }), {
+            tone: back ? 'info' : 'ok',
+            action: { label: t('ui.undo'), run: () => turnAround(i, !back) }
+          })
+      }
+    );
   }
 
   async function deleteRelation(i: Issue) {
@@ -325,7 +358,7 @@
 </script>
 
 {#snippet who(p: CleanupPerson)}
-  <a class="who" href={personHref(p.uuid)}>
+  <a class="who" href={personHref(p.uuid)} onclick={peekLink(p.uuid)}>
     <Avatar name={fullName(p)} src={mediaUrl(p.avatar)} size="sm" />
     <span class="name">{fullName(p)}</span>
   </a>
@@ -493,6 +526,7 @@
         {#if family.data}
           <ul class="rows">
             {#each family.data.suggestions as s (`${s.contact1.uuid}-${s.contact2.uuid}-${s.suggested_type}`)}
+              {@const sentence = relationSentence(s.contact1, s.suggested_type, s.contact2)}
               <li class="row">
                 <span class="what">
                   <span class="pair">
@@ -507,29 +541,36 @@
                 <span class="actions">
                   <Button
                     size="sm"
-                    icon={Plus}
+                    icon={Check}
                     disabled={s.type_id === null}
                     title={s.type_id === null ? t('cleanup.family.noType') : undefined}
+                    aria-label={t('cleanup.family.yesLabel', { sentence })}
                     onclick={() => add(s)}
                   >
-                    {t('cleanup.family.add')}
+                    {t('cleanup.family.yes')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    icon={X}
+                    aria-label={t('cleanup.family.noLabel', { sentence })}
+                    onclick={() => suggestionAside(s)}
+                  >
+                    {t('cleanup.family.no')}
                   </Button>
                   <Menu
-                    label={fullName(s.contact1)}
+                    label={sentence}
                     items={[
                       {
-                        label: t('cleanup.family.notWanted'),
-                        icon: Undo2,
-                        onselect: () => void suggestionAside(s)
+                        label: t('cleanup.family.addAs'),
+                        icon: Replace,
+                        onselect: () => openAddAs(s)
                       }
                     ]}
                   >
                     {#snippet trigger(props)}
                       <IconButton
                         icon={Ellipsis}
-                        label={t('cleanup.more', {
-                          name: relationSentence(s.contact1, s.suggested_type, s.contact2)
-                        })}
+                        label={t('cleanup.more', { name: sentence })}
                         {...props}
                       />
                     {/snippet}
@@ -711,6 +752,7 @@
 </div>
 
 <MergeSheet bind:open={merging} {pair} />
+<SuggestAsSheet bind:open={addingAs} suggestion={addAs} onadd={addAsChoice} />
 
 <style>
   .cards {

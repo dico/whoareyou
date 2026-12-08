@@ -38,6 +38,10 @@ export const RelationshipInput = z
   });
 export type RelationshipInput = z.infer<typeof RelationshipInput>;
 
+/** The answer to POST /api/relationships: the new row's id, so it can be undone. */
+export const RelationshipCreated = z.object({ message: z.string(), id: z.number().int() });
+export type RelationshipCreated = z.infer<typeof RelationshipCreated>;
+
 /** PUT /api/relationships/:id. `swap` turns the direction around. */
 export const RelationshipPatch = z.object({
   relationship_type_id: z.coerce.number().int().positive().optional(),

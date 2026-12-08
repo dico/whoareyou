@@ -15,8 +15,10 @@ import {
   PeopleDuplicates,
   PostDuplicates,
   PostsMerged,
+  RelationshipCreated,
   SuggestionDone,
   type DuplicateDismissal,
+  type FamilySuggestion,
   type SuggestionDismissal
 } from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
@@ -131,7 +133,18 @@ export const mergePosts = mutation({
   invalidates: () => [['posts'], ['contacts']]
 });
 
-/** A suggestion not wanted, or back in the list. */
+type Pair = { contact1: string; contact2: string };
+
+/** The suggestions without those about this pair (either way round), or without this one. */
+function without(data: FamilySuggestions | undefined, pair: Pair, type?: string) {
+  const same = (s: FamilySuggestion) =>
+    ((s.contact1.uuid === pair.contact1 && s.contact2.uuid === pair.contact2) ||
+      (s.contact1.uuid === pair.contact2 && s.contact2.uuid === pair.contact1)) &&
+    (type === undefined || s.suggested_type === type);
+  return data && { ...data, suggestions: data.suggestions.filter((s) => !same(s)) };
+}
+
+/** A suggestion not wanted («Nei»), or back in the list. Gone from the list at once. */
 export const setSuggestionAside = mutation({
   fn: (v: SuggestionDismissal & { restore?: boolean }) =>
     apiSend(
@@ -144,18 +157,38 @@ export const setSuggestionAside = mutation({
       },
       SuggestionDone
     ),
-  invalidates: () => [['contacts', 'cleanup', 'family']]
+  invalidates: () => [['contacts', 'cleanup', 'family']],
+  optimistic: {
+    key: familySuggestionsQuery().queryKey,
+    update: (data: FamilySuggestions | undefined, v) =>
+      v.restore
+        ? data
+        : without(data, { contact1: v.contact1_uuid, contact2: v.contact2_uuid }, v.suggested_type)
+  }
 });
 
-/** A suggestion accepted: «contact1 is contact2's type» (row: contact2 → contact1). */
+/**
+ * A suggestion accepted («Ja»): «contact1 is contact2's type» (row: contact2 → contact1), or
+ * with `inverse` «contact1 is contact2's inverse of type» (row: contact1 → contact2). Every
+ * suggestion about the pair leaves the list at once; the answer has the id, for «Angre».
+ */
 export const acceptSuggestion = mutation({
-  fn: (v: { contact1: string; contact2: string; type: string }) =>
-    apiSend('POST', '/relationships', {
-      contact_uuid: v.contact2,
-      related_contact_uuid: v.contact1,
-      type: v.type
-    }),
-  invalidates: () => [['contacts'], ['relationships']]
+  fn: (v: Pair & { type: string; inverse?: boolean }) =>
+    apiSend(
+      'POST',
+      '/relationships',
+      {
+        contact_uuid: v.inverse ? v.contact1 : v.contact2,
+        related_contact_uuid: v.inverse ? v.contact2 : v.contact1,
+        type: v.type
+      },
+      RelationshipCreated
+    ),
+  invalidates: () => [['contacts'], ['relationships']],
+  optimistic: {
+    key: familySuggestionsQuery().queryKey,
+    update: (data: FamilySuggestions | undefined, v) => without(data, v)
+  }
 });
 
 /** Turns a relationship around: «B is A's T» becomes «A is B's T». */

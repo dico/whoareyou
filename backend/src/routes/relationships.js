@@ -35,8 +35,8 @@ router.get('/types', async (req, res, next) => {
 // POST /api/relationships — create relationship between two contacts (domain/relationships)
 router.post('/', async (req, res, next) => {
   try {
-    await addRelationship(ctxFromRequest(req), parse(RelationshipInput, req.body));
-    res.status(201).json({ message: 'Relationship created' });
+    const { id } = await addRelationship(ctxFromRequest(req), parse(RelationshipInput, req.body));
+    res.status(201).json({ message: 'Relationship created', id });
   } catch (err) {
     next(err);
   }
