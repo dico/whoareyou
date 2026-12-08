@@ -2,10 +2,11 @@
 //
 // A file's extension decides the Content-Type it is served with, so it is never taken
 // from the name the client sent (which could be page.html): it follows from the allowed
-// type. Only pictures and videos are shown in the page; everything else is a download
-// (Content-Disposition: attachment), and anything that is not a known document is sent as
-// bytes (application/octet-stream), so an .html, .svg or .js that got in some other way
-// (or before this) never runs on the app's origin.
+// type. Pictures and videos are shown in the page, and so are PDFs and plain text, which
+// v1 previews in a frame (post-list.js) and which run no script on the app's origin
+// (always with nosniff). Everything else is a download (Content-Disposition: attachment),
+// and anything that is not a known document is sent as bytes (application/octet-stream),
+// so an .html, .svg or .js that got in some other way (or before this) never runs here.
 import path from 'path';
 
 const EXTENSION_OF = {
@@ -27,10 +28,11 @@ export function storedExtension(mimetype) {
   return EXTENSION_OF[mimetype] ?? '.bin';
 }
 
-/** Shown in the page: raster pictures and videos. */
+/** Shown in the page: raster pictures, videos, PDFs and plain text. */
 const INLINE = new Set([
   '.webp', '.jpg', '.jpeg', '.png', '.gif', '.avif', '.heic', '.heif',
   '.mp4', '.webm', '.mov', '.m4v', '.avi',
+  '.pdf', '.txt',
 ]);
 /** Downloaded with their own type. */
 const DOCUMENTS = new Set(['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.txt', '.csv']);

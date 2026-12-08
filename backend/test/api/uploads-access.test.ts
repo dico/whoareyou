@@ -47,8 +47,9 @@ describe('documents', () => {
     expect(stored).toMatch(/\.txt$/);
     expect(res.body.media[0].original_name).toBe('side.html');
 
+    // Shown as the text it is (v1 previews text and PDFs in a frame), never as a page
     const served = await file(ola, stored).expect(200);
-    expect(served.headers['content-disposition']).toBe('attachment');
+    expect(served.headers['content-type']).toMatch(/^text\/plain/);
     expect(served.headers['x-content-type-options']).toBe('nosniff');
   });
 
@@ -60,10 +61,14 @@ describe('documents', () => {
     expect(res.headers['x-content-type-options']).toBe('nosniff');
   });
 
-  it('a PDF is a download of its own type, and pictures are shown in the page', async () => {
+  it('a Word file is a download of its own type; PDFs and pictures are shown in the page', async () => {
+    const word = await file(ola, await onDisk(`posts/${postUuid}/doc_3_0.docx`, 'PK')).expect(200);
+    expect(word.headers['content-disposition']).toBe('attachment');
+    expect(word.headers['content-type']).toMatch(/^application\/vnd\.openxmlformats/);
     const pdf = await file(ola, await onDisk(`posts/${postUuid}/doc_2_0.pdf`, '%PDF-1.4')).expect(200);
-    expect(pdf.headers['content-disposition']).toBe('attachment');
+    expect(pdf.headers['content-disposition']).toBeUndefined();
     expect(pdf.headers['content-type']).toMatch(/^application\/pdf/);
+    expect(pdf.headers['x-content-type-options']).toBe('nosniff');
     const picture = await file(ola, await onDisk(`posts/${postUuid}/media_1_0.webp`)).expect(200);
     expect(picture.headers['content-disposition']).toBeUndefined();
     expect(picture.headers['content-type']).toMatch(/^image\/webp/);
