@@ -43,7 +43,12 @@ describe('sectionsFor', () => {
     );
     // A member has labels by default, but not circles, the bin or export
     expect(paths(member, DEFAULT_PERMISSIONS.member)).toContain('/settings/labels');
-    for (const path of ['/settings/circles', '/settings/trash', '/settings/cleanup', '/settings/export'] as const) {
+    for (const path of [
+      '/settings/circles',
+      '/settings/trash',
+      '/settings/cleanup',
+      '/settings/export'
+    ] as const) {
       expect(paths(member, DEFAULT_PERMISSIONS.member)).not.toContain(path);
     }
     expect(paths(member, { ...DEFAULT_PERMISSIONS.member, export: 'all', cleanup: 'all' })).toEqual(
