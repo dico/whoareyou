@@ -33,7 +33,7 @@ import { validateEmail, validatePassword } from '../../utils/validation.js';
 import { visibleContacts } from '../contacts/access.ts';
 import { insertContact } from '../contacts/service.ts';
 import type { UserCtx } from './account.ts';
-import { requireAdmin } from './household.ts';
+import { requireAdmin, roleIn } from './household.ts';
 import { createInvitation, invitationStatus, sendInvitation, type InvitationRow } from './invitations.ts';
 
 const photo = (table: string) =>
@@ -263,6 +263,34 @@ export async function inviteMember(anyCtx: Ctx, input: HouseholdInvite): Promise
   return { member, audit };
 }
 
+/**
+ * The sign-in of a member (password, e-mail, two-factor, login on or off) opens every
+ * household they are in. So an admin here may change it only when that gives them nothing
+ * they do not have: never for a system admin (unless the admin is one too), and never for
+ * an admin of another household unless the admin is admin there too (or a system admin).
+ */
+async function mayTakeOver(ctx: UserCtx, memberId: number): Promise<void> {
+  const caller = (await db('users').where({ id: ctx.userId }).first('is_system_admin')) as
+    | { is_system_admin: number | boolean }
+    | undefined;
+  if (caller?.is_system_admin) return;
+  const target = (await db('users').where({ id: memberId }).first('is_system_admin')) as {
+    is_system_admin: number | boolean;
+  };
+  if (target.is_system_admin) throw new ForbiddenError('Only a system admin can change the sign-in of a system admin');
+  // Only members at home here get this far (updateMember), so every other household is a membership.
+  const elsewhere = (await db('tenant_members')
+    .where({ user_id: memberId })
+    .whereNot({ tenant_id: ctx.tenantId })
+    .select('tenant_id')) as { tenant_id: number }[];
+  for (const { tenant_id: tenantId } of elsewhere) {
+    if ((await roleIn(memberId, tenantId)) !== 'admin') continue;
+    if ((await roleIn(ctx.userId, tenantId)) !== 'admin') {
+      throw new ForbiddenError('This member is an admin of another household');
+    }
+  }
+}
+
 /** What changed for the audit log (never the password itself). */
 export type MemberChanged = { userId: number; uuid: string; changed: string[] };
 
@@ -287,6 +315,7 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
       'users.tenant_id',
       'users.email',
       'users.first_name',
+      'users.is_active',
       'tenant_members.role as membership_role'
     )) as
     | {
@@ -296,6 +325,7 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
         tenant_id: number;
         email: string | null;
         first_name: string;
+        is_active: number | boolean;
         membership_role: string | null;
       }
     | undefined;
@@ -326,6 +356,13 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
   // At home the role is users.role, which v1 reads (household.ts, roleIn).
   if (patch.role !== undefined && home) changes.role = patch.role;
   if (patch.is_active !== undefined) changes.is_active = patch.is_active;
+  // The sign-in itself (an unchanged e-mail or the same login state, as a form sends them, is no change).
+  const signIn =
+    Boolean(patch.password) ||
+    Boolean(patch.reset_2fa) ||
+    ('email' in changes && changes.email !== member.email) ||
+    ('is_active' in changes && Boolean(changes.is_active) !== Boolean(member.is_active));
+  if (signIn && !self) await mayTakeOver(ctx, member.id);
 
   let linkTo: number | null | undefined;
   if (patch.linked_contact_uuid !== undefined) {
