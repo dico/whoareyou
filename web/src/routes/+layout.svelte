@@ -54,9 +54,14 @@
   let { children }: { children: Snippet } = $props();
 
   const path = $derived(withoutBase(page.url.pathname));
+  // In a frame on someone else's page only the info screen is shown (nginx lets any site frame
+  // /signage/<token> and no site the rest). Any other page there shows nothing and asks for
+  // nothing: the app must not be clicked through another site's frame (docs/security.md).
+  const framed = window.top !== window.self;
+  const refused = $derived(framed && page.route.id !== '/signage/[token]');
   // A page for anyone with the link (routes/(public)): no app around it, and nothing that
   // needs the login (who you are, the bell, realtime).
-  const publicPage = $derived(isPublicPath(path));
+  const publicPage = $derived(refused || isPublicPath(path));
 
   // Language: the choice saved on this device first, then the user's setting once it is known.
   void setLocale(initialLocale());
@@ -194,7 +199,9 @@
 </svelte:head>
 
 <QueryClientProvider client={queryClient}>
-  {#if publicPage || (bare && !session.checking)}
+  {#if refused}
+    <!-- In another site's frame: nothing -->
+  {:else if publicPage || (bare && !session.checking)}
     {@render children()}
   {:else if session.checking && path !== STYLE_GUIDE_PATH}
     <!-- Asking the server whether there is a login (a moment): no page and no sign-in screen
