@@ -3,7 +3,9 @@
   actually talk to, yours first; birthdays and the group's own dates («Juleavslutning») coming
   up; a note («Bursdager: hele klassen …»); the posts in it (Tidslinje, and «Innlegg» to write
   one); and «Følg», which makes everyone in it close. Groups that are not about children (a
-  workplace) open on «Personer». «Vis familier» in GroupSheet overrides that.
+  workplace) open on «Personer». «Vis familier» in GroupSheet overrides that. A person (a
+  member, a child or parent, a birthday) opens the quick view (PersonPeek), so the group stays
+  open; ⌘/Ctrl-click and «Åpne siden» in it go to the person's page.
   The logo opens large (GroupLogo), to upload or fit one. Who is a child and whose parent comes
   from the backend (domain/groups/families.ts); the words and order from lib/domain/groups.ts.
 -->
@@ -69,6 +71,7 @@
   import MemberRow from '#lib/domain/MemberRow.svelte';
   import MemberSheet from '#lib/domain/MemberSheet.svelte';
   import { overviewHref } from '#lib/domain/overview.ts';
+  import { peekLink } from '#lib/domain/peek.svelte.ts';
   import { fold, fullName, type PickPerson } from '#lib/domain/people.ts';
   import { allowed, deniedText } from '#lib/domain/permissions.ts';
   import type { ComposerStart } from '#lib/domain/posts.ts';
@@ -361,7 +364,12 @@
       {#snippet start()}<DateBadge date={c.date} />{/snippet}
     </Row>
   {:else}
-    <Row title={comingTitle(c)} sub={comingSub(c)} href={toPerson(c.birthday.person.uuid)}>
+    <Row
+      title={comingTitle(c)}
+      sub={comingSub(c)}
+      href={toPerson(c.birthday.person.uuid)}
+      onclick={peekLink(c.birthday.person.uuid)}
+    >
       {#snippet start()}<DateBadge date={c.date} />{/snippet}
     </Row>
   {/if}
@@ -687,10 +695,11 @@
     min-width: 0;
   }
 
-  /* Families: three across, two on a tablet, one on a phone */
+  /* Families: as many across as fit with room for a name (three on a wide screen, two beside
+     the right column on a laptop), one on a phone */
   .fams {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
     gap: var(--s3);
   }
 
@@ -762,10 +771,6 @@
     /* Coming up and the note before the families, as in the draft */
     .side {
       order: -1;
-    }
-
-    .fams {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 

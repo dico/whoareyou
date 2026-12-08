@@ -1,7 +1,8 @@
 <!--
   A child in a group with their parents: the child, then the parents you actually talk to,
   each with their role if they have one («Klassekontakt»), and «Legg til forelder» while there
-  are fewer than two. Your own family is marked. On a phone the child and the parents sit side
+  are fewer than two. Your own family is marked. A name opens the quick view (PersonPeek),
+  marked while it is open; ⌘/Ctrl-click opens the person's page. On a phone the child and the parents sit side
   by side, so a class of 22 fits on a few screens.
   Design: _design/a-oversikt/07-gruppe.html ".fam".
 -->
@@ -14,6 +15,7 @@
   import Card from '#lib/ui/Card.svelte';
   import Tag from '#lib/ui/Tag.svelte';
   import { childLine, type FamilyCardView } from './groups.ts';
+  import { peeking, peekLink } from './peek.svelte.ts';
   import { fullName } from './people.ts';
 
   let {
@@ -35,7 +37,12 @@
 <Card pad tone={card.mine ? 'highlight' : 'default'}>
   <div class="fam" data-family={child.uuid}>
     <!-- eslint-disable svelte/no-navigation-without-resolve -- hrefFor resolves the path -->
-    <a class="kid" href={hrefFor(child.uuid)}>
+    <a
+      class="kid"
+      class:peeked={peeking(child.uuid)}
+      href={hrefFor(child.uuid)}
+      onclick={peekLink(child.uuid)}
+    >
       <Avatar name={fullName(child)} src={mediaUrl(child.avatar)} />
       <span class="kid-text">
         <b>{nameOf(child)}</b>
@@ -44,7 +51,12 @@
     </a>
     <div class="parents">
       {#each card.parents as parent (parent.uuid)}
-        <a class="parent" href={hrefFor(parent.uuid)}>
+        <a
+          class="parent"
+          class:peeked={peeking(parent.uuid)}
+          href={hrefFor(parent.uuid)}
+          onclick={peekLink(parent.uuid)}
+        >
           <Avatar name={fullName(parent)} src={mediaUrl(parent.avatar)} size="xs" />
           <span class="pname">{nameOf(parent)}</span>
           {#if parent.member?.title}<span class="role"><Tag>{parent.member.title}</Tag></span>{/if}
@@ -116,6 +128,13 @@
 
   .parent:hover {
     color: var(--primary);
+  }
+
+  /* The one shown in the quick view: a tint a little wider than the name, without moving it */
+  .peeked {
+    border-radius: var(--radius-md);
+    background: var(--primary-subtle);
+    outline: var(--s1) solid var(--primary-subtle);
   }
 
   .pname {

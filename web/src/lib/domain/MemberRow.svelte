@@ -1,7 +1,8 @@
 <!--
   Someone on a group's page («Personer», «Andre i gruppen»): face, name, the line about them
   (role, whose parent they are), a tag for you and your family, and a ⋯ menu when there is
-  something to do. The whole row opens the person; the menu sits on top. Built like PersonRow.
+  something to do. The whole row opens the quick view (PersonPeek), marked while it is open;
+  ⌘/Ctrl-click opens the person's page. The menu sits on top. Built like PersonRow.
 -->
 <script lang="ts">
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -13,6 +14,7 @@
   import Menu from '#lib/ui/Menu.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
   import Tag from '#lib/ui/Tag.svelte';
+  import { peeking, peekLink } from './peek.svelte.ts';
   import { fullName } from './people.ts';
 
   let {
@@ -30,11 +32,11 @@
   const name = $derived(fullName(person));
 </script>
 
-<li class="member-row" class:dead={person.deceased}>
+<li class="member-row" class:dead={person.deceased} class:peeked={peeking(person.uuid)}>
   <Avatar {name} src={mediaUrl(person.avatar)} />
   <span class="who">
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the caller -->
-    <a class="name" {href}>{name}</a>
+    <a class="name" {href} onclick={peekLink(person.uuid)}>{name}</a>
     {#if sub}<span class="sub">{sub}</span>{/if}
   </span>
   {#if person.is_self}
@@ -66,6 +68,11 @@
 
   .member-row:hover {
     background: var(--surface-hover);
+  }
+
+  /* The one shown in the quick view */
+  .member-row.peeked {
+    background: var(--primary-subtle);
   }
 
   .member-row:has(.name:focus-visible) {

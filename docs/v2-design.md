@@ -31,7 +31,7 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 - **Alt som ser ut som en fane eller lenke, er klikkbart.** En seksjonsetikett som ikke er en lenke, skal ikke se ut som en fane.
 - **Tilbake-lenke** («‹ Anledninger») over tittelen når siden ligger under en liste.
 - **Filter og åpning er to ting.** Å klikke en gruppe i et filterkort filtrerer listen. Det finnes alltid en synlig vei til selve gruppen («Åpne gruppen →»).
-- **Hurtigvisning (`PersonPeek`)** brukes der man vil se en person uten å forlate siden: Opprydding, kartet og listene. ⌘/Ctrl-klikk åpner hele siden.
+- **Hurtigvisning (`PersonPeek`)** brukes der man vil se en person uten å forlate siden: Opprydding, kartet, gruppesidene og listene. Lenken går fortsatt til personsiden, men et vanlig klikk (eller Enter) åpner hurtigvisningen (`peekLink`); ⌘/Ctrl-klikk og «Åpne siden» i panelet åpner hele siden. Navnet man kom fra, er markert så lenge panelet er åpent (`peeking`), og Escape lukker og gir fokus tilbake. Hovedlisten i Personer beholder klikk på raden til personsiden; der åpner ansiktet hurtigvisningen.
 
 ## 4. Verktøylinjer
 

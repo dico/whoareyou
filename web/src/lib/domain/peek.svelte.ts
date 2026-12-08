@@ -24,6 +24,11 @@ export function closePeek(): void {
   peekState.stack = [];
 }
 
+/** Whether the peek was opened at this person: the row in the list it came from is marked. */
+export function peeking(uuid: string): boolean {
+  return peekState.stack[0] === uuid;
+}
+
 /** A plain click: not with a modifier key, and not the middle button. */
 export function plainClick(event: MouseEvent): boolean {
   return (

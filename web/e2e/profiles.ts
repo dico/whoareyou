@@ -1,10 +1,19 @@
 // Person pages for the fake API (GET /api/contacts/:uuid/profile): a child in the family
 // and an acquaintance, seen on 5 December 2026.
 
-const relation = (id: number, type: string, uuid: string, first_name: string, extra = {}) => ({
+/** `uuid` is `owner`'s `type`; stored the same way round (B is A's T). */
+const relation = (
+  owner: string,
+  id: number,
+  type: string,
+  uuid: string,
+  first_name: string,
+  extra = {}
+) => ({
   relationship_id: id,
   type,
   category: 'family',
+  stored: { a: owner, b: uuid, type },
   person: {
     uuid,
     first_name,
@@ -115,13 +124,13 @@ export const PROFILES: Record<
     ],
     groups: [group(1, 'g-school', 'Lilleby skole', 'school', '3B')],
     relations: [
-      relation(1, 'parent', 'p-kari', 'Kari'),
-      relation(2, 'parent', 'p-ola', 'Ola'),
-      relation(3, 'sibling', 'p-jakob', 'Jakob'),
-      relation(4, 'grandparent', 'p-leif', 'Leif'),
-      relation(5, 'grandparent', 'p-aud', 'Aud'),
-      relation(6, 'grandparent', 'p-marit', 'Marit', { deceased: true }),
-      relation(7, 'cousin', 'p-mia', 'Mia')
+      relation('p-ella', 1, 'parent', 'p-kari', 'Kari'),
+      relation('p-ella', 2, 'parent', 'p-ola', 'Ola'),
+      relation('p-ella', 3, 'sibling', 'p-jakob', 'Jakob'),
+      relation('p-ella', 4, 'grandparent', 'p-leif', 'Leif'),
+      relation('p-ella', 5, 'grandparent', 'p-aud', 'Aud'),
+      relation('p-ella', 6, 'grandparent', 'p-marit', 'Marit', { deceased: true }),
+      relation('p-ella', 7, 'cousin', 'p-mia', 'Mia')
     ],
     household: [
       { uuid: 'p-ola', first_name: 'Ola', last_name: 'Nordby', avatar: null },
@@ -207,7 +216,7 @@ export const PROFILES: Record<
       group(2, 'g-class', '3B, Lilleby skole', 'class', 'Forelder'),
       group(3, 'g-team', 'Byåsen J2018', 'team', 'Lagleder')
     ],
-    relations: [relation(8, 'child', 'p-sofie', 'Sofie', { last_name: 'Haugen' })],
+    relations: [relation('p-marte', 8, 'child', 'p-sofie', 'Sofie', { last_name: 'Haugen' })],
     household: [],
     recent_posts: [
       {

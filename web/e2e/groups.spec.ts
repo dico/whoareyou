@@ -1,8 +1,8 @@
 // Grupper, a group's page (draft 07) and Kart, with the API faked (./groups.ts) and plain map
 // tiles (fixtures.ts): pictures at phone and desktop width, search and follow on the list,
 // families, birthdays and the note on a class, the group's own dates, the class's Tidslinje
-// and a post written to it, a workplace opening on «Personer», a change from another device
-// arriving live, and the map opening a person.
+// and a post written to it, a name opening the quick view, a workplace opening on «Personer», a
+// change from another device arriving live, and the map opening a person.
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { ADDRESS_MAP, CLASS_PAGE, GROUP_DIRECTORY, WORK_PAGE, type FakeDate } from './groups.ts';
@@ -277,6 +277,38 @@ test('a class: its Tidslinje, and a post written to the class', async ({ page })
   await expect(posts.first()).toContainText('Husk refleksvest på turen fredag.');
 });
 
+test('a name on a group page opens the quick view, and the group stays open', async ({ page }) => {
+  await fakeGroups(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/groups/g-class');
+  const peek = page.getByRole('region', { name: /^Hurtigvisning/ });
+
+  // A parent in a family: the peek opens, the name is marked, Escape closes and gives focus back.
+  const ola = page.locator('[data-family="p-ella"]').getByRole('link', { name: /Ola Nordby/ });
+  await ola.click();
+  await expect(peek.getByRole('heading', { level: 2, name: 'Ola Nordby' })).toBeVisible();
+  await expect(page).toHaveURL(/\/groups\/g-class$/);
+  await expect(ola).toHaveClass(/peeked/);
+  await page.keyboard.press('Escape');
+  await expect(peek).toBeHidden();
+  await expect(ola).toBeFocused();
+  await expect(ola).not.toHaveClass(/peeked/);
+
+  // A birthday under «Kommer»
+  const coming = page.locator('section', { has: page.getByRole('heading', { name: 'Kommer' }) });
+  await coming.getByRole('link', { name: /Emil fyller 8/ }).click();
+  await expect(peek.getByRole('heading', { level: 2, name: /^Emil/ })).toBeVisible();
+  await peek.getByRole('button', { name: 'Lukk' }).click();
+
+  // A member under «Personer», and «Åpne siden» from the peek
+  await page.getByRole('link', { name: /Personer\s*18/ }).click();
+  await page.getByRole('link', { name: 'Ella Nordby', exact: true }).click();
+  await expect(peek.getByRole('heading', { level: 2, name: 'Ella Nordby' })).toBeVisible();
+  await peek.getByRole('link', { name: 'Åpne siden' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Ella Nordby' })).toBeVisible();
+  await expect(peek).toBeHidden();
+});
+
 test('a change on another device shows at once', async ({ page }) => {
   const api = await fakeGroups(page);
   await page.goto('/v2/groups/g-class');
@@ -408,7 +440,7 @@ test('a workplace opens on its people, and the note can be written', async ({ pa
   await expect(page.getByText('Julebord 12. desember')).toBeVisible();
 });
 
-test('the map: a pin opens who lives there, and a name opens the person', async ({ page }) => {
+test('the map: a pin opens who lives there, and a name opens the quick view', async ({ page }) => {
   await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/v2/map?q=lillebyveien');
@@ -420,6 +452,8 @@ test('the map: a pin opens who lives there, and a name opens the person', async 
     panel.getByRole('heading', { name: 'Lillebyveien 4, 7036 Trondheim' })
   ).toBeVisible();
   await panel.getByRole('link', { name: /Marte Haugen/ }).click();
+  const peek = page.getByRole('region', { name: 'Hurtigvisning av Marte Haugen' });
+  await peek.getByRole('link', { name: 'Åpne siden' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Marte Haugen' })).toBeVisible();
 });
 
