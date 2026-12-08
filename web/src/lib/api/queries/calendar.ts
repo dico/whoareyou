@@ -16,6 +16,15 @@ export const upcomingQuery = (from: string) =>
     staleTime: 60_000
   });
 
+/** «Kommer»: everything from `from`, `days` ahead (up to 366); birthdays of close people or all. */
+export const upcomingRangeQuery = (from: string, days: number, scope: 'close' | 'all') =>
+  queryOptions({
+    queryKey: ['contacts', 'upcoming', from, days, scope] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/calendar/upcoming?from=${from}&days=${days}&scope=${scope}`, Upcoming, { signal }),
+    staleTime: 60_000
+  });
+
 /** v1's reminders: upcoming and recurring, soonest first (completed ones included). */
 export const remindersQuery = () =>
   queryOptions({

@@ -760,6 +760,16 @@
       "giftsReady": "{ready} av {total} gaver klare",
       "giftsNone": "Ingen gaver ennå",
       "empty": "Ingen bursdager eller anledninger de neste tre ukene.",
+      "seeAll": "Se alle ({count})",
+      "page": {
+        "title": "Kommer",
+        "period": "Periode",
+        "weeks3": "3 uker",
+        "months3": "3 måneder",
+        "months12": "12 måneder",
+        "empty": "Ingen bursdager eller anledninger i denne perioden.",
+        "count": "{count} kommende"
+      },
       "events": {
         "married": "Bryllupsdag",
         "engaged": "Forlovelsesdag",
@@ -2535,6 +2545,7 @@
       "people": "Personer",
       "tree": "Slektstre",
       "memories": "Minner",
+      "upcoming": "Kommer",
       "groups": "Grupper",
       "map": "Kart",
       "gifts": "Gaver",

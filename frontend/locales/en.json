@@ -760,6 +760,16 @@
       "giftsReady": "{ready} of {total} gifts ready",
       "giftsNone": "No gifts yet",
       "empty": "No birthdays or occasions in the next three weeks.",
+      "seeAll": "See all ({count})",
+      "page": {
+        "title": "Upcoming",
+        "period": "Period",
+        "weeks3": "3 weeks",
+        "months3": "3 months",
+        "months12": "12 months",
+        "empty": "No birthdays or occasions in this period.",
+        "count": "{count} coming up"
+      },
       "events": {
         "married": "Wedding anniversary",
         "engaged": "Engagement anniversary",
@@ -2535,6 +2545,7 @@
       "people": "People",
       "tree": "Family tree",
       "memories": "Memories",
+      "upcoming": "Upcoming",
       "groups": "Groups",
       "map": "Map",
       "gifts": "Gifts",

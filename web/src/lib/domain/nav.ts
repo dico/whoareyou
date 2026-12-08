@@ -3,6 +3,7 @@ import { resolve } from '$app/paths';
 import House from '@lucide/svelte/icons/house';
 import Users from '@lucide/svelte/icons/users';
 import Network from '@lucide/svelte/icons/network';
+import CalendarDays from '@lucide/svelte/icons/calendar-days';
 import Images from '@lucide/svelte/icons/images';
 import UsersRound from '@lucide/svelte/icons/users-round';
 import MapIcon from '@lucide/svelte/icons/map';
@@ -35,6 +36,7 @@ export const NAV: NavItem[] = [
   { path: '/contacts', label: 'shell.nav.people', icon: Users, bottom: 'always' },
   { path: '/tree', label: 'shell.nav.tree', icon: Network },
   { path: '/memories', label: 'shell.nav.memories', icon: Images, bottom: 'offSeason' },
+  { path: '/upcoming', label: 'shell.nav.upcoming', icon: CalendarDays },
   { path: '/groups', label: 'shell.nav.groups', icon: UsersRound },
   { path: '/map', label: 'shell.nav.map', icon: MapIcon },
   { path: '/gifts', label: 'shell.nav.gifts', icon: Gift, bottom: 'season' }

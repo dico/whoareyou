@@ -77,7 +77,9 @@ export const UpcomingQuery = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD')
     .optional(),
-  days: z.coerce.number().int().min(1).max(62).catch(21)
+  days: z.coerce.number().int().min(1).max(366).catch(21),
+  /** Birthdays of close people only (default), or of everyone you can see. */
+  scope: z.enum(['close', 'all']).catch('close')
 });
 export type UpcomingQuery = z.infer<typeof UpcomingQuery>;
 

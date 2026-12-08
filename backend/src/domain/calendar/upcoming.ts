@@ -185,7 +185,7 @@ export async function upcoming(anyCtx: Ctx, query: UpcomingQuery): Promise<Upcom
   // Birthdays: close people only (most people are acquaintances), not yourself or the dead
   for (const c of circle.contacts) {
     if (c.id === circle.selfId || c.deceased_date || !c.birth_day || !c.birth_month) continue;
-    if (!circle.closeness.isClose(c.id)) continue;
+    if (query.scope !== 'all' && !circle.closeness.isClose(c.id)) continue;
     const date = nextOccurrence(c.birth_month, c.birth_day, from, days);
     const who = person(c.id);
     if (!date || !who) continue;

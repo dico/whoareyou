@@ -9,13 +9,10 @@
   import { page } from '$app/state';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import Flower2 from '@lucide/svelte/icons/flower-2';
-  import Gift from '@lucide/svelte/icons/gift';
-  import Heart from '@lucide/svelte/icons/heart';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { innerHeight } from 'svelte/reactivity/window';
   import Plus from '@lucide/svelte/icons/plus';
-  import Snowflake from '@lucide/svelte/icons/snowflake';
   import Sparkles from '@lucide/svelte/icons/sparkles';
-  import Star from '@lucide/svelte/icons/star';
   import type { MemoryPost, Reminder, TimelineScope, UpcomingItem } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
@@ -29,10 +26,8 @@
   import { memoriesQuery } from '#lib/api/queries/posts.ts';
   import Composer from '#lib/domain/Composer.svelte';
   import ComposerPrompt from '#lib/domain/ComposerPrompt.svelte';
-  import { clockText, whoseGroup } from '#lib/domain/group-dates.ts';
-  import { groupIcon } from '#lib/domain/groups.ts';
-  import { v2Path } from '#lib/domain/nav.ts';
-  import { contextText, fullName, isMissing, searchFor, subline } from '#lib/domain/people.ts';
+  import { GIFT_STATUS, soonHref, soonIcon, soonKey, soonMeta } from '#lib/domain/soon.ts';
+  import { fullName, isMissing, searchFor, subline } from '#lib/domain/people.ts';
   import {
     coverOf,
     coverVideoOf,
@@ -42,11 +37,10 @@
     restOf,
     soonTitle,
     titleOf,
-    whenFrom,
     type ComposerStart
   } from '#lib/domain/posts.ts';
   import Timeline from '#lib/domain/Timeline.svelte';
-  import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
@@ -100,52 +94,15 @@
   // ── Snart ──
   const items: UpcomingItem[] = $derived(upcoming.data?.items ?? []);
 
-  function soonMeta(item: UpcomingItem): string {
-    const when = whenFrom(item.date, now);
-    if (item.kind === 'birthday')
-      return [contextText(item.context), when].filter(Boolean).join(' · ');
-    if (item.kind === 'anniversary') {
-      const key = `home.soon.events.${item.event_type}`;
-      return `${hasMessage(key) ? t(key) : t('home.soon.events.other')} · ${when}`;
-    }
-    // «Ellas klasse, 3B · kl. 17:00» as in draft 01; the day when there is no time
-    if (item.kind === 'group_date') {
-      const at = item.event.time ? clockText(item.event.time) : when;
-      return `${whoseGroup(item.group, item.family)} · ${at}`;
-    }
-    const gifts = item.gifts.total
-      ? t('home.soon.giftsReady', { ready: item.gifts.ready, total: item.gifts.total })
-      : t('home.soon.giftsNone');
-    return `${when} · ${gifts}`;
-  }
-
-  const GIFT_STATUS = {
-    bought: { tone: 'ok', key: 'home.soon.giftBought' },
-    idea: { tone: 'idea', key: 'home.soon.giftIdea' },
-    none: { tone: 'warn', key: 'home.soon.giftNone' }
-  } as const;
-
-  function soonIcon(item: UpcomingItem) {
-    if (item.kind === 'gift_event') return item.event.event_type === 'christmas' ? Snowflake : Gift;
-    if (item.kind === 'group_date') return groupIcon(item.group.type);
-    if (item.kind === 'anniversary') {
-      if (item.event_type === 'passed_away') return Flower2;
-      return item.event_type === 'married' || item.event_type === 'engaged' ? Heart : Star;
-    }
-    return Gift;
-  }
-
-  function soonHref(item: UpcomingItem): string {
-    if (item.kind === 'gift_event') return v2Path('/gifts');
-    if (item.kind === 'group_date') return resolve('/groups/[uuid]', { uuid: item.group.uuid });
-    return resolve('/contacts/[uuid]', { uuid: item.person.uuid });
-  }
-
-  function soonKey(item: UpcomingItem): string {
-    if (item.kind === 'gift_event') return `gift-${item.event.uuid}`;
-    if (item.kind === 'group_date') return `group-${item.event.id}`;
-    return `${item.kind}-${item.date}-${item.person.uuid}`;
-  }
+  /** One row of four cards on a computer; the rest is on /upcoming. */
+  const SHOWN = 4;
+  const shownItems = $derived(items.slice(0, SHOWN));
+  const wide = new MediaQuery('(width >= 1100px)');
+  let sideHeight = $state(0);
+  /** Space above and below the column when it stays in view: --s6. */
+  const GAP = 24;
+  /** Where the column stops as the page scrolls: at the top, or once its end is in view. */
+  const sideTop = $derived(Math.min(GAP, (innerHeight.current ?? 0) - sideHeight - GAP));
 
   // ── Påminnelser ──
   const open: Reminder[] = $derived(
@@ -201,10 +158,15 @@
     <div class="section-head">
       <h2 id="soon-title">{t('home.soon.title')}</h2>
       <span class="window">{t('home.soon.window')}</span>
+      {#if items.length > SHOWN}
+        <a class="see-all" href={resolve('/upcoming')}>
+          {t('home.soon.seeAll', { count: items.length })}
+        </a>
+      {/if}
     </div>
     {#if items.length}
       <ul class="soon">
-        {#each items as item (soonKey(item))}
+        {#each shownItems as item (soonKey(item))}
           {@const when = dayParts(item.date)}
           {@const Icon = soonIcon(item)}
           <li>
@@ -253,7 +215,12 @@
     {/if}
   </section>
 
-  <aside class="side">
+  <aside
+    class="side"
+    class:sticky={wide.current}
+    style:top={wide.current ? `${sideTop}px` : undefined}
+    bind:offsetHeight={sideHeight}
+  >
     {#if open.length}
       <Card title={t('home.reminders.title')} count={open.length} level={3}>
         <ul class="reminders">
@@ -419,6 +386,20 @@
   .section-head h2 {
     font-size: var(--t-lg);
     font-weight: 650;
+  }
+
+  .side.sticky {
+    position: sticky;
+  }
+
+  .see-all {
+    margin-left: auto;
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .see-all:hover {
+    color: var(--primary);
   }
 
   .window,
