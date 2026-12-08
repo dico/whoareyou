@@ -16,7 +16,10 @@ test.beforeEach(async ({ page }) => {
 const fromPersonMenu = (item: string) => async (page: Page) => {
   await page.goto('/v2/contacts/p-marte');
   await page.getByRole('button', { name: 'Flere valg for Marte Haugen' }).click(FIRST);
-  await page.getByRole('menuitem', { name: item }).click();
+  await page
+    .getByRole('menuitem', { name: item })
+    .or(page.getByRole('button', { name: item, exact: true }))
+    .click();
 };
 
 /** Opens a sheet with a button on a page. */
@@ -92,7 +95,7 @@ for (const [device, width, height] of [
       const first = await sheet.getByLabel('Fornavn').boundingBox();
       const last = await sheet.getByLabel('Etternavn').boundingBox();
       const day = await sheet.getByLabel('Dag').boundingBox();
-      const year = await sheet.getByLabel('År').boundingBox();
+      const year = await sheet.getByLabel('År', { exact: true }).boundingBox();
       // At phone width the names stack; on a desktop they share a line. The birthday's day,
       // month and year share a line on both.
       if (device === 'phone') expect(last?.y).toBeGreaterThan((first?.y ?? 0) + 20);

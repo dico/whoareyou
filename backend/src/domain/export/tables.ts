@@ -128,6 +128,7 @@ export const LEFT_OUT: Readonly<Record<string, string>> = {
   push_subscriptions: 'push keys belong to a browser and are made again when it subscribes',
   notifications: 'the notification list tells about changes; what it points at is in the backup',
   system_settings: 'the server’s settings, shared by every household and holding its secrets',
+  invitations: 'invitation links hold token hashes; invitations are sent again after a restore',
   ip_geo_cache: 'a cache of where IP addresses are',
   knex_migrations: 'the schema’s history; the manifest names the last migration',
   knex_migrations_lock: 'a lock used while migrating'
