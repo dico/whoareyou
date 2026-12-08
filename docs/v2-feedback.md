@@ -17,5 +17,5 @@ Det eieren ser når v2 brukes med ekte data. Én linje per sak, med hvor den ble
 - [x] **Personsiden: plassholderen i hurtigfeltet kuttes** («Lim inn e-post, telefon eller lenk…»). Gjør den kortere, for eksempel «Lim inn e-post, telefon, lenke».
 - [x] **Årlige påminnelser:** «Gjort» på en årlig påminnelse avslutter bare årets. Den kommer tilbake neste år, i stedet for å avsluttes for godt som i v1.
 - [ ] **Opprydding: å legge til side og hente tilbake skjer med en gang, med angre,** i stedet for et spørsmål først. Personer og adresser endres ikke av disse handlingene.
-- [ ] **Opprydding: v1-sidene for opprydding sender videre til `/v2/settings/cleanup`**, slik kontaktoversikten gjør.
+- [x] **Opprydding: v1-sidene for opprydding sender videre til `/v2/settings/cleanup`**, slik kontaktoversikten gjør.
 - [ ] **Etter en deploy viser en åpen fane «500 Internal Error»** når den navigerer, fordi kodefilene fra forrige versjon er borte. v2 skal oppdage en ny versjon (SvelteKit `version.pollInterval` / `updated`, eller `vite:preloadError`) og laste siden på nytt i stedet for å vise feil.
