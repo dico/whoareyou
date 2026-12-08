@@ -1,6 +1,7 @@
 <!--
-  The gift card on a person page. Only there for someone you give gifts to, when an occasion
-  is less than six weeks away (the rule is the backend's: profile sectionsFor()). Shows what
+  The gift card on a person page. Only there when they have gifts or wishes, or for someone
+  you give gifts to when an occasion is less than six weeks away (the rule is the backend's:
+  profile sectionsFor()). Shows what
   is planned for them, the last thing you gave them and what the history noticed, with a link
   to their whole history on the gift page.
   Design: _design/a-oversikt/02-person.html (the «Gaver» card).

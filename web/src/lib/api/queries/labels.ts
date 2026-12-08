@@ -82,3 +82,18 @@ export const labelToGroup = mutation({
   },
   invalidates: () => [['labels'], ['contacts']]
 });
+
+/** A new label (or interest) made from a person's page, and given to them at once. */
+export const addNewLabel = mutation({
+  fn: async (v: { name: string; category: 'group' | 'interest'; contact: string }) => {
+    const { label } = await apiSend(
+      'POST',
+      '/labels',
+      { name: v.name, category: v.category },
+      LabelSaved
+    );
+    await apiSend('POST', `/labels/${label.id}/contacts`, { contact_uuid: v.contact });
+  },
+  invalidates: () => [['labels'], ['contacts']],
+  silent: true
+});

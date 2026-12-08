@@ -72,7 +72,11 @@ export function basicProfile(p: {
     household: [],
     recent_posts: [],
     counts: { posts: 0, photos: 0 },
-    sections: sections({ family: true })
+    sections: sections({ family: true }),
+    photos: [],
+    labels: [],
+    life_events: [],
+    reminders: []
   };
 }
 
@@ -138,7 +142,33 @@ export const PROFILES: Record<
       }
     ],
     counts: { posts: 48, photos: 126 },
-    sections: sections({ family: true, timeline: true, notes: true })
+    sections: sections({ family: true, timeline: true, notes: true }),
+    photos: [
+      { id: 1, file_path: '/uploads/contacts/ella-1.jpg', thumbnail_path: null, is_primary: true },
+      { id: 2, file_path: '/uploads/contacts/ella-2.jpg', thumbnail_path: null, is_primary: false }
+    ],
+    labels: [
+      { id: 1, name: 'Dinosaurer', color: null, category: 'interest' },
+      { id: 2, name: 'Tegning', color: null, category: 'interest' },
+      { id: 3, name: 'Klassen', color: null, category: 'group' }
+    ],
+    life_events: [
+      {
+        uuid: 'le-moved',
+        type: 'moved',
+        icon: null,
+        color: null,
+        date: '2024-08-01',
+        description: 'Til Trondheim',
+        remind_annually: false,
+        people: [{ uuid: 'p-jakob', first_name: 'Jakob', last_name: 'Nordby' }]
+      }
+    ],
+    // One due in two days (shown), one in March (not yet)
+    reminders: [
+      { id: 1, title: 'Kjøp skøyter', next_date: '2026-12-07', is_recurring: false },
+      { id: 2, title: 'Påmelding til skirenn', next_date: '2027-03-01', is_recurring: false }
+    ]
   },
   'p-marte': {
     person: person({
@@ -162,6 +192,14 @@ export const PROFILES: Record<
         type: 'email',
         icon: null,
         protocol: 'mailto:'
+      },
+      {
+        id: 3,
+        value: 'https://www.facebook.com/marte.haugen',
+        label: null,
+        type: 'facebook',
+        icon: null,
+        protocol: null
       }
     ],
     addresses: [],
@@ -180,6 +218,10 @@ export const PROFILES: Record<
       }
     ],
     counts: { posts: 4, photos: 0 },
-    sections: sections({ how_we_know: true, contact: true, family: true, timeline: true })
+    sections: sections({ how_we_know: true, contact: true, family: true, timeline: true }),
+    photos: [],
+    labels: [],
+    life_events: [],
+    reminders: []
   }
 };

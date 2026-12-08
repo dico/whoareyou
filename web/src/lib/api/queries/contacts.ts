@@ -117,3 +117,32 @@ export const leaveAddress = mutation({
       : apiSend('DELETE', `/addresses/contact/${v.uuid}/${v.addressId}`),
   invalidates: () => [['contacts'], ['addresses']]
 });
+
+/** A new picture of the person; the first one becomes their profile picture. */
+export const uploadProfilePhoto = mutation({
+  fn: (v: { uuid: string; file: File }) => {
+    const form = new FormData();
+    form.append('photo', v.file);
+    return apiSend('POST', `/contacts/${v.uuid}/photos`, form);
+  },
+  invalidates: () => [['contacts']]
+});
+
+/** One of their pictures becomes the profile picture. */
+export const setProfilePhoto = mutation({
+  fn: (v: { uuid: string; photoId: number }) =>
+    apiSend('PUT', `/contacts/${v.uuid}/photos/${v.photoId}/primary`),
+  invalidates: () => [['contacts']]
+});
+
+export const deleteProfilePhoto = mutation({
+  fn: (v: { uuid: string; photoId: number }) =>
+    apiSend('DELETE', `/contacts/${v.uuid}/photos/${v.photoId}`),
+  invalidates: () => [['contacts']]
+});
+
+/** The person goes to the bin (Innstillinger → Papirkurv), where it can be restored. */
+export const deletePerson = mutation({
+  fn: (v: { uuid: string }) => apiSend('DELETE', `/contacts/${v.uuid}`),
+  invalidates: () => [['contacts']]
+});

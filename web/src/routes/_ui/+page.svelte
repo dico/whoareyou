@@ -47,6 +47,9 @@
   import Toggle from '#lib/ui/Toggle.svelte';
   import Combobox from '#lib/ui/Combobox.svelte';
   import Photo from '#lib/ui/Photo.svelte';
+  import PhotoViewer from '#lib/ui/PhotoViewer.svelte';
+  import Fact from '#lib/ui/Fact.svelte';
+  import Heart from '@lucide/svelte/icons/heart';
   import PhotoGrid from '#lib/ui/PhotoGrid.svelte';
   import PhotoInput from '#lib/ui/PhotoInput.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
@@ -154,6 +157,7 @@
   const fjord = photo('#7fb0d0', '#2c4f6b');
   const photoLabel = (n: number, count: number) => `Bilde ${n} av ${count}`;
   let demoFiles = $state<File[]>([]);
+  let viewerOpen = $state(false);
 
   // A small tree: TreeCanvas places the cards, TreeNode draws each one (the tree page works
   // out positions and lines in lib/domain/tree.ts).
@@ -423,6 +427,17 @@
             <Button size="sm" icon={Mail} variant="ghost">E-post</Button>
           {/snippet}
           <p class="muted">Kortet med fritt innhold har innvendig luft (pad) og en bunnlinje.</p>
+        </Card>
+        <Card title="Om Jonas" pad>
+          <div class="stack">
+            <Fact icon={Cake} label="Bursdag">14. mars 2017</Fact>
+            <Fact icon={School} label="Skole">
+              <a href={resolve('/_ui')}>Lilleby skole</a> · 4A
+            </Fact>
+            <Fact icon={Heart} label="Liker">
+              <span class="row-wrap"><Tag>Dinosaurer</Tag><Tag>Minecraft</Tag></span>
+            </Fact>
+          </div>
         </Card>
         <List inset label="Uten kort">
           <Row title="Frittstående liste" sub="List inset" compact>
@@ -784,10 +799,24 @@
           hint="Velg flere på en gang, eller dra dem hit"
           bind:files={demoFiles}
         />
+        <div>
+          <Button icon={Images} onclick={() => (viewerOpen = true)}>PhotoViewer</Button>
+        </div>
       </div>
     </div>
   </section>
 </div>
+
+<PhotoViewer
+  bind:open={viewerOpen}
+  title="Bilder"
+  photos={[
+    { src: snow, caption: 'Første snøen' },
+    { src: forest, caption: 'Bymarka' },
+    { src: fjord },
+    { src: sunset }
+  ]}
+/>
 
 <Sheet bind:open={sheetOpen} title="Rediger Kari" description="Endringene vises for hele familien.">
   <div class="stack">
