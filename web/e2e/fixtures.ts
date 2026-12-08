@@ -446,6 +446,19 @@ export const test = base.extend<Options>({
       },
       { theme }
     );
+    // Anything the Content-Security-Policy blocks fails the test. Only the built app has the
+    // policy (web/vite.config.ts), so this matters in `isolated-test.sh … e2e-built`.
+    const blocked: string[] = [];
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (e) =>
+        console.error(
+          `CSP blocked: ${e.effectiveDirective} ${e.blockedURI || '(inline)'} at ${e.sourceFile}:${e.lineNumber}`
+        )
+      );
+    });
+    page.on('console', (message) => {
+      if (message.text().startsWith('CSP blocked: ')) blocked.push(message.text());
+    });
     setSignedIn(page.context(), signedIn);
     // Maps get empty tiles: no network, and the same pictures every time.
     await page.route(/tile\.openstreetmap\.org/, (route) =>
@@ -454,6 +467,7 @@ export const test = base.extend<Options>({
     await fakeApi(page);
     await use(page);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
+    expect(blocked, 'Content-Security-Policy violations').toEqual([]);
   }
 });
 

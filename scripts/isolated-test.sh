@@ -6,7 +6,12 @@
 #   sh <checkout>/scripts/isolated-test.sh <name> web-check            # svelte-check, lint, unit tests
 #   sh <checkout>/scripts/isolated-test.sh <name> backend [command]    # tsc, lint, tests with its own MySQL
 #   sh <checkout>/scripts/isolated-test.sh <name> e2e [playwright args] # Playwright against its own Vite
+#   sh <checkout>/scripts/isolated-test.sh <name> e2e-built [args]      # the same against the built app
 #   sh <checkout>/scripts/isolated-test.sh <name> down                 # remove its network and volumes
+#
+# e2e-built builds the app (vite build) and serves it with nginx and the repo's nginx.conf and
+# nginx.v2.conf, as in the prod image, so the Content-Security-Policy is on: a test fails on
+# anything it blocks (e2e/fixtures.ts). Use --ignore-snapshots there.
 #
 # <name> is a short word (letters, digits, -) that keeps the containers, network and
 # node_modules volumes apart: way-<name>-*. The first run of each kind installs packages.
@@ -29,6 +34,20 @@ install_web='for d in /src/shared/contracts /src/web; do cd $d; cmp -s package-l
 # Files the containers write into the checkout belong to the checkout's owner afterwards.
 give_back() {
   docker run --rm -v "$root/web:/w" alpine sh -c "for d in /w/.svelte-kit /w/test-results /w/playwright-report /w/e2e/screenshots; do [ -e \$d ] && chown -R $owner \$d; done; true" || true
+}
+
+# Playwright against $1 (an address on the network), with the rest as its arguments.
+# E2E_BUILT=1 for the built app behind nginx (tests of nginx's headers run only then).
+playwright() {
+  base=$1
+  shift
+  status=0
+  # shellcheck disable=SC2086
+  docker run --rm --network "$p" --ipc host $web_mounts \
+    -v "$p-e2e-nm:/src/web/node_modules" -v "$p-e2e-contracts-nm:/src/shared/contracts/node_modules" \
+    -e E2E_BASE_URL="$base" -e E2E_BUILT="${E2E_BUILT:-}" -e TZ=Europe/Oslo -w /src/web \
+    --entrypoint sh mcr.microsoft.com/playwright:v1.65.2-noble /src/web/e2e/docker-entrypoint.sh \
+    npx playwright test "$@" || status=$?
 }
 
 case $mode in
@@ -79,28 +98,43 @@ case $mode in
       fi
       sleep 2
     done
-    status=0
-    # shellcheck disable=SC2086
-    docker run --rm --network "$p" --ipc host $web_mounts \
-      -v "$p-e2e-nm:/src/web/node_modules" -v "$p-e2e-contracts-nm:/src/shared/contracts/node_modules" \
-      -e E2E_BASE_URL=http://web:5173 -e TZ=Europe/Oslo -w /src/web \
-      --entrypoint sh mcr.microsoft.com/playwright:v1.65.2-noble /src/web/e2e/docker-entrypoint.sh \
-      npx playwright test "$@" || status=$?
+    playwright http://web:5173 "$@"
     docker rm -f "$p-web" >/dev/null 2>&1 || true
     give_back
     exit $status
     ;;
 
+  e2e-built)
+    docker rm -f "$p-built" >/dev/null 2>&1 || true
+    # Built in a copy inside the container, so nothing is written into the checkout; the
+    # result goes into a volume that nginx serves.
+    docker volume rm "$p-built-out" >/dev/null 2>&1 || true
+    build='mkdir /src/w && tar -cf - --exclude=./node_modules --exclude=./build --exclude=./.svelte-kit --exclude=./test-results --exclude=./e2e . | tar -xf - -C /src/w && ln -s /src/web/node_modules /src/w/node_modules && cd /src/w && npx vite build --logLevel warn && cp -r build/. /out/'
+    status=0
+    # shellcheck disable=SC2086
+    docker run --rm $web_mounts \
+      -v "$p-web-nm:/src/web/node_modules" -v "$p-contracts-nm:/src/shared/contracts/node_modules" \
+      -v "$p-built-out:/out" -w /src/web node:24-alpine sh -c "$install_web && $build" || status=$?
+    if [ $status -ne 0 ]; then exit $status; fi
+    docker run -d --name "$p-built" --network "$p" --network-alias built \
+      -v "$root/nginx.conf:/etc/nginx/nginx.conf:ro" -v "$root/nginx.v2.conf:/etc/nginx/v2.conf:ro" \
+      -v "$p-built-out:/app/web:ro" nginx:alpine >/dev/null
+    E2E_BUILT=1 playwright http://built "$@"
+    docker rm -f "$p-built" >/dev/null 2>&1 || true
+    give_back
+    exit $status
+    ;;
+
   down)
-    docker rm -f "$p-web" "$p-testdb" >/dev/null 2>&1 || true
+    docker rm -f "$p-web" "$p-built" "$p-testdb" >/dev/null 2>&1 || true
     docker network rm "$p" >/dev/null 2>&1 || true
-    for v in web-nm contracts-nm backend-nm backend-contracts-nm e2e-nm e2e-contracts-nm; do
+    for v in web-nm contracts-nm backend-nm backend-contracts-nm e2e-nm e2e-contracts-nm built-out; do
       docker volume rm "$p-$v" >/dev/null 2>&1 || true
     done
     ;;
 
   *)
-    echo "mode: web-check, backend, e2e or down" >&2
+    echo "mode: web-check, backend, e2e, e2e-built or down" >&2
     exit 2
     ;;
 esac
