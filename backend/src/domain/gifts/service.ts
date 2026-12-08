@@ -34,13 +34,14 @@ import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { selfContactId, visibleOrders } from './access.ts';
 import { findEvent, findProduct, findWishlist } from './queries.ts';
+import { isPastIdea } from './recipients.ts';
 
 type Tx = Knex.Transaction | typeof db;
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 /** Contact uuids → ids in the tenant, in the order given. Unknown ones are left out, as in v1. */
-async function contactIds(ctx: MemberCtx, uuids: readonly string[] | null | undefined): Promise<number[]> {
+export async function contactIds(ctx: MemberCtx, uuids: readonly string[] | null | undefined): Promise<number[]> {
   if (!uuids?.length) return [];
   const rows = (await db('contacts')
     .whereIn('uuid', [...new Set(uuids)])
@@ -50,7 +51,7 @@ async function contactIds(ctx: MemberCtx, uuids: readonly string[] | null | unde
   return [...new Set(uuids)].flatMap((u) => byUuid.get(u) ?? []);
 }
 
-async function groupIds(ctx: MemberCtx, uuids: readonly string[] | null | undefined): Promise<number[]> {
+export async function groupIds(ctx: MemberCtx, uuids: readonly string[] | null | undefined): Promise<number[]> {
   if (!uuids?.length) return [];
   const rows = (await db('companies')
     .whereIn('uuid', [...new Set(uuids)])
@@ -83,7 +84,7 @@ async function participantRows(ctx: MemberCtx, p: ParticipantFields): Promise<Pa
 }
 
 /** The people on these gifts, for the event (the pages to refresh). */
-async function peopleOn(tx: Tx, orderIds: readonly number[]): Promise<string[]> {
+export async function peopleOn(tx: Tx, orderIds: readonly number[]): Promise<string[]> {
   if (!orderIds.length) return [];
   const rows = (await tx('gift_order_participants')
     .join('contacts', 'gift_order_participants.contact_id', 'contacts.id')
@@ -92,7 +93,17 @@ async function peopleOn(tx: Tx, orderIds: readonly number[]): Promise<string[]> 
   return rows.map((r) => r.uuid);
 }
 
-const union = (...lists: (readonly string[])[]) => [...new Set(lists.flat())];
+export const union = (...lists: (readonly string[])[]) => [...new Set(lists.flat())];
+
+/** The plan's recipient row in the tenant, or null when none is asked for; 404 when unknown. */
+async function planRecipientId(ctx: MemberCtx, uuid: string | null | undefined): Promise<number | null> {
+  if (!uuid) return null;
+  const row = (await db('gift_event_recipients').where({ uuid, tenant_id: ctx.tenantId }).first('id')) as
+    | { id: number }
+    | undefined;
+  if (!row) throw new NotFoundError('Recipient not found');
+  return row.id;
+}
 
 /** The id of a product or an occasion in the tenant; null when it is not there (as in v1). */
 async function idOf(ctx: MemberCtx, table: 'gift_products' | 'gift_events', uuid: string | null | undefined) {
@@ -106,7 +117,7 @@ async function idOf(ctx: MemberCtx, table: 'gift_products' | 'gift_events', uuid
 type OrderRow = { id: number; uuid: string; visibility: string; status: GiftStatus; created_by: number | null };
 
 /** A gift the caller can see, or 404: a private idea or a surprise cannot be changed by others. */
-async function findVisibleOrder(ctx: MemberCtx, uuid: string): Promise<OrderRow> {
+export async function findVisibleOrder(ctx: MemberCtx, uuid: string): Promise<OrderRow> {
   const selfId = await selfContactId(ctx);
   const row = (await db('gift_orders')
     .modify(visibleOrders(ctx, selfId))
@@ -309,10 +320,11 @@ export async function deleteEvent(anyCtx: Ctx, uuid: string): Promise<void> {
 /** POST /api/gifts/orders. The title comes from the product when left out. */
 export async function createOrder(anyCtx: Ctx, input: GiftOrderInput) {
   const ctx = requireMember(anyCtx);
-  const [product, event, people] = await Promise.all([
+  const [product, event, people, recipientId] = await Promise.all([
     idOf(ctx, 'gift_products', input.product_uuid),
     idOf(ctx, 'gift_events', input.event_uuid),
-    participantRows(ctx, input)
+    participantRows(ctx, input),
+    planRecipientId(ctx, input.plan_recipient_uuid)
   ]);
   const title = input.title || product?.name;
   if (!title) throw new AppError('Gift title is required', 400);
@@ -334,6 +346,9 @@ export async function createOrder(anyCtx: Ctx, input: GiftOrderInput) {
       notes: input.notes ?? null,
       // A given gift is history the family shares.
       visibility: status === 'given' ? 'shared' : (input.visibility ?? 'private'),
+      is_chosen: Boolean(input.is_chosen) || isPastIdea(status),
+      recipient_id: recipientId,
+      giver_name: input.giver_name ?? null,
       created_by: ctx.userId
     })) as [number];
     if (people.length) await tx('gift_order_participants').insert(people.map((p) => ({ ...p, order_id: id })));
@@ -358,9 +373,11 @@ export async function updateOrder(anyCtx: Ctx, uuid: string, patch: GiftOrderPat
   const ctx = requireMember(anyCtx);
   const order = await findVisibleOrder(ctx, uuid);
   const changes: Record<string, unknown> = {};
-  for (const key of ['title', 'status', 'order_type', 'price', 'notes'] as const) {
+  for (const key of ['title', 'status', 'order_type', 'price', 'notes', 'is_chosen', 'giver_name'] as const) {
     if (patch[key] !== undefined) changes[key] = patch[key];
   }
+  if (isPastIdea(patch.status)) changes.is_chosen = true;
+  if (patch.plan_recipient_uuid !== undefined) changes.recipient_id = await planRecipientId(ctx, patch.plan_recipient_uuid);
   if (patch.status === 'given' && order.visibility === 'private') changes.visibility = 'shared';
   if (patch.visibility !== undefined) changes.visibility = patch.visibility;
   if (patch.event_uuid !== undefined) changes.event_id = (await idOf(ctx, 'gift_events', patch.event_uuid))?.id ?? null;
@@ -394,7 +411,9 @@ export async function setOrderStatus(anyCtx: Ctx, uuid: string, status: GiftStat
   const order = await findVisibleOrder(ctx, uuid);
   const visibility = status === 'given' && order.visibility === 'private' ? 'shared' : order.visibility;
   await withTx(ctx, async (tx, emit) => {
-    await tx('gift_orders').where({ id: order.id }).update({ status, visibility });
+    await tx('gift_orders')
+      .where({ id: order.id })
+      .update({ status, visibility, ...(isPastIdea(status) ? { is_chosen: true } : {}) });
     emit('gift.order.changed', { uuids: [uuid], contacts: await peopleOn(tx, [order.id]) });
   });
   return { visibility };

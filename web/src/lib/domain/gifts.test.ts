@@ -34,6 +34,9 @@ function gift(extra: Partial<GiftCard> = {}): GiftCard {
     ours: false,
     notes: null,
     visibility: 'shared',
+    chosen: false,
+    giver_name: null,
+    shop: null,
     givers: [],
     recipients: [],
     ...extra

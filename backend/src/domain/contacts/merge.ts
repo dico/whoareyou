@@ -56,6 +56,7 @@ export const CONTACT_REFERENCES: readonly Reference[] = [
   { table: 'gift_events', column: 'honoree_contact_id', area: 'gifts', kind: 'move' },
   { table: 'gift_event_honorees', column: 'contact_id', area: 'gifts', kind: 'same', sameAs: ['event_id'] },
   { table: 'gift_order_participants', column: 'contact_id', area: 'gifts', kind: 'same', sameAs: ['order_id', 'role'] },
+  { table: 'gift_event_recipient_members', column: 'contact_id', area: 'gifts', kind: 'same', sameAs: ['recipient_id'] },
   { table: 'gift_wishlists', column: 'contact_id', area: 'gifts', kind: 'move' },
   { table: 'wishlist_share_contacts', column: 'contact_id', area: 'gifts', kind: 'same', sameAs: ['share_id'] },
   { table: 'reminders', column: 'contact_id', area: 'reminders', kind: 'move' },

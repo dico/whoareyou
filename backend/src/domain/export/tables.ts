@@ -95,6 +95,8 @@ export const BACKUP_TABLES: Readonly<Record<string, BackupTable>> = {
   // Gifts
   gift_events: { scope: tenant },
   gift_event_honorees: { scope: parent('event_id', 'gift_events') },
+  gift_event_recipients: { scope: tenant },
+  gift_event_recipient_members: { scope: parent('recipient_id', 'gift_event_recipients') },
   gift_products: { scope: tenant },
   gift_product_links: { scope: parent('product_id', 'gift_products') },
   gift_orders: { scope: tenant },

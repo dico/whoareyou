@@ -5,15 +5,21 @@ import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type {
   GiftCard,
+  GiftFamilyPerson,
   GiftHistory,
   GiftHonoree,
   GiftOccasion,
+  GiftParticipant,
   GiftPlanning,
   GiftStatus,
   HistoryGroup,
   HistoryWish,
   NearOccasion,
-  PlanPerson
+  PastOccasion,
+  PlanPerson,
+  PlanRecipient,
+  PlanStep,
+  RecipientMember
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { NotFoundError } from '../../platform/errors.ts';
@@ -32,6 +38,7 @@ import {
   type GiftFact
 } from './insight.ts';
 import { honoreesOf, participantsOf, peopleOf, publicHonoree, type Honoree, type People } from './queries.ts';
+import { contactKey, groupKey, isPastIdea, rowFor, virtualKey, type ListRow } from './recipients.ts';
 
 // ── Loading gifts ───────────────────────────────────────────────────────────
 
@@ -58,10 +65,16 @@ type OrderRow = {
   event_id: number | null;
   product_uuid: string | null;
   image: string | null;
+  is_chosen: number | boolean;
+  recipient_id: number | null;
+  giver_name: string | null;
+  photo: string | null;
+  product_url: string | null;
+  product_price: string | null;
 };
 
 /** A gift with its people and where it belongs. */
-type Gift = OrderRow & { people: People; chosen: boolean; date: string; event: EventRow | null };
+type Gift = OrderRow & { people: People; fromWish: boolean; date: string; event: EventRow | null };
 
 const ORDER_COLUMNS = [
   'gift_orders.id',
@@ -74,8 +87,14 @@ const ORDER_COLUMNS = [
   'gift_orders.visibility',
   'gift_orders.created_at',
   'gift_orders.event_id',
+  'gift_orders.is_chosen',
+  'gift_orders.recipient_id',
+  'gift_orders.giver_name',
+  'gift_orders.image_url as photo',
   'gift_products.uuid as product_uuid',
-  'gift_products.image_url as image'
+  'gift_products.image_url as image',
+  'gift_products.url as product_url',
+  'gift_products.default_price as product_price'
 ];
 
 /** Every occasion in the family, latest first (undated last). */
@@ -116,11 +135,24 @@ async function loadGifts(
     return {
       ...r,
       people: peopleOf(people, r.id),
-      chosen: fromWish.has(r.id),
+      fromWish: fromWish.has(r.id),
       event,
       date: dayOf(event?.event_date ?? r.created_at)
     };
   });
+}
+
+/** Picked for the recipient: marked so, or ordered and further on. */
+const isChosen = (g: Gift) => Boolean(g.is_chosen) || isPastIdea(g.status);
+
+/** «xxl.no» from a shop's link. */
+function shopOf(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
 }
 
 function toCard(g: Gift, family: ReadonlySet<number>): GiftCard {
@@ -129,14 +161,17 @@ function toCard(g: Gift, family: ReadonlySet<number>): GiftCard {
     title: g.title,
     status: g.status,
     order_type: g.order_type,
-    price: g.price,
-    image: g.image,
+    price: g.price ?? g.product_price,
+    image: g.photo ?? g.image,
     product_uuid: g.product_uuid,
     event_uuid: g.event?.uuid ?? null,
-    from_wishlist: g.chosen,
+    from_wishlist: g.fromWish,
     ours: g.order_type === 'outgoing' || g.people.giverIds.some((id) => family.has(id)),
     notes: g.notes,
     visibility: g.visibility,
+    chosen: isChosen(g),
+    giver_name: g.giver_name,
+    shop: shopOf(g.product_url),
     givers: g.people.givers,
     recipients: g.people.recipients
   };
@@ -196,8 +231,16 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
     const upcoming = events.filter((e) => e.event_date !== null && dayOf(e.event_date) >= now);
     event = upcoming.at(-1) ?? events[0];
   }
-  const empty = { people: [], received: [], totals: { people: 0, ready: 0, ideas: 0, missing: 0, spent: 0 } };
-  if (!event) return { occasion: null, occasions, ...empty };
+  const empty = {
+    people: [],
+    received: [],
+    totals: { people: 0, ready: 0, ideas: 0, missing: 0, spent: 0 },
+    recipients: [],
+    shared_ideas: [],
+    previous: null,
+    money: { budget: 0, spent: 0, planned: 0 }
+  };
+  if (!event) return { occasion: null, occasions, ...empty, family: await familyPeople(ctx) };
   const occasion = occasions[events.indexOf(event)] ?? null;
   const date = occasion?.date ?? now;
   const honoreeIds = (honorees.get(event.id) ?? []).map((h) => h.id);
@@ -266,6 +309,9 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
   });
 
   const count = (state: PlanPerson['state']) => people.filter((p) => p.state === state).length;
+  const loose = gifts.filter((g) => g.event_id === null && g.order_type === 'outgoing');
+  const familyList = await familyPeople(ctx);
+  const list = await planRecipients(ctx, event, date, byId, outgoingHere, loose, family, familyList);
   return {
     occasion,
     occasions,
@@ -277,9 +323,280 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
       ideas: count('idea'),
       missing: count('missing'),
       spent: outgoingHere.filter((g) => isReady(g.status)).reduce((sum, g) => sum + Number(g.price ?? 0), 0)
+    },
+    recipients: list.recipients,
+    shared_ideas: list.shared.map((g) => toCard(g, family)),
+    family: familyList,
+    previous: before ? (occasions[events.indexOf(before)] ?? null) : null,
+    money: {
+      budget: list.recipients.reduce((sum, r) => sum + Number(r.budget ?? 0), 0),
+      spent: list.recipients.reduce((sum, r) => sum + r.spent, 0),
+      planned: list.recipients.reduce((sum, r) => sum + r.planned, 0)
     }
   };
 }
+
+// ── The list (draft 03c) ────────────────────────────────────────────────────
+
+/** The steps of a picked gift, in order. «Brukt» counts from «Bestilt» (reserved). */
+const STEPS = ['idea', 'reserved', 'purchased', 'wrapped', 'given'] as const satisfies readonly GiftStatus[];
+const stepOf = (status: GiftStatus) => Math.max(0, (STEPS as readonly string[]).indexOf(status));
+
+const keysOf = (list: readonly GiftParticipant[]) =>
+  list.map((p) => (p.type === 'contact' ? contactKey(p.uuid) : groupKey(p.uuid)));
+
+const priceOf = (g: Gift) => Number(g.price ?? g.product_price ?? 0);
+
+/** The household: members with a login (adults) and those without (small children). */
+async function familyPeople(ctx: MemberCtx): Promise<GiftFamilyPerson[]> {
+  const rows = (await db('tenant_members')
+    .join('users', 'users.id', 'tenant_members.user_id')
+    .join('contacts', 'contacts.id', 'tenant_members.linked_contact_id')
+    .where('tenant_members.tenant_id', ctx.tenantId)
+    .whereNull('contacts.deleted_at')
+    .where((q) => q.where('users.is_active', true).orWhereNull('users.email'))
+    .select(
+      'contacts.uuid',
+      'contacts.first_name',
+      'contacts.last_name',
+      avatarColumn(),
+      db.raw('users.email IS NOT NULL as adult')
+    )
+    .orderByRaw('users.email IS NULL, contacts.birth_year, contacts.first_name')) as (Omit<
+    GiftFamilyPerson,
+    'adult'
+  > & { adult: number })[];
+  return rows.map((r) => ({ ...r, adult: Boolean(r.adult) }));
+}
+
+type Draft = {
+  key: string;
+  row: { uuid: string; label: string | null; budget: string | null; comment: string | null } | null;
+  refs: { type: 'contact' | 'company'; uuid: string }[];
+  gifts: Gift[];
+};
+
+/**
+ * Who is on the occasion's list, with their gifts and ideas: the rows of
+ * gift_event_recipients in their order, then anyone who has a gift here without a row (from
+ * v1, say). A row with the caller in it is left out, so the surprise holds. Gifts with no
+ * recipient are the occasion's shared ideas.
+ */
+async function planRecipients(
+  ctx: MemberCtx,
+  event: EventRow,
+  date: string,
+  events: ReadonlyMap<number, EventRow>,
+  here: readonly Gift[],
+  loose: readonly Gift[],
+  family: ReadonlySet<number>,
+  familyList: readonly GiftFamilyPerson[]
+): Promise<{ recipients: PlanRecipient[]; shared: Gift[] }> {
+  const selfId = await selfContactId(ctx);
+  const rows = (await db('gift_event_recipients')
+    .where({ event_id: event.id, tenant_id: ctx.tenantId })
+    .select('id', 'uuid', 'label', 'budget', 'comment')
+    .orderBy(['position', 'id'])) as {
+    id: number;
+    uuid: string;
+    label: string | null;
+    budget: string | null;
+    comment: string | null;
+  }[];
+  const memberRows = rows.length
+    ? ((await db('gift_event_recipient_members as m')
+        .leftJoin('contacts', 'm.contact_id', 'contacts.id')
+        .leftJoin('companies', 'm.company_id', 'companies.id')
+        .whereIn('m.recipient_id', rows.map((r) => r.id))
+        .select('m.recipient_id', 'm.contact_id', 'contacts.uuid as contact_uuid', 'companies.uuid as company_uuid')
+        .orderBy(['m.recipient_id', 'm.position', 'm.id'])) as {
+        recipient_id: number;
+        contact_id: number | null;
+        contact_uuid: string | null;
+        company_uuid: string | null;
+      }[])
+    : [];
+  const hidden = new Set(memberRows.filter((m) => selfId !== null && m.contact_id === selfId).map((m) => m.recipient_id));
+  const drafts = new Map<string, Draft>();
+  const listRows: ListRow[] = [];
+  for (const r of rows) {
+    if (hidden.has(r.id)) continue;
+    const refs = memberRows
+      .filter((m) => m.recipient_id === r.id)
+      .flatMap((m): Draft['refs'] =>
+        m.contact_uuid
+          ? [{ type: 'contact', uuid: m.contact_uuid }]
+          : m.company_uuid
+            ? [{ type: 'company', uuid: m.company_uuid }]
+            : []
+      );
+    drafts.set(String(r.id), { key: r.uuid, row: r, refs, gifts: [] });
+    listRows.push({ id: r.id, members: refs.map((m) => (m.type === 'contact' ? contactKey(m.uuid) : groupKey(m.uuid))) });
+  }
+
+  const shared: Gift[] = [];
+  const virtual = new Map<string, Draft>();
+  for (const g of here) {
+    if (g.recipient_id !== null && hidden.has(g.recipient_id)) continue;
+    const keys = keysOf(g.people.recipients);
+    const id = rowFor({ recipient_id: g.recipient_id, recipientKeys: keys }, listRows);
+    if (id !== null) {
+      drafts.get(String(id))?.gifts.push(g);
+    } else if (!keys.length) {
+      shared.push(g);
+    } else {
+      const key = virtualKey(keys);
+      let draft = virtual.get(key);
+      if (!draft) {
+        draft = {
+          key,
+          row: null,
+          refs: g.people.recipients.map((p) => ({ type: p.type, uuid: p.uuid })),
+          gifts: []
+        };
+        virtual.set(key, draft);
+      }
+      draft.gifts.push(g);
+    }
+  }
+  // Loose ideas (no occasion yet) show with whoever they are for.
+  for (const g of loose) {
+    if (isReady(g.status)) continue;
+    const keys = keysOf(g.people.recipients);
+    if (!keys.length) continue;
+    const id = rowFor({ recipient_id: null, recipientKeys: keys }, listRows);
+    const draft = id !== null ? drafts.get(String(id)) : virtual.get(virtualKey(keys));
+    draft?.gifts.push(g);
+  }
+  const all = [...drafts.values(), ...virtual.values()];
+
+  // The people and groups in them, as the caller may see them, with their notes.
+  const contactUuids = [...new Set(all.flatMap((d) => d.refs.filter((m) => m.type === 'contact').map((m) => m.uuid)))];
+  const groupUuids = [...new Set(all.flatMap((d) => d.refs.filter((m) => m.type === 'company').map((m) => m.uuid)))];
+  const [contacts, groups, circle] = await Promise.all([
+    contactUuids.length
+      ? (db('contacts')
+          .modify(visibleContacts(ctx))
+          .whereIn('contacts.uuid', contactUuids)
+          .select('contacts.id', 'contacts.uuid', 'contacts.first_name', 'contacts.last_name', 'contacts.notes', avatarColumn()) as Promise<
+          { id: number; uuid: string; first_name: string; last_name: string | null; notes: string | null; avatar: string | null }[]
+        >)
+      : [],
+    groupUuids.length
+      ? (db('companies')
+          .where('tenant_id', ctx.tenantId)
+          .whereIn('uuid', groupUuids)
+          .select('id', 'uuid', 'name', 'notes', 'logo_path as avatar') as Promise<
+          { id: number; uuid: string; name: string; notes: string | null; avatar: string | null }[]
+        >)
+      : [],
+    loadCircle(ctx)
+  ]);
+  const contactBy = new Map(contacts.map((c) => [c.uuid, c]));
+  const groupBy = new Map(groups.map((g) => [g.uuid, g]));
+  const wishes = await openWishes(ctx, contacts.map((c) => c.id));
+  const adults = new Set(familyList.filter((p) => p.adult).map((p) => p.uuid));
+  const past = await pastWith(ctx, events, event, date, contacts.map((c) => c.id), groups.map((g) => g.id));
+
+  const recipients: PlanRecipient[] = [];
+  for (const d of all) {
+    const members: RecipientMember[] = d.refs.flatMap((m): RecipientMember[] => {
+      if (m.type === 'contact') {
+        const c = contactBy.get(m.uuid);
+        return c ? [{ type: 'contact', uuid: c.uuid, first_name: c.first_name, last_name: c.last_name, avatar: c.avatar, notes: c.notes }] : [];
+      }
+      const g = groupBy.get(m.uuid);
+      return g ? [{ type: 'company', uuid: g.uuid, name: g.name, avatar: g.avatar, notes: g.notes }] : [];
+    });
+    // Someone only on gifts that the caller cannot see is not shown.
+    if (!d.row && !members.length) continue;
+    const keys = new Set(d.refs.map((m) => (m.type === 'contact' ? contactKey(m.uuid) : groupKey(m.uuid))));
+    const gifts = [...d.gifts].sort((a, b) => Number(isChosen(b)) - Number(isChosen(a)));
+    const chosen = gifts.filter(isChosen);
+    const status: PlanStep = chosen.length
+      ? (STEPS[Math.min(...chosen.map((g) => stepOf(g.status)))] ?? 'idea')
+      : gifts.length
+        ? 'pick'
+        : 'none';
+    const ids = members.flatMap((m) => (m.type === 'contact' ? [contactBy.get(m.uuid)?.id ?? 0] : []));
+    const only = members.length === 1 && members[0]?.type === 'contact' ? contactBy.get(members[0].uuid) : undefined;
+    const familyMember = members.find((m) => m.type === 'contact' && adults.has(m.uuid));
+    recipients.push({
+      key: d.key,
+      uuid: d.row?.uuid ?? null,
+      label: d.row?.label ?? null,
+      members,
+      context: only ? circle.contextOf(only.id) : null,
+      budget: d.row?.budget ?? null,
+      comment: d.row?.comment ?? null,
+      gifts: gifts.map((g) => toCard(g, family)),
+      status,
+      spent: chosen.filter((g) => isPastIdea(g.status) && g.event_id === event.id).reduce((s, g) => s + priceOf(g), 0),
+      planned: chosen.filter((g) => g.status === 'idea').reduce((s, g) => s + priceOf(g), 0),
+      wishes: ids.reduce((s, id) => s + (wishes.get(id) ?? 0), 0),
+      hidden_from: familyMember?.type === 'contact' ? familyMember.first_name : null,
+      past: past(keys)
+    });
+  }
+  return { recipients, shared };
+}
+
+/**
+ * Earlier occasions with these people and groups: what the family gave them and what they
+ * gave the family. Answers a function that picks one recipient's, the latest four.
+ */
+async function pastWith(
+  ctx: MemberCtx,
+  events: ReadonlyMap<number, EventRow>,
+  event: EventRow,
+  date: string,
+  contactIds: readonly number[],
+  groupIds: readonly number[]
+): Promise<(keys: ReadonlySet<string>) => PastOccasion[]> {
+  if (!contactIds.length && !groupIds.length) return () => [];
+  const gifts = await loadGifts(ctx, events, (q) =>
+    q
+      .join('gift_events as kind', 'gift_orders.event_id', 'kind.id')
+      .whereNot('kind.id', event.id)
+      .where('kind.event_date', '<', date)
+      .where((w) => w.where('gift_orders.order_type', 'incoming').orWhere('gift_orders.status', 'given'))
+      .whereExists(
+        db('gift_order_participants as on_it')
+          .select(db.raw('1'))
+          .whereRaw('on_it.order_id = gift_orders.id')
+          .where((w) => {
+            if (contactIds.length) w.whereIn('on_it.contact_id', contactIds);
+            if (groupIds.length) w.orWhereIn('on_it.company_id', groupIds);
+          })
+      )
+  );
+  return (keys) => {
+    const byEvent = new Map<number, PastOccasion & { sort: string }>();
+    const entry = (g: Gift) => {
+      const e = g.event;
+      if (!e) return null;
+      let o = byEvent.get(e.id);
+      if (!o) {
+        o = { name: e.name, date: e.event_date === null ? null : dayOf(e.event_date), gave: [], got: [], sort: g.date };
+        byEvent.set(e.id, o);
+      }
+      return o;
+    };
+    for (const g of gifts) {
+      if (g.order_type === 'outgoing' && keysOf(g.people.recipients).some((k) => keys.has(k))) {
+        entry(g)?.gave.push({ title: g.title, price: g.price ?? g.product_price });
+      } else if (g.order_type === 'incoming' && keysOf(g.people.givers).some((k) => keys.has(k))) {
+        entry(g)?.got.push({ title: g.title, to: g.people.recipients.map(participantFirstName) });
+      }
+    }
+    return [...byEvent.values()]
+      .sort((a, b) => (a.sort < b.sort ? 1 : a.sort > b.sort ? -1 : 0))
+      .slice(0, 4)
+      .map((o) => ({ name: o.name, date: o.date, gave: o.gave, got: o.got }));
+  };
+}
+
+const participantFirstName = (p: GiftParticipant) => (p.type === 'contact' ? p.first_name : p.name);
 
 /** The last gift the family gave each person at the same kind of occasion, before `date`. */
 async function lastGiven(

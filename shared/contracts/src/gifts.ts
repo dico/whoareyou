@@ -46,6 +46,16 @@ const participants = {
   recipient_company_uuids: Uuids.optional()
 };
 
+/** v2's plan (draft 03c): which idea is picked, whose it is on the list, and an unlinked giver. */
+const planFields = {
+  /** Picked for the recipient. A gift that is ordered or further on is always picked. */
+  is_chosen: z.boolean().optional(),
+  /** The recipient on the occasion's list (gift_event_recipients); '' and null clear it. */
+  plan_recipient_uuid: OptionalUuid.optional(),
+  /** A giver typed in «Fått» that is not a person or a group yet. */
+  giver_name: OptionalText(200).optional()
+};
+
 /** POST /api/gifts/orders: a title, a product, or both. */
 export const GiftOrderInput = z
   .object({
@@ -60,6 +70,7 @@ export const GiftOrderInput = z
     visibility: z.preprocess(blankToUndefined, Visibility.optional()),
     /** v2: the wish this idea was chosen from. */
     wishlist_item_id: z.coerce.number().int().positive().optional(),
+    ...planFields,
     ...participants
   })
   .refine((o) => o.title || o.product_uuid, { path: ['title'], message: 'Required' });
@@ -75,9 +86,74 @@ export const GiftOrderPatch = z.object({
   price: OptionalPrice.optional(),
   notes: OptionalText(65_000).optional(),
   visibility: z.preprocess(blankToUndefined, Visibility.optional()),
+  ...planFields,
   ...participants
 });
 export type GiftOrderPatch = z.infer<typeof GiftOrderPatch>;
+
+// ── v2: the plan's recipients and «Fått» (draft 03c) ────────────────────────
+
+const RecipientFields = {
+  contact_uuids: Uuids.optional(),
+  company_uuids: Uuids.optional(),
+  /** A name for the recipient («Lærerne i 3B»); without it the members' names are used. */
+  label: OptionalText(200).optional(),
+  /** Kroner; '', 0 and null mean none. */
+  budget: OptionalPrice.optional(),
+  /** About this occasion only («Sendt i posten 5. des.»). */
+  comment: OptionalText(65_000).optional()
+};
+
+/** One recipient on an occasion's list: people, groups, a name, or a mix. */
+export const RecipientInput = z
+  .object(RecipientFields)
+  .refine((r) => r.contact_uuids?.length || r.company_uuids?.length || r.label, {
+    path: ['contact_uuids'],
+    message: 'Required'
+  });
+export type RecipientInput = z.infer<typeof RecipientInput>;
+
+/** POST /api/gifts/events/:uuid/recipients: one or more («Ta med fra Jul 2025»). */
+export const RecipientsInput = z.object({ recipients: z.array(RecipientInput).min(1).max(200) });
+export type RecipientsInput = z.infer<typeof RecipientsInput>;
+
+/** PUT /api/gifts/recipients/:uuid: only what is sent changes; a member list replaces the members. */
+export const RecipientPatch = z.object(RecipientFields);
+export type RecipientPatch = z.infer<typeof RecipientPatch>;
+
+export const RecipientsCreated = z.object({ uuids: z.array(z.string()) });
+export type RecipientsCreated = z.infer<typeof RecipientsCreated>;
+
+/**
+ * POST /api/gifts/events/:uuid/received: what the family got, written fast while presents are
+ * opened. One gift per title, from one giver to the family members in recipient_uuids. A title
+ * may be empty when a photo follows. The giver is people or groups, or `giver_text`, which the
+ * server matches to someone (or keeps as a name to link later).
+ */
+export const ReceivedInput = z.object({
+  titles: z.array(z.string().trim().max(300)).min(1).max(50),
+  recipient_uuids: z.array(z.string().min(1).max(36)).max(50),
+  giver_text: OptionalText(200).optional(),
+  giver_uuids: Uuids.optional(),
+  giver_company_uuids: Uuids.optional()
+});
+export type ReceivedInput = z.infer<typeof ReceivedInput>;
+
+/** The new gifts, and whether the giver was found (people or groups) or kept as typed. */
+export const ReceivedCreated = z.object({ uuids: z.array(z.string()), linked: z.boolean() });
+export type ReceivedCreated = z.infer<typeof ReceivedCreated>;
+
+/** PUT /api/gifts/events/:uuid/givers: a typed giver becomes people or groups on all their gifts. */
+export const GiverLinkInput = z.object({
+  giver_name: z.string().trim().min(1).max(200),
+  giver_uuids: Uuids.optional(),
+  giver_company_uuids: Uuids.optional()
+});
+export type GiverLinkInput = z.infer<typeof GiverLinkInput>;
+
+/** POST /api/gifts/products/:uuid/merge: this product's gifts, wishes and links move to `into_uuid`. */
+export const ProductMergeInput = z.object({ into_uuid: z.string().min(1).max(36) });
+export type ProductMergeInput = z.infer<typeof ProductMergeInput>;
 
 /** PATCH /api/gifts/orders/:uuid/status */
 export const GiftStatusPatch = z.object({ status: GiftStatus });
@@ -489,9 +565,85 @@ export const GiftCard = z.object({
   ours: z.boolean(),
   notes: z.string().nullable(),
   visibility: Visibility,
+  /** Picked for the recipient: marked so, or ordered and further on. */
+  chosen: z.boolean(),
+  /** A giver typed in «Fått» that is not linked to a person or group yet. */
+  giver_name: z.string().nullable(),
+  /** The shop, from the product's link («xxl.no»). */
+  shop: z.string().nullable(),
   ...people
 });
 export type GiftCard = z.infer<typeof GiftCard>;
+
+/** Where a recipient's gift is: nothing yet, ideas to pick from, or a step of the picked gift. */
+export const PlanStep = z.enum(['none', 'pick', 'idea', 'reserved', 'purchased', 'wrapped', 'given']);
+export type PlanStep = z.infer<typeof PlanStep>;
+
+/** A person or group in a recipient, with their note (the note is about them, every occasion). */
+export const RecipientMember = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('contact'),
+    uuid: z.string(),
+    first_name: z.string(),
+    last_name: z.string().nullable(),
+    avatar: z.string().nullable(),
+    notes: z.string().nullable()
+  }),
+  z.object({
+    type: z.literal('company'),
+    uuid: z.string(),
+    name: z.string(),
+    avatar: z.string().nullable(),
+    notes: z.string().nullable()
+  })
+]);
+export type RecipientMember = z.infer<typeof RecipientMember>;
+
+/** An earlier occasion with a recipient: what the family gave them, and what they gave. */
+export const PastOccasion = z.object({
+  name: z.string(),
+  date: z.string().nullable(),
+  gave: z.array(z.object({ title: z.string(), price: Money.nullable() })),
+  got: z.array(z.object({ title: z.string(), to: z.array(z.string()) }))
+});
+export type PastOccasion = z.infer<typeof PastOccasion>;
+
+/** One recipient on the plan. */
+export const PlanRecipient = z.object({
+  /** The uuid, or for someone only found on gifts (no list row yet) «v:» and their uuids. */
+  key: z.string(),
+  /** null until the recipient is on the list (from v1, or a gift added for someone new). */
+  uuid: z.string().nullable(),
+  label: z.string().nullable(),
+  members: z.array(RecipientMember),
+  /** How you know them, for a recipient who is one person. */
+  context: ContextLine.nullable(),
+  budget: Money.nullable(),
+  comment: z.string().nullable(),
+  /** Ideas and gifts for them at the occasion, picked first, and loose ideas (no occasion). */
+  gifts: z.array(GiftCard),
+  status: PlanStep,
+  /** Kroner: picked gifts ordered or further on (Brukt), and picked ideas (planned). */
+  spent: z.number(),
+  planned: z.number(),
+  /** Open wishes on their wishlists. */
+  wishes: z.number().int(),
+  /** The family member among them, who cannot see their gifts until given. */
+  hidden_from: z.string().nullable(),
+  /** Earlier occasions, latest first. */
+  past: z.array(PastOccasion)
+});
+export type PlanRecipient = z.infer<typeof PlanRecipient>;
+
+/** A family member, for «Fått». Adults have a login; children usually do not. */
+export const GiftFamilyPerson = z.object({
+  uuid: z.string(),
+  first_name: z.string(),
+  last_name: z.string().nullable(),
+  avatar: z.string().nullable(),
+  adult: z.boolean()
+});
+export type GiftFamilyPerson = z.infer<typeof GiftFamilyPerson>;
 
 /** missing: nothing yet. idea: only ideas or reserved. ready: bought, wrapped or given. */
 export const PlanState = z.enum(['missing', 'idea', 'ready']);
@@ -525,7 +677,17 @@ export const GiftPlanning = z.object({
     missing: z.number().int(),
     /** Sum of bought, wrapped and given gifts, in kroner. */
     spent: z.number()
-  })
+  }),
+  /** v2's list (draft 03c): the recipients, in their order. */
+  recipients: z.array(PlanRecipient),
+  /** Ideas for the occasion with no recipient («Felles idéer»). */
+  shared_ideas: z.array(GiftCard),
+  /** The household, for «Fått». */
+  family: z.array(GiftFamilyPerson),
+  /** The same kind of occasion before this one, for «Ta med fra …». */
+  previous: GiftOccasion.nullable(),
+  /** Kroner, over the recipients: their budgets, Brukt, and picked ideas not ordered yet. */
+  money: z.object({ budget: z.number(), spent: z.number(), planned: z.number() })
 });
 export type GiftPlanning = z.infer<typeof GiftPlanning>;
 

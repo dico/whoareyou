@@ -48,7 +48,16 @@ import {
   groupPageRoute,
   updateGroupDateRoute
 } from './http/routes/groups.ts';
-import { giftHistoryRoute, giftPlanningRoute } from './http/routes/gifts.ts';
+import {
+  addReceivedRoute,
+  addRecipientsRoute,
+  deleteRecipientRoute,
+  giftHistoryRoute,
+  giftPlanningRoute,
+  linkGiverRoute,
+  mergeProductsRoute,
+  updateRecipientRoute,
+} from './http/routes/gifts.ts';
 import {
   hideMemoryRoute,
   memoryDayRoute,
@@ -189,6 +198,12 @@ app.put('/api/companies/dates/:dateId', authenticate, tenantScope, updateGroupDa
 app.delete('/api/companies/dates/:dateId', authenticate, tenantScope, deleteGroupDateRoute);
 app.get('/api/gifts/planning', authenticate, tenantScope, giftPlanningRoute);
 app.get('/api/gifts/history/:contactUuid', authenticate, tenantScope, giftHistoryRoute);
+app.post('/api/gifts/events/:uuid/recipients', authenticate, tenantScope, addRecipientsRoute);
+app.put('/api/gifts/recipients/:uuid', authenticate, tenantScope, updateRecipientRoute);
+app.delete('/api/gifts/recipients/:uuid', authenticate, tenantScope, deleteRecipientRoute);
+app.post('/api/gifts/events/:uuid/received', authenticate, tenantScope, addReceivedRoute);
+app.put('/api/gifts/events/:uuid/givers', authenticate, tenantScope, linkGiverRoute);
+app.post('/api/gifts/products/:uuid/merge', authenticate, tenantScope, mergeProductsRoute);
 app.get('/api/posts/timeline', authenticate, tenantScope, timelineRoute);
 app.get('/api/posts/memories/day', authenticate, tenantScope, memoryDayRoute);
 app.get('/api/posts/map', authenticate, tenantScope, photoMapRoute);

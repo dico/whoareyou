@@ -14,6 +14,8 @@ import {
   GiftProductList,
   ProductScrape,
   PublicWishlist,
+  ReceivedCreated,
+  RecipientsCreated,
   WishlistDetail,
   WishlistList,
   WishlistShareCreated,
@@ -137,6 +139,12 @@ export type GiftValues = {
   giver_company_uuids?: string[];
   recipient_company_uuids?: string[];
   wishlist_item_id?: number;
+  /** Picked for the recipient (the plan, draft 03c). */
+  is_chosen?: boolean;
+  /** The recipient on the occasion's list. */
+  plan_recipient_uuid?: string | null;
+  /** A giver typed in «Fått», not linked to anyone yet. */
+  giver_name?: string | null;
 };
 
 /** The person pages the gift card may change on. */
@@ -163,6 +171,93 @@ export const setGiftStatus = mutation({
 export const deleteGift = mutation({
   fn: (v: { uuid: string; recipients?: string[] }) => apiSend('DELETE', `/gifts/orders/${v.uuid}`),
   invalidates: (v) => [ALL, ...pagesOf(v.recipients)]
+});
+
+/** A photo of the gift itself (a received one: a picture is enough). */
+export const uploadGiftPhoto = mutation({
+  fn: (v: { uuid: string; file: File }) => {
+    const form = new FormData();
+    form.append('image', v.file);
+    return apiSend('POST', `/gifts/orders/${v.uuid}/image`, form, GiftImageSaved);
+  },
+  invalidates: () => [ALL]
+});
+
+// ── The plan's recipients and «Fått» (draft 03c) ────────────────────────────
+
+export type RecipientValues = {
+  contact_uuids?: string[];
+  company_uuids?: string[];
+  label?: string | null;
+  /** Kroner; null clears it. */
+  budget?: number | null;
+  comment?: string | null;
+};
+
+/** One or more on an occasion's list («Ta med fra …» adds many). Answers with their uuids. */
+export const addRecipients = mutation({
+  fn: async (v: { event: string; recipients: RecipientValues[] }) =>
+    (
+      await apiSend(
+        'POST',
+        `/gifts/events/${v.event}/recipients`,
+        { recipients: v.recipients },
+        RecipientsCreated
+      )
+    ).uuids,
+  invalidates: () => [ALL]
+});
+
+export const saveRecipient = mutation({
+  fn: (v: { uuid: string; values: RecipientValues }) =>
+    apiSend('PUT', `/gifts/recipients/${v.uuid}`, v.values),
+  invalidates: () => [ALL]
+});
+
+export const deleteRecipient = mutation({
+  fn: (v: { uuid: string }) => apiSend('DELETE', `/gifts/recipients/${v.uuid}`),
+  invalidates: () => [ALL]
+});
+
+export type ReceivedValues = {
+  titles: string[];
+  recipient_uuids: string[];
+  giver_text?: string | null;
+  giver_uuids?: string[];
+  giver_company_uuids?: string[];
+};
+
+/** What the family got, one gift per title. Answers with the new uuids and whether the giver was found. */
+export const addReceived = mutation({
+  fn: (v: { event: string; values: ReceivedValues }) =>
+    apiSend('POST', `/gifts/events/${v.event}/received`, v.values, ReceivedCreated),
+  invalidates: () => [ALL],
+  silent: true
+});
+
+/** A typed giver becomes people or groups, on all their gifts at the occasion. */
+export const linkGiver = mutation({
+  fn: (v: {
+    event: string;
+    giver_name: string;
+    giver_uuids?: string[];
+    giver_company_uuids?: string[];
+  }) =>
+    apiSend('PUT', `/gifts/events/${v.event}/givers`, {
+      giver_name: v.giver_name,
+      giver_uuids: v.giver_uuids ?? [],
+      giver_company_uuids: v.giver_company_uuids ?? []
+    }),
+  invalidates: () => [ALL]
+});
+
+/** The note about a person or group (contacts.notes, companies.notes): «Notat om …». */
+export const saveGiftNote = mutation({
+  fn: (v: { type: 'contact' | 'company'; uuid: string; notes: string | null }) =>
+    apiSend('PUT', `/${v.type === 'contact' ? 'contacts' : 'companies'}/${v.uuid}`, {
+      notes: v.notes
+    }),
+  invalidates: () => [ALL, ['contacts']]
 });
 
 // ── Occasions ───────────────────────────────────────────────────────────────
@@ -219,6 +314,13 @@ export const saveProduct = mutation({
 
 export const deleteProduct = mutation({
   fn: (v: { uuid: string }) => apiSend('DELETE', `/gifts/products/${v.uuid}`),
+  invalidates: () => [ALL]
+});
+
+/** Two products that are the same thing become one: `uuid` moves into `into`. */
+export const mergeProducts = mutation({
+  fn: (v: { uuid: string; into: string }) =>
+    apiSend('POST', `/gifts/products/${v.uuid}/merge`, { into_uuid: v.into }),
   invalidates: () => [ALL]
 });
 

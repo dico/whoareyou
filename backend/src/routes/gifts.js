@@ -23,6 +23,7 @@ import {
   deleteOrder, deleteProduct, deleteProductLink, deleteShare, deleteWish, saveProductImage, setOrderStatus,
   updateEvent, updateOrder, updateProduct, updateShare, updateWish,
 } from '../domain/gifts/service.ts';
+import { saveOrderImage } from '../domain/gifts/plan-writes.ts';
 
 const router = Router();
 const ctx = (req) => ctxFromRequest(req);
@@ -228,6 +229,16 @@ router.patch('/orders/:uuid/status', async (req, res) => {
   const { status } = parse(GiftStatusPatch, req.body);
   const { visibility } = await setOrderStatus(ctx(req), req.params.uuid, status);
   res.json({ message: 'Status updated', visibility });
+});
+
+// POST /api/gifts/orders/:uuid/image — a photo of the gift itself (v2's «Fått»)
+router.post('/orders/:uuid/image', productUpload.single('image'), async (req, res) => {
+  try {
+    if (!req.file) throw new AppError('No file uploaded', 400);
+    res.json(await saveOrderImage(ctx(req), req.params.uuid, req.file));
+  } finally {
+    if (req.file) try { await fs.unlink(req.file.path); } catch { /* ignore */ }
+  }
 });
 
 // DELETE /api/gifts/orders/:uuid — delete gift order

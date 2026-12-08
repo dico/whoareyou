@@ -1,0 +1,221 @@
+// v2's gift plan (draft 03c): the recipients on an occasion's list with a budget each,
+// ideas that are picked, «Brukt» from «Bestilt», shared ideas, the surprise for a family
+// member on the list, «Fått» written fast (a giver typed, matched or linked later, and a
+// photo), and merging two products. v1's routes keep answering for the same rows.
+import sharp from 'sharp';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { GiftOrderList, GiftPlanning, PlanRecipient, RecipientsCreated } from '../../../shared/contracts/src/index.ts';
+import { as, createFamily, db, type Member } from './helpers.ts';
+
+let ola: Member;
+let kari: Member;
+const people: Record<string, string> = {};
+let event: string;
+let lastYear: string;
+let teachers: string;
+
+async function contact(first_name: string, last_name = 'Nordby'): Promise<string> {
+  return (await as(ola).post('/api/contacts').send({ first_name, last_name }).expect(201)).body.contact.uuid as string;
+}
+
+async function gift(body: object, who = ola): Promise<string> {
+  return (await as(who).post('/api/gifts/orders').send(body).expect(201)).body.uuid as string;
+}
+
+async function plan(who = ola, query = `?event=${event}`) {
+  return GiftPlanning.parse((await as(who).get(`/api/gifts/planning${query}`).expect(200)).body);
+}
+
+async function recipient(name: string, who = ola) {
+  const found = (await plan(who)).recipients.find((r) =>
+    r.label === name || r.members.some((m) => m.type === 'contact' && m.first_name === name)
+  );
+  return found ? PlanRecipient.parse(found) : undefined;
+}
+
+beforeAll(async () => {
+  [ola, kari] = (await createFamily(['Ola', 'Kari'])).members as [Member, Member];
+  for (const name of ['Aud', 'Leif', 'Jonas', 'Randi', 'Tor']) people[name] = await contact(name);
+  teachers = (await as(ola).post('/api/companies').send({ name: 'Lærerne i 3B' }).expect(201)).body.company.uuid;
+  const newEvent = async (body: object) => (await as(ola).post('/api/gifts/events').send(body).expect(201)).body.uuid as string;
+  lastYear = await newEvent({ name: 'Jul i fjor', event_type: 'christmas', event_date: '2025-12-24' });
+  event = await newEvent({ name: 'Jul i år', event_type: 'christmas', event_date: '2026-12-24', budget: 2000 });
+  // Last year: a gift to Aud and Leif, and one from them.
+  await gift({ title: 'Vinglass', event_uuid: lastYear, recipient_uuids: [people.Aud, people.Leif], status: 'given', price: 400 });
+  await gift({
+    title: 'Ullpledd',
+    event_uuid: lastYear,
+    order_type: 'incoming',
+    status: 'given',
+    giver_uuids: [people.Aud, people.Leif],
+    recipient_uuids: [ola.contactUuid]
+  });
+});
+
+afterAll(async () => {
+  await db.destroy();
+});
+
+describe('recipients', () => {
+  it('a couple is one recipient, a group or a name another, each with a budget', async () => {
+    const res = await as(ola)
+      .post(`/api/gifts/events/${event}/recipients`)
+      .send({
+        recipients: [
+          { contact_uuids: [people.Aud, people.Leif], budget: 800, comment: 'Teater?' },
+          { company_uuids: [teachers], budget: 150 },
+          { label: 'Naboen', budget: '' }
+        ]
+      })
+      .expect(201);
+    expect(RecipientsCreated.parse(res.body).uuids).toHaveLength(3);
+    const list = (await plan()).recipients;
+    expect(list.map((r) => r.members.length)).toEqual([2, 1, 0]);
+    expect(list[0]).toMatchObject({ budget: '800.00', comment: 'Teater?', status: 'none', spent: 0, label: null });
+    expect(list[1]?.members[0]).toMatchObject({ type: 'company', name: 'Lærerne i 3B' });
+    expect(list[2]).toMatchObject({ label: 'Naboen', budget: null });
+    // Last year's gifts both ways, for «Tidligere år».
+    expect(list[0]?.past).toEqual([
+      { name: 'Jul i fjor', date: '2025-12-24', gave: [{ title: 'Vinglass', price: '400.00' }], got: [{ title: 'Ullpledd', to: ['Ola'] }] }
+    ]);
+  });
+
+  it('needs someone or a name, and changes only what is sent', async () => {
+    await as(ola).post(`/api/gifts/events/${event}/recipients`).send({ recipients: [{ budget: 100 }] }).expect(400);
+    const aud = await recipient('Aud');
+    await as(ola).put(`/api/gifts/recipients/${aud?.uuid}`).send({ budget: 900 }).expect(200);
+    expect(await recipient('Aud')).toMatchObject({ budget: '900.00', comment: 'Teater?' });
+    await as(ola).put('/api/gifts/recipients/nope').send({ budget: 1 }).expect(404);
+  });
+
+  it('ideas are picked; «Brukt» counts from «Bestilt», a picked idea is planned', async () => {
+    const aud = await recipient('Aud');
+    const base = { event_uuid: event, plan_recipient_uuid: aud?.uuid, recipient_uuids: [people.Aud, people.Leif], visibility: 'shared' };
+    const book = await gift({ ...base, title: 'Kokebok', price: 399 });
+    const tickets = await gift({ ...base, title: 'Teaterbilletter', price: 900 });
+    expect(await recipient('Aud')).toMatchObject({ status: 'pick', spent: 0, planned: 0 });
+
+    await as(ola).put(`/api/gifts/orders/${tickets}`).send({ is_chosen: true }).expect(200);
+    expect(await recipient('Aud')).toMatchObject({ status: 'idea', planned: 900, spent: 0 });
+
+    await as(ola).patch(`/api/gifts/orders/${tickets}/status`).send({ status: 'reserved' }).expect(200);
+    const now = await recipient('Aud');
+    expect(now).toMatchObject({ status: 'reserved', spent: 900, planned: 0 });
+    expect(now?.gifts.map((g) => [g.title, g.chosen])).toEqual([
+      ['Teaterbilletter', true],
+      ['Kokebok', false]
+    ]);
+    // Two picked: the status is the one furthest behind.
+    await as(ola).put(`/api/gifts/orders/${book}`).send({ is_chosen: true }).expect(200);
+    expect(await recipient('Aud')).toMatchObject({ status: 'idea', spent: 900, planned: 399 });
+    // Unpicking makes it an idea again.
+    await as(ola).put(`/api/gifts/orders/${book}`).send({ is_chosen: false, status: 'idea' }).expect(200);
+    expect((await plan()).money).toEqual({ budget: 1050, spent: 900, planned: 0 });
+  });
+
+  it('a gift from v1 finds its recipient by its people, or stands for one of its own', async () => {
+    const v1 = await gift({ title: 'Fotobok', event_uuid: event, recipient_uuids: [people.Aud, people.Leif], visibility: 'shared' });
+    expect((await recipient('Aud'))?.gifts.map((g) => g.uuid)).toContain(v1);
+    const jonas = await gift({ title: 'Lego', event_uuid: event, recipient_uuids: [people.Jonas], visibility: 'shared' });
+    const them = (await plan()).recipients.find((r) => r.uuid === null);
+    expect(them).toMatchObject({ key: expect.stringMatching(/^v:c:/), status: 'pick', gifts: [expect.objectContaining({ uuid: jonas })] });
+  });
+
+  it('an idea with no recipient is shared, for anyone', async () => {
+    const shared = await gift({ title: 'Smellkyss', event_uuid: event, price: 79, visibility: 'shared' });
+    expect((await plan()).shared_ideas.map((g) => g.uuid)).toEqual([shared]);
+  });
+
+  it('a family member on the list does not see it, the others do', async () => {
+    await as(kari)
+      .post(`/api/gifts/events/${event}/recipients`)
+      .send({ recipients: [{ contact_uuids: [ola.contactUuid], budget: 2000 }] })
+      .expect(201);
+    const forOla = (await plan(kari)).recipients.find((r) => r.members.some((m) => m.uuid === ola.contactUuid));
+    expect(forOla).toMatchObject({ hidden_from: 'Ola', budget: '2000.00' });
+    await gift({ title: 'Hodetelefoner', event_uuid: event, plan_recipient_uuid: forOla?.uuid, recipient_uuids: [ola.contactUuid], visibility: 'shared' }, kari);
+    const seen = (await plan(ola)).recipients;
+    expect(seen.some((r) => r.members.some((m) => m.uuid === ola.contactUuid))).toBe(false);
+    expect(seen.flatMap((r) => r.gifts).some((g) => g.title === 'Hodetelefoner')).toBe(false);
+  });
+
+  it('off the list with its ideas, but not while a gift is ordered', async () => {
+    const aud = await recipient('Aud');
+    await as(ola).delete(`/api/gifts/recipients/${aud?.uuid}`).expect(409);
+    const naboen = await recipient('Naboen');
+    const idea = await gift({ title: 'Julekake', event_uuid: event, plan_recipient_uuid: naboen?.uuid, visibility: 'shared' });
+    await as(ola).delete(`/api/gifts/recipients/${naboen?.uuid}`).expect(200);
+    expect(await recipient('Naboen')).toBeUndefined();
+    await as(ola).put(`/api/gifts/orders/${idea}`).send({ title: 'x' }).expect(404);
+  });
+
+  it('«Ta med» brings last year’s list when it is empty', async () => {
+    const last = await plan(ola, `?event=${lastYear}`);
+    expect(last.recipients.map((r) => r.uuid)).toEqual([null]);
+    const next = (await plan()).previous;
+    expect(next?.uuid).toBe(lastYear);
+  });
+});
+
+describe('Fått', () => {
+  const received = (body: object, who = ola) => as(who).post(`/api/gifts/events/${event}/received`).send(body);
+
+  it('a giver typed by name is matched; each title is a gift', async () => {
+    const res = await received({ giver_text: 'Aud og Leif', titles: ['Sokker', 'Bok'], recipient_uuids: [kari.contactUuid] }).expect(201);
+    expect(res.body).toMatchObject({ linked: true, uuids: [expect.any(String), expect.any(String)] });
+    const got = (await plan()).received.filter((g) => res.body.uuids.includes(g.uuid));
+    expect(got.map((g) => g.title).sort()).toEqual(['Bok', 'Sokker']);
+    expect(got[0]).toMatchObject({ status: 'given', order_type: 'incoming', giver_name: 'Aud og Leif', recipients: [expect.objectContaining({ uuid: kari.contactUuid })] });
+    expect(got[0]?.givers.map((g) => g.uuid).sort()).toEqual([people.Aud, people.Leif].sort());
+  });
+
+  it('an unknown giver is kept as typed, linked later, and found the next time', async () => {
+    const res = await received({ giver_text: 'Mormor og morfar', titles: ['Ullgenser'], recipient_uuids: [ola.contactUuid] }).expect(201);
+    expect(res.body.linked).toBe(false);
+    await as(ola)
+      .put(`/api/gifts/events/${event}/givers`)
+      .send({ giver_name: 'mormor & morfar', giver_uuids: [people.Randi, people.Tor] })
+      .expect(200);
+    const linked = (await plan()).received.find((g) => g.uuid === res.body.uuids[0]);
+    expect(linked?.givers.map((g) => g.uuid).sort()).toEqual([people.Randi, people.Tor].sort());
+    const again = await received({ giver_text: 'Mormor  &  Morfar', titles: ['Votter'], recipient_uuids: [kari.contactUuid] }).expect(201);
+    expect(again.body.linked).toBe(true);
+    await as(ola).put(`/api/gifts/events/${event}/givers`).send({ giver_name: 'Ingen' }).expect(404);
+  });
+
+  it('a photo is enough: an empty title, then the picture', async () => {
+    const res = await received({ titles: [''], recipient_uuids: [ola.contactUuid] }).expect(201);
+    const uuid = res.body.uuids[0] as string;
+    const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#cc3333' } }).png().toBuffer();
+    const saved = await as(ola)
+      .post(`/api/gifts/orders/${uuid}/image`)
+      .attach('image', png, { filename: 'gave.png', contentType: 'image/png' })
+      .expect(200);
+    expect(saved.body.image_url).toMatch(new RegExp(`^/uploads/gifts/${uuid}/gift_\\d+\\.webp$`));
+    expect((await plan()).received.find((g) => g.uuid === uuid)).toMatchObject({ title: '', image: saved.body.image_url });
+    // v1's list still answers, with the new gift in it.
+    const v1 = GiftOrderList.parse((await as(ola).get(`/api/gifts/orders?event_uuid=${event}`).expect(200)).body);
+    expect(v1.orders.some((o) => o.uuid === uuid)).toBe(true);
+  });
+
+  it('needs a title list and checks the giver uuids', async () => {
+    await received({ titles: [], recipient_uuids: [] }).expect(400);
+    await as(ola).post('/api/gifts/events/nope/received').send({ titles: ['x'], recipient_uuids: [] }).expect(404);
+  });
+});
+
+describe('products', () => {
+  it('merging moves the gifts to the other product and deletes this one', async () => {
+    const make = async (name: string, extra = {}) =>
+      (await as(ola).post('/api/gifts/products').send({ name, ...extra }).expect(201)).body.product.uuid as string;
+    const generic = await make('Genser', { image_url: 'https://example.com/genser.jpg' });
+    const real = await make('Dale ullgenser');
+    const order = await gift({ title: 'Genser', product_uuid: generic, event_uuid: event, visibility: 'shared' });
+    await as(ola).post(`/api/gifts/products/${generic}/merge`).send({ into_uuid: generic }).expect(409);
+    await as(ola).post(`/api/gifts/products/${generic}/merge`).send({ into_uuid: real }).expect(200);
+    await as(ola).get(`/api/gifts/products/${generic}`).expect(404);
+    const detail = (await as(ola).get(`/api/gifts/products/${real}`).expect(200)).body;
+    expect(detail.product.image_url).toBe('https://example.com/genser.jpg');
+    expect(detail.orders.map((o: { uuid: string }) => o.uuid)).toContain(order);
+  });
+});

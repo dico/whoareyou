@@ -50,6 +50,8 @@ export const OWNERS = {
   // gifts
   gift_events: 'domain/gifts',
   gift_event_honorees: 'domain/gifts',
+  gift_event_recipients: 'domain/gifts',
+  gift_event_recipient_members: 'domain/gifts',
   gift_orders: 'domain/gifts',
   gift_order_participants: 'domain/gifts',
   gift_products: 'domain/gifts',
