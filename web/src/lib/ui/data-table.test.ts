@@ -204,4 +204,17 @@ describe('CSV', () => {
     );
     expect(csv).toBe('﻿Navn;Merknad\r\nKari;"sa «hei»; gikk"\r\nOla;"en ""ting"""');
   });
+
+  it('keeps text that looks like a formula as text (CSV injection), and numbers as numbers', () => {
+    const cell = (value: string) => toCsv(['A'], [[value]]).split('\r\n')[1];
+    expect(cell('=HYPERLINK("http://x","Klikk")')).toBe(`"'=HYPERLINK(""http://x"",""Klikk"")"`);
+    expect(cell('+47 900 00 000')).toBe(`'+47 900 00 000`);
+    expect(cell(`-2+3+cmd|' /C calc'!A0`)).toBe(`'-2+3+cmd|' /C calc'!A0`);
+    expect(cell('@SUM(A1)')).toBe(`'@SUM(A1)`);
+    expect(cell('\tTAB')).toBe(`'\tTAB`);
+    expect(cell('\rCR')).toBe(`"'\rCR"`);
+    expect(cell('-150')).toBe('-150');
+    expect(cell('1 234,50')).toBe('1 234,50');
+    expect(cell('Kari = Ola')).toBe('Kari = Ola');
+  });
 });

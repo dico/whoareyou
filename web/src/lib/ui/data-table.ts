@@ -294,8 +294,15 @@ export function changedParts(parts: readonly EditPart[], values: readonly string
   return changed;
 }
 
-function csvCell(value: string): string {
-  return /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+/**
+ * A cell as CSV. Text that a spreadsheet would read as a formula (= + - @, or a tab or line
+ * break first) gets ' in front, so a name like «=HYPERLINK(…)» stays text (CSV injection).
+ * A plain number, negative ones too, is left as it is.
+ */
+export function csvCell(value: string): string {
+  const formula = /^[=+\-@\t\r\n]/.test(value) && !/^-?\d[\d\s.,]*$/.test(value);
+  const safe = formula ? `'${value}` : value;
+  return /[;"\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 /** CSV that Excel opens right in Norwegian: semicolons, CRLF and a byte order mark. */
