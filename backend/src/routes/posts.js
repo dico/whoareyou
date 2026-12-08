@@ -8,6 +8,7 @@ import { filterSensitivePosts } from '../utils/sensitive.js';
 import { filterVisiblePosts, loadVisiblePost } from '../utils/visibility.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
+import { allowedUrl, fetchPublicPage } from '../platform/remote-image.ts';
 import { CommentInput, PostInput, PostPatch, safeLinkPreview } from '../contracts.ts';
 import {
   addComment, createPost, deletePost, emptyPostBin, purgePost, removeComment, restorePost, setAuthor,
@@ -506,27 +507,14 @@ router.get('/link-preview', async (req, res, next) => {
     const { url } = req.query;
     if (!url) throw new AppError('URL is required', 400);
 
-    // SSRF protection: only allow public http(s) URLs
-    let urlObj;
-    try { urlObj = new URL(url); } catch { throw new AppError('Invalid URL', 400); }
-    if (!['http:', 'https:'].includes(urlObj.protocol)) throw new AppError('Invalid URL scheme', 400);
-    const hostname = urlObj.hostname.toLowerCase();
-    const blockedHosts = ['localhost', '127.0.0.1', '0.0.0.0', '[::1]', '169.254.169.254', 'metadata.google.internal'];
-    if (blockedHosts.includes(hostname) || hostname.endsWith('.local') || hostname.endsWith('.internal')
-      || /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(hostname)) {
-      throw new AppError('URL not allowed', 400);
-    }
+    // SSRF protection: only public http(s) addresses, on every connection and redirect
+    // (platform/remote-image.ts). A refused address is a 400.
+    if (typeof url !== 'string') throw new AppError('Invalid URL', 400);
+    allowedUrl(url);
 
     const result = { url, title: '', description: '', image_url: '', site_name: '' };
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
-      const response = await fetch(url, {
-        signal: controller.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-      });
-      clearTimeout(timeout);
-      const html = await response.text();
+      const { html } = await fetchPublicPage(url, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36');
 
       // Bot-blocked detection
       const blocked = /security checkpoint|access denied|captcha|just a moment|cloudflare|verify you are human/i;
@@ -547,7 +535,10 @@ router.get('/link-preview', async (req, res, next) => {
       if (ogImage && !/apple-touch-icon|favicon|logo/i.test(ogImage)) {
         result.image_url = ogImage.startsWith('/') ? new URL(ogImage, url).href : ogImage;
       }
-    } catch { /* scrape failed — return empty */ }
+    } catch (err) {
+      // An address inside (perhaps after a redirect) is refused; otherwise return empty
+      if (err instanceof AppError && err.statusCode === 400) throw err;
+    }
 
     res.json(result);
   } catch (err) { next(err); }

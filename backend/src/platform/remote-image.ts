@@ -46,7 +46,9 @@ const inside6 = new BlockList();
 for (const [net, bits] of [
   ['::', 96],
   ['::ffff:0:0:0', 96],
+  // NAT64: an IPv4 address (perhaps a private one) behind an IPv6 prefix
   ['64:ff9b::', 96],
+  ['64:ff9b:1::', 48],
   ['100::', 64],
   ['2001::', 23],
   ['2001:db8::', 32],
@@ -90,6 +92,8 @@ export function allowedUrl(raw: string): URL {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new AppError('Invalid URL scheme', 400);
   if (url.username || url.password) throw new AppError('URL not allowed', 400);
+  // Only the web's own ports (URL leaves out the scheme's default): no other services
+  if (url.port && url.port !== '80' && url.port !== '443') throw new AppError('URL not allowed', 400);
   const host = url.hostname.replace(/^\[|\]$/g, '');
   if (isIP(host) ? !isPublicAddress(host) : !host.includes('.') || /\.(local|internal|localhost)$/i.test(host)) {
     throw new AppError('URL not allowed', 400);
@@ -119,11 +123,14 @@ function publicLookup(
 
 type Fetched = { status: number; location: string | null; type: string; body: Buffer };
 
+type GetOptions = { pageOnly?: boolean; userAgent?: string };
+
 /**
  * One request, without following redirects. A picture is read whole up to REMOTE_IMAGE_MAX
- * (more is a 413); a page only as far as PAGE_MAX, which holds its head.
+ * (more is a 413); a page only as far as PAGE_MAX, which holds its head. With `pageOnly`
+ * anything is read as a page.
  */
-function getOnce(url: URL, signal: AbortSignal): Promise<Fetched> {
+function getOnce(url: URL, signal: AbortSignal, options: GetOptions = {}): Promise<Fetched> {
   return new Promise((done, fail) => {
     const client = url.protocol === 'https:' ? https : http;
     const req = client.get(
@@ -132,8 +139,10 @@ function getOnce(url: URL, signal: AbortSignal): Promise<Fetched> {
         lookup: publicLookup as never,
         signal,
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; WhoareYou PRM)',
-          Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,text/html;q=0.5'
+          'User-Agent': options.userAgent ?? 'Mozilla/5.0 (compatible; WhoareYou PRM)',
+          Accept: options.pageOnly
+            ? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5'
+            : 'image/avif,image/webp,image/png,image/jpeg,image/gif,text/html;q=0.5'
         }
       },
       (res: IncomingMessage) => {
@@ -144,7 +153,7 @@ function getOnce(url: URL, signal: AbortSignal): Promise<Fetched> {
           res.resume();
           return done({ status, location, type, body: Buffer.alloc(0) });
         }
-        const page = type.startsWith('text/html');
+        const page = options.pageOnly || type.startsWith('text/html');
         const max = page ? PAGE_MAX : REMOTE_IMAGE_MAX;
         if (!page && Number(res.headers['content-length'] ?? 0) > max) {
           res.destroy();
@@ -223,11 +232,40 @@ export async function fetchRemoteImage(raw: string): Promise<{ type: string; bod
       break;
     }
   } catch (err) {
-    if (err instanceof AppError) throw err;
-    if (err instanceof Blocked || (err as { cause?: unknown }).cause instanceof Blocked) {
-      throw new AppError('URL not allowed', 400);
-    }
-    throw new AppError('Could not fetch the picture', 502);
+    throw fetchError(err, 'Could not fetch the picture');
   }
   throw new AppError('Not a picture', 422);
+}
+
+/** An error while fetching, as the AppError to answer with. */
+function fetchError(err: unknown, message: string): AppError {
+  if (err instanceof AppError) return err;
+  if (err instanceof Blocked || (err as { cause?: unknown }).cause instanceof Blocked) {
+    return new AppError('URL not allowed', 400);
+  }
+  return new AppError(message, 502);
+}
+
+/**
+ * A page from another site, for a link preview or a shop's product page (v1's scrapers):
+ * the same rules as a picture (public addresses only, on every connection and every
+ * redirect, ports 80 and 443, the time limit), and read only as far as PAGE_MAX.
+ * A refused address is a 400; any other failure a 502.
+ */
+export async function fetchPublicPage(raw: string, userAgent?: string): Promise<{ url: URL; status: number; html: string }> {
+  let url = allowedUrl(raw);
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  try {
+    for (let hop = 0; hop < MAX_HOPS; hop++) {
+      const res = await getOnce(url, signal, { pageOnly: true, userAgent });
+      if (res.status >= 300 && res.status < 400 && res.location) {
+        url = allowedUrl(new URL(res.location, url).href);
+        continue;
+      }
+      return { url, status: res.status, html: res.body.toString('utf8') };
+    }
+  } catch (err) {
+    throw fetchError(err, 'Could not fetch the page');
+  }
+  throw new AppError('Too many redirects', 502);
 }
