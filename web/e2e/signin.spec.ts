@@ -147,6 +147,31 @@ test('a wrong password says so; the code from the app signs in and the page come
   });
 });
 
+test('tokens left in localStorage from before the cookie are deleted, never sent', async ({
+  page
+}) => {
+  await fakeSignIn(page);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('token', 'old-access');
+    localStorage.setItem('refreshToken', 'old-refresh');
+  });
+  const refreshes: (string | null)[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/auth/refresh') refreshes.push(request.postData());
+  });
+  await page.goto('/contacts');
+  await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeVisible({
+    timeout: 15_000
+  });
+  expect(refreshes.length).toBeGreaterThan(0);
+  expect(refreshes.filter(Boolean)).toEqual([]);
+  expect(
+    await page.evaluate(() => [localStorage.getItem('token'), localStorage.getItem('refreshToken')])
+  ).toEqual([null, null]);
+});
+
 test('a password that came by e-mail is swapped before going on', async ({ page }) => {
   const { sent } = await fakeSignIn(page);
   await page.goto('/login');
