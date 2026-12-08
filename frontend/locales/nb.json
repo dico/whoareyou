@@ -2598,6 +2598,8 @@
     "table": {
       "edit": "Rediger i tabellen",
       "columns": "Kolonner",
+      "fillOn": "Fyll bredden: på. Trykk for nøyaktige bredder",
+      "fillOff": "Nøyaktige bredder. Trykk for å fylle bredden",
       "shown": "Vises",
       "more": "Flere kolonner",
       "move": "Flytt {column}",

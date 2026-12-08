@@ -2598,6 +2598,8 @@
     "table": {
       "edit": "Edit in the table",
       "columns": "Columns",
+      "fillOn": "Fill the width: on. Press for exact widths",
+      "fillOff": "Exact widths. Press to fill the width",
       "shown": "Shown",
       "more": "More columns",
       "move": "Move {column}",

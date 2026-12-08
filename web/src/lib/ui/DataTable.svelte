@@ -1,7 +1,8 @@
 <!--
   A table to work in: sort by a click on a header, filter a column from a check list in its
   header (with «(Tom)» for empty cells), see «N mangler» per column, choose, order and widen
-  columns, download CSV and print. With «Rediger i tabellen» on, a click, Enter or F2 opens a
+  columns, let the table fill its box (an icon button next to «Kolonner»: the widths become
+  shares of the box, kept per table, on by default), download CSV and print. With «Rediger i tabellen» on, a click, Enter or F2 opens a
   cell, and typing starts on a text cell; Enter or Tab saves and moves on, Escape cancels and
   the arrow keys move. A cell that cannot be changed is grey and says why on hover.
   A work surface: the page does not scroll, the table's box does, with the header and the
@@ -14,6 +15,7 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import Columns3 from '@lucide/svelte/icons/columns-3';
+  import FoldHorizontal from '@lucide/svelte/icons/fold-horizontal';
   import Download from '@lucide/svelte/icons/download';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Funnel from '@lucide/svelte/icons/funnel';
@@ -21,6 +23,7 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import Printer from '@lucide/svelte/icons/printer';
+  import UnfoldHorizontal from '@lucide/svelte/icons/unfold-horizontal';
   import X from '@lucide/svelte/icons/x';
   import { intlLocale, t } from '#lib/i18n/i18n.svelte.ts';
   import Button from './Button.svelte';
@@ -40,12 +43,14 @@
     clampWidth,
     filterRows,
     isPrintable,
+    loadFill,
     loadWidths,
     missingCount,
     moveFor,
     moveKey,
     nextSort,
     pickOptions,
+    saveFill,
     saveWidths,
     setPick,
     shownColumns,
@@ -125,6 +130,8 @@
   let table = $state<HTMLTableElement>();
   let editorEl = $state<HTMLDivElement>();
   let widths = $state<Record<string, number>>(untrack(() => loadWidths(storageKey)));
+  /** «Fyll bredden»: the widths are shares of the box, so there is never room left over. */
+  let fill = $state(untrack(() => loadFill(storageKey)));
   /** The cell with focus, by keys, so it stays put when rows are sorted or filtered. */
   let active = $state<{ row: string; col: string } | null>(null);
   let lastPos: Pos = { row: 0, col: 0 };
@@ -176,6 +183,16 @@
   });
   const focusRow = $derived(pos?.row ?? 0);
   const focusCol = $derived(pos?.col ?? 0);
+
+  /** How many px of column width one px on screen stands for (1 unless filling). */
+  function scale(): number {
+    return fill && table && table.offsetWidth ? totalWidth / table.offsetWidth : 1;
+  }
+
+  function toggleFill() {
+    fill = !fill;
+    saveFill(storageKey, fill);
+  }
 
   function widthOf(c: Column<R>): number {
     return widths[c.key] ?? c.width ?? DEFAULT_WIDTH;
@@ -362,9 +379,10 @@
     event.stopPropagation();
     const handle = event.currentTarget as HTMLElement;
     const start = { x: event.clientX, width: widthOf(c) };
+    const ratio = scale();
     handle.setPointerCapture(event.pointerId);
     const move = (e: PointerEvent) => {
-      widths = { ...widths, [c.key]: clampWidth(start.width + e.clientX - start.x) };
+      widths = { ...widths, [c.key]: clampWidth(start.width + (e.clientX - start.x) * ratio) };
     };
     const up = () => {
       handle.removeEventListener('pointermove', move);
@@ -380,7 +398,7 @@
   function onresizekey(event: KeyboardEvent, c: Column<R>, index: number) {
     const delta = event.key === 'ArrowLeft' ? -16 : event.key === 'ArrowRight' ? 16 : 0;
     if (event.key === 'Enter') fit(c, index);
-    else if (delta) widths = { ...widths, [c.key]: clampWidth(widthOf(c) + delta) };
+    else if (delta) widths = { ...widths, [c.key]: clampWidth(widthOf(c) + delta * scale()) };
     else return;
     event.preventDefault();
     saveWidths(storageKey, widths);
@@ -595,6 +613,16 @@
         </div>
       {/snippet}
     </Popover>
+    {#if !phone.current}
+      <IconButton
+        icon={fill ? UnfoldHorizontal : FoldHorizontal}
+        label={fill ? t('ui.table.fillOn') : t('ui.table.fillOff')}
+        variant="secondary"
+        size="sm"
+        aria-pressed={fill}
+        onclick={toggleFill}
+      />
+    {/if}
     <Menu items={menuItems} label={t('ui.moreActions')}>
       {#snippet trigger(props)}
         <IconButton icon={Ellipsis} label={t('ui.moreActions')} variant="secondary" {...props} />
@@ -634,12 +662,14 @@
         aria-label={label}
         aria-rowcount={sorted.length + 1}
         aria-busy={loading}
-        style:width="{totalWidth}px"
+        style:width={fill ? '100%' : `${totalWidth}px`}
         onkeydown={ongridkey}
         onclick={ongridclick}
       >
         <colgroup>
-          {#each shown as c (c.key)}<col style:width="{widthOf(c)}px" />{/each}
+          {#each shown as c (c.key)}
+            <col style:width={fill ? `${(widthOf(c) / totalWidth) * 100}%` : `${widthOf(c)}px`} />
+          {/each}
         </colgroup>
         <thead>
           <tr>
