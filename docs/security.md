@@ -451,9 +451,9 @@ Admins add members in v2 (Innstillinger → Husstand og medlemmer) or v1, throug
 
 **Checks on members** (`PUT /api/auth/members/:uuid`): only admins of the household; nobody deactivates themselves; e-mail validated and unique; names cannot be emptied; a new password signs the member out everywhere and they are told by e-mail; turning off their two-factor needs the admin's own password; the linked person must be one the admin can see and not linked to another member (404, 409).
 
-## Trusted networks and the household's sessions
 **No taking over an account that opens more** (8 Dec 2026, `mayTakeOver` in `domain/auth/members.ts`): a member's sign-in (a new password, a changed e-mail, two-factor turned off, login turned off or on) opens every household they are in. An admin may change it for a member at home in their household only when that gives the admin nothing they do not have: for a system admin only when the admin is a system admin too, and for a member who is admin in another household only when the admin is admin there too (or a system admin). Otherwise 403. Their name, role here and linked person can still be changed, and an unchanged e-mail or login state (as a form sends them) is no change.
 
+## Trusted networks and the household's sessions
 - `PUT /api/auth/tenant/security` checks every entry: an IPv4 address, an IPv4 range (CIDR, /0–32) or a single IPv6 address. An IPv6 range is refused: `utils/ip.js` cannot match it, and it would have counted every IPv6 address as trusted.
 - `DELETE /api/auth/tenant-sessions/:uuid` (an admin signs a member out of one device) only finds sessions of members of the active household. Before the move to `domain/auth/household.ts` it always answered 500.
 
@@ -496,7 +496,6 @@ Rows capture `tenant_id`, `user_id`, `portal_guest_id`, `action`, `entity_type`,
 
 Guidance for future code: prefer a single `logAuditFromReq(req, { action, ... })` call at the point where the event completes; do NOT wrap it in `await` (fire-and-forget). Action names are in [utils/audit.js](../backend/src/utils/audit.js) — extend that vocabulary rather than inventing ad-hoc strings.
 
-## Security Audit History
 ## Accepted (by design)
 
 Found in the review of 8 Dec 2026 and kept as they are:
@@ -505,6 +504,7 @@ Found in the review of 8 Dec 2026 and kept as they are:
 - **One system admin can act on another** through system administration (a new password, for example): system admins are trusted with the whole installation. A household admin cannot (Member Invitation above).
 - **The wish «oracle»**: what a recipient can tell about surprises from their own wish list (a wish that is taken or marked as bought). Hiding it would make the list lie to its owner.
 
+## Security Audit History
 - Round 1: Initial implementation review
 - Round 2: Route-by-route review — fixed HIGH/MEDIUM issues (label-tenant injection, file-tenant bypass, type-validation)
 - Round 3: Admin security — password validation, session revocation, rate limiting on admin routes, 2FA reset requires password
