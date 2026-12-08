@@ -1,15 +1,14 @@
 <!--
-  Add or change a product, in a Sheet: name, price, a picture (a file or the phone's camera),
-  where to buy it (a shop link fills in what the page says), and for one you have, who got
-  it and who wishes for it. Open item: the plain file inputs become PhotoInput (phase 4).
+  Add or change a product, in a Sheet: name, price, a picture (PhotoInput: a file, the phone's
+  camera, or dropped on the box), where to buy it (a shop link fills in what the page says),
+  and for one you have, who got it and who wishes for it. The picture it has shows beside
+  the name until a new one is picked.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import Camera from '@lucide/svelte/icons/camera';
   import Download from '@lucide/svelte/icons/download';
   import ExternalLink from '@lucide/svelte/icons/external-link';
-  import ImageIcon from '@lucide/svelte/icons/image';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash from '@lucide/svelte/icons/trash-2';
   import X from '@lucide/svelte/icons/x';
@@ -31,6 +30,7 @@
   import FormError from '#lib/ui/FormError.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
+  import PhotoInput from '#lib/ui/PhotoInput.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Textarea from '#lib/ui/Textarea.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
@@ -61,16 +61,14 @@
   let url = $state('');
   let description = $state('');
   let imageUrl = $state<string | null>(null);
-  let photo = $state<File | null>(null);
-  let preview = $state('');
+  let photos = $state<File[]>([]);
+  const photo = $derived(photos[0] ?? null);
   let newLink = $state('');
   let fetching = $state(false);
   let saving = $state(false);
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
   let filled = '';
-  let camera = $state<HTMLInputElement>();
-  let files = $state<HTMLInputElement>();
 
   $effect.pre(() => {
     if (open) untrack(reset);
@@ -82,7 +80,7 @@
     url = '';
     description = '';
     imageUrl = null;
-    setPhoto(null);
+    photos = [];
     newLink = '';
     errors = {};
     failure = '';
@@ -106,20 +104,12 @@
     if (open && detail.data) untrack(fill);
   });
 
-  function setPhoto(file: File | null) {
-    if (preview) URL.revokeObjectURL(preview);
-    photo = file;
-    preview = file ? URL.createObjectURL(file) : '';
-  }
-
-  function picked(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) failure = t('gifts.swapNotImage');
-    else setPhoto(file);
-  }
+  // Only pictures: a file dropped on the box can be anything.
+  $effect(() => {
+    if (!photos.some((file) => !file.type.startsWith('image/'))) return;
+    photos = photos.filter((file) => file.type.startsWith('image/'));
+    failure = t('gifts.swapNotImage');
+  });
 
   /** Fills in what is still empty from the shop's page. */
   async function fetchFromLink() {
@@ -197,50 +187,22 @@
     if (ok) remove.mutate({ uuid }, { onSuccess: () => (open = false) });
   }
 
-  const picture = $derived(preview || mediaUrl(imageUrl));
+  // The picture it has (or one read from the shop), until a new one is picked.
+  const picture = $derived(photo ? null : mediaUrl(imageUrl));
 </script>
 
 <Sheet bind:open title={uuid ? t('gifts.editProduct') : t('gifts.newProduct')} size="lg">
   <form id="product-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
-    <div class="top">
-      <div class="picture">
-        <Thumb size="lg" src={picture} alt={name} />
-        <div class="buttons">
-          <IconButton
-            icon={Camera}
-            label={t('gifts.takePhoto')}
-            size="sm"
-            onclick={() => camera?.click()}
-          />
-          <IconButton
-            icon={ImageIcon}
-            label={t('gifts.choosePhoto')}
-            size="sm"
-            onclick={() => files?.click()}
-          />
-          {#if picture}
-            <IconButton
-              icon={X}
-              label={t('gifts.removePhoto')}
-              size="sm"
-              onclick={() => {
-                setPhoto(null);
-                imageUrl = null;
-              }}
-            />
-          {/if}
+    <div class="top" class:pictured={Boolean(picture)}>
+      {#if picture}
+        <div class="picture">
+          <Thumb size="lg" src={picture} alt={name} />
+          <Button size="sm" variant="ghost" icon={X} onclick={() => (imageUrl = null)}>
+            {t('gifts.removePhoto')}
+          </Button>
         </div>
-        <input
-          bind:this={camera}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          onchange={picked}
-        />
-        <input bind:this={files} type="file" accept="image/*" hidden onchange={picked} />
-      </div>
+      {/if}
       <div class="fields">
         <Input label={t('gifts.productName')} bind:value={name} error={errors.name} required />
         <Input
@@ -266,6 +228,7 @@
       </Button>
     </div>
     <Textarea label={t('gifts.description')} bind:value={description} optional rows={3} />
+    <PhotoInput label={t('gifts.productImage')} bind:files={photos} accept="image/*" max={1} />
 
     {#if uuid && detail.data}
       <section>
@@ -367,20 +330,18 @@
 
   .top {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
     gap: var(--s4);
     align-items: start;
+  }
+
+  .top.pictured {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
   .picture {
     display: grid;
     gap: var(--s2);
     justify-items: center;
-  }
-
-  .buttons {
-    display: flex;
-    gap: var(--s1);
   }
 
   .fields {
@@ -464,7 +425,7 @@
   }
 
   @media (width <= 479px) {
-    .top {
+    .top.pictured {
       grid-template-columns: 1fr;
       justify-items: start;
     }

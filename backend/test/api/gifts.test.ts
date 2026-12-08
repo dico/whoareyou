@@ -20,6 +20,9 @@ import {
   GiftProductCreated,
   GiftProductDetail,
   GiftProductList,
+  PublicWish,
+  PublicWishlist,
+  PublicWishPerson,
   Wishlist,
   WishlistDetail,
   WishlistItem,
@@ -538,7 +541,14 @@ describe('contracts', () => {
     await newGift({ product_uuid: product, event_uuid: e, recipient_uuids: [aud], giver_company_uuids: [company] });
     const list = (await as(ola).post('/api/gifts/wishlists').send({ contact_uuid: aud, name: 'Kontrakt' })).body.uuid;
     await as(ola).post(`/api/gifts/wishlists/${list}/items`).send({ title: 'Bok', product_uuid: product }).expect(201);
-    await as(ola).post('/api/gifts/wishlist-shares').send({ contact_uuids: [aud] }).expect(201);
+    // Someone with only this list, so the link's page shows the wish.
+    const vera = (await as(ola).post('/api/contacts').send({ first_name: 'Vera' }).expect(201)).body.contact
+      .uuid as string;
+    const veraList = (await as(ola).post('/api/gifts/wishlists').send({ contact_uuid: vera, name: 'Vera' })).body
+      .uuid as string;
+    await as(ola).post(`/api/gifts/wishlists/${veraList}/items`).send({ title: 'Bok', product_uuid: product }).expect(201);
+    const share = (await as(ola).post('/api/gifts/wishlist-shares').send({ contact_uuids: [aud, vera] }).expect(201))
+      .body as { token: string };
 
     const get = async (path: string) => (await as(ola).get(path).expect(200)).body;
     GiftProductList.extend({ products: GiftProduct.strict().array() }).strict().parse(await get('/api/gifts/products'));
@@ -553,6 +563,15 @@ describe('contracts', () => {
       .strict()
       .parse(await get(`/api/gifts/wishlists/${list}`));
     WishlistShareList.strict().parse(await get('/api/gifts/wishlist-shares'));
+    // The shared link's page, without a login (v2's routes/(public)/w).
+    const pub = PublicWishlist.extend({
+      people: PublicWishPerson.extend({ items: PublicWish.strict().array() }).strict().array()
+    })
+      .strict()
+      .parse((await request(app).get(`/api/public/wishlists/${share.token}`).expect(200)).body);
+    expect(pub.people.flatMap((p) => p.items)).toContainEqual(
+      expect.objectContaining({ title: 'Bok', price: '199.00' })
+    );
     const created = await as(ola).post('/api/gifts/products').send({ name: 'Ny' }).expect(201);
     GiftProductCreated.extend({ product: GiftProductCreated.shape.product.strict() }).strict().parse(created.body);
     // The family, for «fra dere» in v2's gift forms.

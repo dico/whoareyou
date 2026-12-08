@@ -81,6 +81,24 @@ export async function apiGet<T>(
   return schema.parse(body);
 }
 
+/**
+ * Read without the login, for the pages anyone with a link may open (a shared wishlist,
+ * routes/(public)). Nothing is sent that says who is looking.
+ */
+export async function publicGet<T>(
+  path: string,
+  schema: Schema<T>,
+  options: { signal?: AbortSignal } = {}
+): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    headers: { Accept: 'application/json' },
+    signal: options.signal
+  });
+  const body = await bodyOf(res);
+  if (!res.ok) throw errorFrom(res.status, body);
+  return schema.parse(body);
+}
+
 export type Method = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**

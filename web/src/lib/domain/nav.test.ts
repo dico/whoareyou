@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ADD_ACTIONS, NAV, inBottomBar, isCurrent, v1Href, v2Href, v2Path } from './nav.ts';
+import {
+  ADD_ACTIONS,
+  NAV,
+  inBottomBar,
+  isCurrent,
+  isPublicPath,
+  v1Href,
+  v2Href,
+  v2Path
+} from './nav.ts';
 
 const item = (path: string) => {
   const found = NAV.find((n) => n.path === path);
@@ -62,5 +71,19 @@ describe('v2Href', () => {
   it('opens the composer from the + sheet for posts and photos', () => {
     const post = ADD_ACTIONS.find((a) => a.label === 'shell.add.post');
     expect(post?.v2).toBe('/?compose=post');
+  });
+
+  it('opens the gift sheet on Planlegging from the + sheet', () => {
+    const gift = ADD_ACTIONS.find((a) => a.label === 'shell.add.gift');
+    expect(gift?.v2).toBe('/gifts?add=gift');
+  });
+});
+
+describe('isPublicPath', () => {
+  it('is a shared wishlist, and nothing else', () => {
+    expect(isPublicPath('/w/ab12')).toBe(true);
+    expect(isPublicPath('/w')).toBe(false);
+    expect(isPublicPath('/gifts/wishlists')).toBe(false);
+    expect(isPublicPath('/')).toBe(false);
   });
 });

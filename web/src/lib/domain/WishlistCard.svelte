@@ -1,11 +1,13 @@
 <!--
   One person's wishlist as a card: their wishes (open ones first, by priority), each with
-  picture, notes and price, and «Ønske» to add one. Wishes that came true hide behind
-  «Vis oppfylte». The page owns the sheet (onadd, onedit).
+  picture, notes and price, «Ønske» to add one, and «Del» to send it as a link (says
+  «delt med lenke» when it is). Wishes that came true hide behind «Vis oppfylte». The page
+  owns the sheets (onadd, onedit, onshare).
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import Plus from '@lucide/svelte/icons/plus';
+  import Share from '@lucide/svelte/icons/share-2';
   import type { WishlistItem } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { wishlistQuery } from '#lib/api/queries/gifts.ts';
@@ -14,6 +16,7 @@
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
   import { formatKroner } from '#lib/ui/format.ts';
+  import IconButton from '#lib/ui/IconButton.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import { wishCount } from './gifts.ts';
@@ -22,14 +25,19 @@
   let {
     person,
     list,
+    shared = false,
     onadd,
-    onedit
+    onedit,
+    onshare
   }: {
     person: { uuid: string; first_name: string; last_name: string | null; avatar: string | null };
     /** Their wishlist; null when they have none yet. */
     list: string | null;
+    /** A link shows their list. */
+    shared?: boolean;
     onadd: () => void;
     onedit: (wish: WishlistItem) => void;
+    onshare: () => void;
   } = $props();
 
   const detail = createQuery(() => ({ ...wishlistQuery(list ?? ''), enabled: Boolean(list) }));
@@ -38,15 +46,28 @@
   const done = $derived(items.filter((i) => i.is_fulfilled));
   let showDone = $state(false);
   const name = $derived(fullName(person));
+  /** «2 ønsker · delt med lenke» */
+  const countLine = $derived(
+    [list ? wishCount(open.length) : t('gifts.noWishes'), shared ? t('gifts.sharing.shared') : '']
+      .filter(Boolean)
+      .join(' · ')
+  );
 </script>
 
-<Card>
+<Card flush>
   <div class="head">
     <Avatar {name} src={mediaUrl(person.avatar)} />
     <div class="who">
       <h2>{name}</h2>
-      <span class="count">{list ? wishCount(open.length) : t('gifts.noWishes')}</span>
+      <span class="count">{countLine}</span>
     </div>
+    <IconButton
+      icon={Share}
+      size="sm"
+      variant={shared ? 'secondary' : 'ghost'}
+      label={t('gifts.sharing.shareFor', { name })}
+      onclick={onshare}
+    />
     <Button size="sm" icon={Plus} onclick={onadd} aria-label={t('gifts.plan.wishFor', { name })}>
       <span class="label">{t('gifts.plan.wish')}</span>
     </Button>

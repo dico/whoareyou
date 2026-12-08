@@ -1760,6 +1760,10 @@
     "swapNeedProduct": "Velg eller skriv inn et produkt, eller ta et bilde.",
     "swapSaving": "Bytter...",
     "plan": {
+      "spentOf": "av {budget}",
+      "budgetLeft": "{amount} igjen",
+      "budgetOver": "{amount} over budsjettet",
+      "setBudget": "Sett budsjett",
       "pickOccasion": "Velg hendelse",
       "switch": "Bytt",
       "readyLabel": "Klare",
@@ -1793,7 +1797,6 @@
       "listFor": "Hvem er ønskelisten for?",
       "ourWishes": "Våre ønsker",
       "otherWishes": "Andres ønskelister",
-      "shareInV1": "Del ønskelister med lenke (i v1)",
       "productsText": "Produkter lages når du limer inn en lenke eller skriver navnet på en gave."
     },
     "hist": {
@@ -1842,6 +1845,9 @@
       "noProduct": "Uten produkt"
     },
     "sheet": {
+      "budget": "Budsjett",
+      "budgetHint": "Hva dere vil bruke på gaver her, i kroner",
+      "budgetInvalid": "Skriv et beløp, for eksempel 9000.",
       "give": "Vi gir",
       "get": "Vi får",
       "addRecipient": "Legg til mottaker",
@@ -1867,6 +1873,42 @@
       "fetch": "Hent",
       "addLink": "Legg til butikklenke",
       "removeLink": "Fjern lenken"
+    },
+    "sharing": {
+      "button": "Del",
+      "shareFor": "Del ønskelisten til {name}",
+      "title": "Del ønskelister med lenke",
+      "titleShared": "Delt med lenke",
+      "about": "Alle som har lenken, ser ønskene uten å logge inn, for eksempel besteforeldre. Ønsker som er oppfylt, vises ikke.",
+      "whose": "Hvem sine lister",
+      "needPeople": "Velg minst én.",
+      "make": "Lag lenke",
+      "copy": "Kopier lenken",
+      "send": "Send",
+      "copied": "Lenken er kopiert",
+      "copyFailed": "Kunne ikke kopiere. Merk lenken og kopier den selv.",
+      "since": "Delt siden {date}",
+      "shared": "delt med lenke",
+      "saved": "Lenken viser nå listene du valgte",
+      "stop": "Slutt å dele",
+      "stopText": "Lenken slutter å virke, også for dem som har fått den. Du kan lage en ny senere.",
+      "stopped": "Lenken virker ikke lenger",
+      "done": "Ferdig",
+      "change": "Endre",
+      "links": "Delte lenker",
+      "listOf": "Ønskelisten til {names}"
+    },
+    "public": {
+      "titleOne": "Ønskelisten til {name}",
+      "titleMany": "Ønskelister",
+      "lead": "Det som står på listen nå. Ønsker som er oppfylt, er tatt bort.",
+      "people": "Hvem",
+      "view": "Se i butikken",
+      "empty": "Ingen ønsker på listen akkurat nå.",
+      "gone": "Denne ønskelisten er ikke delt lenger",
+      "goneText": "Lenken er slått av, eller den er skrevet feil. Be om en ny lenke.",
+      "failed": "Kunne ikke hente ønskelisten",
+      "footer": "Delt fra WhoareYou"
     }
   },
   "signage": {
@@ -2234,8 +2276,10 @@
   "ui": {
     "photoInput": {
       "choose": "Velg bilder",
+      "chooseOne": "Velg bilde",
       "camera": "Ta bilde",
       "drop": "eller slipp dem her",
+      "dropOne": "eller slipp det her",
       "remove": "Fjern {name}",
       "chosen": "{count} valgt"
     },

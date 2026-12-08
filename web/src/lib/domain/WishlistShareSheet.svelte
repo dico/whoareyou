@@ -1,0 +1,266 @@
+<!--
+  Share wishlists with a link (grandparents and others without a login), in a Sheet. A new
+  link: pick whose lists it shows, then «Lag lenke». Then, or for a link that exists: copy it
+  with one tap, send it with the phone's share sheet, change whose lists it shows (the link
+  stays the same), or stop sharing so the link no longer works. Writes go through
+  domain/gifts/service.ts (/api/gifts/wishlist-shares).
+-->
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { createMutation } from '@tanstack/svelte-query';
+  import Copy from '@lucide/svelte/icons/copy';
+  import Link from '@lucide/svelte/icons/link';
+  import Share from '@lucide/svelte/icons/share-2';
+  import Unlink from '@lucide/svelte/icons/unlink';
+  import type { WishlistShareList } from '#contracts';
+  import { createShare, deleteShare, updateShare } from '#lib/api/queries/gifts.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import Button from '#lib/ui/Button.svelte';
+  import { canShare, copyText, shareLink } from '#lib/ui/clipboard.ts';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import { formatLongDate } from '#lib/ui/format.ts';
+  import FormError from '#lib/ui/FormError.svelte';
+  import Sheet from '#lib/ui/Sheet.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
+  import Toggle from '#lib/ui/Toggle.svelte';
+  import { shareTitle, shareUrl } from './gifts.ts';
+  import { fullName } from './people.ts';
+
+  type ShareLink = WishlistShareList['shares'][number];
+  type Person = { uuid: string; first_name: string; last_name: string | null };
+
+  let {
+    open = $bindable(false),
+    people,
+    share = null,
+    preselect = []
+  }: {
+    open: boolean;
+    /** Whose lists can be shared: the family and everyone with a wishlist. */
+    people: readonly Person[];
+    /** A link that exists; null for a new one. */
+    share?: ShareLink | null;
+    /** A new link's people. */
+    preselect?: readonly string[];
+  } = $props();
+
+  const create = createMutation(() => createShare);
+  const update = createMutation(() => updateShare);
+  const remove = createMutation(() => deleteShare);
+
+  let chosen = $state<string[]>([]);
+  /** The link made in this sheet. */
+  let made = $state<{ uuid: string; token: string } | null>(null);
+  let failure = $state('');
+
+  $effect.pre(() => {
+    if (!open) return;
+    untrack(() => {
+      chosen = share ? share.contacts.map((c) => c.uuid) : [...preselect];
+      made = null;
+      failure = '';
+    });
+  });
+
+  function choose(uuid: string, on: boolean) {
+    chosen = on ? [...chosen, uuid] : chosen.filter((c) => c !== uuid);
+  }
+
+  /** The chosen people, in the order of the list. */
+  const picked = $derived(people.filter((p) => chosen.includes(p.uuid)));
+  const token = $derived(share?.token ?? made?.token ?? null);
+  const url = $derived(token ? shareUrl(token) : '');
+  const changed = $derived.by(() => {
+    if (!share) return false;
+    const before = share.contacts.map((c) => c.uuid).sort();
+    return before.join() !== [...chosen].sort().join();
+  });
+
+  function make() {
+    failure = '';
+    if (!picked.length) {
+      failure = t('gifts.sharing.needPeople');
+      return;
+    }
+    create.mutate(
+      { contact_uuids: picked.map((p) => p.uuid) },
+      {
+        onSuccess: (result) => (made = result),
+        onError: (error) => (failure = t('ui.failed', { message: error.message }))
+      }
+    );
+  }
+
+  function save() {
+    if (!share) return;
+    failure = '';
+    if (!picked.length) {
+      failure = t('gifts.sharing.needPeople');
+      return;
+    }
+    update.mutate(
+      { uuid: share.uuid, contact_uuids: picked.map((p) => p.uuid) },
+      { onSuccess: () => toast(t('gifts.sharing.saved'), { tone: 'ok' }) }
+    );
+  }
+
+  async function copy() {
+    if (await copyText(url)) toast(t('gifts.sharing.copied'), { tone: 'ok' });
+    else toast(t('gifts.sharing.copyFailed'), { tone: 'bad' });
+  }
+
+  async function stop() {
+    const uuid = share?.uuid ?? made?.uuid;
+    if (!uuid) return;
+    const ok = await confirmDialog({
+      title: t('gifts.sharing.stop'),
+      text: t('gifts.sharing.stopText'),
+      confirmLabel: t('gifts.sharing.stop'),
+      danger: true
+    });
+    if (!ok) return;
+    remove.mutate(
+      { uuid },
+      {
+        onSuccess: () => {
+          open = false;
+          toast(t('gifts.sharing.stopped'));
+        }
+      }
+    );
+  }
+</script>
+
+<Sheet
+  bind:open
+  title={token ? t('gifts.sharing.titleShared') : t('gifts.sharing.title')}
+  description={t('gifts.sharing.about')}
+>
+  <div class="form">
+    <FormError message={failure} />
+    {#if token}
+      <div class="link">
+        <span class="url"><Link /><span>{url}</span></span>
+        {#if share}
+          <span class="since">
+            {t('gifts.sharing.since', { date: formatLongDate(new Date(share.created_at)) })}
+          </span>
+        {/if}
+        <div class="actions">
+          <Button variant="primary" icon={Copy} onclick={copy}>{t('gifts.sharing.copy')}</Button>
+          {#if canShare()}
+            <Button
+              icon={Share}
+              onclick={() => void shareLink(url, shareTitle(picked.map((p) => p.first_name)))}
+            >
+              {t('gifts.sharing.send')}
+            </Button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+
+    {#if !made}
+      <fieldset class="people">
+        <legend>{t('gifts.sharing.whose')}</legend>
+        {#each people as person (person.uuid)}
+          <Toggle
+            label={fullName(person)}
+            bind:checked={
+              () => chosen.includes(person.uuid), (on: boolean) => choose(person.uuid, on)
+            }
+          />
+        {/each}
+      </fieldset>
+    {/if}
+
+    {#if token}
+      <div class="stop">
+        <Button variant="ghost" icon={Unlink} onclick={stop} loading={remove.isPending}>
+          {t('gifts.sharing.stop')}
+        </Button>
+      </div>
+    {/if}
+  </div>
+  {#snippet footer()}
+    {#if token}
+      {#if changed}
+        <Button variant="primary" onclick={save} loading={update.isPending}>
+          {t('gifts.sheet.save')}
+        </Button>
+      {/if}
+      <Button onclick={() => (open = false)}>{t('gifts.sharing.done')}</Button>
+    {:else}
+      <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
+      <Button variant="primary" icon={Link} onclick={make} loading={create.isPending}>
+        {t('gifts.sharing.make')}
+      </Button>
+    {/if}
+  {/snippet}
+</Sheet>
+
+<style>
+  .form {
+    display: grid;
+    gap: var(--s4);
+  }
+
+  .link {
+    display: grid;
+    gap: var(--s2);
+    padding: var(--s4);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+  }
+
+  .url {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
+    font-size: var(--t-sm);
+    font-weight: 550;
+  }
+
+  .url span {
+    overflow-wrap: anywhere;
+  }
+
+  .url :global(svg) {
+    flex-shrink: 0;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    color: var(--text-3);
+  }
+
+  .since {
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    margin-top: var(--s1);
+  }
+
+  .people {
+    display: grid;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    margin-bottom: var(--s1);
+    padding: 0;
+    font-size: var(--t-sm);
+    font-weight: 600;
+  }
+
+  .stop {
+    display: flex;
+  }
+</style>
