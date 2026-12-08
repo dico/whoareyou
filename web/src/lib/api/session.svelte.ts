@@ -37,15 +37,17 @@ function markSignedIn(): void {
 export function watchSession(queryClient: QueryClient, { check = true } = {}): () => void {
   if (check) {
     session.checking = true;
-    renewToken().then(
-      () => markSignedIn(),
-      (err: unknown) => {
-        if (err instanceof SignedOutError) markSignedOut();
-        // Offline or a server error: show the page, which says what failed.
-      }
-    ).finally(() => {
-      session.checking = false;
-    });
+    renewToken()
+      .then(
+        () => markSignedIn(),
+        (err: unknown) => {
+          if (err instanceof SignedOutError) markSignedOut();
+          // Offline or a server error: show the page, which says what failed.
+        }
+      )
+      .finally(() => {
+        session.checking = false;
+      });
   }
   return onAuthMessage((message) => {
     forgetToken();
