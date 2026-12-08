@@ -4,38 +4,25 @@
 
 ## High Priority
 
-### Memories / "this day in history" — Phase 2
-**Status:** Phase 1 + notification + `/memories` page delivered ✅ — `GET /api/posts/memories` returns posts from the same MM-DD in previous years grouped by year. `memory` notification type fires only on **milestone anniversaries** ({1, 5, 10, 15, 20, 25, 30, 40, 50} years ago). `/memories` page live with year-group headers. `renderPostList` accepts `endpoint` parameter so memories reuses the shared component. The email digest expands the memory row into individual post cards with inline CID thumbnails.
-
-**Remaining for Phase 2:**
-- Promote to main wall (`/`) — highlighted "På denne dagen"-card at top of timeline when matches exist, with thumbnail + "for N år siden" (skipped until we see how the notification feels in real use).
-
 ### Medium-size image variant for inline post display
-**Status:** Delivered ✅ — new uploads get `_medium.webp` (800px). Legacy rows have `medium_path = NULL` and fall back to `file_path` in the frontend.
-
-**What was done:**
-- `services/image.js`: generates `_medium.webp` at 800px alongside full + thumb on every upload
-- Migration `078_add_medium_path`: nullable `medium_path` on `post_media` and `contact_photos`
-- `routes/uploads.js`: stores `medium_path` in both tables
-- `routes/posts.js` (`assemblePosts`): includes `medium_path` in SELECT + API response
-- `post-list.js`: `src="${medium_path || file_path}"` — new images served at 800px, old at 1920px
+**Status:** Delivered ✅ — new uploads get `_medium.webp` (800px) from `services/image.js` (migration `078_add_medium_path`). Older rows have `medium_path = NULL` and fall back to `file_path`.
 
 **Remaining (nice-to-have):**
 - Backfill script to generate `_medium.webp` for existing `post_media` rows (currently fall back to full-res)
 
 ### Notification filtering and coverage — Phase 1 delivered ✅
-Three-layer model shipped: per-type global rule (scope + app/email channels) + per-contact `always`/`never` override + favorites-aware scope. Types: `birthday`, `anniversary`, `reminder`, `memory`, `family_post`, `family_comment`. Tables: `user_notification_prefs`, `user_notification_overrides`. Filter helper: [utils/notification-prefs.js](../backend/src/utils/notification-prefs.js). UI: [/settings/notifications](../frontend/js/pages/settings-notifications.js), link in navbar user dropdown.
+Three-layer model shipped: per-type global rule (scope + app/email channels) + per-contact `always`/`never` override + favorites-aware scope. Types: `birthday`, `anniversary`, `reminder`, `memory`, `family_post`, `family_comment`. Tables: `user_notification_prefs`, `user_notification_overrides`. Filter helper: [utils/notification-prefs.js](../backend/src/utils/notification-prefs.js). UI: Innstillinger → Varsler (`/settings/notifications`).
 
 **Phase 2 — open items:**
-- **Cron-driven generation** — Delivered ✅. Generate logic extracted to `services/notification-generate.js`. `index.js` runs hourly for all tenants — birthday/reminder/anniversary/memory notifications are created server-side regardless of whether anyone opens the app. Route `POST /generate` calls the same service function. `family_post`/`family_comment` emails are unaffected (triggered directly from those routes).
+- **Cron-driven generation** — Delivered ✅. `services/notification-generate.js`, run hourly for all tenants by the `notifications` job in `src/jobs.ts` — birthday/reminder/anniversary/memory notifications are created server-side regardless of whether anyone opens the app. `family_post`/`family_comment` come from the post/comment subscriber (`events/subscribers/notifications.ts`).
 - **Labels as scope source** — today `favorites` is the only "curated subset". Add label-based scope once we see whether favorites alone is enough.
 - **Mute a post** — per-post override so a single chatty thread doesn't spam `family_comment` notifications.
 - **Notifications for reactions** — currently no notification when someone likes your post.
 
-**Also done in Phase 1 (portal side):** `notifyPortalPost()` + `notifyPortalComment()` added to `portal.js` — tenant users are notified when a portal guest posts or comments.
+**Also done in Phase 1 (portal side):** tenant users are notified when a portal guest posts or comments (the `portal` rule in `events/subscribers/notifications.ts`).
 
 ### Portal/guest notifications
-**Status:** Phase 1 (email) delivered ✅ — guests can now receive email digests when posts/comments appear on contacts they have access to.
+**Status:** Phase 1 (email) delivered ✅ — guests can now receive email digests when posts/comments appear on contacts they have access to. The admin toggle and the guest's bell below were on v1's portal pages, which went with v1; the portal's pages come back in phase 8 ([v2-plan.md](v2-plan.md)).
 
 **What was done (Phase 1):**
 - Migration `079_portal_guest_notifications`: `portal_guests.notifications_enabled` (boolean, default false) + `portal_guest_notification_prefs` table (guest_id, type, enabled)
@@ -65,10 +52,10 @@ If `notifications_enabled = false` on the guest row, no notifications are sent r
 - Notifications about contacts the guest does not have access to
 
 ### Email delivery — Phase 1 delivered ✅
-Hourly-throttled digest email implemented ([services/notification-email.js](../backend/src/services/notification-email.js)). `sendDigestsForTenant()` fires from `/notifications/generate`, family_post, and family_comment hooks. Throttle = 60 minutes per recipient, checked via `MAX(email_sent_at)` on their notifications. Defense-in-depth: `sendDigestFor()` verifies the recipient is an active member of the tenant before sending — never emails contacts, never emails outside the tenant.
+Hourly-throttled digest email implemented ([services/notification-email.js](../backend/src/services/notification-email.js)). `sendDigestsForTenant()` fires from the hourly `notifications` job and from the post/comment subscriber. Throttle = 60 minutes per recipient, checked via `MAX(email_sent_at)` on their notifications. Defense-in-depth: `sendDigestFor()` verifies the recipient is an active member of the tenant before sending — never emails contacts, never emails outside the tenant.
 
 ### Web Push — Phase 1 delivered ✅
-Immediate push via `web-push` library ([services/notification-push.js](../backend/src/services/notification-push.js)). Service worker at [frontend/sw.js](../frontend/sw.js) handles `push` + `notificationclick`. Subscribe/unsubscribe/test endpoints and a push-status card on `/settings/notifications`. VAPID keys auto-generated and stored in `system_settings`. Expired subscriptions (404/410) are pruned. Three-layer prefs extended with `deliver_push` (default on).
+Immediate push via `web-push` library ([services/notification-push.js](../backend/src/services/notification-push.js)). Service worker at [web/static/sw.js](../web/static/sw.js) handles `push` + `notificationclick`. Subscribe/unsubscribe/test endpoints and a push-status card on `/settings/notifications`. VAPID keys auto-generated and stored in `system_settings`. Expired subscriptions (404/410) are pruned. Three-layer prefs extended with `deliver_push` (default on).
 
 **Open items:**
 - iOS PWA testing — push only works when installed from home screen (16.4+). **Tested 2026-04-16 — push works ✅.** Automatic background push (birthday/reminder via cron) not yet verified on real device — cron is now running server-side so this should work.
@@ -78,14 +65,6 @@ Immediate push via `web-push` library ([services/notification-push.js](../backen
 ### Composer: date from photo EXIF before publishing
 **Status:** Not started — step 2 after the shared post composer.
 **Why:** The composer's date chip lets the user backdate a post, but the EXIF date of attached photos is still only applied after upload (`suggestedDate` from `POST /posts/:uuid/media`, skipped when the user picked a date). Read `DateTimeOriginal` from JPEGs in the browser when files are added (small parser, no library) and pre-fill the chip as «📷 12. mai 2019» so the user sees and can correct it before publishing. Same majority/median rule as `routes/uploads.js`.
-
-### Standardize contact search component
-**Status:** In progress — 9/12 refactored
-**Remaining (complex — custom selection flows):**
-- [ ] `components/dialogs.js` — contactSearchDialog (full modal, used as standalone)
-- [ ] `contact-detail.js` — relationship add (multi-step modal: search + type picker + create-and-link)
-- [ ] `contact-detail.js` — life event linked contacts (multi-select with chips, filter already linked)
-- [ ] `admin-momentgarden.js` — MG user mapping (per-row search with pre-filled alias)
 
 ---
 
@@ -104,7 +83,7 @@ Immediate push via `web-push` library ([services/notification-push.js](../backen
 12. **Database connection pooling** — verify Knex pool settings
 
 ### Book generation (PDF photo book from timeline)
-**Status:** Not started
+**Status:** Phases 1–2.6 were built in v1. The book pages went with v1 at the switch; the API (`/api/books`) and the saved books are still there, and the pages come back in phase 8 ([v2-plan.md](v2-plan.md)). The notes below are the design from v1.
 **Goal:** Generate a printable PDF photo book from timeline posts — intended for physical print (Blurb/Lulu-style POD services that accept PDF upload). Primary use case: yearly family gift books.
 
 **Design decisions (agreed):**
@@ -155,7 +134,7 @@ Flippable HTML book preview, single-contact, one template per post, browser-base
 
 #### Phase 2 — Curation + more layouts — DONE ✅
 
-See [docs/frontend.md](frontend.md) and [docs/api.md](api.md) for the full feature set. Highlights:
+See [api.md](api.md) for the API. Highlights of v1's book pages:
 
 - 7 layout templates with auto-selection by content + engagement score
 - Two view modes (Flip / Grid) + dedicated sub-editors (page / batch / cover)
@@ -175,7 +154,7 @@ Targeted refactor in response to real-world testing on a ~200-post production bo
 - **iOS Safari PWA crash fix**: book preview no longer mounts every page in the DOM. The flip view now keeps only `currentPage ± 2` (5 pages) live, and serves `thumbnail_path` for everything except the cover background and full-bleed templates. Decoded image memory was the killer — full-resolution × hundreds of pages blew past iOS's hard ceiling and got the PWA process killed silently.
 - **Snapshot model**: a book's post list is frozen at creation time (`layout_options.snapshot.postUuids`). New timeline activity no longer silently changes finished books. New endpoints: `POST /api/books/:uuid/regenerate` (commits a fresh snapshot, prunes orphaned overrides) and `GET /api/books/:uuid/regenerate-preview` (diff probe). The toolbar shows a yellow `+N −M` badge when new posts are detected. Backwards-compatible: legacy books without a snapshot fall back to dynamic queries.
 - **Editor view removed**: the dedicated vertical-list editor was killed. Per-post weight is now edited directly in the page-edit sub-view (3-button selector), and "promote to full page" is a button in the batch-edit sub-view. Editing happens *in context* with the actual page rendering, not in a parallel list.
-- **Weight rebalanced**: default is now `small` for almost everything. Score formula reformulated to `likes × 4 + comments × 6 + bodyLen / 40` with threshold ≥ 18 (was `likes × 3 + comments × 4 + bodyLen / 20 + media × 2` with threshold ≥ 8). Having an image is no longer poenggivende — engagement is the only signal that earns a full page. The same formula now lives in both `frontend/js/pages/book-preview.js` and `backend/src/routes/books.js` (`scorePostRow` / `FULL_PAGE_THRESHOLD`).
+- **Weight rebalanced**: default is now `small` for almost everything. Score formula reformulated to `likes × 4 + comments × 6 + bodyLen / 40` with threshold ≥ 18 (was `likes × 3 + comments × 4 + bodyLen / 20 + media × 2` with threshold ≥ 8). Having an image is no longer poenggivende — engagement is the only signal that earns a full page. The formula is in `backend/src/routes/books.js` (`scorePostRow` / `FULL_PAGE_THRESHOLD`); v1's reader had a copy.
 - **Image rotation**: new `overrides.mediaRotation` (90/180/270). Rotate buttons in both the page editor (per image in the image grid) and the batch editor (per row, on the primary image).
 - **Engagement on shared pages**: batch cells now show `❤ N` / `💬 N` badges so the social signal isn't lost when a post lands on a compact page.
 
@@ -223,7 +202,7 @@ The flip-view slide animation was dropped along with the lazy-mount rewrite — 
 **Why these are architectural, not "just more fixes":** the pattern that let those bugs in is *security checks implemented per-handler instead of as a consistent layer*. Each new route is a fresh chance to forget a check. The items below attack that pattern rather than individual symptoms.
 
 #### 1. Deny-by-default routing
-Today new routes are authenticated by remembering to add `authenticate, tenantScope` at mount time. If you forget, the route is public. Flip the default: a router-level "auth required" is on by default, and truly-public routes (`/api/health`, signage token endpoints, `/api/system/registration-status`) are an explicit whitelist. Crash at boot if a route has no registered auth policy. The current token-based public signage check (regex whitelist in index.js) is the seed of this pattern — generalize it.
+Today new routes are authenticated by remembering to add `authenticate, tenantScope` at mount time. If you forget, the route is public. Flip the default: a router-level "auth required" is on by default, and truly-public routes (`/api/health`, signage token endpoints, `/api/system/registration-status`) are an explicit whitelist. Crash at boot if a route has no registered auth policy. The current token-based public signage check (regex whitelist in `app.js`) is the seed of this pattern — generalize it.
 
 #### 2. Centralized resource-loader / policy layer
 For each resource type (post, contact, book, gift, etc.), a single `loadFor(req, uuid, { requireVisibility })` helper that:
@@ -235,9 +214,7 @@ Route handlers use the loader; they cannot forget a check because the loader IS 
 
 #### 3. Audit log vocabulary coverage
 Round 10 wired up eight action names (login.success / login.fail / access.blocked / session.revoke / tenant.switch / member.invite / member.update / password.change). Still missing and should be added to the same `utils/audit.js` taxonomy:
-- `twofa.enable` / `twofa.disable` — account security changes
 - `passkey.register` / `passkey.remove` — account security changes
-- `password.reset.request` / `password.reset.apply` — matters for incident forensics
 - `export.start` / `export.download` — PII egress
 - `tenant.security.update` — changes to trusted_ip_ranges
 - `system.security.update` — changes to IP/country whitelist or API key
@@ -245,7 +222,7 @@ Round 10 wired up eight action names (login.success / login.fail / access.blocke
 - `signage.feed.access` (throttled, 1/IP/5min) — needed for the "signage access log" feature below
 
 #### 4. Admin UI to query audit_log
-Table exists and gets written to now, but nothing surfaces it. Needs `/admin/audit` page with filters (action, date range, IP, user) and "recent suspicious activity" summary (failed logins, access.blocked spikes).
+Table exists and gets written to now, but nothing surfaces it. Needs a page under Innstillinger with filters (action, date range, IP, user) and "recent suspicious activity" summary (failed logins, access.blocked spikes).
 
 #### 5. Session cap per user (DoS hardening)
 Users have a max of 10 sessions; access.blocked is not throttled per IP beyond the global rate limiter. Consider: automatic `audit_log`-backed detection of "30 access.blocked from IP X in 5 minutes" → auto-ban IP for 24h. Not urgent, but the audit log now makes it easy.
@@ -288,17 +265,9 @@ A user should be able to see "what happened on my account" — their own login h
 **Why:** Portal guests (grandparents, aunts, etc.) should be able to view wishlists for the children they have access to. Reuses existing portal infrastructure (`portal_guest_contacts` for access control, `portalAuthenticate` middleware). No write access — guests can only browse.
 **Plan:**
 - New portal endpoint: `GET /api/portal/wishlists` — returns wishlists for accessible contacts
-- Portal frontend: wishlist section on the portal timeline or a dedicated tab
+- Portal pages (phase 8): wishlist section on the portal timeline or a dedicated tab
 - Respect `visibility` on wishlists (only `shared` visible to portal guests)
 - Product images via existing portal file-access path (token-based `?token=` on uploads)
-
-### admin-tenant.js misuses `.product-picker-dropdown` class
-**Status:** Not started
-**Why:** `admin-tenant.js` reuses `.product-picker-dropdown` CSS class for contact search dropdowns (member invite, MG mapping, etc.). Should use `.contact-search-dropdown` / `attachContactSearch()` from `components/contact-search.js` for consistency. See [admin-tenant.js:879,893,1000,1084](../frontend/js/pages/admin-tenant.js).
-
-### Standardize company search component
-**Status:** Partially done — `groupSearchDialog()` added to `dialogs.js` (used by post move). `contact-detail.js` still has its own inline company search implementation.
-**Why:** Company search in `contact-detail.js` has its own implementation. Should use `groupSearchDialog()` or a shared inline pattern.
 
 ### Performance: relationship suggestions at scale
 **Status:** Monitoring — currently 38ms for 450 contacts / 308 suggestions
