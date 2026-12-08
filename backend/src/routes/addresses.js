@@ -1,13 +1,14 @@
 import { Router } from 'express';
-import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
-import { AddressInput, AddressLink, AddressMergeInput, AddressMoveOut, AddressPatch } from '../contracts.ts';
 import {
-  addAddress, linkAddress, moveIn, moveOut, unlinkAddress, updateAddress,
+  AddressInput, AddressLink, AddressMergeInput, AddressMoveOut, AddressPatch, AddressStayPatch,
+} from '../contracts.ts';
+import {
+  addAddress, changeResident, linkAddress, moveIn, moveOut, unlinkAddress, updateAddress,
 } from '../domain/addresses/service.ts';
-import { addressMap } from '../domain/addresses/queries.ts';
+import { addressDetail, addressMap, searchAddresses } from '../domain/addresses/queries.ts';
 import { requirePermission } from '../domain/auth/permissions.ts';
 import { addressDuplicates, mergeAddresses } from '../domain/addresses/duplicates.ts';
 
@@ -22,34 +23,13 @@ router.get('/map', async (req, res, next) => {
   }
 });
 
-// GET /api/addresses/search — find who lives at/near an address
+// GET /api/addresses/search — where people you can see live, by street, town or name
+// (domain/addresses)
 router.get('/search', async (req, res, next) => {
   try {
-    const { q } = req.query;
-    if (!q) throw new AppError('Search query required');
-
-    const results = await db('addresses')
-      .join('contact_addresses', 'addresses.id', 'contact_addresses.address_id')
-      .join('contacts', 'contact_addresses.contact_id', 'contacts.id')
-      .where('addresses.tenant_id', req.tenantId)
-      .whereNull('contacts.deleted_at')
-      .whereNull('contact_addresses.moved_out_at')
-      .where(function () {
-        this.where('addresses.street', 'like', `%${q}%`)
-          .orWhere('addresses.city', 'like', `%${q}%`)
-          .orWhere('addresses.postal_code', 'like', `%${q}%`)
-          .orWhere('contacts.first_name', 'like', `%${q}%`)
-          .orWhere('contacts.last_name', 'like', `%${q}%`);
-      })
-      .select(
-        'addresses.id as address_id',
-        'addresses.street', 'addresses.postal_code', 'addresses.city',
-        'addresses.latitude', 'addresses.longitude',
-        'contacts.uuid', 'contacts.first_name', 'contacts.last_name',
-        'contact_addresses.label'
-      );
-
-    res.json({ results });
+    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    if (!q.trim()) throw new AppError('Search query required');
+    res.json(await searchAddresses(ctxFromRequest(req), q));
   } catch (err) {
     next(err);
   }
@@ -75,54 +55,11 @@ router.post('/merge', async (req, res, next) => {
   }
 });
 
-// GET /api/addresses/:id — address detail with current and previous residents
+// GET /api/addresses/:id — the address, and who you can see living there now and before
+// (domain/addresses)
 router.get('/:id', async (req, res, next) => {
   try {
-    const address = await db('addresses')
-      .where({ id: req.params.id, tenant_id: req.tenantId })
-      .first();
-    if (!address) throw new AppError('Address not found', 404);
-
-    const [currentResidents, previousResidents] = await Promise.all([
-      db('contact_addresses')
-        .join('contacts', 'contact_addresses.contact_id', 'contacts.id')
-        .where({ 'contact_addresses.address_id': address.id, 'contact_addresses.tenant_id': req.tenantId })
-        .whereNull('contacts.deleted_at')
-        .whereNull('contact_addresses.moved_out_at')
-        .select(
-          'contacts.uuid', 'contacts.first_name', 'contacts.last_name',
-          'contact_addresses.label', 'contact_addresses.moved_in_at',
-          db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`)
-        )
-        .orderBy('contacts.first_name'),
-
-      db('contact_addresses')
-        .join('contacts', 'contact_addresses.contact_id', 'contacts.id')
-        .where({ 'contact_addresses.address_id': address.id, 'contact_addresses.tenant_id': req.tenantId })
-        .whereNull('contacts.deleted_at')
-        .whereNotNull('contact_addresses.moved_out_at')
-        .select(
-          'contacts.uuid', 'contacts.first_name', 'contacts.last_name',
-          'contact_addresses.label', 'contact_addresses.moved_in_at', 'contact_addresses.moved_out_at',
-          db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`)
-        )
-        .orderBy('contact_addresses.moved_out_at', 'desc'),
-    ]);
-
-    res.json({
-      address: {
-        id: address.id,
-        street: address.street,
-        street2: address.street2,
-        postal_code: address.postal_code,
-        city: address.city,
-        country: address.country,
-        latitude: address.latitude,
-        longitude: address.longitude,
-      },
-      currentResidents,
-      previousResidents,
-    });
+    res.json(await addressDetail(ctxFromRequest(req), Number(req.params.id)));
   } catch (err) {
     next(err);
   }
@@ -153,6 +90,16 @@ router.post('/link', async (req, res, next) => {
   try {
     const address = await linkAddress(ctxFromRequest(req), parse(AddressLink, req.body));
     res.status(201).json({ address });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PATCH /api/addresses/residents/:linkId — when someone moved in and out (the address page)
+router.patch('/residents/:linkId', async (req, res, next) => {
+  try {
+    await changeResident(ctxFromRequest(req), Number(req.params.linkId), parse(AddressStayPatch, req.body));
+    res.json({ message: 'Resident updated' });
   } catch (err) {
     next(err);
   }

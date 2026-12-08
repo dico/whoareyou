@@ -28,11 +28,16 @@ export const AddressPatch = z.object({
 });
 export type AddressPatch = z.infer<typeof AddressPatch>;
 
-/** POST /api/addresses/link: the person lives at an address that is already there. */
+/**
+ * POST /api/addresses/link: the person lives at an address that is already there, or lived
+ * there (with `moved_out_at`). The moving dates are optional.
+ */
 export const AddressLink = z.object({
   contact_uuid: z.string().min(1),
   address_id: z.coerce.number().int().positive(),
-  label: OptionalText(100).optional()
+  label: OptionalText(100).optional(),
+  moved_in_at: OptionalDate.optional(),
+  moved_out_at: OptionalDate.optional()
 });
 export type AddressLink = z.infer<typeof AddressLink>;
 
@@ -57,3 +62,67 @@ export type MapAddress = z.infer<typeof MapAddress>;
 /** GET /api/addresses/map */
 export const AddressMap = z.object({ addresses: z.array(MapAddress) });
 export type AddressMap = z.infer<typeof AddressMap>;
+
+/** A day, YYYY-MM-DD, as the address page sends moving dates. */
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/**
+ * Someone who lives or lived at an address (GET /api/addresses/:id). `link_id` is their stay
+ * there (contact_addresses.id), and the moving dates are days, without a time.
+ */
+export const AddressStay = PersonRef.extend({
+  link_id: z.number().int(),
+  avatar: z.string().nullable(),
+  label: z.string().nullable(),
+  moved_in_at: Day.nullable(),
+  moved_out_at: Day.nullable()
+});
+export type AddressStay = z.infer<typeof AddressStay>;
+
+/**
+ * GET /api/addresses/:id: the address, who you can see living there now (by first name), and
+ * who lived there before (the last to move out first). v1's address page reads the same.
+ */
+export const AddressDetail = z.object({
+  address: z.object({
+    id: z.number().int(),
+    street: z.string().nullable(),
+    street2: z.string().nullable(),
+    postal_code: z.string().nullable(),
+    city: z.string().nullable(),
+    country: z.string().nullable(),
+    latitude: z.number().nullable(),
+    longitude: z.number().nullable()
+  }),
+  currentResidents: z.array(AddressStay),
+  previousResidents: z.array(AddressStay)
+});
+export type AddressDetail = z.infer<typeof AddressDetail>;
+
+/**
+ * PATCH /api/addresses/residents/:linkId: when someone moved in and out (null: not known, or
+ * still lives there), and their own label.
+ */
+export const AddressStayPatch = z.object({
+  moved_in_at: OptionalDate.optional(),
+  moved_out_at: OptionalDate.optional(),
+  label: OptionalText(100).optional()
+});
+export type AddressStayPatch = z.infer<typeof AddressStayPatch>;
+
+/**
+ * GET /api/addresses/search?q=: addresses where someone you can see lives now, by street,
+ * postal code, town or their name, one row per person there («Samme adresse som …»).
+ */
+export const AddressSearch = z.object({
+  results: z.array(
+    PersonRef.extend({
+      address_id: z.number().int(),
+      street: z.string().nullable(),
+      postal_code: z.string().nullable(),
+      city: z.string().nullable(),
+      label: z.string().nullable()
+    })
+  )
+});
+export type AddressSearch = z.infer<typeof AddressSearch>;

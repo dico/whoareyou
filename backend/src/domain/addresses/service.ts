@@ -7,9 +7,9 @@
 // and label, and everyone linked to the address when the address itself changes.
 import type { Knex } from 'knex';
 import { db } from '../../db.js';
-import type { AddressInput, AddressLink, AddressPatch } from '../../contracts.ts';
+import type { AddressInput, AddressLink, AddressPatch, AddressStayPatch } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
-import { AppError, NotFoundError } from '../../platform/errors.ts';
+import { AppError, NotFoundError, ValidationError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { geocodeAddress } from '../../services/geocoding.js';
 import { requirePermission } from '../auth/permissions.ts';
@@ -142,24 +142,40 @@ export async function updateAddress(anyCtx: Ctx, addressId: number, patch: Addre
   });
 }
 
-/** POST /api/addresses/link: the person lives at an address that is already there. */
+/** Moving out comes after moving in (either may be unknown). */
+function checkStay(movedIn: string | null | undefined, movedOut: string | null | undefined): void {
+  if (movedIn && movedOut && movedOut < movedIn) {
+    throw new ValidationError('Moved out before moving in', { moved_out_at: 'Before moving in' });
+  }
+}
+
+/**
+ * POST /api/addresses/link: the person lives at an address that is already there, or lived
+ * there before (`moved_out_at`). Only one stay at a time can be where they live now.
+ */
 export async function linkAddress(anyCtx: Ctx, input: AddressLink) {
   const ctx = requireMember(anyCtx);
   const contact = await findContact(ctx, input.contact_uuid);
   await requirePermission(ctx, 'contacts.edit', contact);
   const address = await findAddress(ctx, input.address_id);
+  checkStay(input.moved_in_at, input.moved_out_at);
+  const movedOut = input.moved_out_at ?? null;
   return withTx(ctx, async (tx, emit) => {
-    const existing = await tx('contact_addresses')
-      .where({ contact_id: contact.id, address_id: address.id })
-      .whereNull('moved_out_at')
-      .first('id');
+    const existing = movedOut
+      ? null
+      : await tx('contact_addresses')
+          .where({ contact_id: contact.id, address_id: address.id })
+          .whereNull('moved_out_at')
+          .first('id');
     if (existing) throw new AppError('Contact already linked to this address', 409);
     await tx('contact_addresses').insert({
       contact_id: contact.id,
       address_id: address.id,
       tenant_id: ctx.tenantId,
       label: input.label ?? 'Home',
-      is_primary: true
+      is_primary: !movedOut,
+      moved_in_at: input.moved_in_at ?? null,
+      moved_out_at: movedOut
     });
     emit('address.changed', { addressId: address.id, uuids: [contact.uuid] });
     return {
@@ -203,6 +219,53 @@ async function changeLink(
       if (!n) throw new NotFoundError('Link not found or already moved out');
     }
     emit('address.changed', { addressId, uuids: [contact.uuid] });
+  });
+}
+
+/**
+ * PATCH /api/addresses/residents/:linkId: when the person moved in and out of the address
+ * (the address page), and their label. Moving out a second time to the same address is
+ * refused like linking it twice.
+ */
+export async function changeResident(anyCtx: Ctx, linkId: number, patch: AddressStayPatch): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  if (!Number.isInteger(linkId)) throw new NotFoundError('Link not found');
+  const link = (await db('contact_addresses')
+    .join('contacts', 'contact_addresses.contact_id', 'contacts.id')
+    .where({ 'contact_addresses.id': linkId, 'contact_addresses.tenant_id': ctx.tenantId })
+    .first(
+      'contact_addresses.address_id',
+      'contacts.uuid',
+      db.raw("DATE_FORMAT(contact_addresses.moved_in_at, '%Y-%m-%d') as moved_in_at"),
+      db.raw("DATE_FORMAT(contact_addresses.moved_out_at, '%Y-%m-%d') as moved_out_at")
+    )) as
+    | { address_id: number; uuid: string; moved_in_at: string | null; moved_out_at: string | null }
+    | undefined;
+  if (!link) throw new NotFoundError('Link not found');
+  // Someone the caller cannot see is not there for them
+  const contact = await findContact(ctx, link.uuid);
+  await requirePermission(ctx, 'contacts.edit', contact);
+
+  const changes: Record<string, unknown> = {};
+  if (patch.moved_in_at !== undefined) changes.moved_in_at = patch.moved_in_at;
+  if (patch.moved_out_at !== undefined) changes.moved_out_at = patch.moved_out_at;
+  if (patch.label !== undefined) changes.label = patch.label;
+  if (!Object.keys(changes).length) return;
+  const movedIn = patch.moved_in_at !== undefined ? patch.moved_in_at : link.moved_in_at;
+  const movedOut = patch.moved_out_at !== undefined ? patch.moved_out_at : link.moved_out_at;
+  checkStay(movedIn, movedOut);
+
+  await withTx(ctx, async (tx, emit) => {
+    if (patch.moved_out_at === null && link.moved_out_at) {
+      const living = await tx('contact_addresses')
+        .where({ contact_id: contact.id, address_id: link.address_id })
+        .whereNull('moved_out_at')
+        .whereNot('id', linkId)
+        .first('id');
+      if (living) throw new AppError('Contact already linked to this address', 409);
+    }
+    await tx('contact_addresses').where({ id: linkId }).update(changes);
+    emit('address.changed', { addressId: link.address_id, uuids: [contact.uuid] });
   });
 }
 
