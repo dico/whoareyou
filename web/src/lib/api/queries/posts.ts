@@ -51,7 +51,7 @@ export const galleryQuery = (contact: string) =>
   queryOptions({
     queryKey: ['posts', 'gallery', contact] as const,
     queryFn: ({ signal }) =>
-      apiGet(`/posts/gallery?contact=${encodeURIComponent(contact)}`, Gallery, { signal }),
+      apiGet(`/posts/gallery?videos=1&contact=${encodeURIComponent(contact)}`, Gallery, { signal }),
     staleTime: 60_000
   });
 

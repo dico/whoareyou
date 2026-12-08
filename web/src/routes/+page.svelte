@@ -35,6 +35,7 @@
   import { contextText, fullName, isMissing, searchFor, subline } from '#lib/domain/people.ts';
   import {
     coverOf,
+    coverVideoOf,
     dayDate,
     dayParts,
     greeting,
@@ -170,6 +171,7 @@
   );
   const others = $derived(day?.posts.filter((p) => p.uuid !== highlight?.uuid) ?? []);
   const firstImage = (post: MemoryPost) => mediaUrl(coverOf(post));
+  const firstVideo = (post: MemoryPost) => mediaUrl(coverVideoOf(post));
   const othersYears = $derived.by(() => {
     const years = others.map((p) => new Date(p.post_date).getFullYear());
     if (!years.length) return '';
@@ -276,6 +278,7 @@
 
     {#if day && highlight}
       {@const image = firstImage(highlight)}
+      {@const video = firstVideo(highlight)}
       <Card title={t('home.onThisDay.title')} level={3}>
         {#snippet action()}
           <Button size="sm" variant="ghost" iconEnd={ChevronRight} href={resolve('/memories')}>
@@ -283,8 +286,8 @@
           </Button>
         {/snippet}
         <a class="memory" href={resolve('/memories')}>
-          <span class="memory-photo" class:empty={!image}>
-            <Photo src={image} badge={agoText(highlight.years_ago)} />
+          <span class="memory-photo" class:empty={!image && !video}>
+            <Photo src={image} {video} badge={agoText(highlight.years_ago)} />
           </span>
           <span class="memory-text">
             <b>{titleOf(highlight.body) ?? t('home.onThisDay.noTitle')}</b>
@@ -294,8 +297,12 @@
         {#if others.length}
           <a class="memory-more" href={resolve('/memories')}>
             <span class="thumbs">
-              {#each others.filter((p) => coverOf(p)).slice(0, 3) as other (other.uuid)}
-                <span class="thumb"><Photo src={firstImage(other)} /></span>
+              {#each others
+                .filter((p) => coverOf(p) || coverVideoOf(p))
+                .slice(0, 3) as other (other.uuid)}
+                <span class="thumb">
+                  <Photo src={firstImage(other)} video={firstVideo(other)} />
+                </span>
               {/each}
             </span>
             <span>{t('home.onThisDay.more', { count: others.length, years: othersYears })}</span>

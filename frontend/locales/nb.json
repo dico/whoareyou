@@ -828,6 +828,7 @@
       "commentInV1": "Kommenter i den gamle versjonen",
       "private": "Bare deg",
       "photo": "Bilde {n} av {count}",
+      "video": "Video {n} av {count}",
       "more": "{count} bilder til",
       "files": "Vedlegg"
     },

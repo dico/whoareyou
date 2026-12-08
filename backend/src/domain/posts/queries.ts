@@ -518,16 +518,22 @@ function onDays(ctx: MemberCtx, days: readonly Anniversary[]) {
     });
 }
 
-/** Image counts per post. */
-async function photoCounts(postIds: readonly number[]): Promise<Map<number, number>> {
+/** Image and video counts per post (videos are not photos). */
+async function mediaCounts(
+  postIds: readonly number[]
+): Promise<Map<number, { photos: number; videos: number }>> {
   if (!postIds.length) return new Map();
   const rows = (await db('post_media')
     .whereIn('post_id', postIds)
-    .where('file_type', 'like', 'image/%')
     .groupBy('post_id')
     .select('post_id')
-    .count('id as n')) as { post_id: number; n: number | string }[];
-  return new Map(rows.map((r) => [r.post_id, Number(r.n)]));
+    .select(
+      db.raw("SUM(file_type LIKE 'image/%') as photos"),
+      db.raw("SUM(file_type LIKE 'video/%') as videos")
+    )) as { post_id: number; photos: number | string | null; videos: number | string | null }[];
+  return new Map(
+    rows.map((r) => [r.post_id, { photos: Number(r.photos ?? 0), videos: Number(r.videos ?? 0) }])
+  );
 }
 
 /** Yesterday's highlight, worked out the same way, so today can avoid it. */
@@ -537,12 +543,13 @@ async function yesterdaysPick(ctx: MemberCtx, circle: Circle, date: Date) {
     .limit(MEMORY_MAX)
     .select(COLUMNS)) as Row[];
   const ids = rows.map((r) => r.id);
-  const [{ tags }, photos] = await Promise.all([peopleTags(ctx, rows), photoCounts(ids)]);
+  const [{ tags }, media] = await Promise.all([peopleTags(ctx, rows), mediaCounts(ids)]);
   const candidates = rows.map(
     (r): Candidate => ({
       uuid: r.uuid,
       year: new Date(toIso(r.post_date)).getFullYear(),
-      photos: photos.get(r.id) ?? 0,
+      photos: media.get(r.id)?.photos ?? 0,
+      videos: media.get(r.id)?.videos ?? 0,
       close: isClosePost(circle, r, tags.get(r.id) ?? []),
       text: (r.body ?? '').trim().length
     })
@@ -579,6 +586,7 @@ export async function memoryDay(anyCtx: Ctx, query: MemoryDayQuery): Promise<Mem
       uuid: p.uuid,
       year: new Date(p.post_date).getFullYear(),
       photos: p.media.filter((m) => m.file_type.startsWith('image/')).length,
+      videos: p.media.filter((m) => m.file_type.startsWith('video/')).length,
       close: p.close,
       text: p.body.trim().length
     })

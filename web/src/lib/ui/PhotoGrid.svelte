@@ -9,7 +9,13 @@
   import Photo from './Photo.svelte';
   import PhotoViewer from './PhotoViewer.svelte';
 
-  type Item = { src: string | null; href?: string | null; alt?: string };
+  /** A video: `href` is the file, `src` its poster (null: its first frame is shown instead). */
+  type Item = {
+    src: string | null;
+    href?: string | null;
+    alt?: string;
+    kind?: 'image' | 'video';
+  };
 
   let {
     photos,
@@ -27,7 +33,9 @@
 
   let open = $state(false);
   let at = $state(0);
-  const large = $derived(photos.map((p) => ({ src: p.href ?? p.src, thumb: p.src, alt: p.alt })));
+  const large = $derived(
+    photos.map((p) => ({ kind: p.kind, src: p.href ?? p.src, thumb: p.src, alt: p.alt }))
+  );
 </script>
 
 <div class="grid n{shown.length}">
@@ -43,7 +51,13 @@
           open = true;
         }}
       >
-        <Photo src={photo.src} alt={photo.alt} {more} />
+        <Photo
+          src={photo.src}
+          video={photo.kind === 'video' ? photo.href : null}
+          play={photo.kind === 'video'}
+          alt={photo.alt}
+          {more}
+        />
       </button>
     {:else}
       <div class="cell"><Photo src={photo.src} alt={photo.alt} {more} /></div>

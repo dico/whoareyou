@@ -9,6 +9,8 @@ export type Candidate = {
   readonly year: number;
   /** Photos on it. */
   readonly photos: number;
+  /** Videos on it (not counted as photos; a smaller bonus). */
+  readonly videos?: number;
   /** About or tagging someone close, or about nobody in particular («Nære»). */
   readonly close: boolean;
   /** Length of the text. */
@@ -50,7 +52,11 @@ export function pickHighlight(
   let bestScore = -Infinity;
   for (const c of pool) {
     const score =
-      (c.photos > 0 ? 4 + Math.min(c.photos, 5) * 0.2 : 0) +
+      (c.photos > 0
+        ? 4 + Math.min(c.photos, 5) * 0.2
+        : (c.videos ?? 0) > 0
+          ? 3
+          : 0) +
       (c.text >= STORY ? 1 : 0) +
       (previous && c.year !== previous.year ? 1.5 : 0) +
       hash(`${day}:${c.uuid}`) * 0.5;

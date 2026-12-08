@@ -19,6 +19,7 @@
   import PostCard from '#lib/domain/PostCard.svelte';
   import {
     coverOf,
+    coverVideoOf,
     dayDate,
     groupByYear,
     nameOf,
@@ -218,17 +219,23 @@
 {:else}
   {#if highlight}
     {@const image = coverOf(highlight)}
+    {@const video = mediaUrl(coverVideoOf(highlight))}
     {@const who = whoOn(highlight, selfUuid)}
     {@const rest = restOf(highlight.body)}
-    <article class="highlight" class:no-photo={!image} aria-labelledby="highlight-title">
-      {#if image}
+    <article class="highlight" class:no-photo={!image && !video} aria-labelledby="highlight-title">
+      {#if image || video}
         <div class="highlight-photo">
-          <Photo src={mediaUrl(image)} badge={agoText(highlight)} count={photoCount(highlight)} />
+          <Photo
+            src={mediaUrl(image)}
+            {video}
+            badge={agoText(highlight)}
+            count={photoCount(highlight)}
+          />
         </div>
       {/if}
       <div class="highlight-body">
         <span class="eyebrow">
-          {image
+          {image || video
             ? t('timeline.memories.highlight')
             : `${t('timeline.memories.highlight')} · ${agoText(highlight)}`}
         </span>
@@ -284,16 +291,18 @@
       <div class="tiles">
         {#each group.posts as post (post.uuid)}
           {@const image = coverOf(post)}
+          {@const video = mediaUrl(coverVideoOf(post))}
           {@const who = tileWho(post)}
           {@const title = titleOf(post.body)}
           <Tile
             href={v1Post(post)}
             onclick={() => open(post)}
             image={image ? mediaUrl(image) : undefined}
+            {video}
             count={photoCount(post)}
             label={title ?? who.text}
           >
-            {#if image}
+            {#if image || video}
               <b class="tile-title">{title ?? t('home.onThisDay.noTitle')}</b>
             {:else}
               <q class="tile-quote">{plainText(post.body).trim()}</q>

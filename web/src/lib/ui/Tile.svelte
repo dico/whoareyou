@@ -20,6 +20,7 @@
     onclick,
     label,
     image,
+    video,
     hasImage,
     count,
     roomy = false,
@@ -36,6 +37,8 @@
     /** Accessible name, when the text inside is not enough. */
     label?: string;
     image?: string | null;
+    /** A video (no poster) shown as its first frame when there is no `image`. */
+    video?: string | null;
     /** Keeps the photo's place while it loads (src still missing). */
     hasImage?: boolean;
     count?: number;
@@ -51,7 +54,7 @@
     children?: Snippet;
   } = $props();
 
-  const withImage = $derived(hasImage ?? image !== undefined);
+  const withImage = $derived(hasImage ?? (image !== undefined || !!video));
 
   function click(event: MouseEvent) {
     if (!onclick || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -77,7 +80,7 @@
 {:else}
   <a class="tile" {href} aria-label={label} onclick={click}>
     {#if withImage}
-      <div class="img"><Photo src={image} {count} /></div>
+      <div class="img"><Photo src={image} {video} {count} /></div>
     {/if}
     <div class="body" class:text={!withImage} class:roomy>{@render text()}</div>
   </a>

@@ -6,9 +6,12 @@
 -->
 <script lang="ts">
   import Images from '@lucide/svelte/icons/images';
+  import Play from '@lucide/svelte/icons/play';
 
   let {
     src,
+    video,
+    play = false,
     alt = '',
     badge,
     count,
@@ -17,6 +20,10 @@
     height
   }: {
     src: string | null | undefined;
+    /** A video without a poster: its first frame is shown (with a play icon) when `src` is missing. */
+    video?: string | null;
+    /** A play icon over the picture (a video's poster). */
+    play?: boolean;
     alt?: string;
     badge?: string;
     /** Shown with an icon when above 1. */
@@ -31,7 +38,14 @@
 </script>
 
 <div class="photo" style:aspect-ratio={ratio} style:height>
-  {#if src}<img {src} {alt} loading="lazy" decoding="async" />{/if}
+  {#if src}
+    <img {src} {alt} loading="lazy" decoding="async" />
+  {:else if video}
+    <!-- #t=0.1 makes the browser paint a frame instead of a black box -->
+    <video src="{video}#t=0.1" preload="metadata" muted playsinline aria-label={alt || undefined}
+    ></video>
+  {/if}
+  {#if play || (!src && video)}<span class="play" aria-hidden="true"><Play /></span>{/if}
   {#if badge}<span class="label badge">{badge}</span>{/if}
   {#if count && count > 1}<span class="label count"><Images />{count}</span>{/if}
   {#if more}<span class="more">+{more}</span>{/if}
@@ -48,11 +62,33 @@
     background: var(--surface-2);
   }
 
-  img {
+  img,
+  video {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+    pointer-events: none;
+  }
+
+  .play {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  .play :global(svg) {
+    box-sizing: content-box;
+    width: 20px;
+    height: 20px;
+    padding: 12px;
+    border-radius: var(--radius-full);
+    background: var(--photo-scrim);
+    color: var(--on-photo);
+    fill: currentColor;
+    backdrop-filter: blur(6px);
   }
 
   .label {

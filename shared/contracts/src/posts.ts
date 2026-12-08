@@ -155,6 +155,8 @@ export type MemoryDayQuery = z.infer<typeof MemoryDayQuery>;
 export const GalleryImage = z.object({
   file_path: z.string(),
   thumbnail_path: z.string().nullable(),
+  /** image/jpeg, video/mp4 … */
+  file_type: z.string().optional(),
   post_uuid: z.string(),
   post_body: z.string().nullable(),
   post_date: Timestamp,

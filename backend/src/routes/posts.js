@@ -474,10 +474,14 @@ router.get('/gallery', async (req, res, next) => {
     // Get all images from those posts
     const media = await db('post_media')
       .whereIn('post_id', postIds.map(p => p.id))
-      .where('file_type', 'like', 'image/%')
+      .where(function () {
+        this.where('file_type', 'like', 'image/%');
+        // v2 asks for videos too (?videos=1); v1's gallery draws every item as an <img>
+        if (req.query.videos === '1') this.orWhere('file_type', 'like', 'video/%');
+      })
       .join('posts', 'post_media.post_id', 'posts.id')
       .select(
-        'post_media.file_path', 'post_media.thumbnail_path',
+        'post_media.file_path', 'post_media.thumbnail_path', 'post_media.file_type',
         'posts.uuid as post_uuid', 'posts.body as post_body', 'posts.post_date',
       )
       .select(db.raw('(SELECT COUNT(*) FROM post_reactions WHERE post_reactions.post_id = posts.id) as reaction_count'))

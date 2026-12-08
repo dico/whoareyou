@@ -32,7 +32,7 @@
   import DocumentRow from './DocumentRow.svelte';
   import LinkCard from './LinkCard.svelte';
   import { allowed, deniedText } from './permissions.ts';
-  import { fileName, headline, isDocument, isImage, nameOf, parseBody } from './posts.ts';
+  import { fileName, headline, isDocument, isImage, isVideo, nameOf, parseBody } from './posts.ts';
 
   let {
     post,
@@ -66,12 +66,24 @@
   });
   const parts = $derived(parseBody(post.body.trim()));
   const photos = $derived.by(() => {
-    const images = post.media.filter(isImage);
-    return images.map((m, i) => ({
-      src: mediaUrl(m.medium_path ?? m.thumbnail_path ?? m.file_path),
-      href: mediaUrl(m.file_path),
-      alt: t('timeline.post.photo', { n: i + 1, count: images.length })
-    }));
+    const items = post.media.filter((m) => isImage(m) || isVideo(m));
+    return items.map((m, i) => {
+      const video = isVideo(m);
+      return {
+        kind: video ? ('video' as const) : ('image' as const),
+        // A video has a poster only when it was made; otherwise the grid shows its first frame
+        src: mediaUrl(
+          video
+            ? (m.medium_path ?? m.thumbnail_path)
+            : (m.medium_path ?? m.thumbnail_path ?? m.file_path)
+        ),
+        href: mediaUrl(m.file_path),
+        alt: t(video ? 'timeline.post.video' : 'timeline.post.photo', {
+          n: i + 1,
+          count: items.length
+        })
+      };
+    });
   });
   const documents = $derived(post.media.filter(isDocument));
   const v1Post = $derived(`/?post=${post.uuid}`);

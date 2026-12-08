@@ -828,6 +828,7 @@
       "commentInV1": "Comment in the old version",
       "private": "Only you",
       "photo": "Photo {n} of {count}",
+      "video": "Video {n} of {count}",
       "more": "{count} more photos",
       "files": "Attachments"
     },

@@ -185,6 +185,8 @@ export function headline(post: Pick<TimelinePost, 'author' | 'about' | 'people'>
 
 export const isImage = (m: { file_type: string }) => m.file_type.startsWith('image/');
 
+export const isVideo = (m: { file_type: string }) => m.file_type.startsWith('video/');
+
 type Media = {
   file_type: string;
   file_path: string;
@@ -194,8 +196,20 @@ type Media = {
 
 /** The first photo of a post, at the size for a card (a path for mediaUrl), or null. */
 export function coverOf(post: { media: readonly Media[] }): string | null {
-  const m = post.media.find(isImage);
+  const m =
+    post.media.find(isImage) ??
+    post.media.find((v) => isVideo(v) && (v.medium_path ?? v.thumbnail_path));
   return m ? (m.medium_path ?? m.thumbnail_path ?? m.file_path) : null;
+}
+
+/**
+ * The first video of a post that has no photo (a path for mediaUrl), or null: shown as its first
+ * frame with a play icon where a photo would be. A video with a poster uses that as the cover.
+ */
+export function coverVideoOf(post: { media: readonly Media[] }): string | null {
+  if (post.media.some(isImage)) return null;
+  const m = post.media.find(isVideo);
+  return m && !(m.medium_path ?? m.thumbnail_path) ? m.file_path : null;
 }
 
 /** How many photos a post has. */

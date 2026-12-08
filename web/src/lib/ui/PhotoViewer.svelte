@@ -7,6 +7,8 @@
 -->
 <script lang="ts" module>
   export type ViewerPhoto = {
+    /** Missing means a photo. For a video, `src` is the video file and `thumb` its poster, if any. */
+    kind?: 'image' | 'video';
     src: string | null;
     /** A smaller picture for the strip below; `src` when missing. */
     thumb?: string | null;
@@ -20,6 +22,7 @@
   import type { Snippet } from 'svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Play from '@lucide/svelte/icons/play';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import IconButton from './IconButton.svelte';
   import Sheet from './Sheet.svelte';
@@ -68,7 +71,21 @@
   {#if photo}
     <figure class="stage">
       <div class="frame">
-        {#if photo.src}<img src={photo.src} alt={photo.alt ?? ''} />{/if}
+        {#if photo.kind === 'video' && photo.src}
+          {#key photo.src}
+            <!-- svelte-ignore a11y_media_has_caption -->
+            <video
+              src={photo.src}
+              poster={photo.thumb ?? undefined}
+              aria-label={photo.alt || undefined}
+              controls
+              autoplay
+              playsinline
+            ></video>
+          {/key}
+        {:else if photo.src}
+          <img src={photo.src} alt={photo.alt ?? ''} />
+        {/if}
         {#if count > 1}
           <span class="nav prev">
             <IconButton icon={ChevronLeft} label={t('ui.previous')} onclick={() => go(-1)} />
@@ -98,7 +115,12 @@
               aria-label={t('ui.photoOf', { n: i + 1, count })}
               onclick={() => (index = i)}
             >
-              {#if p.thumb ?? p.src}<img src={p.thumb ?? p.src} alt="" loading="lazy" />{/if}
+              {#if p.kind === 'video' && !p.thumb && p.src}
+                <video src="{p.src}#t=0.1" preload="metadata" muted playsinline></video>
+              {:else if p.thumb ?? p.src}
+                <img src={p.thumb ?? p.src} alt="" loading="lazy" />
+              {/if}
+              {#if p.kind === 'video'}<span class="mark" aria-hidden="true"><Play /></span>{/if}
             </button>
           </li>
         {/each}
@@ -126,7 +148,8 @@
     background: var(--surface-2);
   }
 
-  .frame img {
+  .frame img,
+  .frame video {
     display: block;
     max-width: 100%;
     max-height: min(65vh, 40rem);
@@ -174,6 +197,7 @@
   }
 
   .strip button {
+    position: relative;
     display: block;
     width: 56px;
     height: 56px;
@@ -189,9 +213,26 @@
     border-color: var(--primary);
   }
 
-  .strip img {
+  .strip img,
+  .strip video {
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .mark {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--on-photo);
+    pointer-events: none;
+  }
+
+  .mark :global(svg) {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+    filter: drop-shadow(0 0 3px var(--photo-scrim));
   }
 </style>
