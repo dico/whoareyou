@@ -3,8 +3,9 @@
   it is instant. Each match shows its logo or kind and where it sits («Haukås skole › 3B»).
   With `allowNew` what was typed can become a new group («Ny gruppe «Fosen IKT»»). Once picked
   it shows the group with a way to undo, as PersonPicker does with a person.
-  Used for a group's parent (GroupSheet), «Flytt hit en gruppe» (SubgroupSheet) and «Legg til i
-  gruppe» on a person's page (MembershipSheet).
+  Used for a group's parent (GroupSheet), «Flytt hit en gruppe» (SubgroupSheet), «Legg til i
+  gruppe» on a person's page (MembershipSheet) and «Flytt til en gruppe» for a post
+  (PostMoveSheet).
 -->
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
