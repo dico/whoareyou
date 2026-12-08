@@ -3,7 +3,7 @@ import { db } from '../db.js';
 
 const CACHE_TTL_DAYS = 30;
 
-function isLocalIp(ip) {
+export function isLocalIp(ip) {
   return !ip || ip === '127.0.0.1' || ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.');
 }
 

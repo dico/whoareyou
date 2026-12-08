@@ -233,7 +233,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const PAGES = {
-  hub: { path: '/v2/settings', ready: 'Administrasjon' },
+  hub: { path: '/v2/settings', ready: 'Eksporter data' },
   profile: { path: '/v2/profile', ready: 'Haugen-familien' },
   notifications: { path: '/v2/settings/notifications', ready: 'Lise Aune' },
   security: { path: '/v2/settings/security', ready: 'Safari på iPhone' },
@@ -263,7 +263,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('the hub has a tile per section, and admins get administration in v1', async ({ page }) => {
+test('the hub has a tile per section, and no way to v1 any more', async ({ page }) => {
   await fakeAccount(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/v2/settings');
@@ -279,10 +279,8 @@ test('the hub has a tile per section, and admins get administration in v1', asyn
     /Merkelapper/,
     /Papirkurv/,
     /Opprydding/,
-    /Eksporter data/,
-    /Administrasjon/
+    /Eksporter data/
   ]);
-  await expect(tiles.filter({ hasText: 'Administrasjon' })).toHaveAttribute('href', '/settings');
   // «Logg ut» is on Profil, not here
   await expect(page.getByRole('button', { name: 'Logg ut' })).toHaveCount(0);
   // «Eksporter data» says «sikkerhetskopi», so match the start
@@ -314,13 +312,13 @@ test('a system admin who is limited here gets nothing of the household’s', asy
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/v2/settings');
   const tiles = page.getByRole('navigation', { name: 'Innstillinger' }).getByRole('link');
-  // Only v1's Administrasjon, for the system settings there
+  // Only system administration, which is not the household's
   await expect(tiles).toHaveText([
     /Profil/,
     /Varsler/,
     /Sikkerhet/,
     /Infoskjerm/,
-    /Administrasjon/
+    /Systemadministrasjon/
   ]);
 });
 

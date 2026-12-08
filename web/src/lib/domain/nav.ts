@@ -65,8 +65,10 @@ export const STYLE_GUIDE_PATH = '/_ui';
 export const SIGN_IN_PATH = '/login';
 /** Where the link in an invitation e-mail leads (backend domain/auth/invitations.ts). */
 export const INVITE_PATH = '/invite';
+/** Where the link in a «Glemt passordet?» e-mail leads (backend domain/auth/password-reset.ts). */
+export const RESET_PASSWORD_PATH = '/reset-password';
 /** Pages shown without the app's menus: nobody is signed in on them yet. */
-export const BARE_PATHS: readonly string[] = [SIGN_IN_PATH, INVITE_PATH];
+export const BARE_PATHS: readonly string[] = [SIGN_IN_PATH, INVITE_PATH, RESET_PASSWORD_PATH];
 
 /**
  * Pages for anyone with a link, without a login and without the app around them: a shared
@@ -117,6 +119,8 @@ const V1_FALLBACK: Record<string, string> = {
   '/settings/circles': '/admin/tenant',
   '/settings/labels': '/admin/labels',
   '/settings/export': '/admin/export-data',
+  // v1's /admin/system and /admin/security send people here; its settings page has the tile.
+  '/settings/system': '/settings',
   '/_ui': '/'
 };
 

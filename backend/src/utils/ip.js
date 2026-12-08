@@ -107,11 +107,27 @@ function ipToInt(ip) {
  * Returns { allowed: true } or { allowed: false, reason: string }.
  */
 export async function isAccessAllowed(ip) {
+  return decideAccess(
+    ip,
+    {
+      ipWhitelist: await getSetting('login_ip_whitelist', ''),
+      countryWhitelist: await getSetting('login_country_whitelist', ''),
+    },
+    getCountryForIp,
+  );
+}
+
+/**
+ * The rule itself, for any settings: isAccessAllowed uses the saved ones, and the system
+ * settings (domain/auth/system-settings.ts) the ones about to be saved, to refuse a change
+ * that would shut out the admin making it. `countryOf(ip)` gives an ISO code, 'LOCAL' for
+ * the local network, or null when the lookup fails.
+ */
+export async function decideAccess(ip, { ipWhitelist, countryWhitelist }, countryOf) {
   const normalizedIp = ip?.replace(/^::ffff:/, '') || '';
 
   // 1. IP whitelist — if configured, IP must match; skip country check.
-  const ipWhitelist = await getSetting('login_ip_whitelist', '');
-  if (ipWhitelist.trim()) {
+  if (ipWhitelist?.trim()) {
     if (!ipInRanges(normalizedIp, ipWhitelist)) {
       return { allowed: false, reason: 'ip_blocked' };
     }
@@ -119,16 +135,15 @@ export async function isAccessAllowed(ip) {
   }
 
   // 2. Country whitelist.
-  const countryWhitelist = await getSetting('login_country_whitelist', '');
-  if (countryWhitelist.trim()) {
-    const country = await getCountryForIp(normalizedIp);
+  if (countryWhitelist?.trim()) {
+    const country = await countryOf(normalizedIp);
     // Local / private IPs always pass — recovery path when geolocation is
     // offline and as a convenience for development.
     if (country === 'LOCAL') return { allowed: true };
     if (country) {
       const allowed = countryWhitelist.split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
       if (!allowed.includes(country.toUpperCase())) {
-        return { allowed: false, reason: 'country_blocked' };
+        return { allowed: false, reason: 'country_blocked', country };
       }
       return { allowed: true };
     }

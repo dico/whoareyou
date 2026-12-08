@@ -27,6 +27,10 @@ import { getClientIp } from './ip.js';
  *   twofa.enable / twofa.disable — 2FA state change
  *   passkey.register / passkey.remove — passkey state change
  *   circle.create / circle.update / circle.delete — visibility circle changes
+ *   system.tenant.create / system.tenant.delete — a system admin made or deleted a household
+ *   system.password.reset  — a system admin gave an account a new password
+ *   system.settings.update / system.smtp.update / system.access.update — system settings,
+ *                            SMTP, and the IP and country whitelists
  *
  * Pre-auth events (blocked IPs, failed logins) may have null tenant_id and
  * null user_id — migration 081 made both nullable for this reason.

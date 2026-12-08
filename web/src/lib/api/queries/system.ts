@@ -1,0 +1,141 @@
+import { queryOptions } from '@tanstack/svelte-query';
+import {
+  AccessSettings,
+  Done,
+  GeoTestResult,
+  MailSaved,
+  MailSettings,
+  MailTestResult,
+  SystemHouseholdCreated,
+  SystemHouseholdMembers,
+  SystemHouseholds,
+  SystemPasswordResetDone,
+  SystemSettings,
+  type AccessSettingsPatch,
+  type GeoTestInput,
+  type MailSettingsInput,
+  type SystemHouseholdCreate,
+  type SystemSettingsPatch
+} from '#contracts';
+import { apiGet, apiSend } from '../client.ts';
+import { mutation } from '../mutations.ts';
+
+// System administration (system admins only; the server says no to others): every
+// household, the sign-in options, e-mail and who may reach the app. Under ['system'];
+// nothing else shows it, so it has no realtime event. A new or deleted household also
+// changes the household switcher (['account', 'tenants']).
+
+const enc = encodeURIComponent;
+
+export const systemHouseholdsQuery = () =>
+  queryOptions({
+    queryKey: ['system', 'households'] as const,
+    queryFn: ({ signal }) => apiGet('/auth/tenants', SystemHouseholds, { signal })
+  });
+
+/** The accounts whose home a household is (for «Nytt passord»). */
+export const systemAccountsQuery = (uuid: string) =>
+  queryOptions({
+    queryKey: ['system', 'households', uuid, 'accounts'] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/system/tenants/${enc(uuid)}/members`, SystemHouseholdMembers, { signal })
+  });
+
+/** Errors are shown in the sheet. */
+export const createSystemHousehold = mutation({
+  fn: (v: SystemHouseholdCreate) => apiSend('POST', '/system/tenants', v, SystemHouseholdCreated),
+  invalidates: () => [['system', 'households']],
+  silent: true
+});
+
+export const resetSystemPassword = mutation({
+  fn: (v: { uuid: string; user_uuid: string; new_password: string }) =>
+    apiSend(
+      'POST',
+      `/system/tenants/${enc(v.uuid)}/reset-password`,
+      { user_uuid: v.user_uuid, new_password: v.new_password },
+      SystemPasswordResetDone
+    ),
+  invalidates: () => [],
+  silent: true
+});
+
+export const deleteSystemHousehold = mutation({
+  fn: (v: { uuid: string; admin_password: string }) =>
+    apiSend(
+      'POST',
+      `/system/tenants/${enc(v.uuid)}/delete`,
+      { admin_password: v.admin_password },
+      Done
+    ),
+  invalidates: () => [
+    ['system', 'households'],
+    ['account', 'tenants']
+  ],
+  silent: true
+});
+
+export const systemSettingsQuery = () =>
+  queryOptions({
+    queryKey: ['system', 'settings'] as const,
+    queryFn: ({ signal }) => apiGet('/system/settings', SystemSettings, { signal })
+  });
+
+/** One switch: shown at once, rolled back with a toast on error. */
+export const saveSystemSettings = mutation({
+  fn: (v: SystemSettingsPatch) => apiSend('PUT', '/system/settings', v, Done),
+  invalidates: () => [['system', 'settings'], ['sign-in-options']],
+  optimistic: {
+    key: systemSettingsQuery().queryKey,
+    update: (data: SystemSettings | undefined, v) => data && { ...data, ...v }
+  }
+});
+
+export const mailSettingsQuery = () =>
+  queryOptions({
+    queryKey: ['system', 'mail'] as const,
+    queryFn: ({ signal }) => apiGet('/system/smtp', MailSettings, { signal })
+  });
+
+/** The form and «Fjern oppsettet» (host ''): errors are shown on the page. */
+export const saveMailSettings = mutation({
+  fn: (v: MailSettingsInput) => apiSend('PUT', '/system/smtp', v, MailSaved),
+  invalidates: () => [['system', 'mail']],
+  silent: true
+});
+
+/** «E-post ved ny innlogging» alone: shown at once, rolled back with a toast on error. */
+export const setLoginNotify = mutation({
+  fn: (v: { login_notify: boolean }) => apiSend('PUT', '/system/smtp', v, MailSaved),
+  invalidates: () => [['system', 'mail']],
+  optimistic: {
+    key: mailSettingsQuery().queryKey,
+    update: (data: MailSettings | undefined, v) => data && { ...data, ...v }
+  }
+});
+
+/** Always answers; `ok` says whether the test e-mail went. */
+export const testMail = mutation({
+  fn: () => apiSend('POST', '/system/smtp/test', {}, MailTestResult),
+  invalidates: () => [],
+  silent: true
+});
+
+export const accessSettingsQuery = () =>
+  queryOptions({
+    queryKey: ['system', 'access'] as const,
+    queryFn: ({ signal }) => apiGet('/system/ip-security', AccessSettings, { signal })
+  });
+
+/** Refused (409, with the field) when it would shut out this browser's address. */
+export const saveAccessSettings = mutation({
+  fn: (v: AccessSettingsPatch) => apiSend('PUT', '/system/ip-security', v, Done),
+  invalidates: () => [['system', 'access']],
+  silent: true
+});
+
+export const testGeo = mutation({
+  fn: (v: GeoTestInput) => apiSend('POST', '/system/ip-security/test', v, GeoTestResult),
+  invalidates: () => [],
+  silent: true
+});

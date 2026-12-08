@@ -78,8 +78,11 @@ Enforcement happens in the `accessControl` middleware ([backend/src/middleware/a
 2. Country whitelist (blocks entirely) → only if IP whitelist empty; fail-closed on lookup failure
 3. Trusted IPs (skips 2FA only) → checked after successful password verify
 
+### Changing them (system admins)
+Innstillinger → Systemadministrasjon → «IP og land» in v2 (`PUT /api/system/ip-security`, `domain/auth/system-settings.ts`). The page asks first and says what will happen. The server then checks the settings about to be saved against the request's own address with the same rule as every request (`decideAccess` in `utils/ip.js`), and refuses (409, with the field) a list that would shut that address out: an IP whitelist without it, or a country whitelist without its country, or one whose lookup fails. A country whitelist without an API key is refused too (400), since every request from outside the local network would then be refused. Entries are checked like trusted networks (IPv4, IPv4 CIDR, single IPv6) and country codes must be two letters. Each change is audited as `system.access.update`.
+
 ### Recovery path (lockout)
-If an admin saves a whitelist that excludes their own IP, access from the same LAN or loopback still works because local IPs always pass the country check. For IP whitelist: the admin must connect from a machine on the private network (or shell into the server directly) and clear `login_ip_whitelist` in the `system_settings` table.
+The guard above means the admin who saves can still reach the page to undo it. Someone else can still be shut out (another network, or a list saved from inside the allowed network and used from outside). Access from the same LAN or loopback still works for the country check, because local IPs always pass it. For the IP whitelist: connect from a machine on the private network (or shell into the server directly) and clear `login_ip_whitelist` in the `system_settings` table.
 
 ## API tokens (AI agents)
 
@@ -376,10 +379,21 @@ Each household is on its own. The role is per membership (`users.role` at home, 
 - **Enforced in the backend** by one helper, `can(ctx, action, row)` / `requirePermission` in `domain/auth/permissions.ts`, called by the services and by guards on the v1 routes that have no service yet. A refusal is 403 `forbidden`. API tokens act with the role of the user who made them. Portal guests have their own rules in the services.
 - **Admins change the matrix** in Innstillinger → Husstand og medlemmer → Roller og tilgang (`GET/PUT/DELETE /api/auth/permissions`, admins only). Each change is logged as `household.permission` (reset: `household.permission_reset`) and reaches every screen through `household.changed`.
 - **The bin and the duplicate tools are now checked by the server** (`cleanup`); before, only the UI kept them to admins.
+- **Groups with the same name** (Opprydding → Like grupper, `/api/companies/tools/*`: list, set aside, merge preview and merge) need `cleanup` too, like merging people. The list covers the household's groups with the same name (case and spaces aside); a merge moves every row that points at the group that goes (`GROUP_REFERENCES` in `domain/groups/merge.ts`, a test checks it against the foreign keys) and deletes it. Blocked for API tokens, like the contact tools.
+
+## System administration
+For users with `users.is_system_admin` only, whatever their role in a household, and never through an API token: Innstillinger → Systemadministrasjon in v2 (`/settings/system`), the routes under `/api/system` and `GET /api/auth/tenants`, and the services `domain/auth/system.ts` (households) and `system-settings.ts` (settings, e-mail, who may reach the app). The services read the flag from the database on every call (`requireSystemAdmin`), and the router refuses others first. Being a system admin gives nothing inside a household (see Roles and permissions).
+
+- **Households:** list, create (with a first admin; without an e-mail the admin has no login), a new password for one account there (signed out everywhere, told by e-mail without the password), and delete with the system admin's own password. The system admin's home household and the one they are in cannot be deleted. Audited as `system.tenant.create`, `system.password.reset` and `system.tenant.delete`.
+- **Settings:** open registration (v1 only; v2 never offers it), «Glemt passordet?» and the family portal (`system.settings.update`).
+- **E-mail:** the SMTP settings. The password is never sent back (a mask), and sending the mask or nothing keeps it. `host: ''` clears SMTP; `host` left out changes only the rest (the e-mail on a new sign-in). `system.smtp.update`.
+- **Who may reach the app:** see IP Security above.
+
+## Forgotten password
+Only when a system admin has turned `password_reset_enabled` on. `POST /api/auth/forgot-password` answers the same whether the address has an account; if it has, the user gets a link to `/v2/reset-password#<token>` (the `/v2` goes at the switch, phase 7) that lasts an hour. The token is 32 random bytes, stored as its SHA-256 hash, sent after `#` so it never reaches a server log, and posted back in the body of `POST /api/auth/reset-password`. Using it sets the password, clears the token and «must change password», and ends every session of the account (`domain/auth/password-reset.ts`).
 
 ## Who can sign in
 Only the household's members sign in. An invitation from an admin of the household is the only way in; the public pages that are shared out (such as a wish list) work without signing in.
-- **Groups with the same name** (Opprydding → Like grupper, `/api/companies/tools/*`: list, set aside, merge preview and merge) need `cleanup` too, like merging people. The list covers the household's groups with the same name (case and spaces aside); a merge moves every row that points at the group that goes (`GROUP_REFERENCES` in `domain/groups/merge.ts`, a test checks it against the foreign keys) and deletes it. Blocked for API tokens, like the contact tools.
 
 - **v2's sign-in screen** (`web/src/lib/domain/SignIn.svelte`) is shown on every page while nobody is signed in, and at `/v2/login`. It has e-mail and password, passkeys, the code from the app or by e-mail, «Glemt passordet?» (only when `password_reset_enabled` is on) and a new password when the first came by e-mail. It never offers registration, whatever the setting says. It calls v1's login routes unchanged; `backend/test/api/signin.test.ts` pins their answers to the contracts (`SignedIn`, `LoginStep`).
 - **The invitation page** (`/v2/invite#<token>`) reads the token after `#` and sends it in POST bodies only.

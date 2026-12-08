@@ -68,9 +68,10 @@ export async function householdSecurity(anyCtx: Ctx): Promise<HouseholdSecurity>
 /**
  * Trusted networks, comma-separated: IPv4 addresses, IPv4 ranges (CIDR) and single IPv6
  * addresses, which is what utils/ip.js can match. An IPv6 range is refused: it cannot be
- * matched there, and would count every IPv6 address as trusted.
+ * matched there, and would count every IPv6 address as trusted. The system's IP whitelist
+ * (system-settings.ts) is read the same way, so it is checked here too (`field`).
  */
-export function checkTrustedRanges(value: string): string {
+export function checkTrustedRanges(value: string, field = 'trusted_ip_ranges'): string {
   const entries = value
     .split(',')
     .map((entry) => entry.trim())
@@ -84,7 +85,7 @@ export function checkTrustedRanges(value: string): string {
         : net.isIPv4(address) && /^\d{1,2}$/.test(bits) && Number(bits) <= 32);
     if (!ok) {
       const message = `Not an IP address or IPv4 range: ${entry}`;
-      throw new ValidationError(message, { trusted_ip_ranges: message });
+      throw new ValidationError(message, { [field]: message });
     }
   }
   return value.trim();

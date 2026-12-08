@@ -1,7 +1,7 @@
-// Signing in and accepting an invitation: the calls made without a login (apiOpen,
-// publicGet), and keeping the login that comes back. The screens are
-// lib/domain/SignIn.svelte and routes/invite. Only household members sign in; there is no
-// registration in v2.
+// Signing in, a new password by link, and accepting an invitation: the calls made without a
+// login (apiOpen, publicGet), and keeping the login that comes back. The screens are
+// lib/domain/SignIn.svelte, routes/reset-password and routes/invite. Only household members
+// sign in; there is no registration in v2.
 import { queryOptions, type QueryClient } from '@tanstack/svelte-query';
 import {
   EmailCodeResent,
@@ -10,7 +10,8 @@ import {
   SignedIn,
   SignInOptions,
   type InvitationAccept,
-  type InvitationLookup
+  type InvitationLookup,
+  type PasswordResetInput
 } from '#contracts';
 import { storeLogin } from './auth.ts';
 import { apiOpen, apiSend, publicGet } from './client.ts';
@@ -40,6 +41,15 @@ export const resendEmailCode = (challengeToken: string) =>
 /** Always answers the same, so nobody learns which addresses have an account. */
 export async function forgotPassword(email: string): Promise<void> {
   await apiOpen('/auth/forgot-password', { email: email.trim() }, { parse: () => undefined });
+}
+
+/**
+ * The new password, with the token from the link (/reset-password#<token>). The account is
+ * signed out everywhere and signs in again; an unknown, used or expired link is a 400 whose
+ * `fields` has `token`.
+ */
+export async function resetPassword(body: PasswordResetInput): Promise<void> {
+  await apiOpen('/auth/reset-password', body, { parse: () => undefined });
 }
 
 export const lookupInvitation = (body: InvitationLookup) =>

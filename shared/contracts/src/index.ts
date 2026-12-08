@@ -3,6 +3,7 @@
 export * from './common.ts';
 export * from './errors.ts';
 export * from './system.ts';
+export * from './system-admin.ts';
 export * from './realtime.ts';
 export * from './auth.ts';
 export * from './contacts.ts';

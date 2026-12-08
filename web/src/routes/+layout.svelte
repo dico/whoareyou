@@ -24,6 +24,7 @@
     NAV,
     NOTIFICATIONS_PATH,
     PROFILE_PATH,
+    RESET_PASSWORD_PATH,
     SETTINGS_PATH,
     SIGN_IN_PATH,
     STYLE_GUIDE_PATH,
@@ -180,9 +181,11 @@
   const tabTitle = $derived(
     path === INVITE_PATH
       ? t('signIn.invite.tab')
-      : showSignIn || path === SIGN_IN_PATH
-        ? t('signIn.title')
-        : title
+      : path === RESET_PASSWORD_PATH
+        ? t('signIn.reset.tab')
+        : showSignIn || path === SIGN_IN_PATH
+          ? t('signIn.title')
+          : title
   );
 </script>
 

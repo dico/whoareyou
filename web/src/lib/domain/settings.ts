@@ -1,12 +1,14 @@
 // The settings sections: the hub shows them as tiles, each in its own colour, and on a
 // computer the settings pages show them as a menu beside the page. The household and its
 // members and AI access are for admins; circles, labels, the bin, clean-up (Opprydding) and export for whoever the
-// household's roles let (lib/domain/permissions.ts). The rest of v1's administration (the
-// family portal, tools) is still in v1 (phase 6, «Admin»).
+// household's roles let (lib/domain/permissions.ts); system administration for system
+// admins. The family portal, the photo book and the MomentGarden import are still in v1
+// (phase 8).
 import type { Component } from 'svelte';
 import Bell from '@lucide/svelte/icons/bell';
 import Bot from '@lucide/svelte/icons/bot';
 import House from '@lucide/svelte/icons/house';
+import Server from '@lucide/svelte/icons/server';
 import DatabaseBackup from '@lucide/svelte/icons/database-backup';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import Sparkles from '@lucide/svelte/icons/sparkles';
@@ -15,7 +17,6 @@ import Trash2 from '@lucide/svelte/icons/trash-2';
 import Tv from '@lucide/svelte/icons/tv';
 import UserRound from '@lucide/svelte/icons/user-round';
 import UsersRound from '@lucide/svelte/icons/users-round';
-import Wrench from '@lucide/svelte/icons/wrench';
 import type { HouseholdRole, PermissionAction, Permissions } from '#contracts';
 import type { MessageKey } from '#lib/i18n/i18n.svelte.ts';
 import { allowed } from './permissions.ts';
@@ -32,7 +33,8 @@ export type SettingsPath =
   | '/settings/labels'
   | '/settings/trash'
   | '/settings/cleanup'
-  | '/settings/export';
+  | '/settings/export'
+  | '/settings/system';
 
 export type SettingsSection = {
   path: SettingsPath;
@@ -45,6 +47,8 @@ export type SettingsSection = {
   admin?: boolean;
   /** Only those whose role may do this here (the server says no to others too). */
   permission?: PermissionAction;
+  /** Only system admins, whatever their role here (the server says no to others too). */
+  system?: boolean;
 };
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
@@ -131,19 +135,18 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     icon: DatabaseBackup,
     tone: 'blue',
     permission: 'export'
+  },
+  {
+    path: '/settings/system',
+    label: 'system.title',
+    desc: 'system.desc',
+    icon: Server,
+    tone: 'purple',
+    system: true
   }
 ];
 
-/** Family administration, for admins: v1's settings page until it moves (a plain href). */
-export const ADMIN_SECTION = {
-  href: '/settings',
-  label: 'account.sections.admin',
-  desc: 'account.sections.adminDesc',
-  icon: Wrench,
-  tone: 'teal'
-} as const satisfies Omit<SettingsSection, 'path' | 'admin'> & { href: string };
-
-type Who = { role: HouseholdRole } | undefined;
+type Who = { role: HouseholdRole; is_system_admin?: boolean } | undefined;
 
 /**
  * An admin of the active household. Households are watertight: being a system admin gives
@@ -153,20 +156,13 @@ export function isAdmin(user: Who): boolean {
   return user?.role === 'admin';
 }
 
-/**
- * Whether the hub links to v1's Administrasjon: for admins, and for system admins, since the
- * system settings are there too. What is there for the household still asks for the role.
- */
-export function showsAdministration(
-  user: { role: HouseholdRole; is_system_admin?: boolean } | undefined
-): boolean {
-  return isAdmin(user) || user?.is_system_admin === true;
-}
-
 /** The sections this user has. Until the user is known, the ones everybody has. */
 export function sectionsFor(user: Who, permissions?: Permissions): SettingsSection[] {
   return SETTINGS_SECTIONS.filter(
-    (s) => (!s.admin || isAdmin(user)) && (!s.permission || allowed(permissions, s.permission))
+    (s) =>
+      (!s.admin || isAdmin(user)) &&
+      (!s.permission || allowed(permissions, s.permission)) &&
+      (!s.system || user?.is_system_admin === true)
   );
 }
 

@@ -11,8 +11,10 @@ import {
 describe('sectionsFor', () => {
   const member = { role: 'member' as const };
   const admin = { role: 'admin' as const };
-  const paths = (user: { role: 'admin' | 'member' | 'limited' } | undefined, p?: Permissions) =>
-    sectionsFor(user, p).map((s) => s.path);
+  const paths = (
+    user: { role: 'admin' | 'member' | 'limited'; is_system_admin?: boolean } | undefined,
+    p?: Permissions
+  ) => sectionsFor(user, p).map((s) => s.path);
 
   it('shows AI access and the household to admins only, never to a system admin who is not one', () => {
     expect(paths(member, DEFAULT_PERMISSIONS.member)).not.toContain('/settings/ai-access');
@@ -20,10 +22,8 @@ describe('sectionsFor', () => {
     expect(paths(admin, ADMIN_PERMISSIONS)).toEqual(
       expect.arrayContaining(['/settings/ai-access', '/settings/household'])
     );
-    // Households are watertight: is_system_admin is not even read
-    expect(paths({ ...member, is_system_admin: true } as typeof member)).not.toContain(
-      '/settings/ai-access'
-    );
+    // Households are watertight: being a system admin gives nothing in the household
+    expect(paths({ ...member, is_system_admin: true })).not.toContain('/settings/ai-access');
     expect(paths(undefined)).toEqual([
       '/profile',
       '/settings/notifications',
@@ -58,6 +58,17 @@ describe('sectionsFor', () => {
     expect(paths({ role: 'limited' }, DEFAULT_PERMISSIONS.limited)).not.toContain(
       '/settings/labels'
     );
+  });
+});
+
+describe('system administration', () => {
+  it('is for system admins only, whatever their role in the household', () => {
+    const paths = (user: Parameters<typeof sectionsFor>[0]) =>
+      sectionsFor(user, ADMIN_PERMISSIONS).map((s) => s.path);
+    expect(paths({ role: 'admin' })).not.toContain('/settings/system');
+    expect(paths({ role: 'admin', is_system_admin: false })).not.toContain('/settings/system');
+    expect(paths({ role: 'member', is_system_admin: true })).toContain('/settings/system');
+    expect(paths(undefined)).not.toContain('/settings/system');
   });
 });
 

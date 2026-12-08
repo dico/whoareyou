@@ -5,6 +5,9 @@ const CACHE_TTL = 60 * 1000; // 1 minute
 
 /**
  * Get a system setting by key. Uses short-lived cache to avoid DB hits on every request.
+ * @param {string} key
+ * @param {string | null} [defaultValue]
+ * @returns {Promise<string | null>}
  */
 export async function getSetting(key, defaultValue = null) {
   const cached = cache.get(key);
@@ -18,6 +21,8 @@ export async function getSetting(key, defaultValue = null) {
 
 /**
  * Set a system setting.
+ * @param {string} key
+ * @param {string} value
  */
 export async function setSetting(key, value) {
   const exists = await db('system_settings').where({ key }).first();

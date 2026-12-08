@@ -76,6 +76,21 @@ export type EmailCodeResent = z.infer<typeof EmailCodeResent>;
 export const SignInOptions = z.object({ enabled: z.boolean(), password_reset: z.boolean() });
 export type SignInOptions = z.infer<typeof SignInOptions>;
 
+/** POST /api/auth/forgot-password (no login): the same answer whether the address is known. */
+export const PasswordResetRequest = z.object({ email: z.string().trim().min(1).max(255) });
+export type PasswordResetRequest = z.infer<typeof PasswordResetRequest>;
+
+/**
+ * POST /api/auth/reset-password (no login): the token from the link in the e-mail
+ * (/v2/reset-password#<token>) and the new password, at least 8 characters. Answers
+ * { message }; signed out everywhere, the account signs in again with the new password.
+ */
+export const PasswordResetInput = z.object({
+  token: z.string().trim().min(1).max(200),
+  password: z.string().min(8).max(255)
+});
+export type PasswordResetInput = z.infer<typeof PasswordResetInput>;
+
 /** POST /api/auth/passkey/login-options (no login): the WebAuthn request for the browser. */
 export const PasskeyLoginOptions = z.looseObject({
   challenge: z.string(),

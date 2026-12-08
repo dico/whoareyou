@@ -9,8 +9,6 @@ import { renderMap, destroyMap } from './pages/map.js';
 import { renderProfile } from './pages/profile.js';
 import { renderSettings } from './pages/settings.js';
 import { renderTenantAdmin } from './pages/admin-tenant.js';
-import { renderSecurityAdmin } from './pages/admin-security.js';
-import { renderSystemAdmin } from './pages/admin-system.js';
 import { renderAddressDetail } from './pages/address-detail.js';
 import { renderExportData } from './pages/admin-export.js';
 import { renderTrash } from './pages/admin-trash.js';
@@ -51,8 +49,9 @@ const routes = {
   '/profile': () => renderProfile(),
   '/settings': () => renderSettings(),
   '/admin/tenant': () => renderTenantAdmin(),
-  '/admin/security': () => renderSecurityAdmin(),
-  '/admin/system': () => renderSystemAdmin(),
+  // Household security and system administration live in v2 now.
+  '/admin/security': () => window.location.replace('/v2/settings/household/security'),
+  '/admin/system': () => window.location.replace('/v2/settings/system'),
   '/admin/duplicates': () => window.location.replace('/v2/settings/cleanup?tab=people'),
   '/admin/consistency': () => window.location.replace('/v2/settings/cleanup?tab=relations'),
   '/admin/export-data': () => renderExportData(),

@@ -1,14 +1,14 @@
 <!--
-  Innstillinger: the sections as tiles (two columns, one on a phone), family administration
-  (still in v1) for admins, and «Hurtiginnstillinger» with language and theme. «Logg ut» is
-  on Profil.
+  Innstillinger: the sections as tiles (two columns, one on a phone), with system
+  administration for system admins, and «Hurtiginnstillinger» with language and theme.
+  «Logg ut» is on Profil.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import AppearanceSettings from '#lib/domain/AppearanceSettings.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
-  import { ADMIN_SECTION, sectionsFor, showsAdministration } from '#lib/domain/settings.ts';
+  import { sectionsFor } from '#lib/domain/settings.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Card from '#lib/ui/Card.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -34,18 +34,6 @@
           />
         </li>
       {/each}
-      {#if showsAdministration(me.data?.user)}
-        <li>
-          <Tile
-            href={ADMIN_SECTION.href}
-            icon={ADMIN_SECTION.icon}
-            tone={ADMIN_SECTION.tone}
-            title={t(ADMIN_SECTION.label)}
-            sub={t(ADMIN_SECTION.desc)}
-            external
-          />
-        </li>
-      {/if}
     </ul>
   </nav>
 
