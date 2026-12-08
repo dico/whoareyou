@@ -284,7 +284,7 @@ test('the hub has a tile per section, and admins get administration in v1', asyn
   // «Logg ut» is on Profil, not here
   await expect(page.getByRole('button', { name: 'Logg ut' })).toHaveCount(0);
   // «Eksporter data» says «sikkerhetskopi», so match the start
-  await tiles.filter({ hasText: /^Sikkerhet/ }).click();
+  await tiles.filter({ hasText: /^\s*Sikkerhet/ }).click();
   await expect(page).toHaveURL(/\/v2\/settings\/security$/);
 });
 

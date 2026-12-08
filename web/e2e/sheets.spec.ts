@@ -18,7 +18,7 @@ const fromPersonMenu = (item: string) => async (page: Page) => {
   await page.getByRole('button', { name: 'Flere valg for Marte Haugen' }).click(FIRST);
   await page
     .getByRole('menuitem', { name: item })
-    .or(page.getByRole('button', { name: item, exact: true }))
+    .or(page.getByRole('dialog').getByRole('button', { name: item, exact: true }))
     .click();
 };
 
@@ -43,7 +43,7 @@ const SHEETS: [string, (page: Page) => Promise<void>][] = [
 
 /** What is wrong in the open sheet: anything that scrolls sideways, and fields that overlap. */
 async function problems(page: Page) {
-  const sheet = page.getByRole('dialog');
+  const sheet = page.getByRole('dialog').last();
   await expect(sheet).toBeVisible();
   return sheet.evaluate((d) => {
     const found: string[] = [];
@@ -91,7 +91,7 @@ for (const [device, width, height] of [
     test('«Rediger person»: the name side by side, the birthday on one line', async ({ page }) => {
       await page.setViewportSize({ width, height });
       await fromPersonMenu('Rediger')(page);
-      const sheet = page.getByRole('dialog');
+      const sheet = page.getByRole('dialog').last();
       const first = await sheet.getByLabel('Fornavn').boundingBox();
       const last = await sheet.getByLabel('Etternavn').boundingBox();
       const day = await sheet.getByLabel('Dag').boundingBox();
