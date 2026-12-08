@@ -125,7 +125,7 @@ export const ReportRelated = z.object({
   deceased: z.boolean(),
   fields: ReportFields,
   /** Added by the signed-in user (created_by): «egne» in the role's permissions. */
-  mine: z.boolean()
+  mine: z.boolean().default(false)
 });
 export type ReportRelated = z.infer<typeof ReportRelated>;
 
@@ -144,7 +144,7 @@ export const ReportRow = z.object({
   avatar: z.string().nullable(),
   fields: ReportFields,
   /** Added by the signed-in user (created_by): «egne» in the role's permissions. */
-  mine: z.boolean(),
+  mine: z.boolean().default(false),
   /** The primary (or first) current address. */
   address: z
     .object({ street: z.string(), postal_code: z.string(), city: z.string() })

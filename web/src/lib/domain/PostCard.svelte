@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { createMutation } from '@tanstack/svelte-query';
+  import { createMutation, createQuery } from '@tanstack/svelte-query';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Heart from '@lucide/svelte/icons/heart';
   import Link2 from '@lucide/svelte/icons/link-2';
@@ -15,6 +15,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { TimelinePost } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import { deletePost, toggleReaction } from '#lib/api/queries/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
@@ -25,6 +26,7 @@
   import Menu from '#lib/ui/Menu.svelte';
   import PhotoGrid from '#lib/ui/PhotoGrid.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { allowed, deniedText } from './permissions.ts';
   import { headline, isImage, nameOf, parseBody } from './posts.ts';
 
   let {
@@ -38,6 +40,9 @@
 
   const react = createMutation(() => toggleReaction);
   const remove = createMutation(() => deletePost);
+  // Deleting is as the role allows: any post, only one's own, or none (lib/domain/permissions.ts).
+  const me = createQuery(() => meQuery());
+  const mayDelete = $derived(allowed(me.data?.permissions, 'posts.delete', post.mine));
 
   /** «Kari med Jonas og Ella» as pieces: names (linked when they are someone) and words. */
   const line = $derived.by(() => {
@@ -116,7 +121,9 @@
       items={[
         { label: t('timeline.post.openV1'), icon: Link2, href: v1Post },
         { separator: true },
-        { label: t('timeline.post.delete'), icon: Trash2, danger: true, onselect: askDelete }
+        mayDelete
+          ? { label: t('timeline.post.delete'), icon: Trash2, danger: true, onselect: askDelete }
+          : { label: t('timeline.post.delete'), icon: Trash2, disabled: true, hint: deniedText() }
       ]}
     >
       {#snippet trigger(props)}

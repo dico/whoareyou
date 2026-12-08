@@ -20,6 +20,7 @@
   import Toggle from '#lib/ui/Toggle.svelte';
   import { canToggleLogin } from './household.ts';
   import { fullName, type Picked } from './people.ts';
+  import { roleOptions } from './permissions.ts';
   import PersonPicker from './PersonPicker.svelte';
 
   let {
@@ -76,10 +77,7 @@
 
   const here = $derived(member?.managed_here ?? false);
   const canLogIn = $derived(member !== null && here && Boolean(member.email) && !member.invitation);
-  const roles = $derived([
-    { value: 'member', label: t('household.roleMember') },
-    { value: 'admin', label: t('household.roleAdmin') }
-  ]);
+  const roles = $derived(roleOptions());
   const others = $derived(linked.filter((uuid) => uuid !== member?.linked_contact_uuid));
 
   function patchFor(m: MemberAccount): HouseholdMemberPatch {

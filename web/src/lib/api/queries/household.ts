@@ -3,6 +3,7 @@ import {
   Done,
   HouseholdInvited,
   HouseholdMembers,
+  HouseholdPermissions,
   HouseholdSecurity,
   HouseholdSessions,
   InvitationSent,
@@ -11,7 +12,8 @@ import {
   type HouseholdInvite,
   type HouseholdMemberPatch,
   type HouseholdRole,
-  type InvitationResend
+  type InvitationResend,
+  type PermissionChange
 } from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
 import { mutation } from '../mutations.ts';
@@ -67,6 +69,32 @@ export const changeMember = mutation({
         )
       }
   }
+});
+
+/** Roller og tilgang (admins): what members and limited members may do here. */
+export const permissionsQuery = () =>
+  queryOptions({
+    queryKey: ['household', 'permissions'] as const,
+    queryFn: ({ signal }) => apiGet('/auth/permissions', HouseholdPermissions, { signal })
+  });
+
+/** One cell of the matrix: shown at once, rolled back with a toast on error. */
+export const setPermission = mutation({
+  fn: (v: PermissionChange) => apiSend('PUT', '/auth/permissions', v, Done),
+  invalidates: () => [['household'], ['me']],
+  optimistic: {
+    key: permissionsQuery().queryKey,
+    update: (data: HouseholdPermissions | undefined, v) =>
+      data && {
+        roles: { ...data.roles, [v.role]: { ...data.roles[v.role], [v.action]: v.scope } }
+      }
+  }
+});
+
+/** Every role back to the household defaults. */
+export const resetPermissions = mutation({
+  fn: () => apiSend('DELETE', '/auth/permissions', undefined, Done),
+  invalidates: () => [['household'], ['me']]
 });
 
 /** Links the member to a person (the suggestion in the list). */

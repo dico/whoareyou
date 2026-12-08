@@ -27,6 +27,7 @@
   import type { ContactAddress, ContactField } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import { followPerson, profileQuery } from '#lib/api/queries/contacts.ts';
   import { galleryQuery } from '#lib/api/queries/posts.ts';
   import { graphQuery } from '#lib/api/queries/relationships.ts';
@@ -43,6 +44,7 @@
   import { groupIcon } from '#lib/domain/groups.ts';
   import { v2Path } from '#lib/domain/nav.ts';
   import { contextText, fullName } from '#lib/domain/people.ts';
+  import { allowed, deniedText } from '#lib/domain/permissions.ts';
   import { addressPlaceId, pointOf } from '#lib/domain/places.ts';
   import type { ComposerStart } from '#lib/domain/posts.ts';
   import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
@@ -67,6 +69,10 @@
 
   const data = $derived(profile.data);
   const person = $derived(data?.person);
+  // Changing the person is as the role allows: anyone, only people they added, or nobody
+  // (lib/domain/permissions.ts). Addresses and relations are not part of it.
+  const me = createQuery(() => meQuery());
+  const mayEdit = $derived(allowed(me.data?.permissions, 'contacts.edit', person?.mine));
   const name = $derived(person ? fullName(person) : '');
   const v1Page = $derived(`/contacts/${uuid}`);
   const back = $derived({ href: resolve('/contacts'), label: t('people.title') });
@@ -261,8 +267,12 @@
         label={t('people.profile.more', { name })}
         items={[
           { label: t('timeline.composer.title'), icon: PenLine, onselect: () => compose() },
-          { label: t('people.profile.edit'), icon: Pencil, onselect: () => (personOpen = true) },
-          { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() },
+          mayEdit
+            ? { label: t('people.profile.edit'), icon: Pencil, onselect: () => (personOpen = true) }
+            : { label: t('people.profile.edit'), icon: Pencil, disabled: true, hint: deniedText() },
+          mayEdit
+            ? { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() }
+            : { label: t('people.edit.addField'), icon: Phone, disabled: true, hint: deniedText() },
           { label: t('people.edit.addAddress'), icon: House, onselect: () => openAddress() },
           { label: t('people.relation.add'), icon: Users, onselect: openRelation },
           { separator: true },
@@ -374,6 +384,8 @@
                 variant="ghost"
                 icon={editing ? undefined : Pencil}
                 pressed={editing}
+                disabled={!mayEdit && !editing}
+                title={mayEdit ? undefined : deniedText()}
                 onclick={() => (editing = !editing)}
               >
                 {editing ? t('people.edit.done') : t('people.edit.edit')}

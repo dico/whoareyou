@@ -344,6 +344,18 @@ Token-based, read-only display for TVs — conceptually similar to portal share 
 - **The role is per household.** In the home household it is `users.role` (which v1 reads); in any other household it is `tenant_members.role`. The auth middleware puts the role in the active household on `req.user.role`, `domain/auth/household.ts` (`roleIn`, `requireAdmin`) checks the same, and `/api/auth/me` and `/api/auth/my-tenants` show it. An admin of a household can change the role and linked person of a member whose home is elsewhere, but not their name, e-mail, password or sign-in (403). Moving the home role into `tenant_members` only would rewrite data, so it is not done.
 - **The last admin is counted per household**, with the rows locked in the transaction, so two admins stepping down at once cannot leave a household without one.
 
+## Roles and permissions (RBAC)
+
+Each household is on its own. The role is per membership (`users.role` at home, `tenant_members.role` elsewhere), and neither an admin role in another household nor `is_system_admin` gives anything in this one: `requireAdmin` (`domain/auth/household.ts`) and v1's admin checks read only the role here. System administration (`/api/system`) is separate.
+
+- **Roles:** `admin` (Administrator), `member` (Medlem) and `limited` (Begrenset, for children, say). Admins may always do everything.
+- **Permissions:** a fixed list of actions (`shared/contracts/src/permissions.ts`), each `all`, `own` or `none` for members and limited members: `contacts.create`, `contacts.edit`, `contacts.delete`, `posts.delete`, `gifts.delete`, `groups.delete`, `labels.manage`, `circles.manage`, `export`, `cleanup`. Members, invitations, roles, trusted networks, sessions, AI access, import and the family portal are admin-only and not in the list.
+- **«own»** is the row's `created_by`. Only actions whose rows have it can be `own` (contacts, posts, gift orders, occasions and products); groups, labels and circles cannot, and a row without `created_by` is never anyone's own.
+- **Defaults** (no rows in `household_permissions`): members keep what they could do before (everything with people, posts, gifts, groups and labels), but not circles, export or clean-up. Limited members add and change people, and delete only their own people, posts and gifts.
+- **Enforced in the backend** by one helper, `can(ctx, action, row)` / `requirePermission` in `domain/auth/permissions.ts`, called by the services and by guards on the v1 routes that have no service yet. A refusal is 403 `forbidden`. API tokens act with the role of the user who made them. Portal guests have their own rules in the services.
+- **Admins change the matrix** in Innstillinger → Husstand og medlemmer → Roller og tilgang (`GET/PUT/DELETE /api/auth/permissions`, admins only). Each change is logged as `household.permission` (reset: `household.permission_reset`) and reaches every screen through `household.changed`.
+- **The bin and the duplicate tools are now checked by the server** (`cleanup`); before, only the UI kept them to admins.
+
 ## Who can sign in
 Only the household's members sign in. An invitation from an admin of the household is the only way in; the public pages that are shared out (such as a wish list) work without signing in.
 
@@ -379,7 +391,7 @@ Admins add members in v2 (Innstillinger → Husstand og medlemmer) or v1, throug
 - `DELETE /api/auth/tenant-sessions/:uuid` (an admin signs a member out of one device) only finds sessions of members of the active household. Before the move to `domain/auth/household.ts` it always answered 500.
 
 ## The bin
-Deleted people and posts can be restored or deleted for good from Innstillinger → Papirkurv (admins only in the UI, as v1). The bin shows only what the caller could see before it was deleted: people shared with the family or made by them, and sensitive people and posts only in sensitive mode. Deleting for good is always a user's choice after a danger confirm; it removes the person, their photos and fields, and their links in the other areas through those areas' own services in one transaction (posts and addresses stay), then the files.
+Deleted people and posts can be restored or deleted for good from Innstillinger → Papirkurv (clean-up: admins, and whoever they let; checked by the server). The bin shows only what the caller could see before it was deleted: people shared with the family or made by them, and sensitive people and posts only in sensitive mode. Deleting for good is always a user's choice after a danger confirm; it removes the person, their photos and fields, and their links in the other areas through those areas' own services in one transaction (posts and addresses stay), then the files.
 
 ## Audit Logging
 
@@ -399,6 +411,8 @@ Security-relevant events are persisted to the `audit_log` table via [utils/audit
 | `member.invite_resend` | Admin sent a new invitation link (stores when it expires) |
 | `member.invite_revoke` | Admin withdrew an invitation |
 | `member.invite_accept` | An invited member chose a password and signed in |
+| `household.permission` | Admin changed what a role may do (stores role, action and scope) |
+| `household.permission_reset` | Admin set every role back to the defaults |
 
 Rows capture `tenant_id`, `user_id`, `portal_guest_id`, `action`, `entity_type`, `entity_id`, structured `details` (JSON), `ip_address`, and `user_agent`. Pre-auth events (blocked IPs, failed logins without a matched user) have null `tenant_id` and `user_id` — migration 081 relaxed the schema so this works.
 

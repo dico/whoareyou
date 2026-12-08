@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ADMIN_PERMISSIONS, DEFAULT_PERMISSIONS, type Permissions } from '#contracts';
 import {
   SENSITIVE_FOREVER_MINUTES,
   sectionsFor,
@@ -7,24 +8,22 @@ import {
 } from './settings.ts';
 
 describe('sectionsFor', () => {
-  it('shows AI access, circles, labels and export to admins only', () => {
-    const member = { role: 'member' as const, is_system_admin: false };
-    const admin = { role: 'admin' as const, is_system_admin: false };
-    expect(sectionsFor(member).map((s) => s.path)).not.toContain('/settings/ai-access');
-    expect(sectionsFor(admin).map((s) => s.path)).toEqual(
-      expect.arrayContaining([
-        '/settings/ai-access',
-        '/settings/circles',
-        '/settings/labels',
-        '/settings/export'
-      ])
+  const member = { role: 'member' as const };
+  const admin = { role: 'admin' as const };
+  const paths = (user: { role: 'admin' | 'member' | 'limited' } | undefined, p?: Permissions) =>
+    sectionsFor(user, p).map((s) => s.path);
+
+  it('shows AI access and the household to admins only, never to a system admin who is not one', () => {
+    expect(paths(member, DEFAULT_PERMISSIONS.member)).not.toContain('/settings/ai-access');
+    expect(paths(member, DEFAULT_PERMISSIONS.member)).not.toContain('/settings/household');
+    expect(paths(admin, ADMIN_PERMISSIONS)).toEqual(
+      expect.arrayContaining(['/settings/ai-access', '/settings/household'])
     );
-    expect(sectionsFor(member).map((s) => s.path)).not.toContain('/settings/circles');
-    expect(sectionsFor(member).map((s) => s.path)).not.toContain('/settings/export');
-    expect(sectionsFor({ ...member, is_system_admin: true }).map((s) => s.path)).toContain(
+    // Households are watertight: is_system_admin is not even read
+    expect(paths({ ...member, is_system_admin: true } as typeof member)).not.toContain(
       '/settings/ai-access'
     );
-    expect(sectionsFor(undefined).map((s) => s.path)).toEqual([
+    expect(paths(undefined)).toEqual([
       '/profile',
       '/settings/notifications',
       '/settings/security',
@@ -32,14 +31,25 @@ describe('sectionsFor', () => {
     ]);
   });
 
-  it('shows the household and the bin to admins only', () => {
-    const member = { role: 'member' as const, is_system_admin: false };
-    const admin = { role: 'admin' as const, is_system_admin: false };
-    const paths = (user: typeof member | typeof admin) => sectionsFor(user).map((s) => s.path);
-    expect(paths(member)).not.toContain('/settings/household');
-    expect(paths(member)).not.toContain('/settings/trash');
-    expect(paths(admin)).toEqual(
-      expect.arrayContaining(['/settings/household', '/settings/trash'])
+  it('shows circles, labels, the bin and export to whoever the role lets', () => {
+    expect(paths(admin, ADMIN_PERMISSIONS)).toEqual(
+      expect.arrayContaining([
+        '/settings/circles',
+        '/settings/labels',
+        '/settings/trash',
+        '/settings/export'
+      ])
+    );
+    // A member has labels by default, but not circles, the bin or export
+    expect(paths(member, DEFAULT_PERMISSIONS.member)).toContain('/settings/labels');
+    for (const path of ['/settings/circles', '/settings/trash', '/settings/export'] as const) {
+      expect(paths(member, DEFAULT_PERMISSIONS.member)).not.toContain(path);
+    }
+    expect(paths(member, { ...DEFAULT_PERMISSIONS.member, export: 'all', cleanup: 'all' })).toEqual(
+      expect.arrayContaining(['/settings/export', '/settings/trash'])
+    );
+    expect(paths({ role: 'limited' }, DEFAULT_PERMISSIONS.limited)).not.toContain(
+      '/settings/labels'
     );
   });
 });

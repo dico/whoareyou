@@ -11,7 +11,7 @@
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { SETTINGS_PATH, v2Path, withoutBase } from '#lib/domain/nav.ts';
-  import { ADMIN_SECTION, isAdmin, sectionsFor } from '#lib/domain/settings.ts';
+  import { ADMIN_SECTION, sectionsFor, showsAdministration } from '#lib/domain/settings.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import List from '#lib/ui/List.svelte';
   import ResizeHandle from '#lib/ui/ResizeHandle.svelte';
@@ -25,7 +25,7 @@
   const me = createQuery(() => meQuery());
   const path = $derived(withoutBase(page.url.pathname));
   const hub = $derived(path === SETTINGS_PATH);
-  const sections = $derived(sectionsFor(me.data?.user));
+  const sections = $derived(sectionsFor(me.data?.user, me.data?.permissions));
 </script>
 
 <div class="settings" class:hub style:--nav-w="{navWidth}px">
@@ -50,7 +50,7 @@
             {#snippet start()}<section.icon />{/snippet}
           </Row>
         {/each}
-        {#if isAdmin(me.data?.user)}
+        {#if showsAdministration(me.data?.user)}
           <Row title={t(ADMIN_SECTION.label)} href={ADMIN_SECTION.href} compact>
             {#snippet start()}<ADMIN_SECTION.icon />{/snippet}
             {#snippet end()}<ExternalLink />{/snippet}

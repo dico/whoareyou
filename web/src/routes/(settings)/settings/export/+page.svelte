@@ -23,6 +23,7 @@
   } from '#lib/api/queries/export.ts';
   import ExportPasswordSheet from '#lib/domain/ExportPasswordSheet.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
+  import { allowed } from '#lib/domain/permissions.ts';
   import { isAdmin } from '#lib/domain/settings.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
@@ -40,8 +41,11 @@
   import Toggle from '#lib/ui/Toggle.svelte';
 
   const me = createQuery(() => meQuery());
+  // Exporting is for admins and whoever the household's roles let; the encryption password,
+  // skipping it and the log stay with admins (the server says the same).
   const admin = $derived(isAdmin(me.data?.user));
-  const encryption = createQuery(() => ({ ...exportEncryptionQuery(), enabled: admin }));
+  const may = $derived(allowed(me.data?.permissions, 'export'));
+  const encryption = createQuery(() => ({ ...exportEncryptionQuery(), enabled: may }));
   const log = createQuery(() => ({ ...exportLogQuery(), enabled: admin }));
   const encrypted = $derived(encryption.data?.configured ?? false);
 
@@ -139,7 +143,7 @@
 <PageHeader title={t('export.title')} {back} />
 
 <div class="cards">
-  {#if me.data && !admin}
+  {#if me.data && !may}
     <Card>
       <EmptyState
         icon={DatabaseBackup}
@@ -200,7 +204,7 @@
         {/if}
       </SettingRow>
 
-      {#if encrypted}
+      {#if encrypted && admin}
         <div class="skip">
           <Toggle
             label={t('export.skipEncryption')}
@@ -211,56 +215,63 @@
       {/if}
     </Card>
 
-    <Card title={t('export.encryption')}>
-      {#if encryption.data}
-        <SettingRow
-          label={encrypted ? t('export.encryptionOn') : t('export.encryptionOff')}
-          hint={encrypted ? t('export.encryptionEnabled') : t('export.encryptionDisabled')}
-        >
-          {#snippet control()}
-            {#if encrypted}
-              <Button size="sm" onclick={() => (passwordOpen = true)}>
-                {t('export.changePassword')}
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                loading={turnOff.isPending}
-                onclick={stopEncrypting}
-              >
-                {t('export.disableEncryption')}
-              </Button>
-            {:else}
-              <Button size="sm" variant="tinted" icon={Lock} onclick={() => (passwordOpen = true)}>
-                {t('export.enableEncryption')}
-              </Button>
-            {/if}
-          {/snippet}
-        </SettingRow>
-      {:else if encryption.isError}
-        <EmptyState compact title={t('ui.failed', { message: encryption.error.message })} />
-      {:else}
-        <div class="loading" aria-hidden="true"><Skeleton lines={2} /></div>
-      {/if}
-    </Card>
-
-    <Card title={t('export.log')}>
-      {#if log.data}
-        {#each log.data.logs as entry, i (i)}
-          <SettingRow label={typeOf(entry)} hint={details(entry)}>
+    {#if admin}
+      <Card title={t('export.encryption')}>
+        {#if encryption.data}
+          <SettingRow
+            label={encrypted ? t('export.encryptionOn') : t('export.encryptionOff')}
+            hint={encrypted ? t('export.encryptionEnabled') : t('export.encryptionDisabled')}
+          >
             {#snippet control()}
-              <Status tone={TONE[entry.status]}>{t(`export.status.${entry.status}`)}</Status>
+              {#if encrypted}
+                <Button size="sm" onclick={() => (passwordOpen = true)}>
+                  {t('export.changePassword')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  loading={turnOff.isPending}
+                  onclick={stopEncrypting}
+                >
+                  {t('export.disableEncryption')}
+                </Button>
+              {:else}
+                <Button
+                  size="sm"
+                  variant="tinted"
+                  icon={Lock}
+                  onclick={() => (passwordOpen = true)}
+                >
+                  {t('export.enableEncryption')}
+                </Button>
+              {/if}
             {/snippet}
           </SettingRow>
+        {:else if encryption.isError}
+          <EmptyState compact title={t('ui.failed', { message: encryption.error.message })} />
         {:else}
-          <p class="none">{t('export.noLogs')}</p>
-        {/each}
-      {:else if log.isError}
-        <EmptyState compact title={t('ui.failed', { message: log.error.message })} />
-      {:else}
-        <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
-      {/if}
-    </Card>
+          <div class="loading" aria-hidden="true"><Skeleton lines={2} /></div>
+        {/if}
+      </Card>
+
+      <Card title={t('export.log')}>
+        {#if log.data}
+          {#each log.data.logs as entry, i (i)}
+            <SettingRow label={typeOf(entry)} hint={details(entry)}>
+              {#snippet control()}
+                <Status tone={TONE[entry.status]}>{t(`export.status.${entry.status}`)}</Status>
+              {/snippet}
+            </SettingRow>
+          {:else}
+            <p class="none">{t('export.noLogs')}</p>
+          {/each}
+        {:else if log.isError}
+          <EmptyState compact title={t('ui.failed', { message: log.error.message })} />
+        {:else}
+          <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
+        {/if}
+      </Card>
+    {/if}
   {/if}
 </div>
 

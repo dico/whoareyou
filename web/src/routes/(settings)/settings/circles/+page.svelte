@@ -12,7 +12,7 @@
   import { circlesQuery, deleteCircle } from '#lib/api/queries/circles.ts';
   import CircleSheet from '#lib/domain/CircleSheet.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
-  import { isAdmin } from '#lib/domain/settings.ts';
+  import { allowed } from '#lib/domain/permissions.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -24,7 +24,8 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
 
   const me = createQuery(() => meQuery());
-  const admin = $derived(isAdmin(me.data?.user));
+  // Admins, and whoever the household's roles let (lib/domain/permissions.ts)
+  const admin = $derived(allowed(me.data?.permissions, 'circles.manage'));
   const circles = createQuery(() => ({ ...circlesQuery(), enabled: admin }));
   const remove = createMutation(() => deleteCircle);
 

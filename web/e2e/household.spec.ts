@@ -133,9 +133,39 @@ const BIN_POSTS = [
 ];
 
 /** The household's routes, answering like the server and keeping what is sent. */
+/** What members and limited members may do when nobody has changed it (permissions.ts). */
+const DEFAULTS = {
+  member: {
+    'contacts.create': 'all',
+    'contacts.edit': 'all',
+    'contacts.delete': 'all',
+    'posts.delete': 'all',
+    'gifts.delete': 'all',
+    'groups.delete': 'all',
+    'labels.manage': 'all',
+    'circles.manage': 'none',
+    export: 'none',
+    cleanup: 'none'
+  },
+  limited: {
+    'contacts.create': 'all',
+    'contacts.edit': 'all',
+    'contacts.delete': 'own',
+    'posts.delete': 'own',
+    'gifts.delete': 'own',
+    'groups.delete': 'none',
+    'labels.manage': 'none',
+    'circles.manage': 'none',
+    export: 'none',
+    cleanup: 'none'
+  }
+} as const;
+
 async function fakeHousehold(page: Page) {
   const sent: Sent[] = [];
-  const me: { user: Record<string, unknown> } = structuredClone(ME);
+  const me: { user: Record<string, unknown>; permissions: Record<string, string> } =
+    structuredClone(ME);
+  let roles: Record<'member' | 'limited', Record<string, string>> = structuredClone(DEFAULTS);
   const members: Record<string, unknown>[] = structuredClone(MEMBERS);
   let sessions = structuredClone(SESSIONS);
   let people = structuredClone(BIN_PEOPLE);
@@ -251,6 +281,18 @@ async function fakeHousehold(page: Page) {
         }
         return json({ trusted_ip_ranges: trusted });
       }
+      if (path === '/auth/permissions') {
+        if (method === 'PUT') {
+          const b = body as { role: 'member' | 'limited'; action: string; scope: string };
+          roles[b.role][b.action] = b.scope;
+          return done('Permission updated');
+        }
+        if (method === 'DELETE') {
+          roles = structuredClone(DEFAULTS);
+          return done('Permissions reset');
+        }
+        return json({ roles });
+      }
       if (path === '/auth/tenant-sessions') return json({ sessions });
       const session = /^\/auth\/tenant-sessions\/([^/]+)$/.exec(path);
       if (session && method === 'DELETE') {
@@ -293,7 +335,8 @@ test.beforeEach(async ({ page }) => {
 const PAGES = {
   household: { path: '/v2/settings/household', ready: 'Siri Nordby' },
   security: { path: '/v2/settings/household/security', ready: 'Safari på iPhone' },
-  trash: { path: '/v2/settings/trash', ready: 'Gunnar Glemt' }
+  trash: { path: '/v2/settings/trash', ready: 'Gunnar Glemt' },
+  roles: { path: '/v2/settings/household/roles', ready: 'Slette innlegg' }
 } as const;
 
 for (const theme of ['light', 'dark'] as const) {
@@ -569,6 +612,7 @@ test('the bin gives people and posts back, and deletes for good only after askin
 test('a member gets none of it', async ({ page }) => {
   const { me } = await fakeHousehold(page);
   me.user.role = 'member';
+  me.permissions = { ...DEFAULTS.member };
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/v2/settings');
   await expect(page.getByRole('link', { name: /Husstand og medlemmer/ })).toHaveCount(0);
@@ -576,11 +620,55 @@ test('a member gets none of it', async ({ page }) => {
   for (const path of [
     '/v2/settings/household',
     '/v2/settings/household/security',
+    '/v2/settings/household/roles',
     '/v2/settings/trash'
   ]) {
     await page.goto(path);
     await expect(page.getByText('Bare for administratorer')).toBeVisible();
   }
+});
+
+test('an admin makes a child limited, and chooses what limited members may delete', async ({
+  page
+}) => {
+  const { sent } = await fakeHousehold(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/v2/settings/household');
+
+  // Ola becomes limited from the ⋯ menu
+  const list = page.getByRole('list', { name: 'Medlemmer' });
+  const ola = list.getByRole('listitem').filter({ hasText: 'Ola Nordby' });
+  await ola.getByRole('button', { name: 'Mer for Ola Nordby' }).click();
+  await page.getByRole('menuitem', { name: 'Gjør til begrenset' }).click();
+  await expect(ola).toContainText('Begrenset');
+  expect(sent).toContainEqual({
+    method: 'PUT',
+    path: '/auth/members/m-ola',
+    body: { role: 'limited' }
+  });
+
+  // Roller og tilgang: limited members may not delete posts at all
+  await page.getByRole('link', { name: /Roller og tilgang/ }).click();
+  await expect(page).toHaveURL(/\/v2\/settings\/household\/roles$/);
+  const posts = page.locator('select[data-role="limited"][data-action="posts.delete"]');
+  await expect(posts).toHaveValue('own');
+  // Groups do not say who made them, so there is no «Egne»
+  await expect(
+    page.locator('select[data-role="limited"][data-action="groups.delete"] option')
+  ).toHaveText(['Alle', 'Ingen']);
+  await posts.selectOption('none');
+  await expect(page.getByText('Endret fra standard')).toBeVisible();
+  expect(sent).toContainEqual({
+    method: 'PUT',
+    path: '/auth/permissions',
+    body: { role: 'limited', action: 'posts.delete', scope: 'none' }
+  });
+
+  // Back to the defaults, after asking
+  await page.getByRole('button', { name: 'Tilbakestill' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Tilbakestill' }).click();
+  await expect(posts).toHaveValue('own');
+  expect(sent).toContainEqual({ method: 'DELETE', path: '/auth/permissions', body: undefined });
 });
 
 test('v1’s household pages open the same pages in v2', async ({ page }) => {

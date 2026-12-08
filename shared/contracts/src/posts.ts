@@ -61,7 +61,7 @@ export const TimelinePost = z.object({
    */
   close: z.boolean(),
   /** Written by the signed-in user (created_by): «egne» in the role's permissions. */
-  mine: z.boolean()
+  mine: z.boolean().default(false)
 });
 export type TimelinePost = z.infer<typeof TimelinePost>;
 

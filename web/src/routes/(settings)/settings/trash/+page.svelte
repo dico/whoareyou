@@ -25,7 +25,7 @@
   } from '#lib/api/queries/household.ts';
   import { v2Path } from '#lib/domain/nav.ts';
   import { fullName } from '#lib/domain/people.ts';
-  import { isAdmin } from '#lib/domain/settings.ts';
+  import { allowed } from '#lib/domain/permissions.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -40,7 +40,8 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
 
   const me = createQuery(() => meQuery());
-  const admin = $derived(isAdmin(me.data?.user));
+  // Admins, and whoever the household's roles let (lib/domain/permissions.ts)
+  const admin = $derived(allowed(me.data?.permissions, 'cleanup'));
   const people = createQuery(() => ({ ...contactBinQuery(), enabled: admin }));
   const posts = createQuery(() => ({ ...postBinQuery(), enabled: admin }));
   const restorePerson = createMutation(() => restoreContact);

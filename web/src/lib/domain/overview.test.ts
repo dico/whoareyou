@@ -179,15 +179,24 @@ describe('cells', () => {
     is_favorite: false,
     avatar: null,
     fields: { phone: [{ id: 11, value: '911 11 111', label: null, protocol: 'tel:' }] },
+    mine: false,
     relations: {
       parent: [
-        { uuid: 'kari', first_name: 'Kari', last_name: 'Nordby', deceased: false, fields: {} },
+        {
+          uuid: 'kari',
+          first_name: 'Kari',
+          last_name: 'Nordby',
+          deceased: false,
+          fields: {},
+          mine: true
+        },
         {
           uuid: 'per',
           first_name: 'Per',
           last_name: 'Nordby',
           deceased: false,
-          fields: { phone: [{ id: 21, value: '922 22 222', label: null, protocol: 'tel:' }] }
+          fields: { phone: [{ id: 21, value: '922 22 222', label: null, protocol: 'tel:' }] },
+          mine: false
         }
       ]
     }
@@ -266,6 +275,31 @@ describe('cells', () => {
     // Without siblings there is no one to give a number to
     expect(columns.find((c) => c.key === 'rel:sibling|phone')?.locked?.(row)).toBe(
       'Ingen søsken registrert'
+    );
+  });
+
+  it('locks the cells of people the user may not change, with the reason', () => {
+    const { savers } = recorder();
+    // «Egne»: only people they added (row.mine)
+    const columns = overviewColumns(['rel:parent|phone'], {
+      fieldTypes: types,
+      savers,
+      mayEdit: (mine) => mine
+    });
+    for (const key of ['birthday', 'last_name', 'field:phone']) {
+      expect(columns.find((c) => c.key === key)?.locked?.(row)).toBe('Du har ikke tilgang');
+    }
+    // Only Kari is theirs, so only Kari's number can be filled in
+    const parents = columns.find((c) => c.key === 'rel:parent|phone')!;
+    expect(parents.locked?.(row)).toBeNull();
+    expect(parents.edit?.parts(row)).toEqual([{ key: 'kari|new', label: 'Kari', value: '' }]);
+    const nobody = overviewColumns(['rel:parent|phone'], {
+      fieldTypes: types,
+      savers,
+      mayEdit: () => false
+    });
+    expect(nobody.find((c) => c.key === 'rel:parent|phone')?.locked?.(row)).toBe(
+      'Du har ikke tilgang'
     );
   });
 

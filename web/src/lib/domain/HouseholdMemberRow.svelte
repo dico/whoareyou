@@ -18,6 +18,7 @@
   import Tag from '#lib/ui/Tag.svelte';
   import { memberState } from './household.ts';
   import { fullName } from './people.ts';
+  import { roleText } from './permissions.ts';
 
   let {
     member,
@@ -36,7 +37,7 @@
   const state = $derived(memberState(member));
 
   const line = $derived.by(() => {
-    const parts = [member.role === 'admin' ? t('household.roleAdmin') : t('household.roleMember')];
+    const parts = [roleText(member.role)];
     if (state === 'invited' && member.invitation) {
       const until = member.invitation.expires_at;
       parts.push(

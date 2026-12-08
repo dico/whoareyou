@@ -43,11 +43,11 @@ export function tokenFromHash(hash: string): string {
   return decodeURIComponent(hash.replace(/^#/, '')).trim();
 }
 
-/** Admins first, then by first name, as on a class list. */
+const RANK = { admin: 0, member: 1, limited: 2 } as const;
+
+/** Admins first, then members, then limited members, each by first name, as on a class list. */
 export function sortMembers(members: readonly MemberAccount[]): MemberAccount[] {
   return [...members].sort(
-    (a, b) =>
-      Number(b.role === 'admin') - Number(a.role === 'admin') ||
-      a.first_name.localeCompare(b.first_name, 'nb')
+    (a, b) => RANK[a.role] - RANK[b.role] || a.first_name.localeCompare(b.first_name, 'nb')
   );
 }

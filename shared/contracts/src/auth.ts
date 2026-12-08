@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Timestamp } from './common.ts';
-import { HouseholdRole, Permissions } from './permissions.ts';
+import { HouseholdRole, NO_PERMISSIONS, Permissions } from './permissions.ts';
 
 /** GET /api/auth/me: the signed-in user in the active tenant. */
 export const Me = z.object({
@@ -20,8 +20,11 @@ export const Me = z.object({
     show_sensitive: z.boolean(),
     sensitive_until: Timestamp.nullable()
   }),
-  /** What the user may do in the active household (their role there and its permissions). */
-  permissions: Permissions
+  /**
+   * What the user may do in the active household (their role there and its permissions).
+   * Missing (an older server): nothing, so screens offer nothing the server may refuse.
+   */
+  permissions: Permissions.default(NO_PERMISSIONS)
 });
 export type Me = z.infer<typeof Me>;
 
