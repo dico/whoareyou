@@ -6,7 +6,7 @@
   },
   "apiTokens": {
     "title": "AI-tilgang",
-    "cardDesc": "Kortlivede nøkler for AI-agenter, med full logg",
+    "cardDesc": "Nøkler for AI-agenter, med logg",
     "intro": "Lag en midlertidig nøkkel som en AI-agent (f.eks. Claude Code) kan bruke for å lese og legge inn kontaktinformasjon for deg. Nøkkelen virker som deg, men bare på kontakter, grupper/arbeidsplasser, adresser, relasjoner, livshendelser, etiketter og gaver. Alt den gjør logges.",
     "create": "Ny nøkkel",
     "name": "Navn",
@@ -225,7 +225,7 @@
     "exists": "Det finnes allerede en krets med dette navnet.",
     "deleteTitle": "Slett krets",
     "deleteConfirm": "Slette kretsen «{name}»? {count} innlegg blir endret til «Bare meg» for den som skrev dem.",
-    "cardDesc": "Hvem som ser innlegg du deler med en krets",
+    "cardDesc": "Hvem som ser det du deler",
     "saved": "Kretsen er lagret",
     "deleted": "Kretsen er slettet",
     "nameMissing": "Gi kretsen et navn",
@@ -444,7 +444,7 @@
   "household": {
     "title": "Husstand",
     "pageTitle": "Husstand og medlemmer",
-    "pageDesc": "Navn, medlemmer, invitasjoner og roller",
+    "pageDesc": "Medlemmer, invitasjoner og roller",
     "adminOnly": "Bare for administratorer",
     "adminOnlyText": "Spør en administrator i husstanden om du trenger å endre noe her.",
     "nameCard": "Husstanden",
@@ -689,6 +689,7 @@
     "rename": "Endre navn",
     "deleteConfirm": "Slette merkelappen \"{name}\"? Kontakter slettes ikke.",
     "cardDesc": "Merk personer, flytt dem mellom merkelapper, eller gjør en om til en gruppe",
+    "sectionDesc": "Merk personer, lag grupper",
     "create": "Ny merkelapp",
     "edit": "Endre merkelapp",
     "name": "Navn",
@@ -1500,13 +1501,13 @@
     "sections": {
       "label": "Innstillinger",
       "profile": "Profil",
-      "profileDesc": "Navn, e-post, sensitivt innhold og utlogging",
+      "profileDesc": "Navn, e-post og sensitivt innhold",
       "notifications": "Varsler",
       "notificationsDesc": "Hva du får varsel om, og hvordan",
       "security": "Sikkerhet",
-      "securityDesc": "Passord, tofaktor, passnøkler og innloggede enheter",
+      "securityDesc": "Passord, tofaktor og enheter",
       "admin": "Administrasjon",
-      "adminDesc": "Familieportal og verktøy (i gamle versjonen)",
+      "adminDesc": "Verktøy i gamle versjonen",
       "quick": "Hurtiginnstillinger"
     },
     "profile": {
@@ -1781,7 +1782,7 @@
   },
   "export": {
     "title": "Eksporter data",
-    "desc": "Last ned en sikkerhetskopi av alle dine data.",
+    "desc": "Last ned en sikkerhetskopi av alt",
     "dataOnly": "Kun data (JSON)",
     "dataOnlyDesc": "Kontakter, relasjoner, innlegg og all metadata. Ingen mediefiler.",
     "fullBackup": "Full sikkerhetskopi",
@@ -3330,7 +3331,7 @@
   },
   "cleanup": {
     "title": "Opprydding",
-    "cardDesc": "Like personer, adresser og innlegg, manglende familiekoblinger og relasjoner som ikke stemmer",
+    "cardDesc": "Duplikater og manglende koblinger",
     "intro": "Det som kan være lagret dobbelt eller feil. Ingenting endres før du har sett nøyaktig hva som skjer, og sagt ja.",
     "and": "{list} og {last}",
     "relation": "{a} er {type} til {b}",

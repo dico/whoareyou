@@ -3,8 +3,9 @@
   it, or only text. Lifts a little on hover. Used for memories and other small collections;
   `roomy` gives more air around the text (the «Snart» cards on Hjem). With `onclick`, a plain
   click is handled on the page (a memory opens in a sheet); a new tab still follows `href`.
-  With `icon` it is a row instead: a coloured IconTile, `title` and `sub`, and a chevron (or
-  the external-link icon), like the sections on the settings hub.
+  With `icon` it is a row instead: a coloured IconTile, `title` and `sub` on one line each
+  (ellipsis, the whole `sub` as tooltip), and a chevron (or the external-link icon), like the
+  sections on the settings hub. Keep `sub` short: about 40 characters.
   Design: _design/a-oversikt 04-minner ".tile".
 -->
 <script lang="ts">
@@ -72,7 +73,7 @@
 {#if icon}
   <a class="tile row" {href} aria-label={label} onclick={click}>
     <IconTile {icon} {tone} size="lg" solid />
-    <div class="body">{@render text()}</div>
+    <div class="body" title={sub}>{@render text()}</div>
     <span class="end" aria-hidden="true">
       {#if external}<ExternalLink />{:else}<ChevronRight />{/if}
     </span>
@@ -148,6 +149,15 @@
     gap: 2px;
     min-width: 0;
     padding: 0;
+  }
+
+  /* One line each, so all the rows on a hub are the same height; the full text is the
+     tooltip and is still read out. */
+  .row .title,
+  .row .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .end {

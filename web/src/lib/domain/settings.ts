@@ -103,7 +103,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     path: '/settings/labels',
     label: 'labels.title',
-    desc: 'labels.cardDesc',
+    desc: 'labels.sectionDesc',
     icon: Tags,
     tone: 'orange',
     permission: 'labels.manage'

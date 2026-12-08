@@ -6,7 +6,7 @@
   },
   "apiTokens": {
     "title": "AI access",
-    "cardDesc": "Short-lived keys for AI agents, fully logged",
+    "cardDesc": "Keys for AI agents, with a log",
     "intro": "Create a temporary key an AI agent (e.g. Claude Code) can use to read and add contact information for you. The key acts as you, but only on contacts, groups/workplaces, addresses, relationships, life events, labels and gifts. Everything it does is logged.",
     "create": "New key",
     "name": "Name",
@@ -225,7 +225,7 @@
     "exists": "A circle with this name already exists.",
     "deleteTitle": "Delete circle",
     "deleteConfirm": "Delete the circle “{name}”? {count} posts will change to “Only me” for their authors.",
-    "cardDesc": "Who sees the posts you share with a circle",
+    "cardDesc": "Who sees what you share",
     "saved": "Circle saved",
     "deleted": "Circle deleted",
     "nameMissing": "Give the circle a name",
@@ -444,7 +444,7 @@
   "household": {
     "title": "Household",
     "pageTitle": "Household and members",
-    "pageDesc": "Name, members, invitations and roles",
+    "pageDesc": "Members, invitations and roles",
     "adminOnly": "For administrators only",
     "adminOnlyText": "Ask an administrator in the household if something here needs changing.",
     "nameCard": "The household",
@@ -689,6 +689,7 @@
     "rename": "Rename label",
     "deleteConfirm": "Delete label \"{name}\"? Contacts will not be deleted.",
     "cardDesc": "Tag people, move them between labels, or turn one into a group",
+    "sectionDesc": "Tag people, make groups",
     "create": "New label",
     "edit": "Edit label",
     "name": "Name",
@@ -1500,13 +1501,13 @@
     "sections": {
       "label": "Settings",
       "profile": "Profile",
-      "profileDesc": "Name, e-mail, sensitive content and signing out",
+      "profileDesc": "Name, e-mail and sensitive content",
       "notifications": "Notifications",
       "notificationsDesc": "What you are notified about, and how",
       "security": "Security",
-      "securityDesc": "Password, two-factor, passkeys and signed-in devices",
+      "securityDesc": "Password, two-factor and devices",
       "admin": "Administration",
-      "adminDesc": "Family portal and tools (in the old version)",
+      "adminDesc": "Tools in the old version",
       "quick": "Quick settings"
     },
     "profile": {
@@ -1781,7 +1782,7 @@
   },
   "export": {
     "title": "Export data",
-    "desc": "Download a backup of all your data.",
+    "desc": "Download a backup of everything",
     "dataOnly": "Data only (JSON)",
     "dataOnlyDesc": "Contacts, relationships, posts, and all metadata. No media files.",
     "fullBackup": "Full backup",
@@ -3330,7 +3331,7 @@
   },
   "cleanup": {
     "title": "Clean-up",
-    "cardDesc": "People, addresses and posts stored twice, missing family links and relationships that don't add up",
+    "cardDesc": "Duplicates and missing links",
     "intro": "What may be stored twice or wrongly. Nothing changes until you have seen exactly what will happen and said yes.",
     "and": "{list} and {last}",
     "relation": "{a} is {b}'s {type}",
