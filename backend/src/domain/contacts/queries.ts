@@ -175,7 +175,9 @@ export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
   for (const m of memberships) {
     const g = groupById.get(m.groupId);
     if (!g || !people.has(m.contactId)) continue;
-    groupsOf.set(m.contactId, [...(groupsOf.get(m.contactId) ?? []), g.uuid]);
+    const mine = groupsOf.get(m.contactId) ?? [];
+    // A person can be in the same group twice (two membership rows); list it once.
+    if (!mine.includes(g.uuid)) groupsOf.set(m.contactId, [...mine, g.uuid]);
     used.add(g.id);
   }
 

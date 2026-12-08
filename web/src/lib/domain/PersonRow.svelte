@@ -29,9 +29,13 @@
   const name = $derived(fullName(person));
   const sub = $derived(subline(person));
   const when = $derived(whenText(person));
-  const groups = $derived(
-    person.groups.map((uuid) => groupNames.get(uuid)).filter((g): g is string => Boolean(g))
-  );
+  // One tag per name: two groups can share a name (two classes «3B»), and real data has
+  // people listed twice in the same group.
+  const groups = $derived([
+    ...new Set(
+      person.groups.map((uuid) => groupNames.get(uuid)).filter((g): g is string => Boolean(g))
+    )
+  ]);
 </script>
 
 <li class="prow" class:dead={person.deceased_date}>

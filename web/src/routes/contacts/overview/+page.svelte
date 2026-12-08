@@ -294,7 +294,7 @@
       <span class="muted">–</span>
     {/each}
   {:else if p?.kind === 'groups'}
-    {#each row.groups ?? [] as group (group.uuid)}
+    {#each row.groups ?? [] as group, i (`${group.uuid}-${i}`)}
       <a href={resolve('/groups/[uuid]', { uuid: group.uuid })}>{group.name}</a>
     {:else}
       <span class="muted">–</span>
