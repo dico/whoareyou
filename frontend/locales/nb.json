@@ -2821,7 +2821,8 @@
     "familyTag": "Familie",
     "groups": {
       "title": "Grupper",
-      "none": "Uten gruppe"
+      "none": "Uten gruppe",
+      "open": "Åpne gruppen"
     },
     "labels": {
       "title": "Merkelapper"

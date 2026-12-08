@@ -2821,7 +2821,8 @@
     "familyTag": "Family",
     "groups": {
       "title": "Groups",
-      "none": "No group"
+      "none": "No group",
+      "open": "Open the group"
     },
     "labels": {
       "title": "Labels"

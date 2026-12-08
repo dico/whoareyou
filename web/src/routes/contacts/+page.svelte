@@ -9,6 +9,7 @@
   import { page } from '$app/state';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import Cake from '@lucide/svelte/icons/cake';
   import CircleDashed from '@lucide/svelte/icons/circle-dashed';
   import ImageIcon from '@lucide/svelte/icons/image';
@@ -22,6 +23,7 @@
   import Users from '@lucide/svelte/icons/users';
   import type { Component } from 'svelte';
   import type { DirectoryPerson } from '#contracts';
+  import { mediaUrl } from '#lib/api/media.ts';
   import { directoryQuery, followPerson } from '#lib/api/queries/contacts.ts';
   import { groupIcon } from '#lib/domain/groups.ts';
   import { ADD_ACTIONS, v2Path } from '#lib/domain/nav.ts';
@@ -58,7 +60,22 @@
   const directory = createQuery(() => directoryQuery());
   const follow = createMutation(() => followPerson);
 
-  const filters = $derived(filtersFrom(page.url.searchParams));
+  // The sort is remembered on the device: a link without ?sort= uses the last one chosen.
+  const SORT_KEY = 'way2-people-sort';
+  let savedSort = $state<Filters['sort']>(
+    typeof localStorage !== 'undefined' && localStorage.getItem(SORT_KEY) === 'mentioned'
+      ? 'mentioned'
+      : 'name'
+  );
+  function chooseSort(sort: Filters['sort']) {
+    savedSort = sort;
+    localStorage.setItem(SORT_KEY, sort);
+    void showWith({ sort });
+  }
+  const filters = $derived.by(() => {
+    const fromUrl = filtersFrom(page.url.searchParams);
+    return page.url.searchParams.has('sort') ? fromUrl : { ...fromUrl, sort: savedSort };
+  });
 
   // The search box filters at once and writes ?q= shortly after; back and forward bring
   // the URL's text back into the box.
@@ -131,8 +148,8 @@
   const labelLabel = (id: number) => labelNames.get(id) ?? '';
 
   const sortChoices = () => [
-    { label: t('people.sort.name'), href: hrefWith({ sort: 'name' }) },
-    { label: t('people.sort.mentioned'), href: hrefWith({ sort: 'mentioned' }) }
+    { label: t('people.sort.name'), onselect: () => chooseSort('name') },
+    { label: t('people.sort.mentioned'), onselect: () => chooseSort('mentioned') }
   ];
   const sortItems = $derived(sortChoices());
 
@@ -263,6 +280,17 @@
   <div class="chips">
     {#if filters.group}
       <Chip label={groupLabel(filters.group)} onremove={() => showWith({ group: null })} />
+      {#if filters.group !== 'none'}
+        <!-- The facet filters the list; this is the way to the group itself. -->
+        <Button
+          size="sm"
+          variant="ghost"
+          iconEnd={ArrowRight}
+          href={resolve('/groups/[uuid]', { uuid: filters.group })}
+        >
+          {t('people.groups.open')}
+        </Button>
+      {/if}
     {/if}
     {#if filters.label}
       <Chip label={labelLabel(filters.label)} onremove={() => showWith({ label: null })} />
@@ -337,9 +365,9 @@
               current={filters.group === group.uuid}
               compact
             >
-              {#snippet start()}{@const Icon = groupIcon(group.type)}<span class="tile">
-                  <Icon />
-                </span>{/snippet}
+              {#snippet start()}{@const Icon = groupIcon(group.type)}{#if group.logo}
+                  <img class="tile logo" src={mediaUrl(group.logo)} alt="" loading="lazy" />
+                {:else}<span class="tile"><Icon /></span>{/if}{/snippet}
               {#snippet end()}<span class="n">{counts.groups.get(group.uuid) ?? 0}</span>{/snippet}
             </Row>
           {/each}
@@ -446,6 +474,12 @@
     border-radius: var(--radius-md);
     background: var(--primary-subtle);
     color: var(--primary);
+  }
+
+  .tile.logo {
+    display: block;
+    object-fit: cover;
+    background: var(--surface-2);
   }
 
   .tile.grey {

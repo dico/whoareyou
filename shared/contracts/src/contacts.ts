@@ -96,7 +96,9 @@ export type DirectoryPerson = z.infer<typeof DirectoryPerson>;
 
 export const DirectoryGroup = GroupRef.extend({
   type: z.string(),
-  is_followed: z.boolean()
+  is_followed: z.boolean(),
+  /** The group's logo, as on the group page. */
+  logo: z.string().nullish()
 });
 export type DirectoryGroup = z.infer<typeof DirectoryGroup>;
 

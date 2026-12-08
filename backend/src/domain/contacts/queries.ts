@@ -31,7 +31,14 @@ type ContactRow = {
   how_we_met: string | null;
 };
 
-type GroupRow = { id: number; uuid: string; name: string; type: string; is_followed: number | boolean };
+type GroupRow = {
+  id: number;
+  uuid: string;
+  name: string;
+  type: string;
+  is_followed: number | boolean;
+  logo_path: string | null;
+};
 
 /** Everything closeness.ts needs, loaded for the caller. */
 async function loadCloseness(ctx: MemberCtx, contacts: readonly ContactRow[], groups: readonly GroupRow[]) {
@@ -146,7 +153,7 @@ export async function loadCircle(ctx: MemberCtx) {
       .orderBy(['contacts.first_name', 'contacts.last_name']) as Promise<ContactRow[]>,
     db('companies')
       .where('tenant_id', ctx.tenantId)
-      .select('id', 'uuid', 'name', 'type', 'is_followed') as Promise<GroupRow[]>
+      .select('id', 'uuid', 'name', 'type', 'is_followed', 'logo_path') as Promise<GroupRow[]>
   ]);
   const { selfId, closeness, memberships } = await loadCloseness(ctx, contacts, groups);
   const people = new Map(contacts.map((c) => [c.id, c]));
@@ -234,7 +241,8 @@ export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
           uuid: g.uuid,
           name: g.name,
           type: g.type,
-          is_followed: Boolean(g.is_followed)
+          is_followed: Boolean(g.is_followed),
+          logo: g.logo_path
         })
       )
       .sort((a, b) => a.name.localeCompare(b.name, 'nb')),
