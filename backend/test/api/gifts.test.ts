@@ -358,6 +358,25 @@ describe('gifts', () => {
     expect(await seen()).toBe(true);
   });
 
+  it('the occasion list counts only the gifts you may see', async () => {
+    const e = await newEvent({ name: 'Jul 2027', event_type: 'christmas', event_date: '2027-12-24' });
+    await newGift({ title: 'Hemmelig', event_uuid: e, recipient_uuids: [aud], visibility: 'private' });
+    await newGift({
+      title: 'Smykke',
+      event_uuid: e,
+      recipient_uuids: [kari.contactUuid],
+      visibility: 'shared',
+      status: 'purchased'
+    });
+    const count = async (who: typeof ola) =>
+      ((await as(who).get('/api/gifts/events').expect(200)).body.events as { uuid: string; gift_count: number }[]).find(
+        (x) => x.uuid === e
+      )?.gift_count;
+    expect(await count(ola)).toBe(2);
+    // Kari sees neither Ola's private idea nor the surprise for her, so neither is counted.
+    expect(await count(kari)).toBe(0);
+  });
+
   it('PUT changes what is sent; marking it given shares it; people are replaced together', async () => {
     const product = await newProduct({ name: 'Genser' });
     const e = await newEvent({ name: 'Jul 2026', event_type: 'christmas', event_date: '2026-12-24' });
