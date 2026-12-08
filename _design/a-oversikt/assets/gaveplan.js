@@ -3,10 +3,10 @@
 // <body data-variant="a|b|c"> picks how the plan is drawn:
 //   a «Side + rutenett»  sections and a person panel, with a grid docked at the bottom (same rows)
 //   b «Tabell»           the table is the page; on a phone each row becomes a card
-//   c «Mottakerliste»    one row per recipient that opens in place; no grid
-// «Fått» (Christmas Eve entry) is drawn once, in A. B and C link to it.
+//   c «Mottakerliste»    one row per recipient that opens in place (a sheet on a phone), grid docked at the bottom
+// A draws «Fått» as an entry form; C (revised 8 Dec after feedback) as a note: a heading per recipient, «Giver: gave, gave».
 // Everything is drawn from the data below, so an edit in one place shows everywhere at once.
-// URL: ?modus=fatt (A) · ?panel=<id> (A, B) · ?apen=<id> (B, C) · ?dock=open|full (A) · ?tom=1 · ?tamed=1
+// URL: ?modus=fatt (A, C) · ?panel=<id> (A, B) · ?apen=<id> (B, C) · ?dock=open|full (A, C) · ?per=giver (C) · ?tom=1 · ?tamed=1
 
 (() => {
   'use strict';
@@ -144,6 +144,9 @@
     { id: 'haugen', short: 'Marte & Thomas Haugen', av: [['MH', 20], ['TH', 210]] },
     { id: 'jobben', short: 'Jobben til Kari', group: 'briefcase' },
   ];
+  // C «Fått»: what the children call them, so «Mormor og morfar: sokker» finds Randi and Tor.
+  const ALIAS = { 'aud-leif': 'Farmor og farfar', 'randi-tor': 'Mormor og morfar' };
+  const FT_TIL = [['ella', 'Ella'], ['emil', 'Emil'], ['oss', 'Kari og Ola'], ['kari', 'Kari'], ['ola', 'Ola']];
   // Gave something last year; nothing registered from them yet.
   const WAITING = ['mia-oskar', 'haugen'];
   // As it might look late on Christmas Eve. Oldest first.
@@ -169,7 +172,9 @@
     received: RECEIVED.map(([from, what, to], i) => ({ id: 'r' + i, from, what, to })).reverse(),
     thanked: new Set(['mats-sara', 'torill']),
     givers: MORE_GIVERS.slice(),
-    mode: V === 'a' && Q.get('modus') === 'fatt' ? 'fatt' : 'plan',
+    mode: V !== 'b' && Q.get('modus') === 'fatt' ? 'fatt' : 'plan',
+    // C: grid search, status chip and sort; «Fått» grouping, «takk sendt» per line, givers with no line yet; open «Tidligere år»
+    gq: '', gst: 'all', sort: null, ftc: Q.get('per') === 'giver' ? 'giver' : 'til', ty: new Set(), ftExtra: [], past: new Set(),
     sel: Q.get('panel'),
     open: new Set(Q.get('apen') ? [Q.get('apen')] : []),
     filter: 'all', hist: 'fikk', showDone: false,
@@ -217,6 +222,49 @@
     if (!now.length) return base;
     return { fikk: base.fikk, ga: [['Jul 2026, fra «Fått»', now.map(r => [r.what, andList(r.to.map(k => k === 'oss' ? 'dere' : famName(k))), null, ''])], ...base.ga] };
   }
+  // C: earlier occasions, from your side: what you gave them and what you got from them.
+  function pastC(l) {
+    const occ = new Map();
+    const put = (o, k, s) => { if (!occ.has(o)) occ.set(o, { ga: [], fikk: [] }); occ.get(o)[k].push(s); };
+    if (l.hist) {
+      l.hist.fikk.forEach(([o, items]) => items.filter(i => i[1] === 'dere').forEach(([t, , p]) => put(o, 'ga', t + (p ? ` (${kr(p)})` : ''))));
+      l.hist.ga.forEach(([o, items]) => items.forEach(([t, who]) => put(o, 'fikk', t + (who !== 'dere' ? ` (til ${who})` : ''))));
+    } else {
+      if (l.prev) put('Jul 2025', 'ga', `${l.prev.gift} (${kr(l.prev.cost)})`);
+      if (l.last) put('Jul 2025', 'fikk', l.last);
+    }
+    return [...occ];
+  }
+  // C «Fått»: a gift to Kari and Ola both is a gift to «oss». One line = one giver to one recipient.
+  const toKeys = r => r.to.includes('kari') && r.to.includes('ola') ? ['oss', ...r.to.filter(k => k !== 'kari' && k !== 'ola')] : r.to;
+  const tilName = k => (FT_TIL.find(t => t[0] === k) || [k, famName(k)])[1];
+  const gName = id => giver(id).short.replace(/ & /g, ' og ');
+  function ftPairs() {
+    const out = new Map();
+    [...S.received].reverse().forEach(r => toKeys(r).forEach(k => {
+      const key = r.from + '|' + k;
+      if (!out.has(key)) out.set(key, { key, from: r.from, to: k, items: [] });
+      out.get(key).items.push(r);
+    }));
+    return [...out.values()];
+  }
+  ftPairs().forEach(p => { if (S.thanked.has(p.from)) S.ty.add(p.key); });
+  // C grid: search, one status chip, and a sort by clicking a header.
+  const GST = [['all', 'Alle'], ['unset', 'Ikke valgt'], ...STEPS.map(k => [k, STEP[k][0]])];
+  const inGst = (l, k) => { const s = status(l); return k === 'all' || (k === 'unset' ? s === 'none' || s === 'pick' : s === k); };
+  const SORTV = {
+    who: l => l.name, budget: l => l.budget ?? -1, gift: l => chosen(l)[0]?.t || '', cost: l => cost(l) || est(l),
+    status: l => ['none', 'pick', ...STEPS].indexOf(status(l)), last: l => l.last || '', comment: l => l.comment || '',
+  };
+  function gridRows() {
+    const q = S.gq.trim().toLowerCase();
+    let ls = S.lines.filter(l => inGst(l, S.gst) && (!q || [l.name, l.rel, l.comment, l.last, ...l.gifts.map(x => x.t)].some(v => (v || '').toLowerCase().includes(q))));
+    if (S.sort) {
+      const [k, dir] = S.sort, f = SORTV[k];
+      ls = ls.slice().sort((a, b) => { const x = f(a), y = f(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'nb')) * dir; });
+    }
+    return ls;
+  }
 
   // ── Small pieces ─────────────────────────────────────────────────────────
   function av(x, size = '') {
@@ -236,11 +284,13 @@
     return `<span class="gp-bar ${isOver ? 'over' : ''}"><span class="spent" style="width:${spent / max * 100}%"></span><span class="planned" style="width:${planned / max * 100}%"></span>${isOver ? `<span class="mark" style="left:${budget / max * 100}%"></span>` : ''}</span>`;
   }
   // Brukt / budsjett for one recipient. The bar is the budget; striped is chosen but not bought.
+  // C: the budget is edited right in the row (click «av 500»).
   function budMini(l) {
-    const c = cost(l), e = est(l), b = l.budget;
-    if (b == null && !c && !e) return '<div class="gp-bud"><span class="xs faint">Uten budsjett</span></div>';
+    const c = cost(l), e = est(l), b = l.budget, ed = V === 'c';
+    if (b == null && !c && !e) return ed ? `<div class="gp-bud"><span class="gp-ed xs faint gp-budset" data-edit="budget" data-id="${l.id}" title="Sett budsjett">+ budsjett</span></div>` : '<div class="gp-bud"><span class="xs faint">Uten budsjett</span></div>';
     const tip = over(l) ? `${kr(c - b)} over budsjettet` : e ? `${kr(e)} valgt, ikke kjøpt` : '';
-    return `<div class="gp-bud ${over(l) ? 'over' : ''}" title="${tip}"><div class="nums"><span class="num">${c ? num(c) : e ? 'ca. ' + num(e) : '0'}</span><span class="faint num">av ${b != null ? num(b) : '–'}</span></div>${bar(c, e, b)}</div>`;
+    const bud = ed ? `<span class="gp-ed num" data-edit="budget" data-id="${l.id}" title="Endre budsjettet">${b != null ? num(b) : '–'}</span>` : `${b != null ? num(b) : '–'}`;
+    return `<div class="gp-bud ${over(l) ? 'over' : ''}" title="${tip}"><div class="nums"><span class="num">${c ? num(c) : e ? 'ca. ' + num(e) : '0'}</span><span class="faint num">av ${bud}</span></div>${bar(c, e, b)}</div>`;
   }
   // The chosen gift, or the ideas, or what they gave you last year: one line.
   function giftInline(l) {
@@ -250,7 +300,7 @@
       return `<span class="gp-gi">${thumb(x, 'xs')}<span class="t">${esc(x.t)}</span>${c.length > 1 ? `<span class="tag">+${c.length - 1}</span>` : ''}${x.shop ? `<span class="shop">${esc(x.shop)}</span>` : ''}${rest.length ? `<span class="gp-more">${rest.length} ${ideaWord(rest.length)} til</span>` : ''}</span>`;
     }
     if (rest.length) return `<span class="gp-gi idea"><i data-lucide="lightbulb"></i><span class="t">${rest.length} ${ideaWord(rest.length)}: ${rest.map(x => esc(x.t)).join(', ')}</span></span>`;
-    return `<span class="gp-gi none"><span class="t">Ingen idé ennå${l.last ? ` · i fjor fikk dere ${esc(l.last.toLowerCase())} fra dem` : ''}</span></span>`;
+    return `<span class="gp-gi none"><span class="t">Ingen idé ennå${l.last && V !== 'c' ? ` · i fjor fikk dere ${esc(l.last.toLowerCase())} fra dem` : ''}</span></span>`;
   }
   // One click moves the gift one step on. The arrow opens the whole list (and «angre»).
   function stBtn(l) {
@@ -267,7 +317,9 @@
     const dots = STEPS.map((k, j) => `${j ? `<span class="ln ${j <= i ? 'on' : ''}"></span>` : ''}<button class="d ${j <= i ? 'on' : ''}" data-act="setst" data-id="${l.id}" data-v="${k}" title="${STEP[k][0]}" aria-label="${STEP[k][0]}"></button>`).join('');
     return `<div class="gp-step s-${s}" role="group" aria-label="Status">${dots}<button class="lbl" data-act="advance" data-id="${l.id}" title="${i < 4 ? 'Klikk: ' + STEP[STEPS[i + 1]][0] : 'Levert'}">${STEP[s][0]}</button></div>`;
   }
-  const addRow = () => `<label class="gp-addrow"><i data-lucide="user-plus"></i><input class="gp-addname" id="gp-add" placeholder="Legg til mottaker: skriv et navn. Flere sammen: «Marte & Thomas»" autocomplete="off"></label>`;
+  const addRow = () => `<label class="gp-addrow"><i data-lucide="user-plus"></i><input class="gp-addname" id="gp-add" placeholder="${V === 'c' ? 'Legg til mottaker' : 'Legg til mottaker: skriv et navn. Flere sammen: «Marte & Thomas»'}" autocomplete="off"></label>`;
+  // A quiet (i): the explanation is there when you want it, and out of the way when you don't.
+  const info = (tip, end) => `<span class="gp-info${end ? ' end' : ''}" tabindex="0" role="note" aria-label="${esc(tip)}" data-tip="${esc(tip)}"><i data-lucide="info"></i></span>`;
   function filterChips() {
     const n = { all: S.lines.length };
     PHASES.forEach(([k]) => { n[k] = S.lines.filter(l => phase(l) === k).length; });
@@ -280,7 +332,7 @@
     const desc = {
       a: 'Dagens side med seksjoner og panel, ryddet. Rutenettet nederst viser de samme radene som et regneark.',
       b: 'Tabellen er siden, nesten som regnearket. På telefon blir hver rad et kort.',
-      c: 'Én rad per mottaker, som åpnes der den er. Ikke noe eget rutenett.',
+      c: 'Valgt. Endret etter tilbakemelding 8. desember: mindre tekst, Gitt | Fått, rutenett nederst.',
     };
     return `<nav class="gp-vbar" aria-label="Varianter"><b>Gaveplan</b><a href="03c-gaveplan.html"><span class="hide-phone">Sammenligning</span><span class="only-phone">Alle</span></a>${vs.map(([k, letter, label]) => `<a href="03c-gaveplan-${k}.html"${k === V ? ' aria-current="page"' : ''}>${letter} <span class="hide-phone">${label}</span></a>`).join('')}<span class="spacer"></span>${Q.has('tom') ? '<a href="?">Vis utfylt liste</a>' : '<a href="?tom=1">Start tom</a>'}</nav><p class="gp-vdesc">${desc[V]}</p>`;
   }
@@ -290,7 +342,35 @@
     if (V === 'a') return `<div class="segmented gp-mode"><button aria-pressed="${S.mode === 'plan'}" data-act="mode" data-v="plan">${plan}</button><button aria-pressed="${S.mode === 'fatt'}" data-act="mode" data-v="fatt">${fatt}</button></div>`;
     return `<div class="segmented gp-mode"><button aria-pressed="true">${plan}</button><a href="03c-gaveplan-a.html?modus=fatt" title="«Fått» er tegnet i variant A">${fatt}<i data-lucide="arrow-up-right" class="ext"></i></a></div>`;
   }
+  // C: one line on top, one line of budget (or of «Fått»), and the rest in ⋯.
+  function headC() {
+    const t = totals(), isOver = t.left < 0, fatt = S.mode === 'fatt';
+    const sw = `<div class="segmented gp-mode c"><button aria-pressed="${!fatt}" data-act="mode" data-v="plan"><i data-lucide="gift"></i>Gitt<span class="n">${S.lines.length}</span></button><button aria-pressed="${fatt}" data-act="mode" data-v="fatt"><i data-lucide="package-open"></i>Fått<span class="n">${S.received.length}</span></button></div>`;
+    let line;
+    if (fatt) {
+      const pairs = ftPairs(), ty = pairs.filter(p => S.ty.has(p.key)).length;
+      line = `<div class="gp-sum ft"><span class="b"><b>${S.received.length}</b> gaver fra ${new Set(pairs.map(p => p.from)).size} givere</span><span class="b faint">·</span><span class="b gp-tysum ${ty === pairs.length ? 'ok' : ''}"><i data-lucide="circle-check"></i>takk sendt <b>${ty}</b> av ${pairs.length}</span><span class="spacer"></span>
+        <div class="segmented gp-seg-sm"><button aria-pressed="${S.ftc === 'til'}" data-act="ftc" data-v="til">Per mottaker</button><button aria-pressed="${S.ftc === 'giver'}" data-act="ftc" data-v="giver">Per giver</button></div></div>`;
+    } else {
+      const tip = `Brukt er det som er bestilt eller kjøpt. Stripet er valgt, men ikke kjøpt${t.planned ? ` (${kr(t.planned)})` : ''}. ${S.override != null ? `Budsjettet er et felles tak. Mottakerne er til sammen ${kr(t.sumBudget)}.` : 'Budsjettet er summen av mottakerne.'}`;
+      line = `<div class="gp-sum ${isOver ? 'over' : ''}">
+        <span class="b"><b class="num">${kr(t.spent)}</b> <span class="muted">av</span> <span class="gp-ed num" data-edit="total" title="${S.override != null ? 'Felles tak' : 'Summen av mottakerne'}">${kr(t.budget)}</span></span>
+        ${bar(t.spent, t.planned, t.budget)}
+        <span class="b ${isOver ? 'bad' : ''}">${isOver ? `${kr(-t.left)} over` : `${kr(t.left)} igjen`}</span>
+        <span class="b muted hide-phone">· ${t.ready} av ${t.n} klare</span>
+        ${info(tip, true)}</div>`;
+    }
+    return `<div class="gp-top c">
+      <div>
+        <h1 class="gp-h1"><button class="gp-occ" data-act="occ" aria-label="Bytt anledning"><span>Jul 2026</span><i data-lucide="chevron-down"></i></button></h1>
+        <div class="gp-when"><i data-lucide="snowflake"></i>24. desember · om 16 dager</div>
+      </div>
+      <div class="actions"><button class="icon-btn" data-act="more" aria-label="Mer"><i data-lucide="ellipsis"></i></button></div>
+    </div>
+    <div class="gp-cbar">${sw}${line}</div>`;
+  }
   function head() {
+    if (V === 'c') return headC();
     const t = totals(), isOver = t.left < 0;
     const totalsCard = `<section class="card gp-totals">
       <div><div class="k">Budsjett</div><div class="v num"><span class="gp-ed" data-edit="total">${kr(t.budget)}</span></div>
@@ -386,14 +466,23 @@
 
   // ── The table: B's page and A's dock ─────────────────────────────────────
   function table(grid) {
-    const ls = filtered(), t = totals(ls), small = grid === 'dock';
+    const ls = V === 'c' ? gridRows() : filtered(), t = totals(ls), small = grid === 'dock';
+    const isFiltered = V === 'c' ? S.gq.trim() || S.gst !== 'all' : S.filter !== 'all';
+    const COLS = [['who', 'Til'], ['budget', 'Budsjett', 'num'], ['gift', 'Gave'], ['cost', 'Kostnad', 'num'], ['status', 'Status'], ['last', 'Fått fra i fjor'], ['comment', 'Kommentar']];
+    // C: click a header to sort (up, down, off). In the app this is the DataTable component.
+    const th = ([k, label, cls]) => {
+      if (V !== 'c') return `<th${cls ? ` class="${cls}"` : ''}>${label}</th>`;
+      const on = S.sort && S.sort[0] === k ? S.sort[1] : 0;
+      return `<th class="${cls || ''}" aria-sort="${on > 0 ? 'ascending' : on < 0 ? 'descending' : 'none'}"><button class="gp-sort ${on ? 'on' : ''}" data-act="sort" data-v="${k}">${label}<i data-lucide="${on > 0 ? 'arrow-up' : on < 0 ? 'arrow-down' : 'arrow-up-down'}"></i></button></th>`;
+    };
     return `<div class="gp-twrap"><table class="gp-table ${small ? 'is-grid' : ''}" data-grid="${grid}">
       <colgroup><col class="c-who"><col class="c-bud"><col class="c-gift"><col class="c-cost"><col class="c-st"><col class="c-last"><col class="c-com"></colgroup>
-      <thead><tr><th>Til</th><th class="num">Budsjett</th><th>Gave</th><th class="num">Kostnad</th><th>Status</th><th>Fått fra i fjor</th><th>Kommentar</th></tr></thead>
+      <thead><tr>${COLS.map(th).join('')}</tr></thead>
       <tbody>${ls.map(l => trow(l, grid, small)).join('')}</tbody>
       <tfoot>
         <tr class="gp-tadd"><td colspan="7"><label class="gp-addcell"><i data-lucide="plus"></i><input class="gp-addname cell-input" id="gp-add-${grid}" placeholder="Ny mottaker: skriv et navn og trykk Enter" autocomplete="off"></label></td></tr>
-        <tr class="gp-tsum"><td>Sum${S.filter !== 'all' ? ' (filtrert)' : ''}</td><td class="num">${num(t.sumBudget)}</td><td></td><td class="num ${t.spent > t.sumBudget ? 'bad' : ''}">${num(t.spent)}</td><td colspan="3" class="faint">${t.planned ? `+ ca. ${num(t.planned)} valgt, ikke kjøpt` : ''}</td></tr>
+        ${V === 'c' && !ls.length ? '<tr class="gp-tnone"><td colspan="7">Ingen treff</td></tr>' : ''}
+        <tr class="gp-tsum"><td>Sum${isFiltered ? ' (filtrert)' : ''}</td><td class="num">${num(t.sumBudget)}</td><td></td><td class="num ${t.spent > t.sumBudget ? 'bad' : ''}">${num(t.spent)}</td><td colspan="3" class="faint">${t.planned ? `+ ca. ${num(t.planned)} valgt, ikke kjøpt` : ''}</td></tr>
       </tfoot></table></div>`;
   }
   function trow(l, grid, small) {
@@ -451,7 +540,27 @@
       ${budMini(l)}
       ${stBtn(l)}
     </div>`;
+  // C: the same grid, with a search field and status chips; full screen covers the whole window.
+  function dockHtmlC() {
+    const st = S.dock;
+    const n = Object.fromEntries(GST.map(([k]) => [k, S.lines.filter(l => inGst(l, k)).length]));
+    const tool = `<div class="gp-gtool">
+      <label class="gp-gsearch"><i data-lucide="search"></i><input id="gp-gq" type="search" value="${esc(S.gq)}" placeholder="Søk i navn, gaver, kommentarer" autocomplete="off"></label>
+      <div class="gp-filter">${GST.filter(([k]) => k === 'all' || n[k]).map(([k, label]) => `<button class="gp-fchip" aria-pressed="${S.gst === k}" data-act="gst" data-v="${k}">${label}<span class="n">${n[k]}</span></button>`).join('')}</div>
+      ${S.sort ? '<button class="link xs" data-act="sort-clear">Nullstill sortering</button>' : ''}
+    </div>`;
+    return `<div class="gp-grip" data-grip title="Dra for å endre høyden"></div>
+      <div class="gp-dbar" data-act="dock">
+        <i data-lucide="sheet"></i><b>Rutenett</b>
+        <span class="gp-dbar-note">${S.lines.length} mottakere</span>
+        <span class="spacer"></span>
+        <button class="icon-btn sm" data-act="dock-full" title="${st === 'full' ? 'Avslutt fullskjerm (Esc)' : 'Fullskjerm'}" aria-label="Fullskjerm"><i data-lucide="${st === 'full' ? 'minimize-2' : 'maximize-2'}"></i></button>
+        <button class="icon-btn sm" data-act="dock" title="${st === 'bar' ? 'Åpne' : 'Lukk'}" aria-label="${st === 'bar' ? 'Åpne' : 'Lukk'}"><i data-lucide="${st === 'bar' ? 'chevron-up' : 'chevron-down'}"></i></button>
+      </div>
+      <div class="gp-dbody">${st !== 'bar' ? tool + table('dock') : ''}</div>`;
+  }
   function dockHtml() {
+    if (V === 'c') return dockHtmlC();
     const st = S.dock;
     return `<div class="gp-grip" data-grip title="Dra for å endre høyden"></div>
       <div class="gp-dbar" data-act="dock">
@@ -489,20 +598,58 @@
     </div>`;
 
   // ── Variant C: one row per recipient, opens in place ─────────────────────
+  // Revised 8 Dec: no filter, no side card, no explanations. The open row is ideas, a note and a quiet «Tidligere år».
   function bodyC() {
     if (!S.lines.length) return empty();
+    const sheet = phone() && [...S.open].map(line).filter(Boolean).pop();
     return `<div class="gp-c">
-      <div class="gp-c-main">
-        <div class="gp-toolbar">${filterChips()}<span class="spacer"></span><span class="xs faint hide-phone">Klikk en rad for idéer, historikk og notat</span></div>
-        <div class="gp-rhead hide-phone"><span></span><span></span><span>Til</span><span>Gave</span><span>Budsjett</span><span>Status</span></div>
-        <div class="gp-rl">${filtered().map(rowC).join('')}</div>
-        ${addRow()}
-      </div>
-      <div class="gp-c-side">${fellesCard()}</div>
+      <div class="gp-rhead hide-phone"><span></span><span></span><span>Til</span><span>Gave</span><span>Budsjett</span><span>Status</span></div>
+      <div class="gp-rl">${S.lines.map(rowC).join('')}</div>
+      ${addRow()}
+    </div>
+    ${sheet ? `<aside class="card gp-panel gp-csheet" aria-label="${esc(sheet.name)}">${sheetC(sheet)}</aside><div class="gp-scrim" data-act="close"></div>` : ''}`;
+  }
+  function ideaC(l, x) {
+    const paid = x.ch && PAID.includes(x.st);
+    const price = x.price != null ? (paid ? kr(x.price) : 'ca. ' + kr(x.price)) : 'pris?';
+    return `<div class="gp-ci ${x.ch ? 'chosen' : ''}">
+      <button class="gp-cpick" data-act="${x.ch ? 'unchoose' : 'choose'}" data-id="${l.id}" data-gid="${x.id}" aria-pressed="${x.ch}" title="${x.ch ? 'Valgt. Klikk for å angre' : 'Velg denne'}" aria-label="${x.ch ? 'Angre valget' : 'Velg'} ${esc(x.t)}"><i data-lucide="${x.ch ? 'circle-check' : 'circle'}"></i></button>
+      <span class="t">${esc(x.t)}${x.shop ? `<span class="shop"> · ${esc(x.shop)}</span>` : ''}${x.similar ? `<span class="dupe" title="${esc(x.similar)}"><i data-lucide="triangle-alert"></i></span>` : ''}</span>
+      <span class="gp-ed num p ${x.price == null ? 'faint' : ''}" data-edit="price" data-id="${l.id}" data-gid="${x.id}" title="Endre prisen">${price}</span>
+      ${x.ch ? `<span class="status ${STEP[x.st][1]}">${STEP[x.st][0]}</span>` : ''}
     </div>`;
   }
+  function ideasC(l) {
+    const ideas = [...chosen(l), ...loose(l)];
+    const free = S.felles.filter(f => !l.gifts.some(x => x.f === f.id));
+    return `<section class="gp-psec">
+      <h4>Idéer</h4>
+      <div class="gp-cil">${ideas.map(x => ideaC(l, x)).join('') || '<p class="small faint gp-none">Ingen idéer ennå.</p>'}</div>
+      <form class="gp-cadd" data-form="idea" data-id="${l.id}"><i data-lucide="plus"></i><input id="idea-c-${l.id}" placeholder="Ny idé eller lenke" autocomplete="off" enterkeyhint="done"></form>
+      ${free.length ? `<button class="gp-fpick" data-act="fpick" data-id="${l.id}"><i data-lucide="lightbulb"></i>Fra felles idéer…</button>` : ''}
+    </section>`;
+  }
+  const noteC = l => `<section class="gp-psec">
+      <h4>Notat om ${esc(firstNames(l))}${info('Gjelder alle anledninger')}</h4>
+      <div class="gp-note gp-ed" data-edit="note" data-id="${l.id}">${l.note ? esc(l.note) : '<span class="faint">Størrelser, allergier, ønsker …</span>'}</div>
+    </section>`;
+  function pastSecC(l) {
+    const occ = pastC(l);
+    if (!occ.length) return `<section class="gp-psec gp-past"><span class="xs faint">Ingen gaver fra tidligere år</span></section>`;
+    const open = S.past.has(l.id), last = occ.find(([, x]) => x.ga.length);
+    return `<section class="gp-psec gp-past">
+      <button class="gp-pastbtn" data-act="past" data-id="${l.id}" aria-expanded="${open}"><i data-lucide="${open ? 'chevron-down' : 'chevron-right'}"></i>Tidligere år${!open && last ? `<span class="faint"> · ${esc(last[0].replace(/^Jul 2025$/, 'i fjor'))}: ${esc(last[1].ga[0].replace(/ \(.*\)$/, ''))}</span>` : ''}</button>
+      ${open ? `<div class="gp-pastl">${occ.map(([o, x]) => `<div class="o">${esc(o)}</div><div>${x.ga.length ? `<span class="faint">Ga</span> ${esc(x.ga.join(', '))}` : ''}${x.ga.length && x.fikk.length ? '<br>' : ''}${x.fikk.length ? `<span class="faint">Fikk</span> ${esc(x.fikk.join(', '))}` : ''}</div>`).join('')}</div>` : ''}
+    </section>`;
+  }
+  // Phone: the open row is a sheet.
+  const sheetC = l => `<div class="grabber"></div>
+      <header class="gp-ph">${av(l)}<div class="grow"><h3>${esc(l.name)}</h3><div class="small muted">${esc(l.rel)}${l.private ? ' · <span class="gp-lk"><i data-lucide="lock"></i> Skjult for Ola</span>' : ''}</div></div>
+        <button class="icon-btn" data-act="close" aria-label="Lukk"><i data-lucide="x"></i></button></header>
+      <div class="gp-csrow">${budMini(l)}<div class="gp-rs">${stepper(l)}</div></div>
+      <div class="gp-pbody">${ideasC(l)}${noteC(l)}${pastSecC(l)}</div>`;
   function rowC(l) {
-    const open = S.open.has(l.id);
+    const open = S.open.has(l.id) && !phone();
     return `<article class="card gp-ri ${open ? 'open' : ''}" data-row="${l.id}">
       <div class="gp-rr" data-act="expand" data-id="${l.id}" tabindex="0" aria-expanded="${open}">
         <i data-lucide="chevron-right" class="chev"></i>
@@ -512,18 +659,9 @@
         <div class="gp-rb">${budMini(l)}</div>
         <div class="gp-rs">${stepper(l)}</div>
       </div>
-      ${open ? `<div class="gp-rx">
-        <div class="gp-rx-col">${ideasSection(l, 'c')}</div>
-        <div class="gp-rx-col">${histSection(l)}</div>
-        <div class="gp-rx-col">
-          <section class="gp-psec"><h4>Detaljer</h4><dl class="gp-dl">
-            <dt>Budsjett</dt><dd><span class="gp-ed num" data-edit="budget" data-id="${l.id}">${l.budget != null ? kr(l.budget) : 'Sett budsjett'}</span></dd>
-            <dt>Brukt</dt><dd class="num ${over(l) ? 'bad' : ''}">${kr(cost(l))}${over(l) ? ` · ${kr(cost(l) - l.budget)} over` : ''}</dd>
-            <dt>Fått fra i fjor</dt><dd>${l.last ? esc(l.last) : '<span class="faint">Ingenting</span>'}</dd>
-            <dt>Kommentar</dt><dd><span class="gp-ed" data-edit="comment" data-id="${l.id}">${l.comment ? esc(l.comment) : '<span class="faint">Skriv en kommentar</span>'}</span></dd>
-          </dl></section>
-          ${noteSection(l)}
-        </div>
+      ${open ? `<div class="gp-rx c">
+        <div class="gp-rx-col">${ideasC(l)}</div>
+        <div class="gp-rx-col">${noteC(l)}${pastSecC(l)}</div>
       </div>` : ''}
     </article>`;
   }
@@ -534,7 +672,7 @@
     return `<section class="card gp-empty">
       <span class="icon-tile"><i data-lucide="list-plus"></i></span>
       <h2>Hvem skal få gave til jul i år?</h2>
-      <p>Listen er din, og ingen kommer på den av seg selv. Start med dem dere ga til i fjor, eller skriv et navn.</p>
+      ${V === 'c' ? '' : '<p>Listen er din, og ingen kommer på den av seg selv. Start med dem dere ga til i fjor, eller skriv et navn.</p>'}
       <button class="btn btn-primary" data-act="tamed"><i data-lucide="list-plus"></i>Ta med fra Jul 2025 · ${n}</button>
       ${addRow()}
     </section>`;
@@ -588,6 +726,93 @@
     </div>`;
   }
 
+  // ── C «Fått»: like the note on the phone. A heading, then «Giver: gave, gave» ──
+  function fattC() {
+    const pairs = ftPairs();
+    const ln = (p, label) => {
+      const on = S.ty.has(p.key);
+      return `<div class="gp-nl ${on ? 'ty' : ''}" data-row="${p.key}"><span class="w"><b>${esc(label)}:</b> ${p.items.map(r => esc(r.what)).join(', ')}</span>
+        <button class="gp-ty" data-act="ty" data-v="${p.key}" aria-pressed="${on}" title="${on ? 'Takk er sendt' : 'Merk: takk sendt'}"><i data-lucide="${on ? 'circle-check' : 'circle'}"></i><span>takk sendt</span></button>
+        <button class="gp-nldel" data-act="ftc-del" data-v="${p.key}" title="Slett linjen" aria-label="Slett linjen"><i data-lucide="x"></i></button></div>`;
+    };
+    const field = (attr, id, ph) => `<form class="gp-ftf" data-form="ftc" ${attr}><input class="gp-ftin" id="${id}" placeholder="${ph}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"></form>`;
+    let secs;
+    if (S.ftc === 'til') {
+      secs = FT_TIL.map(([k, label], i) => `<section class="gp-nsec"><h3>${label}</h3>${pairs.filter(p => p.to === k).map(p => ln(p, gName(p.from))).join('')}
+        ${field(`data-to="${k}"`, `ftc-t-${k}`, i ? 'Giver: gave, gave' : 'Mormor og morfar: sokker, 500 kr')}</section>`);
+    } else {
+      const ids = [...new Set([...pairs.map(p => p.from), ...S.ftExtra])];
+      secs = ids.map(id => `<section class="gp-nsec"><h3>${esc(gName(id))}</h3>${pairs.filter(p => p.from === id).map(p => ln(p, tilName(p.to))).join('')}
+        ${field(`data-from="${id}"`, `ftc-g-${id}`, 'Til hvem: gave, gave')}</section>`);
+      secs.push(`<section class="gp-nsec"><h3 class="faint">Ny giver</h3>${field('data-new="1"', 'ftc-new', 'Navn på giveren')}</section>`);
+    }
+    return `<div class="card gp-notes"><div class="gp-ncols">${secs.join('')}</div></div>`;
+  }
+  const normName = s => s.toLowerCase().replace(/\s+og\s+|\s*&\s*/g, ' & ').replace(/\s+/g, ' ').trim();
+  const giverNames = x => [x.short, x.name, ALIAS[x.id]].filter(Boolean).map(normName);
+  function matchGivers(text) {
+    const q = normName(text);
+    if (!q) return [];
+    const all = allGivers();
+    return [...all.filter(x => giverNames(x).some(s => s === q)), ...all.filter(x => giverNames(x).some(s => s.startsWith(q) || s.includes(' ' + q)))].filter((x, i, a) => a.indexOf(x) === i);
+  }
+  function parseTil(text) {
+    const ks = text.toLowerCase().split(/\s+og\s+|\s*&\s*|\s*,\s*/).map(w => w.trim()).filter(Boolean).map(w => w === 'oss' || w === 'begge' ? 'oss' : (FT_TIL.find(([k, label]) => k === w || label.toLowerCase() === w) || [])[0]);
+    if (!ks.length || ks.some(k => !k)) return null;
+    const set = new Set(ks);
+    if (set.has('kari') && set.has('ola')) { set.delete('kari'); set.delete('ola'); set.add('oss'); }
+    return [...set];
+  }
+  function ftcSubmit(form, inp) {
+    const text = inp.value.trim();
+    if (form.dataset.new) {
+      const x = matchGivers(text)[0] || newGiver(text);
+      if (!S.ftExtra.includes(x.id)) S.ftExtra.push(x.id);
+      inp.value = '';
+      render();
+      focusId(`ftc-g-${x.id}`);
+      return;
+    }
+    const i = text.indexOf(':');
+    if (i < 0) {
+      if (form.dataset.to && popKey === 'ftg' && ftgList.length) { fillGiver(inp, ftgList[0]); return; }
+      toast(form.dataset.to ? 'Skriv giveren, kolon og gavene: «Mormor: sokker, bok»' : 'Skriv hvem, kolon og gavene: «Ella: sokker»');
+      return;
+    }
+    const who = text.slice(0, i).trim(), items = text.slice(i + 1).split(',').map(s => s.trim()).filter(Boolean);
+    if (!who || !items.length) return;
+    let from, to;
+    if (form.dataset.to) { from = (matchGivers(who)[0] || newGiver(who)).id; to = [form.dataset.to]; }
+    else { from = form.dataset.from; to = parseTil(who); if (!to) { toast(`Fant ikke «${who}». Skriv Ella, Emil, Kari, Ola eller oss`); return; } }
+    snapshot();
+    items.forEach((what, j) => S.received.unshift({ id: 'r' + Date.now() + j, from, what, to }));
+    S.ftExtra = S.ftExtra.filter(id => id !== from);
+    inp.value = '';
+    closePop();
+    render();
+    focusId(inp.id);
+    to.forEach(k => flash(from + '|' + k));
+    toast(`${gName(from)}: ${items.join(', ')} til ${andList(to.map(tilName))}`, true);
+  }
+  function newGiver(name) {
+    const short = name.replace(/^\w/, c => c.toUpperCase());
+    const x = { id: 'x' + Date.now(), short, av: [[initials(short), hue(short)]] };
+    S.givers.push(x);
+    return x;
+  }
+  let ftgList = [];
+  function fillGiver(inp, x) {
+    inp.value = (x ? gName(x.id) : inp.value.trim()) + ': ';
+    closePop();
+    inp.focus();
+  }
+  function suggestFtGiver(inp) {
+    const v = inp.value;
+    if (!v.trim() || v.includes(':')) { if (popKey === 'ftg') closePop(); return; }
+    ftgList = matchGivers(v).slice(0, 5);
+    openPop(inp, `<div class="menu-label">Fra</div>${ftgList.map((x, i) => `<button data-act="ftg-pick" data-v="${i}">${av(x, 'xs')}<span class="grow">${esc(gName(x.id))}</span>${ALIAS[x.id] ? `<span class="xs faint">${esc(ALIAS[x.id].toLowerCase())}</span>` : ''}</button>`).join('')}${ftgList.length ? '<hr>' : ''}<button data-act="ftg-pick" data-v="new"><i data-lucide="user-plus"></i><span class="grow">Ny giver: «${esc(v.trim())}»</span></button>`, 'ftg');
+  }
+
   // ── «Ta med fra Jul 2025» ───────────────────────────────────────────────
   function tamedHtml() {
     const on = new Set(S.lines.map(l => l.id));
@@ -616,6 +841,9 @@
   function openTamed() {
     const on = new Set(S.lines.map(l => l.id));
     S.pick = new Set(ALL.filter(l => l.prev && !on.has(l.id)).map(l => l.id));
+    closePop();
+    dlg.dataset.kind = 'tamed';
+    dlg.setAttribute('aria-label', 'Ta med fra Jul 2025');
     dlg.innerHTML = tamedHtml();
     dlg.classList.add('open');
     icons();
@@ -674,7 +902,32 @@
     <button data-act="occ-pick"><i data-lucide="snowflake"></i><span class="grow">Jul 2025</span><span class="xs faint">14 mottakere</span></button>
     <button data-act="occ-pick"><i data-lucide="snowflake"></i><span class="grow">Jul 2024</span><span class="xs faint">12 mottakere</span></button>
     <hr><button data-act="occ-pick"><i data-lucide="plus"></i>Ny anledning</button>`;
-  const moreMenu = () => `<button data-act="csv"><i data-lucide="download"></i>Last ned som CSV (Excel)</button><button data-act="occ-pick"><i data-lucide="printer"></i>Skriv ut handleliste</button><button data-act="occ-pick"><i data-lucide="settings-2"></i>Endre anledningen</button>`;
+  // C: the rare things live here.
+  const moreMenuC = () => `<button data-act="tamed"><i data-lucide="list-plus"></i>Ta med fra Jul 2025</button>
+    <button data-act="felles-open"><i data-lucide="lightbulb"></i><span class="grow">Felles idéer</span><span class="xs faint">${S.felles.length}</span></button>
+    ${S.override != null ? '<button data-act="override-clear"><i data-lucide="sigma"></i>Bruk summen av mottakerne</button>' : '<button data-act="override"><i data-lucide="wallet"></i>Sett felles budsjett</button>'}
+    <hr><button data-act="csv"><i data-lucide="download"></i>Last ned som CSV (Excel)</button><button data-act="occ-pick"><i data-lucide="printer"></i>Skriv ut handleliste</button><button data-act="occ-pick"><i data-lucide="settings-2"></i>Endre anledningen</button>`;
+  const fpickMenu = l => `<div class="menu-label">Fra felles idéer</div>${S.felles.filter(f => !l.gifts.some(x => x.f === f.id)).map(f => `<button data-act="fadd" data-f="${f.id}" data-id="${l.id}"><i data-lucide="plus"></i><span class="grow">${esc(f.t)}</span>${f.price ? `<span class="xs faint">ca. ${kr(f.price)}</span>` : ''}</button>`).join('')}<hr><button data-act="felles-open"><i data-lucide="settings-2"></i>Endre felles idéer</button>`;
+  function fellesDlg() {
+    return `<div class="grabber"></div>
+      <h3>Felles idéer</h3>
+      <form class="gp-fdadd" data-form="felles"><input class="gp-input" id="gp-felles-new" placeholder="Ny felles idé" autocomplete="off"></form>
+      <div class="gp-tmlist">${S.felles.map(f => {
+        const to = givenTo(f);
+        return `<div class="gp-fdrow"><div class="grow"><b>${esc(f.t)}</b><span class="xs faint">${[f.shop, f.price ? 'ca. ' + kr(f.price) : ''].filter(Boolean).map(esc).join(' · ')}${to.length ? ` · til ${esc(andList(to.map(l => l.short)))}` : ''}</span></div>
+          <button class="btn btn-sm" data-act="fgive" data-f="${f.id}">Gi til…</button></div>`;
+      }).join('')}</div>
+      <div class="gp-tmfoot"><button class="btn" data-act="tm-close">Lukk</button></div>`;
+  }
+  function openFelles() {
+    closePop();
+    dlg.dataset.kind = 'felles';
+    dlg.setAttribute('aria-label', 'Felles idéer');
+    dlg.innerHTML = fellesDlg();
+    dlg.classList.add('open');
+    icons();
+  }
+  const moreMenu = () => V === 'c' ? moreMenuC() : `<button data-act="csv"><i data-lucide="download"></i>Last ned som CSV (Excel)</button><button data-act="occ-pick"><i data-lucide="printer"></i>Skriv ut handleliste</button><button data-act="occ-pick"><i data-lucide="settings-2"></i>Endre anledningen</button>`;
   function suggestNames(inp) {
     const q = inp.value.trim().toLowerCase();
     if (!q) { closePop(); return; }
@@ -700,11 +953,11 @@
     clearTimeout(toastT);
     toastT = setTimeout(() => toastEl.classList.remove('on'), 5000);
   }
-  const snapshot = () => { snap = JSON.stringify({ lines: S.lines, felles: S.felles, received: S.received, thanked: [...S.thanked], override: S.override }); };
+  const snapshot = () => { snap = JSON.stringify({ lines: S.lines, felles: S.felles, received: S.received, thanked: [...S.thanked], ty: [...S.ty], override: S.override }); };
   function undo() {
     if (!snap) return;
     const o = JSON.parse(snap);
-    Object.assign(S, { lines: o.lines, felles: o.felles, received: o.received, thanked: new Set(o.thanked), override: o.override });
+    Object.assign(S, { lines: o.lines, felles: o.felles, received: o.received, thanked: new Set(o.thanked), ty: new Set(o.ty), override: o.override });
     snap = null;
     toastEl.classList.remove('on');
     render();
@@ -726,7 +979,8 @@
     const act = document.activeElement, keep = act && act.id, val = act && act.value;
     const dScroll = $('.gp-dbody .gp-twrap')?.scrollTop, bScroll = $('.gp-b .gp-twrap')?.scrollTop, pScroll = $('.gp-pbody')?.scrollTop;
     $('#gp-head').innerHTML = head();
-    $('#gp-body').innerHTML = S.mode === 'fatt' ? fatt() : V === 'a' ? bodyA() : V === 'b' ? bodyB() : bodyC();
+    $('#gp-body').innerHTML = S.mode === 'fatt' ? (V === 'c' ? fattC() : fatt()) : V === 'a' ? bodyA() : V === 'b' ? bodyB() : bodyC();
+    if (dlg.classList.contains('open') && dlg.dataset.kind === 'felles') dlg.innerHTML = fellesDlg();
     if (dock) {
       const st = S.mode === 'fatt' ? 'hidden' : S.dock;
       dock.dataset.state = st;
@@ -747,7 +1001,7 @@
   // ── Changing things ──────────────────────────────────────────────────────
   function openIdeas(l, from) {
     const grid = from && from.closest('[data-grid]');
-    if (V === 'c') { S.open.add(l.id); render(); focusId(`idea-c-${l.id}`); }
+    if (V === 'c') { if (phone()) S.open.clear(); S.open.add(l.id); render(); focusId(`idea-c-${l.id}`); }
     else if (grid && !phone()) { S.open.add(l.id); render(); focusId(`idea-${grid.dataset.grid}-${l.id}`); }
     else { S.sel = l.id; render(); if (!l.gifts.length) focusId(`idea-p-${l.id}`); }
   }
@@ -818,7 +1072,7 @@
     inp.value = '';
     nameList = [];
     closePop();
-    if (!grid && V === 'c') S.open.add(l.id);
+    if (!grid && V === 'c') { if (phone()) S.open.clear(); S.open.add(l.id); }
     if (!grid && V !== 'c') S.sel = l.id;
     render();
     flash(l.id);
@@ -967,19 +1221,31 @@
     const l = id && line(id);
     switch (act.dataset.act) {
       case 'select':
+        if (V === 'c' && act.closest('[data-grid]')) {
+          // From the grid: open the row on the page and show it.
+          S.open.add(id);
+          if (S.dock === 'full') S.dock = 'open';
+          render();
+          requestAnimationFrame(() => $(`.gp-ri[data-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+          break;
+        }
         if (V === 'c') { S.open.has(id) ? S.open.delete(id) : S.open.add(id); }
         else S.sel = S.sel === id && !act.closest('[data-grid]') ? null : id;
         if (V === 'a' && S.dock === 'full' && act.closest('[data-grid]')) S.dock = 'open';
         render();
         break;
-      case 'close': S.sel = null; render(); break;
+      case 'close': S.sel = null; if (V === 'c') S.open.clear(); render(); break;
       case 'advance': advance(l, act); break;
       case 'stmenu': openPop(act, stMenu(l), 'st'); break;
       case 'setst': closePop(); setStatus(l, v, false); break;
       case 'unchoose-all': closePop(); snapshot(); chosen(l).forEach(x => { x.ch = false; x.st = 'idea'; }); render(); flash(id); toast(`${l.short}: valget er angret, idéene er der fortsatt`, true); break;
       case 'ideas': closePop(); openIdeas(l, act); break;
       case 'toggle': S.open.has(id) ? S.open.delete(id) : S.open.add(id); render(); break;
-      case 'expand': S.open.has(id) ? S.open.delete(id) : S.open.add(id); render(); break;
+      case 'expand':
+        if (V === 'c' && phone()) S.open = new Set(S.open.has(id) ? [] : [id]);
+        else S.open.has(id) ? S.open.delete(id) : S.open.add(id);
+        render();
+        break;
       case 'choose': {
         const x = l.gifts.find(y => y.id === gid), had = chosen(l).length;
         snapshot(); x.ch = true; x.st = 'idea'; render(); flash(id);
@@ -999,11 +1265,11 @@
         icons();
         break;
       }
-      case 'fadd': { const fi = S.felles.find(x => x.id === f); snapshot(); l.gifts.push(g(fi.t, { shop: fi.shop, price: fi.price, src: 'felles', f })); render(); flash(id); break; }
+      case 'fadd': { const fi = S.felles.find(x => x.id === f); closePop(); snapshot(); l.gifts.push(g(fi.t, { shop: fi.shop, price: fi.price, src: 'felles', f })); render(); flash(id); break; }
       case 'hist': S.hist = v; render(); break;
       case 'filter': S.filter = v; render(); break;
       case 'showdone': S.showDone = true; render(); break;
-      case 'mode': S.mode = v; S.sel = null; render(); if (v === 'fatt') focusId(S.fra ? 'ft-hva' : 'ft-fra'); break;
+      case 'mode': S.mode = v; S.sel = null; closePop(); render(); if (v === 'fatt' && V === 'a') focusId(S.fra ? 'ft-hva' : 'ft-fra'); break;
       case 'occ': openPop(act, occMenu(), 'occ'); break;
       case 'occ-pick': closePop(); toast('Utkast: bare Jul 2026 er tegnet'); break;
       case 'more': openPop(act, moreMenu(), 'more'); break;
@@ -1011,8 +1277,8 @@
       case 'tm-all': { const on = new Set(S.lines.map(x => x.id)); [...ALL.filter(x => x.prev), ...PREV_EXTRA].forEach(x => { if (!on.has(x.id)) S.pick.add(x.id); }); dlg.innerHTML = tamedHtml(); icons(); break; }
       case 'tm-close': dlg.classList.remove('open'); break;
       case 'tm-ok': tamedOk(); break;
-      case 'override': { const el = $('[data-edit="total"]'); if (el) startEdit(el); break; }
-      case 'override-clear': snapshot(); S.override = null; render(); break;
+      case 'override': { closePop(); const el = $('[data-edit="total"]'); if (el) startEdit(el); break; }
+      case 'override-clear': closePop(); snapshot(); S.override = null; render(); break;
       case 'dock': S.dock = S.dock === 'bar' ? 'open' : 'bar'; render(); break;
       case 'dock-full': S.dock = S.dock === 'full' ? 'open' : 'full'; render(); break;
       case 'csv': closePop(); csv(); break;
@@ -1027,6 +1293,33 @@
       case 'ft-del': snapshot(); S.received = S.received.filter(r => r.id !== v); render(); toast('Gaven er slettet', true); break;
       case 'thanks': S.thanked.has(v) ? S.thanked.delete(v) : S.thanked.add(v); render(); break;
       case 'ftby': S.ftBy = v; render(); break;
+      // C
+      case 'fpick': openPop(act, fpickMenu(l), 'fp'); break;
+      case 'felles-open': openFelles(); break;
+      case 'past': S.past.has(id) ? S.past.delete(id) : S.past.add(id); render(); break;
+      case 'sort': {
+        const cur = S.sort && S.sort[0] === v ? S.sort[1] : 0;
+        S.sort = cur === 0 ? [v, 1] : cur === 1 ? [v, -1] : null;
+        render();
+        break;
+      }
+      case 'sort-clear': S.sort = null; render(); break;
+      case 'gst': S.gst = v; render(); break;
+      case 'ftc': S.ftc = v; closePop(); render(); break;
+      case 'ty': S.ty.has(v) ? S.ty.delete(v) : S.ty.add(v); render(); break;
+      case 'ftc-del': {
+        const [from, k] = v.split('|');
+        snapshot();
+        S.received = S.received.flatMap(r => {
+          if (r.from !== from || !toKeys(r).includes(k)) return [r];
+          const rest = toKeys(r).filter(x => x !== k);
+          return rest.length ? [{ ...r, to: rest }] : [];
+        });
+        render();
+        toast(`Linjen er slettet`, true);
+        break;
+      }
+      case 'ftg-pick': { const inp = popAnchor; if (inp) fillGiver(inp, v === 'new' ? null : ftgList[+v]); break; }
     }
   });
   document.addEventListener('submit', e => {
@@ -1036,6 +1329,7 @@
     const inp = form.querySelector('input'), text = inp.value.trim();
     if (!text) return;
     if (form.dataset.form === 'idea') addIdea(line(form.dataset.id), text, inp);
+    if (form.dataset.form === 'ftc') ftcSubmit(form, inp);
     if (form.dataset.form === 'felles') {
       snapshot();
       S.felles.push({ id: 'f' + Date.now(), t: text, shop: '', price: null });
@@ -1047,6 +1341,8 @@
   document.addEventListener('input', e => {
     if (e.target.classList.contains('gp-addname')) suggestNames(e.target);
     if (e.target.id === 'ft-fra') suggestGivers(e.target);
+    if (e.target.id === 'gp-gq') { S.gq = e.target.value; render(); }
+    if (e.target.classList.contains('gp-ftin') && e.target.closest('[data-to]')) suggestFtGiver(e.target);
   });
   document.addEventListener('focusin', e => { if (e.target.id === 'ft-fra') suggestGivers(e.target); });
   document.addEventListener('change', e => {
@@ -1079,6 +1375,7 @@
       if (dlg.classList.contains('open')) { dlg.classList.remove('open'); return; }
       if (S.dock === 'full') { S.dock = 'open'; render(); return; }
       if (S.sel) { S.sel = null; render(); }
+      if (V === 'c' && phone() && S.open.size) { S.open.clear(); render(); }
     }
   });
   // Drag the top edge of the open dock to change its height.
@@ -1097,7 +1394,8 @@
 
   document.addEventListener('proto-ready', () => {
     $('#gp-variants').innerHTML = strip();
-    if (V === 'a') { dock = document.createElement('div'); dock.className = 'gp-dock'; document.body.append(dock); }
+    if (V === 'a' || V === 'c') { dock = document.createElement('div'); dock.className = 'gp-dock'; document.body.append(dock); }
+    if (V === 'c') matchMedia('(max-width: 767px)').addEventListener('change', () => { closePop(); render(); });
     document.body.append(pop, toastEl, dlg, dlgScrim);
     render();
     if (Q.has('tamed')) openTamed();
