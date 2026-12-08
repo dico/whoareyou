@@ -28,8 +28,8 @@ import { requireAdmin } from './household.ts';
 export const DEFAULT_INVITATION_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The page in v2 that accepts an invitation. Moves with v2 at the switch (phase 7). */
-const INVITE_PAGE = '/v2/invite';
+/** The app's page that accepts an invitation (web/src/routes/invite). */
+const INVITE_PAGE = '/invite';
 
 function appUrl(): string {
   return (process.env.CORS_ORIGIN || 'http://whoareyou.local').replace(/\/$/, '');

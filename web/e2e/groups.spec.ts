@@ -135,7 +135,7 @@ for (const [device, width] of WIDTHS) {
   test(`group list at ${device} width`, async ({ page }) => {
     await fakeGroups(page);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/v2/groups');
+    await page.goto('/groups');
     await expect(page.getByRole('link', { name: 'Byåsen J2018' })).toBeVisible();
     await expect(page).toHaveScreenshot(`groups-${device}-light.png`);
   });
@@ -143,7 +143,7 @@ for (const [device, width] of WIDTHS) {
   test(`a class at ${device} width`, async ({ page }) => {
     await fakeGroups(page);
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/v2/groups/g-class');
+    await page.goto('/groups/g-class');
     await expect(page.getByRole('heading', { level: 1, name: '3B' })).toBeVisible();
     await expect(page).toHaveScreenshot(`group-class-${device}-light.png`, { fullPage: true });
   });
@@ -151,7 +151,7 @@ for (const [device, width] of WIDTHS) {
   test(`a class's Tidslinje at ${device} width`, async ({ page }) => {
     await fakeGroups(page);
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/v2/groups/g-class?tab=timeline');
+    await page.goto('/groups/g-class?tab=timeline');
     await expect(page.locator('[data-post]')).toHaveCount(3);
     await expect(page.getByText('Luciakostymene er klare.', { exact: false })).toBeVisible();
     await loadPhotos(page);
@@ -161,7 +161,7 @@ for (const [device, width] of WIDTHS) {
   test(`the map at ${device} width`, async ({ page }) => {
     await fakeGroups(page);
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/v2/map');
+    await page.goto('/map');
     await expect(page.locator('.leaflet-marker-icon').first()).toBeVisible();
     // The panel is closed until a pin is picked or someone searches
     await expect(page.locator('aside[aria-label]')).toHaveCount(0);
@@ -172,7 +172,7 @@ for (const [device, width] of WIDTHS) {
 test('the group list: search, yours, and follow with undo', async ({ page }) => {
   const api = await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/groups');
+  await page.goto('/groups');
   const list = page.getByRole('list', { name: 'Grupper' });
   await expect(list.getByRole('listitem')).toHaveCount(5);
   await expect(list).toContainText('Ella går her');
@@ -203,7 +203,7 @@ test('a class: families with yours first, birthdays coming up, the note and foll
 }) => {
   const api = await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/groups/g-class');
+  await page.goto('/groups/g-class');
   await expect(page.getByText('Klasse · Ella går her · Fra august 2024')).toBeVisible();
   await expect(page.getByRole('link', { name: /Familier\s*7/ })).toHaveAttribute(
     'aria-current',
@@ -250,7 +250,7 @@ test('a class: families with yours first, birthdays coming up, the note and foll
 test('a class: its Tidslinje, and a post written to the class', async ({ page }) => {
   await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/groups/g-class');
+  await page.goto('/groups/g-class');
   await page.getByRole('link', { name: /Tidslinje\s*3/ }).click();
   await expect(page).toHaveURL(/tab=timeline/);
   const posts = page.locator('[data-post]');
@@ -280,7 +280,7 @@ test('a class: its Tidslinje, and a post written to the class', async ({ page })
 test('a name on a group page opens the quick view, and the group stays open', async ({ page }) => {
   await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/groups/g-class');
+  await page.goto('/groups/g-class');
   const peek = page.getByRole('region', { name: /^Hurtigvisning/ });
 
   // A parent in a family: the peek opens, the name is marked, Escape closes and gives focus back.
@@ -311,7 +311,7 @@ test('a name on a group page opens the quick view, and the group stays open', as
 
 test('a change on another device shows at once', async ({ page }) => {
   const api = await fakeGroups(page);
-  await page.goto('/v2/groups/g-class');
+  await page.goto('/groups/g-class');
   await expect(page.getByRole('button', { name: 'Følg', exact: true })).toBeVisible();
   api.change('g-class', { is_followed: true, notes: 'Juleavslutning 17. desember.' });
   await api.push([['contacts'], ['companies']]);
@@ -327,7 +327,7 @@ test('a group’s own dates: under «Kommer» and in «Hendelser», added, chang
 }) => {
   const api = await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/groups/g-class');
+  await page.goto('/groups/g-class');
 
   // Juleavslutning comes with the birthdays, as in draft 07: the day, the time and the note.
   const coming = page.locator('section', { has: page.getByRole('heading', { name: 'Kommer' }) });
@@ -345,7 +345,7 @@ test('a group’s own dates: under «Kommer» and in «Hendelser», added, chang
   // The school's date, marked with the school and changed on its page.
   await expect(events.getByRole('link', { name: /Vinterkonsert · Lilleby skole/ })).toHaveAttribute(
     'href',
-    '/v2/groups/g-school?tab=events'
+    '/groups/g-school?tab=events'
   );
   const earlier = page.locator('section', {
     has: page.getByRole('heading', { name: 'Tidligere' })
@@ -423,7 +423,7 @@ test('a group’s own dates: under «Kommer» and in «Hendelser», added, chang
 
 test('a workplace opens on its people, and the note can be written', async ({ page }) => {
   const api = await fakeGroups(page);
-  await page.goto('/v2/groups/g-work');
+  await page.goto('/groups/g-work');
   await expect(page.getByText('Bedrift · Du jobber her')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Familier' })).toHaveCount(0);
   const people = page.getByRole('list', { name: 'Personer' });
@@ -443,7 +443,7 @@ test('a workplace opens on its people, and the note can be written', async ({ pa
 test('the map: a pin opens who lives there, and a name opens the quick view', async ({ page }) => {
   await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/map?q=lillebyveien');
+  await page.goto('/map?q=lillebyveien');
   const pin = page.getByRole('button', { name: /^Lillebyveien 4, 7036 Trondheim/ });
   await pin.click();
   await expect(page).toHaveURL(/at=a3/);
@@ -460,7 +460,7 @@ test('the map: a pin opens who lives there, and a name opens the quick view', as
 test('on a phone the pins and the credit stay above the folded panel', async ({ page }) => {
   await fakeGroups(page);
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto('/v2/map?q=a');
+  await page.goto('/map?q=a');
   const panel = page.locator('aside[aria-label]');
   await expect(panel).toBeVisible();
   const pins = page.getByRole('region', { name: 'Kart' }).locator('.leaflet-marker-icon');
@@ -483,7 +483,7 @@ test('on a phone the pins and the credit stay above the folded panel', async ({ 
 test('the map: Nære leaves out people who are not close', async ({ page }) => {
   await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/map');
+  await page.goto('/map');
   await expect(page.getByText('8 personer på 7 steder')).toBeVisible();
   await page.getByRole('link', { name: 'Nære' }).click();
   await expect(page).toHaveURL(/show=close/);
@@ -498,7 +498,7 @@ test('the map keeps your view when layers, Nære or the search change', async ({
     localStorage.setItem('way2-map:map', JSON.stringify({ lat: 63.43, lng: 10.41, zoom: 13 }))
   );
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/map');
+  await page.goto('/map');
   const view = async () =>
     JSON.parse((await page.evaluate(() => localStorage.getItem('way2-map:map'))) ?? 'null') as {
       lat: number;
@@ -552,7 +552,7 @@ for (const [device, width] of WIDTHS) {
     await fakeGroups(page);
     await page.setViewportSize({ width, height: 800 });
     // The walk on Ladestien (photo 500)
-    await page.goto('/v2/map?at=p500');
+    await page.goto('/map?at=p500');
     const panel = page.getByRole('complementary', { name: '5. desember 2020' });
     await expect(panel.getByRole('button', { name: 'Åpne innlegget' })).toBeVisible();
     await expect(page.locator('.leaflet-marker-icon img').first()).toBeVisible();
@@ -563,7 +563,7 @@ for (const [device, width] of WIDTHS) {
 test('the map: a photo pin opens the photo, and the photo opens its post', async ({ page }) => {
   await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/map?q=ladestien');
+  await page.goto('/map?q=ladestien');
   const map = page.getByRole('region', { name: 'Kart' });
   await map.getByRole('button', { name: 'Bilde fra 5. desember 2020', exact: true }).click();
   await expect(page).toHaveURL(/at=p500/);
@@ -589,7 +589,7 @@ test('the map: photos on one spot open as a list, follow Nære and can be hidden
     localStorage.setItem('way2-map:map', JSON.stringify({ lat: 62.597, lng: 9.699, zoom: 17 }))
   );
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/map');
+  await page.goto('/map');
   const side = page.locator('.summary');
   await expect(side.getByText('8 personer på 7 steder · 5 bilder')).toBeVisible();
 
@@ -629,9 +629,9 @@ test('the person page shows a small map of the home, which opens Kart', async ({
     (url) => url.pathname === '/api/contacts/p-ella/profile',
     (route) => route.fulfill({ json: ella })
   );
-  await page.goto('/v2/contacts/p-ella');
+  await page.goto('/contacts/p-ella');
   const mini = page.getByRole('link', { name: 'Vis på kartet' });
-  await expect(mini).toHaveAttribute('href', '/v2/map?at=a1');
+  await expect(mini).toHaveAttribute('href', '/map?at=a1');
   await mini.click();
   await expect(page.getByRole('heading', { name: 'Fjordgata 12, 7010 Trondheim' })).toBeVisible();
 });

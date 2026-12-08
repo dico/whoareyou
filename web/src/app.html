@@ -6,6 +6,14 @@
     <meta name="text-scale" content="scale" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
+    <!-- Installed on a phone (home screen): name, icons, and the colour of the bars (--bg) -->
+    <link rel="manifest" href="%sveltekit.assets%/manifest.json" />
+    <link rel="apple-touch-icon" href="%sveltekit.assets%/img/icon-maskable-192.png" />
+    <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e1014" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="WhoareYou" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <script>
       // Pick the theme before first paint so dark mode never flashes light.
       // 'way2-theme' is 'light', 'dark' or missing (follow the device).

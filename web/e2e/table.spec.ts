@@ -11,7 +11,7 @@ const cellOf = (page: Page, name: string, column: string) =>
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/_ui');
+  await page.goto('/_ui');
   await section(page).scrollIntoViewIfNeeded();
 });
 

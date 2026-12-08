@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-05T12:00:00+01:00'));
 });
 
-const JONAS = '/v2/tree?person=p-jonas-n';
+const JONAS = '/tree?person=p-jonas-n';
 /** A card in the tree (not the person button in the toolbar). */
 const node = (page: import('@playwright/test').Page, name: string) =>
   page
@@ -97,7 +97,7 @@ for (const [device, width] of [
 
 test('adds a parent from the panel, choosing someone who is there', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/tree?person=p-marte&view=network');
+  await page.goto('/tree?person=p-marte&view=network');
   const panel = page.getByRole('complementary', { name: 'Valgt person' });
   await panel.getByRole('button', { name: 'Forelder' }).click();
   const sheet = page.getByRole('dialog');
@@ -144,12 +144,12 @@ test('find someone, and filter out the dead', async ({ page }) => {
 
 test('find, open and edit a person on the phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/contacts');
+  await page.goto('/contacts');
   await page.getByRole('searchbox', { name: 'Søk på navn, gruppe, relasjon' }).fill('ella');
   // The search goes into the URL first; a click before that would be replaced by it.
   await expect(page).toHaveURL(/\?q=ella$/);
   await page.getByRole('link', { name: 'Ella Nordby' }).click();
-  await expect(page).toHaveURL(/\/v2\/contacts\/p-ella$/);
+  await expect(page).toHaveURL(/\/contacts\/p-ella$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Ella Nordby' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Flere valg for Ella Nordby' }).click();

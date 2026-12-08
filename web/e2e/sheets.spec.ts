@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 
 /** Opens a sheet from the person page's ⋯ menu. */
 const fromPersonMenu = (item: string) => async (page: Page) => {
-  await page.goto('/v2/contacts/p-marte');
+  await page.goto('/contacts/p-marte');
   await page.getByRole('button', { name: 'Flere valg for Marte Haugen' }).click(FIRST);
   await page
     .getByRole('menuitem', { name: item })
@@ -37,11 +37,11 @@ const SHEETS: [string, (page: Page) => Promise<void>][] = [
   ['life event', fromPersonMenu('Legg til livshendelse')],
   ['reminder', fromPersonMenu('Legg til påminnelse')],
   ['labels', fromPersonMenu('Merkelapper')],
-  ['gift', (page) => page.goto('/v2/gifts/events/e-jul26?add=gift').then(() => undefined)],
-  ['occasion', fromButton('/v2/gifts/events', 'Ny anledning')],
-  ['wish', fromButton('/v2/gifts/wishlists', 'Legg til ønske for Ola Nordby')],
-  ['wishlist link', fromButton('/v2/gifts/wishlists', 'Del')],
-  ['product', fromButton('/v2/gifts/products', 'Nytt produkt')]
+  ['gift', (page) => page.goto('/gifts/events/e-jul26?add=gift').then(() => undefined)],
+  ['occasion', fromButton('/gifts/events', 'Ny anledning')],
+  ['wish', fromButton('/gifts/wishlists', 'Legg til ønske for Ola Nordby')],
+  ['wishlist link', fromButton('/gifts/wishlists', 'Del')],
+  ['product', fromButton('/gifts/products', 'Nytt produkt')]
 ];
 
 /** What is wrong in the open sheet: anything that scrolls sideways, and fields that overlap. */

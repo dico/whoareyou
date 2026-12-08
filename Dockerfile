@@ -1,4 +1,4 @@
-# ── Stage 1: v2 (web/) ───────────────────────────────────────────────
+# ── Stage 1: the app (web/) ───────────────────────────────────────────────
 # Type check, lint and test before building. If anything fails, the image
 # never reaches Docker Hub, and so never reaches prod (docs/v2-plan.md §5.2).
 FROM node:24-alpine AS web
@@ -28,7 +28,7 @@ COPY shared/contracts shared/contracts
 COPY backend backend
 RUN npm run check --prefix backend && touch /src/backend-checked
 
-# ── Stage 3: runtime (nginx + API, serves v1 and v2) ─────────────────
+# ── Stage 3: runtime (nginx + API, serves the app at /) ──────────────
 FROM node:24-alpine
 
 # Install nginx, and pull security fixes for the base image's system packages
@@ -53,13 +53,10 @@ COPY backend/knexfile.js ./
 COPY backend/src ./src
 COPY shared/contracts/src /app/shared/contracts/src
 
-# Copy v1 frontend (static files, no build step)
-COPY frontend /app/frontend
+# The app, built in stage 1. nginx serves / from here.
+COPY --from=web /src/web/build /app/web
 
-# v2, built in stage 1. nginx serves /v2/ from here.
-COPY --from=web /src/web/build /app/web/v2
-
-# Nginx config (v2.conf: /v2 from the built files; dev mounts nginx.v2-dev.conf over it)
+# Nginx config (v2.conf: the app from the built files; dev mounts nginx.v2-dev.conf over it)
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY nginx.v2.conf /etc/nginx/v2.conf
 

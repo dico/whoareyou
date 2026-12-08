@@ -236,7 +236,7 @@ for (const theme of ['light', 'dark'] as const) {
         test(`${name} at ${device} width`, async ({ page }) => {
           await fakeSystem(page);
           await page.setViewportSize({ width, height: 900 });
-          await page.goto(`/v2/settings/system${query}`);
+          await page.goto(`/settings/system${query}`);
           await expect(page.getByText(ready).first()).toBeVisible({ timeout: 15_000 });
           await expect(page).toHaveScreenshot(`system-${name}-${device}-${theme}.png`, {
             fullPage: true
@@ -249,9 +249,9 @@ for (const theme of ['light', 'dark'] as const) {
 
 test('the hub shows the tile to a system admin only', async ({ page }) => {
   await fakeSystem(page);
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.getByRole('link', { name: /Systemadministrasjon/ }).click();
-  await expect(page).toHaveURL(/\/v2\/settings\/system$/);
+  await expect(page).toHaveURL(/\/settings\/system$/);
   await expect(page.getByText('Familien Berg', { exact: true })).toBeVisible();
 });
 
@@ -259,12 +259,12 @@ test('a household admin who is not a system admin gets no tile, and the page say
   page
 }) => {
   await fakeSystem(page, { systemAdmin: false });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await expect(page.getByRole('link', { name: /Husstand og medlemmer/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Systemadministrasjon|Administrasjon/ })).toHaveCount(
     0
   );
-  await page.goto('/v2/settings/system');
+  await page.goto('/settings/system');
   await expect(page.getByText('Bare for systemadministratorer')).toBeVisible();
 });
 
@@ -273,7 +273,7 @@ test('on a phone a system admin makes a household, gives a new password and dele
 }) => {
   const { sent } = await fakeSystem(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/settings/system');
+  await page.goto('/settings/system');
   const list = page.getByRole('list', { name: 'Husstander' });
   await expect(list.getByRole('listitem')).toHaveCount(3);
   await expect(list.getByRole('listitem').first()).toContainText('4 kontoer · 312 personer');
@@ -349,7 +349,7 @@ test('on a phone a system admin makes a household, gives a new password and dele
 
 test('switches save at once, and e-mail is tested and saved', async ({ page }) => {
   const { sent } = await fakeSystem(page);
-  await page.goto('/v2/settings/system?tab=signIn');
+  await page.goto('/settings/system?tab=signIn');
   await page
     .getByRole('switch', { name: 'Åpen registrering' })
     .or(page.getByLabel('Åpen registrering'))
@@ -385,7 +385,7 @@ test('an IP list says what will happen, and one without your address is refused'
 }) => {
   const { sent } = await fakeSystem(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/settings/system?tab=access');
+  await page.goto('/settings/system?tab=access');
   await page.getByRole('switch', { name: /^Bare disse adressene/ }).check();
   await page.getByRole('textbox', { name: 'Adresser og nett' }).fill('10.0.0.0/8');
   await page.getByRole('button', { name: 'Lagre' }).click();
@@ -423,7 +423,7 @@ test('an IP list says what will happen, and one without your address is refused'
 test('countries are picked by name, and the key is tested', async ({ page }) => {
   await fakeSystem(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/settings/system?tab=access');
+  await page.goto('/settings/system?tab=access');
   await page.getByRole('switch', { name: /^Bare disse landene/ }).check();
   await expect(page.getByText('Uten nøkkel slipper ingen inn')).toBeVisible();
   await page.getByRole('combobox', { name: 'Land' }).fill('sver');
@@ -465,7 +465,7 @@ test.describe('the link from «Glemt passordet?»', () => {
     test(`chooses a new password at ${device} width`, async ({ page }) => {
       const sent = await fakeReset(page);
       await page.setViewportSize({ width, height: 800 });
-      await page.goto('/v2/reset-password#god-lenke');
+      await page.goto('/reset-password#god-lenke');
       await expect(page.getByRole('heading', { name: 'Velg nytt passord' })).toBeVisible({
         timeout: 15_000
       });
@@ -481,14 +481,14 @@ test.describe('the link from «Glemt passordet?»', () => {
         await expect(page).toHaveScreenshot('reset-password-done-phone-light.png');
       expect(sent).toEqual([{ token: 'god-lenke', password: 'et-nytt-passord' }]);
       await page.getByRole('link', { name: 'Logg inn' }).click();
-      await expect(page).toHaveURL(/\/v2\/login$/);
+      await expect(page).toHaveURL(/\/login$/);
     });
   }
 
   test('a used link says what to do', async ({ page }) => {
     await fakeReset(page);
     await page.setViewportSize({ width: WIDTHS.phone, height: 800 });
-    await page.goto('/v2/reset-password#brukt');
+    await page.goto('/reset-password#brukt');
     await page.getByLabel('Nytt passord').fill('et-nytt-passord');
     await page.getByLabel('Gjenta passordet').fill('et-nytt-passord');
     await page.getByRole('button', { name: 'Lagre passordet' }).click();

@@ -106,7 +106,7 @@ for (const [device, width] of WIDTHS) {
   test(`export at ${device} width`, async ({ page }) => {
     await fakeExport(page);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/v2/settings/export');
+    await page.goto('/settings/export');
     await expect(page.getByText('Ola Nordby', { exact: false })).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveScreenshot(`settings-export-${device}-light.png`, { fullPage: true });
   });
@@ -114,7 +114,7 @@ for (const [device, width] of WIDTHS) {
 
 test('the data is downloaded, unencrypted when asked', async ({ page }) => {
   const api = await fakeExport(page);
-  await page.goto('/v2/settings/export');
+  await page.goto('/settings/export');
 
   await page.getByRole('switch', { name: 'Last ned uten kryptering' }).check();
   const download = page.waitForEvent('download');
@@ -131,7 +131,7 @@ test('the data is downloaded, unencrypted when asked', async ({ page }) => {
 
 test('a full backup is followed until it is ready, and fetched', async ({ page }) => {
   const api = await fakeExport(page);
-  await page.goto('/v2/settings/export');
+  await page.goto('/settings/export');
 
   await page.getByRole('button', { name: 'Start eksport' }).click();
   await expect(page.getByRole('progressbar', { name: 'Full sikkerhetskopi' })).toBeVisible();
@@ -154,7 +154,7 @@ test('a full backup is followed until it is ready, and fetched', async ({ page }
 
 test('encryption is turned off, and on again with the password typed twice', async ({ page }) => {
   const api = await fakeExport(page);
-  await page.goto('/v2/settings/export');
+  await page.goto('/settings/export');
 
   await page.getByRole('button', { name: 'Deaktiver' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Deaktiver' }).click();
@@ -190,7 +190,7 @@ test('a member sees no export', async ({ page }) => {
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { user: { ...ME.user, role: 'member' } } })
   );
-  await page.goto('/v2/settings/export');
+  await page.goto('/settings/export');
   await expect(page.getByText('Bare for administratorer')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start eksport' })).toBeHidden();
 });

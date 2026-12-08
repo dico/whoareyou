@@ -232,7 +232,7 @@ async function fakeHousehold(page: Page) {
             },
             ...(login
               ? {
-                  invite_link: 'https://whoareyou.example/v2/invite#ny-lenke-123',
+                  invite_link: 'https://whoareyou.example/invite#ny-lenke-123',
                   email_sent: true
                 }
               : {})
@@ -254,7 +254,7 @@ async function fakeHousehold(page: Page) {
           sent_at: at('2026-12-05T12:00:00+01:00')
         };
         return json({
-          invite_link: 'https://whoareyou.example/v2/invite#ny-lenke-456',
+          invite_link: 'https://whoareyou.example/invite#ny-lenke-456',
           email_sent: false,
           expires_at: null
         });
@@ -333,10 +333,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 const PAGES = {
-  household: { path: '/v2/settings/household', ready: 'Siri Nordby' },
-  security: { path: '/v2/settings/household/security', ready: 'Safari på iPhone' },
-  trash: { path: '/v2/settings/trash', ready: 'Gunnar Glemt' },
-  roles: { path: '/v2/settings/household/roles', ready: 'Slette innlegg' }
+  household: { path: '/settings/household', ready: 'Siri Nordby' },
+  security: { path: '/settings/household/security', ready: 'Safari på iPhone' },
+  trash: { path: '/settings/trash', ready: 'Gunnar Glemt' },
+  roles: { path: '/settings/household/roles', ready: 'Slette innlegg' }
 } as const;
 
 for (const theme of ['light', 'dark'] as const) {
@@ -365,9 +365,9 @@ test('on a phone an admin renames the household, invites, changes a role and tur
 }) => {
   const { sent } = await fakeHousehold(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.getByRole('link', { name: /Husstand og medlemmer/ }).click();
-  await expect(page).toHaveURL(/\/v2\/settings\/household$/);
+  await expect(page).toHaveURL(/\/settings\/household$/);
 
   // Everyone is there: with login, without, invited, and from another household.
   const list = page.getByRole('list', { name: 'Medlemmer' });
@@ -409,7 +409,7 @@ test('on a phone an admin renames the household, invites, changes a role and tur
   await invite.getByRole('button', { name: 'Send invitasjon' }).click();
   const ready = page.getByRole('dialog', { name: 'Invitasjonen er klar' });
   await expect(ready.getByTestId('invite-link')).toHaveText(
-    'https://whoareyou.example/v2/invite#ny-lenke-123'
+    'https://whoareyou.example/invite#ny-lenke-123'
   );
   await expect(ready).toContainText('Vi har sendt en lenke til ingrid@example.com');
   await expect(page).toHaveScreenshot('household-invited-phone-light.png');
@@ -468,7 +468,7 @@ test('an expired invitation gets a new link, and a pending one can be withdrawn'
 }) => {
   const { sent } = await fakeHousehold(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/settings/household');
+  await page.goto('/settings/household');
   const list = page.getByRole('list', { name: 'Medlemmer' });
 
   const per = list.getByRole('listitem').filter({ hasText: 'Per Hansen' });
@@ -480,7 +480,7 @@ test('an expired invitation gets a new link, and a pending one can be withdrawn'
   const ready = page.getByRole('dialog', { name: 'Invitasjonen er klar' });
   await expect(ready).toContainText('E-posten kunne ikke sendes');
   await expect(ready.getByTestId('invite-link')).toHaveText(
-    'https://whoareyou.example/v2/invite#ny-lenke-456'
+    'https://whoareyou.example/invite#ny-lenke-456'
   );
   expect(sent).toContainEqual({
     method: 'POST',
@@ -508,7 +508,7 @@ test('an expired invitation gets a new link, and a pending one can be withdrawn'
 test('a member is edited in a sheet, and linked to the person suggested', async ({ page }) => {
   const { sent } = await fakeHousehold(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/settings/household');
+  await page.goto('/settings/household');
   const list = page.getByRole('list', { name: 'Medlemmer' });
 
   const tor = list.getByRole('listitem').filter({ hasText: 'Tor Berg' });
@@ -547,7 +547,7 @@ test('a member is edited in a sheet, and linked to the person suggested', async 
 
 test('trusted networks are checked, and a member is signed out of a device', async ({ page }) => {
   const { sent } = await fakeHousehold(page);
-  await page.goto('/v2/settings/household/security');
+  await page.goto('/settings/household/security');
   const field = page.getByLabel('Adresser og nettverk');
   await expect(field).toHaveValue('192.168.1.0/24');
   await field.fill('192.168.1.0/24, hjemme');
@@ -578,7 +578,7 @@ test('the bin gives people and posts back, and deletes for good only after askin
 }) => {
   const { sent } = await fakeHousehold(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/settings/trash');
+  await page.goto('/settings/trash');
   const gunnar = page.getByRole('listitem').filter({ hasText: 'Gunnar Glemt' });
   await gunnar.getByRole('button', { name: 'Gjenopprett' }).click();
   await expect(page.getByText('Gunnar Glemt er gjenopprettet')).toBeVisible();
@@ -614,14 +614,14 @@ test('a member gets none of it', async ({ page }) => {
   me.user.role = 'member';
   me.permissions = { ...DEFAULTS.member };
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await expect(page.getByRole('link', { name: /Husstand og medlemmer/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Papirkurv/ })).toHaveCount(0);
   for (const path of [
-    '/v2/settings/household',
-    '/v2/settings/household/security',
-    '/v2/settings/household/roles',
-    '/v2/settings/trash'
+    '/settings/household',
+    '/settings/household/security',
+    '/settings/household/roles',
+    '/settings/trash'
   ]) {
     await page.goto(path);
     await expect(page.getByText('Bare for administratorer')).toBeVisible();
@@ -633,7 +633,7 @@ test('an admin makes a child limited, and chooses what limited members may delet
 }) => {
   const { sent } = await fakeHousehold(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/settings/household');
+  await page.goto('/settings/household');
 
   // Ola becomes limited from the ⋯ menu
   const list = page.getByRole('list', { name: 'Medlemmer' });
@@ -650,7 +650,7 @@ test('an admin makes a child limited, and chooses what limited members may delet
   // Roller og tilgang: limited members may not delete posts at all. A check box per role,
   // and «Bare egne» under it where the action has one.
   await page.getByRole('link', { name: /Roller og tilgang/ }).click();
-  await expect(page).toHaveURL(/\/v2\/settings\/household\/roles$/);
+  await expect(page).toHaveURL(/\/settings\/household\/roles$/);
   const posts = page.locator('[data-role="limited"][data-action="posts.delete"]');
   const allowed = posts.getByRole('checkbox').first();
   const own = posts.getByRole('checkbox', { name: 'Bare egne' });
@@ -679,8 +679,8 @@ test('an admin makes a child limited, and chooses what limited members may delet
 
 test('v1’s household pages open the same pages in v2', async ({ page }) => {
   await fakeHousehold(page);
-  await page.goto('/v2/admin/tenant');
-  await expect(page).toHaveURL(/\/v2\/settings\/household$/);
-  await page.goto('/v2/admin/trash');
-  await expect(page).toHaveURL(/\/v2\/settings\/trash$/);
+  await page.goto('/admin/tenant');
+  await expect(page).toHaveURL(/\/settings\/household$/);
+  await page.goto('/admin/trash');
+  await expect(page).toHaveURL(/\/settings\/trash$/);
 });

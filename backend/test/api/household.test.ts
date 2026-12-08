@@ -604,7 +604,7 @@ describe('invitations by link', () => {
       expires_in_days: 30
     }).expect(201);
     HouseholdInvited.extend({ member: HouseholdInvited.shape.member.strict() }).strict().parse(res.body);
-    expect(res.body.invite_link).toMatch(/\/v2\/invite#[\w-]{40,}$/);
+    expect(res.body.invite_link).toMatch(/^https?:\/\/[^/]+\/invite#[\w-]{40,}$/);
     expect(res.body.email_sent).toBe(false); // no SMTP in the tests
     expect(res.body.member).toMatchObject({ email, is_active: false });
     const uuid = res.body.member.uuid as string;

@@ -3,7 +3,7 @@ import { fakeApi, setSignedIn, test, expect } from './fixtures.ts';
 
 test.describe('Sheet', () => {
   test('Escape closes it and gives focus back to the button that opened it', async ({ page }) => {
-    await page.goto('/v2/_ui');
+    await page.goto('/_ui');
     const opener = page.getByRole('button', { name: 'Åpne ark' });
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Rediger Kari' });
@@ -15,7 +15,7 @@ test.describe('Sheet', () => {
 
   test('a click on the backdrop closes it, a click inside does not', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/v2/_ui');
+    await page.goto('/_ui');
     await page.getByRole('button', { name: 'Åpne ark' }).click();
     const sheet = page.getByRole('dialog', { name: 'Rediger Kari' });
     await sheet.getByLabel('Fornavn').click();
@@ -25,7 +25,7 @@ test.describe('Sheet', () => {
   });
 
   test('Escape in an open picker closes the picker, not the sheet', async ({ page }) => {
-    await page.goto('/v2/_ui');
+    await page.goto('/_ui');
     await page.getByRole('button', { name: 'Åpne ark' }).click();
     const sheet = page.getByRole('dialog', { name: 'Rediger Kari' });
     await sheet.getByRole('combobox', { name: 'Legg til forelder' }).fill('o');
@@ -39,7 +39,7 @@ test.describe('Sheet', () => {
 test.describe('Menu', () => {
   test('arrow keys move, Enter picks, focus returns to the trigger', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/v2/_ui');
+    await page.goto('/_ui');
     const trigger = page.getByRole('button', { name: 'Meny' });
     await trigger.click();
     const menu = page.getByRole('menu', { name: 'Valg for Jonas' });
@@ -56,7 +56,7 @@ test.describe('Menu', () => {
 
   test('shows the same choices in a sheet on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
-    await page.goto('/v2/_ui');
+    await page.goto('/_ui');
     await page.getByRole('button', { name: 'Meny' }).click();
     const sheet = page.getByRole('dialog', { name: 'Valg for Jonas' });
     await expect(sheet.getByRole('button', { name: 'Kopier lenke' })).toBeVisible();
@@ -69,7 +69,7 @@ test.describe('Menu', () => {
 test('ConfirmDialog: Cancel has the focus for a dangerous action, and the answer is used', async ({
   page
 }) => {
-  await page.goto('/v2/_ui');
+  await page.goto('/_ui');
   await page.getByRole('button', { name: 'Slett …' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Slette Jonas Berg?' });
   await expect(dialog.getByRole('button', { name: 'Avbryt' })).toBeFocused();
@@ -82,7 +82,7 @@ test('ConfirmDialog: Cancel has the focus for a dangerous action, and the answer
 test('Combobox: the first match is active, ↓ moves, Enter picks, the choice becomes a chip', async ({
   page
 }) => {
-  await page.goto('/v2/_ui');
+  await page.goto('/_ui');
   const input = page.getByRole('combobox', { name: 'Personer i innlegget' });
   await input.fill('o');
   await page.keyboard.press('ArrowDown');
@@ -95,7 +95,7 @@ test('Search: Ctrl K opens it, results are grouped, Enter opens the active one',
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/_ui');
+  await page.goto('/_ui');
   await expect(page.getByRole('heading', { name: 'Stilguide' })).toBeVisible();
   await page.keyboard.press('Control+k');
   const box = page.getByRole('combobox', { name: 'Søk etter personer, grupper og innlegg' });
@@ -106,7 +106,7 @@ test('Search: Ctrl K opens it, results are grouped, Enter opens the active one',
   await expect(page.getByRole('group', { name: 'Grupper' }).getByRole('option')).toHaveCount(1);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/v2\/contacts\/c2$/);
+  await expect(page).toHaveURL(/\/contacts\/c2$/);
   // The person page; the fake API has no profile for c2.
   await expect(page.getByRole('heading', { level: 1, name: 'Fant ikke personen' })).toBeVisible();
 });
@@ -115,19 +115,19 @@ test.describe('without a login', () => {
   test.use({ signedIn: false });
 
   test('pages show the sign-in screen; the style guide still works', async ({ page }) => {
-    await page.goto('/v2/');
+    await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeVisible();
     await expect(page.getByLabel('E-post')).toBeVisible();
 
-    await page.goto('/v2/_ui');
+    await page.goto('/_ui');
     await expect(page.getByRole('heading', { name: 'Stilguide' })).toBeVisible();
   });
 
   test('signing in in another tab brings the page back without a reload', async ({ page }) => {
-    await page.goto('/v2/');
+    await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeVisible();
     const other = await page.context().newPage();
-    await other.goto('/v2/_ui');
+    await other.goto('/_ui');
     // The other tab signs in: the browser has the cookie, and the tab says so (lib/api/auth.ts).
     setSignedIn(page.context(), true);
     await other.evaluate(() => new BroadcastChannel('way-auth').postMessage('signed-in'));
@@ -138,7 +138,7 @@ test.describe('without a login', () => {
 
 test.describe('signed in', () => {
   test('nothing about the login is kept in the page storage', async ({ page }) => {
-    await page.goto('/v2/');
+    await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: /, Kari$/ })).toBeVisible();
     const kept = await page.evaluate(() => [
       ...Object.keys(localStorage),
@@ -148,11 +148,11 @@ test.describe('signed in', () => {
   });
 
   test('signing out in another tab shows the sign-in screen here', async ({ page }) => {
-    await page.goto('/v2/');
+    await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: /, Kari$/ })).toBeVisible();
     const other = await page.context().newPage();
     await fakeApi(other);
-    await other.goto('/v2/_ui');
+    await other.goto('/_ui');
     // The other tab signs out: the cookie is gone, and the tab says so (lib/api/auth.ts).
     setSignedIn(page.context(), false);
     await other.evaluate(() => new BroadcastChannel('way-auth').postMessage('signed-out'));

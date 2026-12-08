@@ -18,7 +18,7 @@ for (const [who, uuid, name] of [
   ] as const) {
     test(`${who} at ${device} width`, async ({ page }) => {
       await page.setViewportSize({ width, height: 1000 });
-      await page.goto(`/v2/contacts/${uuid}`);
+      await page.goto(`/contacts/${uuid}`);
       await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
       await expect(page.locator('[data-post]').first()).toBeVisible();
       await expect(page).toHaveScreenshot(`person-${who}-${device}-light.png`, {
@@ -30,7 +30,7 @@ for (const [who, uuid, name] of [
 
 test('family: the timeline with a milestone, and Om and Familie beside it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/contacts/p-ella');
+  await page.goto('/contacts/p-ella');
   await expect(page.getByText('Barn · 8 år · Trondheim')).toBeVisible();
   await expect(page.getByText('Fyller 9 om 118 dager')).toBeVisible();
   // The timeline is the page: the prompt, the post, and the move as a milestone after it.
@@ -70,7 +70,7 @@ test('family: the timeline with a milestone, and Om and Familie beside it', asyn
 });
 
 test('a reminder shows while it is active, and is marked done', async ({ page }) => {
-  await page.goto('/v2/contacts/p-ella');
+  await page.goto('/contacts/p-ella');
   await expect(page.getByRole('button', { name: /Kjøp skøyter · om 2 dager/ })).toBeVisible();
   await expect(page.getByText('Påmelding til skirenn')).toHaveCount(0);
   const done = page.waitForRequest(
@@ -84,7 +84,7 @@ test('acquaintance: Om with groups and contact info, contact buttons and «Følg
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/contacts/p-marte');
+  await page.goto('/contacts/p-marte');
   await expect(page.getByText('Forelder til Sofie · 3B, Lilleby skole')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ring' })).toHaveAttribute('href', 'tel:91234567');
   await expect(page.getByRole('link', { name: 'SMS' })).toHaveAttribute('href', 'sms:91234567');
@@ -120,7 +120,7 @@ test('contact info: a pasted link is recognised, Enter saves it, and the guess c
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/contacts/p-marte');
+  await page.goto('/contacts/p-marte');
   const side = page.getByRole('complementary', { name: 'Om Marte' });
   const quick = side.getByRole('textbox', { name: 'Legg til kontaktinfo' });
 
@@ -157,7 +157,7 @@ test('family: Tidslinje and Bilder tabs, a photo shown large, and a post about t
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/contacts/p-ella');
+  await page.goto('/contacts/p-ella');
   const tabs = page.getByRole('navigation', { name: 'Om Ella Nordby' });
   await expect(tabs.getByRole('link')).toHaveText([/^Tidslinje\s*48$/, /^Bilder\s*18$/]);
   await expect(page.locator('[data-post]')).toHaveCount(1);
@@ -181,7 +181,7 @@ test('family: Tidslinje and Bilder tabs, a photo shown large, and a post about t
   await expect(page.locator('[data-post]').first()).toContainText('Mistet den første tanna!');
 
   await tabs.getByRole('link', { name: /Bilder/ }).click();
-  await expect(page).toHaveURL(/\/v2\/contacts\/p-ella\?tab=photos$/);
+  await expect(page).toHaveURL(/\/contacts\/p-ella\?tab=photos$/);
   const photos = page.getByRole('main').getByRole('button', { name: /^Bilde \d+ av 18$/ });
   await expect(photos).toHaveCount(18);
   await photos.nth(2).click();
@@ -194,7 +194,7 @@ test('family: Tidslinje and Bilder tabs, a photo shown large, and a post about t
 test('the profile picture opens large, and another can be made the profile picture', async ({
   page
 }) => {
-  await page.goto('/v2/contacts/p-ella');
+  await page.goto('/contacts/p-ella');
   await page.getByRole('button', { name: 'Profilbildene til Ella Nordby' }).click();
   const viewer = page.getByRole('dialog', { name: 'Profilbilde' });
   await expect(viewer.getByText('Gjeldende profilbilde')).toBeVisible();
@@ -211,27 +211,27 @@ test('the profile picture opens large, and another can be made the profile pictu
 
 test('phone: Tidslinje, Om and Bilder as tabs, and Om holds the cards', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/contacts/p-marte');
+  await page.goto('/contacts/p-marte');
   const tabs = page.getByRole('navigation', { name: 'Om Marte Haugen' });
   await expect(tabs.getByRole('link')).toHaveText([/^Tidslinje\s*4$/, 'Om']);
   await expect(page.getByRole('heading', { name: 'Om Marte' })).toHaveCount(0);
   await tabs.getByRole('link', { name: 'Om' }).click();
-  await expect(page).toHaveURL(/\/v2\/contacts\/p-marte\?tab=about$/);
+  await expect(page).toHaveURL(/\/contacts\/p-marte\?tab=about$/);
   await expect(page.getByRole('heading', { name: 'Om Marte' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Legg til kontaktinfo' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Familie' })).toBeVisible();
 });
 
 test('the list opens a person, and back returns to the list', async ({ page }) => {
-  await page.goto('/v2/contacts');
+  await page.goto('/contacts');
   await page.getByRole('link', { name: 'Ella Nordby' }).click();
-  await expect(page).toHaveURL(/\/v2\/contacts\/p-ella$/);
+  await expect(page).toHaveURL(/\/contacts\/p-ella$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Ella Nordby' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: 'Personer' })).toBeVisible();
 });
 
 test('someone who is not there', async ({ page }) => {
-  await page.goto('/v2/contacts/nobody');
+  await page.goto('/contacts/nobody');
   await expect(page.getByRole('heading', { level: 1, name: 'Fant ikke personen' })).toBeVisible();
 });

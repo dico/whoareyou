@@ -5,7 +5,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig(({ mode }) => {
-  // DEV_PROXY_TARGET: where v1 and the API run in dev (see web/README.md).
+  // DEV_PROXY_TARGET: where the API runs in dev (see web/README.md).
   const env = loadEnv(mode, process.cwd(), 'DEV_');
   const target = env.DEV_PROXY_TARGET || 'http://localhost:8080';
 
@@ -17,9 +17,8 @@ export default defineConfig(({ mode }) => {
           runes: ({ filename }) =>
             filename.split(/[/\\]/).includes('node_modules') ? undefined : true
         },
-        // SPA: no server rendering, one fallback page that nginx serves for every /v2 path.
+        // SPA: no server rendering, one fallback page that nginx serves for every app path.
         adapter: adapter({ fallback: '200.html' }),
-        paths: { base: '/v2' },
         // An open tab asks for the version now and then; once a deploy has replaced it, the next
         // navigation loads the page afresh instead of asking for code files that are gone.
         version: { pollInterval: 60_000 }
@@ -39,10 +38,10 @@ export default defineConfig(({ mode }) => {
       allowedHosts: env.DEV_ALLOWED_HOSTS ? env.DEV_ALLOWED_HOSTS.split(',') : [],
       // shared/contracts lives outside web/.
       fs: { allow: ['..'] },
-      // Everything outside /v2 (v1, /api, /uploads) goes to the running app, so v1 and v2
-      // share one origin in dev just like in prod, and with it the login in localStorage.
+      // The API and the uploaded files come from the running app, so the app and the API
+      // share one origin in dev just like in prod (and with it the login).
       proxy: {
-        '^/(?!v2(?:/|$)).*': { target, changeOrigin: true }
+        '^/(api|uploads)/': { target, changeOrigin: true }
       }
     },
     test: {

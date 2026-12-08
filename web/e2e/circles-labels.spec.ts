@@ -18,7 +18,7 @@ for (const [device, width] of WIDTHS) {
   test(`circles at ${device} width`, async ({ page }) => {
     await fakeCirclesAndLabels(page);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/v2/settings/circles');
+    await page.goto('/settings/circles');
     await expect(page.getByText('Kari, Ola · 4 innlegg')).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveScreenshot(`settings-circles-${device}-light.png`, { fullPage: true });
   });
@@ -26,7 +26,7 @@ for (const [device, width] of WIDTHS) {
   test(`labels at ${device} width`, async ({ page }) => {
     await fakeCirclesAndLabels(page);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/v2/settings/labels');
+    await page.goto('/settings/labels');
     await expect(page.getByRole('link', { name: /Julekort/ })).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveScreenshot(`settings-labels-${device}-light.png`, { fullPage: true });
   });
@@ -34,7 +34,7 @@ for (const [device, width] of WIDTHS) {
   test(`a label at ${device} width`, async ({ page }) => {
     await fakeCirclesAndLabels(page);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/v2/settings/labels?label=2');
+    await page.goto('/settings/labels?label=2');
     await expect(page.getByRole('link', { name: 'Mona Strand' })).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveScreenshot(`settings-label-${device}-light.png`, { fullPage: true });
   });
@@ -45,7 +45,7 @@ test('a circle is made, changed and deleted, and the composer offers the same', 
 }) => {
   const api = await fakeCirclesAndLabels(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/settings/circles');
+  await page.goto('/settings/circles');
 
   await page.getByRole('button', { name: 'Ny krets' }).click();
   const sheet = page.getByRole('dialog', { name: 'Ny krets' });
@@ -80,7 +80,7 @@ test('a circle is made, changed and deleted, and the composer offers the same', 
   await expect(page.getByText('Kari · 4 innlegg')).toBeVisible();
 
   // The composer offers the circles Kari is in
-  await page.goto('/v2/?compose=post');
+  await page.goto('/?compose=post');
   const composer = page.getByRole('dialog', { name: 'Nytt innlegg' });
   await composer.getByRole('button', { name: 'Hvem ser innlegget: Alle' }).click();
   const audience = composer.getByRole('menu', { name: 'Hvem ser innlegget' });
@@ -88,7 +88,7 @@ test('a circle is made, changed and deleted, and the composer offers the same', 
   await expect(audience.getByRole('menuitemradio', { name: /^Foreldre/ })).toBeVisible();
 
   // Deleting: its posts become «Bare meg»
-  await page.goto('/v2/settings/circles');
+  await page.goto('/settings/circles');
   await page
     .locator('.wrap', { hasText: 'Besteforeldre' })
     .getByRole('button', { name: 'Slett' })
@@ -107,7 +107,7 @@ test('labels: made, given to people, moved, renamed, made into a group and delet
   test.slow();
   const api = await fakeCirclesAndLabels(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/settings/labels');
+  await page.goto('/settings/labels');
   const rows = page.getByRole('list', { name: 'Merkelapper' }).getByRole('link');
   await expect(rows).toHaveText([
     /Fotball\s*1 person\s*Interesse/,
@@ -121,7 +121,7 @@ test('labels: made, given to people, moved, renamed, made into a group and delet
   await sheet.getByRole('textbox', { name: 'Navn' }).fill('Klassen');
   await sheet.getByRole('radio', { name: 'Grønn' }).check();
   await sheet.getByRole('button', { name: 'Lagre' }).click();
-  await expect(page).toHaveURL(/\/v2\/settings\/labels\?label=4$/);
+  await expect(page).toHaveURL(/\/settings\/labels\?label=4$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Klassen' })).toBeVisible();
   await expect(page.getByText('Ingen kontakter med denne merkelappen')).toBeVisible();
   await page.getByRole('combobox', { name: 'Legg til person' }).fill('marte');
@@ -140,7 +140,7 @@ test('labels: made, given to people, moved, renamed, made into a group and delet
   ]);
 
   // Move two from Julekort to Naboer; Mona stays
-  await page.goto('/v2/settings/labels?label=2');
+  await page.goto('/settings/labels?label=2');
   await page.getByRole('button', { name: 'Flere valg' }).click();
   await page.getByRole('menuitem', { name: 'Flytt eller kopier' }).click();
   const move = page.getByRole('dialog', { name: 'Flytt eller kopier fra Julekort' });
@@ -162,7 +162,7 @@ test('labels: made, given to people, moved, renamed, made into a group and delet
   ]);
 
   // Rename and recolour Naboer, then make it a group (and drop the label)
-  await page.goto('/v2/settings/labels?label=1');
+  await page.goto('/settings/labels?label=1');
   await page.getByRole('button', { name: 'Rediger' }).click();
   const edit = page.getByRole('dialog', { name: 'Endre merkelapp' });
   await expect(edit.getByRole('radio', { name: 'Grønn' })).toBeChecked();
@@ -182,7 +182,7 @@ test('labels: made, given to people, moved, renamed, made into a group and delet
   await group.getByRole('combobox', { name: 'Gruppetype' }).selectOption({ label: 'Klubb' });
   await group.getByRole('switch', { name: 'Slett merkelapp etter konvertering' }).check();
   await group.locator('footer').getByRole('button', { name: 'Konverter til gruppe' }).click();
-  await expect(page).toHaveURL(/\/v2\/groups\/g-new$/);
+  await expect(page).toHaveURL(/\/groups\/g-new$/);
   expect(api.sent).toContainEqual({
     method: 'POST',
     path: '/api/companies/import-from-label',
@@ -190,13 +190,13 @@ test('labels: made, given to people, moved, renamed, made into a group and delet
   });
 
   // Deleting a label leaves the people
-  await page.goto('/v2/settings/labels?label=3');
+  await page.goto('/settings/labels?label=3');
   await page.getByRole('button', { name: 'Flere valg' }).click();
   await page.getByRole('menuitem', { name: 'Slett' }).click();
   const ask = page.getByRole('alertdialog', { name: 'Slette merkelappen?' });
   await expect(ask).toContainText('Kontakter slettes ikke.');
   await ask.getByRole('button', { name: 'Slett' }).click();
-  await expect(page).toHaveURL(/\/v2\/settings\/labels$/);
+  await expect(page).toHaveURL(/\/settings\/labels$/);
   await expect(page.getByRole('link', { name: /Fotball/ })).toBeHidden();
 });
 
@@ -205,8 +205,8 @@ test('a member sees neither circles nor labels to change', async ({ page }) => {
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { user: { ...ME.user, role: 'member' } } })
   );
-  await page.goto('/v2/settings/circles');
+  await page.goto('/settings/circles');
   await expect(page.getByText('Kretser endres av de som styrer familien')).toBeVisible();
-  await page.goto('/v2/settings/labels');
+  await page.goto('/settings/labels');
   await expect(page.getByText('Merkelapper endres av de som styrer familien')).toBeVisible();
 });

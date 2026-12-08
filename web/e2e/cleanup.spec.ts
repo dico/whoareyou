@@ -211,7 +211,7 @@ for (const [device, width] of WIDTHS) {
   test(`clean-up at ${device} width`, async ({ page }) => {
     await fakeCleanup(page);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/v2/settings/cleanup');
+    await page.goto('/settings/cleanup');
     await expect(page.getByText('Jonathan Berg')).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveScreenshot(`settings-cleanup-${device}-light.png`, { fullPage: true });
   });
@@ -220,7 +220,7 @@ for (const [device, width] of WIDTHS) {
 test('two people are merged after the sheet has said exactly what happens', async ({ page }) => {
   const api = await fakeCleanup(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/settings/cleanup');
+  await page.goto('/settings/cleanup');
 
   await page.getByRole('button', { name: 'Slå sammen' }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Slå sammen to personer' });
@@ -263,7 +263,7 @@ test('two people are merged after the sheet has said exactly what happens', asyn
 
 test('«not the same person» sets the pair aside at once, with undo', async ({ page }) => {
   const api = await fakeCleanup(page);
-  await page.goto('/v2/settings/cleanup');
+  await page.goto('/settings/cleanup');
 
   await page.getByRole('button', { name: 'Flere valg for Jon Berg · Jonathan Berg' }).click();
   await page.getByRole('menuitem', { name: 'Ikke samme person' }).click();
@@ -282,7 +282,7 @@ test('«not the same person» sets the pair aside at once, with undo', async ({ 
 
 test('the same address twice is merged into the copy on the map', async ({ page }) => {
   const api = await fakeCleanup(page);
-  await page.goto('/v2/settings/cleanup');
+  await page.goto('/settings/cleanup');
   await page.getByRole('link', { name: /Adresser/ }).click();
   await expect(page).toHaveURL(/\?tab=addresses$/);
 
@@ -311,7 +311,7 @@ test('a missing family link is added the right way round, at once and with «Ang
   page
 }) => {
   const api = await fakeCleanup(page);
-  await page.goto('/v2/settings/cleanup?tab=family');
+  await page.goto('/settings/cleanup?tab=family');
 
   // «Ja» adds it straight away (cb066d5): no question, «Angre» in the toast instead.
   await page
@@ -334,7 +334,7 @@ test('a relationship stored the wrong way round is turned around, at once and wi
   page
 }) => {
   const api = await fakeCleanup(page);
-  await page.goto('/v2/settings/cleanup?tab=relations');
+  await page.goto('/settings/cleanup?tab=relations');
 
   await expect(
     page.getByText('Fødselsårene passer ikke: Barn Lie (1990) og Mor Lie (1950).')
@@ -355,7 +355,7 @@ test('a member sees no clean-up', async ({ page }) => {
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { user: { ...ME.user, role: 'member' } } })
   );
-  await page.goto('/v2/settings/cleanup');
+  await page.goto('/settings/cleanup');
   await expect(page.getByText('Bare for administratorer')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Slå sammen' })).toBeHidden();
 });

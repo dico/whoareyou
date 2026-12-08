@@ -116,7 +116,7 @@ for (const theme of ['light', 'dark'] as const) {
       test(`list at ${device} width`, async ({ page }) => {
         await fakeNotifications(page);
         await page.setViewportSize({ width, height: 900 });
-        await page.goto('/v2/notifications');
+        await page.goto('/notifications');
         await expect(page.getByText('Gratulér Leif Nordby med dagen!')).toBeVisible();
         await expect(page).toHaveScreenshot(`notifications-${device}-${theme}.png`);
       });
@@ -126,14 +126,14 @@ for (const theme of ['light', 'dark'] as const) {
 
 test('«Nære» first, the rest one tap away', async ({ page }) => {
   await fakeNotifications(page);
-  await page.goto('/v2/notifications');
+  await page.goto('/notifications');
   await expect(page.getByText('Gratulér Leif Nordby med dagen!')).toBeVisible();
   await expect(page.getByText('Gratulér Lars Ødegård med dagen!')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'I går' })).toBeVisible();
 
   await expect(page.getByText('2 varsler om andre')).toBeVisible();
   await page.getByRole('link', { name: 'Vis' }).click();
-  await expect(page).toHaveURL(/\/v2\/notifications\?show=all$/);
+  await expect(page).toHaveURL(/\/notifications\?show=all$/);
   await expect(page.getByText('Gratulér Lars Ødegård med dagen!')).toBeVisible();
   await expect(page.getByText('Marte Haugen: Klassefest på fredag')).toBeVisible();
 });
@@ -141,11 +141,11 @@ test('«Nære» first, the rest one tap away', async ({ page }) => {
 test('opening one marks it read and goes where it points', async ({ page }) => {
   const { state } = await fakeNotifications(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/notifications');
+  await page.goto('/notifications');
   await expect(page.getByRole('link', { name: 'Varsler 2' })).toBeVisible();
 
   await page.getByRole('link', { name: /Gratulér Leif Nordby med dagen!/ }).click();
-  await expect(page).toHaveURL(/\/v2\/contacts\/p-leif$/);
+  await expect(page).toHaveURL(/\/contacts\/p-leif$/);
   await expect.poll(() => state.marked).toEqual([{ ids: [6] }]);
   await expect(page.getByRole('link', { name: 'Varsler 1' })).toBeVisible();
 });
@@ -153,7 +153,7 @@ test('opening one marks it read and goes where it points', async ({ page }) => {
 test('«Merk alle som lest» clears the dots and the count', async ({ page }) => {
   const { state } = await fakeNotifications(page);
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto('/v2/notifications');
+  await page.goto('/notifications');
   const unread = page.getByRole('listitem').filter({ hasText: 'Ulest' });
   await expect(unread).toHaveCount(2);
 
@@ -167,7 +167,7 @@ test('«Merk alle som lest» clears the dots and the count', async ({ page }) =>
 test('a new notification shows up by itself', async ({ page }) => {
   const { state, push } = await fakeNotifications(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/notifications');
+  await page.goto('/notifications');
   await expect(page.getByRole('link', { name: 'Varsler 2' })).toBeVisible();
 
   state.items.unshift(

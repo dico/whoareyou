@@ -1,7 +1,7 @@
 // «Glemt passordet?»: a link by e-mail to choose a new password, when a system admin has
 // turned it on (system-settings.ts, password_reset_enabled). The link lasts an hour and
-// works once; using it signs the account out everywhere. The token is sent after # to v2's
-// page (/v2/reset-password, so it never reaches a server log) and back in a POST body.
+// works once; using it signs the account out everywhere. The token is sent after # to the
+// app's page (/reset-password, so it never reaches a server log) and back in a POST body.
 // v1's routes (POST /api/auth/forgot-password and /reset-password) call these.
 import crypto from 'node:crypto';
 import { db } from '../../db.js';
@@ -14,8 +14,8 @@ import { validatePassword } from '../../utils/validation.js';
 
 const LINK_MS = 60 * 60 * 1000;
 
-/** v2's page for the link. Loses /v2 at the switch (phase 7), like the invitation page. */
-const RESET_PAGE = '/v2/reset-password';
+/** The app's page for the link (web/src/routes/reset-password), like the invitation page. */
+const RESET_PAGE = '/reset-password';
 
 const hashOf = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 

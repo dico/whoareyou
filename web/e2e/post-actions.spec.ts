@@ -27,14 +27,14 @@ async function openMenu(page: Page, uuid: string) {
 }
 
 test('comments open in place: read, write with Enter, and remove your own', async ({ page }) => {
-  await page.goto('/v2/');
+  await page.goto('/');
   const card = page.locator('[data-post="t-snow"]');
   await card.getByRole('button', { name: '1 kommentar' }).click();
   const comments = card.getByRole('region', { name: 'Kommentarer' });
   await expect(comments).toContainText('Vinduet var min idé, bare så det er sagt.');
   await expect(comments.getByRole('link', { name: 'Ola' })).toHaveAttribute(
     'href',
-    '/v2/contacts/p-ola'
+    '/contacts/p-ola'
   );
   // Someone else's comment cannot be removed by a member
   await expect(comments.getByRole('button', { name: /Slett kommentaren/ })).toHaveCount(0);
@@ -54,7 +54,7 @@ test('comments open in place: read, write with Enter, and remove your own', asyn
 });
 
 test('«Endre» fills the composer and saves only what changed', async ({ page }) => {
-  await page.goto('/v2/');
+  await page.goto('/');
   const menu = await openMenu(page, 't-snow');
   await expect(menu.getByRole('menuitem', { name: /Åpne i den gamle/ })).toHaveCount(0);
   await menu.getByRole('menuitem', { name: 'Endre' }).click();
@@ -87,7 +87,7 @@ test('«Endre» fills the composer and saves only what changed', async ({ page }
 });
 
 test('«Endre» asks before throwing changes away', async ({ page }) => {
-  await page.goto('/v2/');
+  await page.goto('/');
   await (await openMenu(page, 't-dinner')).getByRole('menuitem', { name: 'Endre' }).click();
   const sheet = page.getByRole('dialog', { name: 'Endre innlegget' });
   // Nothing changed: closes without asking
@@ -101,7 +101,7 @@ test('«Endre» asks before throwing changes away', async ({ page }) => {
 });
 
 test('who sees it changes at once from ⋯, with «Angre»', async ({ page }) => {
-  await page.goto('/v2/');
+  await page.goto('/');
   const menu = await openMenu(page, 't-snow');
   await expect(menu.getByRole('menuitemradio', { name: /^Alle/ })).toHaveAttribute(
     'aria-checked',
@@ -118,7 +118,7 @@ test('who sees it changes at once from ⋯, with «Angre»', async ({ page }) =>
 });
 
 test('«Flytt» to a person, and back to the timeline', async ({ page }) => {
-  await page.goto('/v2/');
+  await page.goto('/');
   await (await openMenu(page, 't-snow')).getByRole('menuitem', { name: 'Til en person …' }).click();
   const sheet = page.getByRole('dialog', { name: 'Flytt til en person' });
   await sheet.getByRole('combobox', { name: 'Person' }).fill('leif');
@@ -141,7 +141,7 @@ test('«Flytt» to a person, and back to the timeline', async ({ page }) => {
 });
 
 test('a photo is turned in the viewer', async ({ page }) => {
-  await page.goto('/v2/');
+  await page.goto('/');
   await page.locator('[data-post="t-snow"]').getByRole('button', { name: 'Bilde 1 av 5' }).click();
   const viewer = page.getByRole('dialog', { name: 'Bilder' });
   await viewer.getByRole('button', { name: 'Roter' }).click();
@@ -151,7 +151,7 @@ test('a photo is turned in the viewer', async ({ page }) => {
 test('a photo in a post shown in a sheet opens on top of it, and the sheet comes back', async ({
   page
 }) => {
-  await page.goto('/v2/memories');
+  await page.goto('/memories');
   await page.getByRole('button', { name: 'Åpne innlegget' }).first().click();
   const sheet = page.getByRole('dialog', { name: /For 4 år siden/ });
   await sheet.getByRole('button', { name: /^Bilde 1 av/ }).click();
@@ -163,7 +163,7 @@ test('a photo in a post shown in a sheet opens on top of it, and the sheet comes
 });
 
 test('«?post=» shows a post far down first, marked, with its comments', async ({ page }) => {
-  await page.goto('/v2/?post=g-trip');
+  await page.goto('/?post=g-trip');
   const first = page.locator('[data-post]').first();
   await expect(first).toHaveAttribute('data-post', 'g-trip');
   await expect(first).toHaveClass(/focused/);
@@ -175,14 +175,14 @@ test('«?post=» shows a post far down first, marked, with its comments', async 
 });
 
 test('«?post=» marks a post that is in the list where it is', async ({ page }) => {
-  await page.goto('/v2/?post=t-dinner');
+  await page.goto('/?post=t-dinner');
   const card = page.locator('[data-post="t-dinner"]');
   await expect(card).toHaveClass(/focused/);
   await expect(page.locator('[data-post]').first()).toHaveAttribute('data-post', 't-snow');
 });
 
 test('files dropped on the timeline open the composer with them', async ({ page }) => {
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(page.locator('[data-post="t-snow"]')).toBeVisible();
   const transfer = await page.evaluateHandle(() => {
     const dt = new DataTransfer();

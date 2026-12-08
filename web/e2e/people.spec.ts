@@ -17,7 +17,7 @@ for (const theme of ['light', 'dark'] as const) {
       if (theme === 'dark' && device === 'tablet') continue;
       test(`list at ${device} width`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
-        await page.goto('/v2/contacts');
+        await page.goto('/contacts');
         await expect(page.getByRole('link', { name: 'Ola Nordby' })).toBeVisible();
         await expect(page).toHaveScreenshot(`contacts-${device}-${theme}.png`);
       });
@@ -26,7 +26,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 test('rows say how you know each person', async ({ page }) => {
-  await page.goto('/v2/contacts');
+  await page.goto('/contacts');
   const marte = page.getByRole('listitem').filter({ hasText: 'Marte Haugen' });
   await expect(marte).toContainText('Forelder til Sofie · 3B, Lilleby skole');
   await expect(page.getByRole('listitem').filter({ hasText: 'Ola Nordby' })).toContainText(
@@ -38,7 +38,7 @@ test('rows say how you know each person', async ({ page }) => {
 });
 
 test('search filters at once and is kept in the URL', async ({ page }) => {
-  await page.goto('/v2/contacts');
+  await page.goto('/contacts');
   await page.getByRole('searchbox', { name: 'Søk på navn, gruppe, relasjon' }).fill('odegard');
   await expect(page.getByRole('link', { name: 'Jonas Berg' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Lars Ødegård' })).toBeVisible();
@@ -53,7 +53,7 @@ test('search filters at once and is kept in the URL', async ({ page }) => {
 
 test('Familie, groups and the back button', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/contacts');
+  await page.goto('/contacts');
 
   await page.getByRole('link', { name: 'Familie 4' }).click();
   await expect(page).toHaveURL(/\?show=family$/);
@@ -70,12 +70,12 @@ test('Familie, groups and the back button', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Ola Nordby' })).toHaveCount(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(/\/v2\/contacts$/);
+  await expect(page).toHaveURL(/\/contacts$/);
   await expect(page.getByRole('link', { name: 'Ola Nordby' })).toBeVisible();
 });
 
 test('«Følg» shows at once, with undo', async ({ page }) => {
-  await page.goto('/v2/contacts');
+  await page.goto('/contacts');
   const star = page.getByRole('button', { name: 'Følg Jonas Berg' });
   await expect(star).toHaveAttribute('aria-pressed', 'false');
   await star.click();
@@ -90,7 +90,7 @@ test('«Følg» shows at once, with undo', async ({ page }) => {
 });
 
 test('a family member is always followed', async ({ page }) => {
-  await page.goto('/v2/contacts');
+  await page.goto('/contacts');
   await expect(
     page.getByRole('img', { name: 'Ola Nordby er i familien og følges alltid' })
   ).toBeVisible();

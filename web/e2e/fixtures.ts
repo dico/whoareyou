@@ -288,7 +288,7 @@ export async function fakeApi(page: Page) {
     profile.fields = [...((profile.fields as object[]) ?? []), ...(addedFields[uuid] ?? [])];
     return profile;
   };
-  // Only the API at the root: Vite serves app modules under /v2/src/lib/api/ too.
+  // Only the API at the root: Vite serves app modules under /src/lib/api/ too.
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     async (route) => {

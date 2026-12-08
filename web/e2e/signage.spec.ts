@@ -103,7 +103,7 @@ test.describe('Innstillinger → Infoskjerm', () => {
         test(`the screens at ${device} width`, async ({ page }) => {
           await fakeScreens(page);
           await page.setViewportSize({ width, height: 900 });
-          await page.goto('/v2/settings/signage');
+          await page.goto('/settings/signage');
           await expect(page.getByText('Hytta', { exact: true })).toBeVisible({ timeout: 15_000 });
           await expect(page).toHaveScreenshot(`signage-settings-${device}-${theme}.png`, {
             fullPage: true
@@ -115,7 +115,7 @@ test.describe('Innstillinger → Infoskjerm', () => {
 
   test('each screen says how it shows and when it was last seen', async ({ page }) => {
     await fakeScreens(page);
-    await page.goto('/v2/settings/signage');
+    await page.goto('/settings/signage');
     const list = listOf(page);
     await expect(list.getByText('Bildekarusell · 3 personer · Siste 3 måneder')).toContainText(
       'Sist vist i går'
@@ -129,7 +129,7 @@ test.describe('Innstillinger → Infoskjerm', () => {
   }) => {
     const { sent } = await fakeScreens(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/v2/settings/signage');
+    await page.goto('/settings/signage');
     await page.getByRole('button', { name: 'Ny skjerm' }).first().click();
     const sheet = page.getByRole('dialog', { name: 'Ny skjerm' });
 
@@ -185,7 +185,7 @@ test.describe('Innstillinger → Infoskjerm', () => {
   test('a screen is changed, turned off, given a new link and deleted', async ({ page }) => {
     const { sent } = await fakeScreens(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/v2/settings/signage');
+    await page.goto('/settings/signage');
     const list = listOf(page);
 
     await list.getByRole('button', { name: 'Rediger skjerm' }).first().click();
@@ -342,7 +342,7 @@ test.describe('the TV screen', () => {
     await page.clock.install({ time: new Date('2026-12-05T12:00:00+01:00') });
     const asked = await fakeFeed(page, {});
     await page.setViewportSize(TV);
-    await page.goto('/v2/signage/tok-stua');
+    await page.goto('/signage/tok-stua');
 
     const active = page.locator('.slide.active');
     await expect(active).toContainText('Første tur på ski med Ella i år!');
@@ -372,7 +372,7 @@ test.describe('the TV screen', () => {
     await page.clock.install({ time: new Date('2026-12-05T12:00:00+01:00') });
     await fakeFeed(page, { display_mode: 'feed', multi_image: 'collage' });
     await page.setViewportSize(TV);
-    await page.goto('/v2/signage/tok-stua');
+    await page.goto('/signage/tok-stua');
 
     const cards = page.locator('.cards > *');
     await expect(cards).toHaveCount(3);
@@ -390,7 +390,7 @@ test.describe('the TV screen', () => {
   test('says so when the screen is turned off', async ({ page }) => {
     await fakeFeed(page, {});
     await page.setViewportSize(TV);
-    await page.goto('/v2/signage/tok-off');
+    await page.goto('/signage/tok-off');
     await expect(page.getByRole('alert')).toHaveText(
       'Skjermen finnes ikke, eller den er slått av.'
     );

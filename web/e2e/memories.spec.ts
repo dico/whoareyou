@@ -25,7 +25,7 @@ for (const [device, width] of [
 ] as const) {
   test(`Minner at ${device} width`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/v2/memories');
+    await page.goto('/memories');
     await expect(page.getByRole('heading', { name: 'Første skitur med Ella' })).toBeVisible();
     await loadPhotos(page);
     await expect(page).toHaveScreenshot(`memories-${device}-light.png`, { fullPage: true });
@@ -34,7 +34,7 @@ for (const [device, width] of [
 
 test('the day’s memory, the years, and what «Nære» leaves out', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/memories');
+  await page.goto('/memories');
   const highlight = page.getByRole('article', { name: 'Første skitur med Ella' });
   await expect(highlight).toContainText('Dagens minne');
   await expect(highlight).toContainText('For 4 år siden · 2022');
@@ -60,7 +60,7 @@ test('the day’s memory, the years, and what «Nære» leaves out', async ({ pa
 });
 
 test('«Ikke vis igjen» hides the memory for good, with undo', async ({ page }) => {
-  await page.goto('/v2/memories');
+  await page.goto('/memories');
   const hidden = page.waitForRequest(
     (r) => r.method() === 'POST' && r.url().endsWith('/api/posts/m-ski/hide-memory')
   );
@@ -78,7 +78,7 @@ test('«Ikke vis igjen» hides the memory for good, with undo', async ({ page })
 });
 
 test('a memory opens in a sheet; the week asks for seven days', async ({ page }) => {
-  await page.goto('/v2/memories');
+  await page.goto('/memories');
   await page.getByRole('link', { name: 'Juleverksted i barnehagen' }).click();
   const sheet = page.getByRole('dialog', { name: 'For 3 år siden · 2023' });
   await expect(sheet.locator('[data-post="m-workshop"]')).toContainText('Kari med Ella');

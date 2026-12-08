@@ -59,6 +59,12 @@ export default defineConfig(
     rules: { 'svelte/no-navigation-without-resolve': 'off' }
   },
   {
+    // The service worker (static/sw.js) is served as it is: plain JS, outside the TS project.
+    files: ['static/**/*.js'],
+    extends: [ts.configs.disableTypeChecked],
+    languageOptions: { globals: globals.serviceworker }
+  },
+  {
     // Config files run in Node, outside the app.
     files: ['*.config.js', '*.config.ts'],
     rules: { 'no-restricted-globals': 'off' }

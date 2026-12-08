@@ -1,4 +1,4 @@
-// «Glemt passordet?»: the link by e-mail (to v2's /v2/reset-password#<token>) and the new
+// «Glemt passordet?»: the link by e-mail (to the app's /reset-password#<token>) and the new
 // password (domain/auth/password-reset.ts, through v1's routes).
 import crypto from 'node:crypto';
 import request from 'supertest';
@@ -42,7 +42,7 @@ const login = (password: string) =>
 
 /** The token in the last e-mail's link. */
 function tokenFromMail(): string {
-  const link = /https?:\/\/\S+\/v2\/reset-password#([0-9a-f]+)/.exec(mails.at(-1)?.text ?? '');
+  const link = /https?:\/\/[^/\s]+\/reset-password#([0-9a-f]+)/.exec(mails.at(-1)?.text ?? '');
   if (!link) throw new Error(`no link in ${mails.at(-1)?.text}`);
   return link[1]!;
 }

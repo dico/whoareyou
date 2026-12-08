@@ -42,7 +42,7 @@ for (const [device, width] of [
 ] as const) {
   test(`Hjem at ${device} width`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/v2/');
+    await page.goto('/');
     await expect(page.getByText('Leif fyller 70')).toBeVisible();
     await expect(page.locator('[data-post="t-snow"]')).toBeVisible();
     await expect(page.getByText('Første skitur med Ella')).toBeVisible();
@@ -53,7 +53,7 @@ for (const [device, width] of [
 
 test('Snart, reminders and the memory of the day', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(
     page.getByRole('heading', { level: 1, name: 'God ettermiddag, Kari' })
   ).toBeVisible();
@@ -63,7 +63,7 @@ test('Snart, reminders and the memory of the day', async ({ page }) => {
   await expect(soon.getByRole('listitem')).toHaveCount(4);
   await expect(soon.getByRole('link', { name: 'Se alle (5)' })).toHaveAttribute(
     'href',
-    '/v2/upcoming'
+    '/upcoming'
   );
   await expect(soon.getByRole('link', { name: /Leif fyller 70/ })).toContainText('Gave kjøpt');
   await expect(soon.getByRole('link', { name: /Ola fyller 40/ })).toContainText('Ingen gave ennå');
@@ -73,10 +73,10 @@ test('Snart, reminders and the memory of the day', async ({ page }) => {
   const party = soon.getByRole('link', { name: /Juleavslutning/ });
   await expect(party).toContainText('Ellas klasse, 3B · kl. 17:00');
   await expect(party).toContainText('Ta med kake');
-  await expect(party).toHaveAttribute('href', '/v2/groups/g-class');
+  await expect(party).toHaveAttribute('href', '/groups/g-class');
   await expect(soon.getByRole('link', { name: /Leif fyller 70/ })).toHaveAttribute(
     'href',
-    '/v2/contacts/p-leif'
+    '/contacts/p-leif'
   );
 
   // Ticking a reminder off
@@ -91,12 +91,12 @@ test('Snart, reminders and the memory of the day', async ({ page }) => {
   await expect(page.getByText('For 4 år siden')).toBeVisible();
   await expect(page.getByRole('link', { name: /6 til fra 2020–2025/ })).toHaveAttribute(
     'href',
-    '/v2/memories'
+    '/memories'
   );
 });
 
 test('«Nære» folds posts about others into one line; «Alle» shows them', async ({ page }) => {
-  await page.goto('/v2/');
+  await page.goto('/');
   const posts = page.locator('[data-post]');
   await expect(posts).toHaveCount(2);
   await expect(page.locator('[data-post="t-snow"]')).toContainText('Kari med Ella og Ola');
@@ -124,7 +124,7 @@ for (const theme of ['light', 'dark'] as const) {
     ] as const) {
       test(`at ${device} width`, async ({ page }) => {
         await page.setViewportSize({ width, height });
-        await page.goto('/v2/');
+        await page.goto('/');
         await expect(page.locator('[data-post="t-snow"]')).toBeVisible();
         await expect(page.getByText('Første skitur med Ella')).toBeVisible();
         await loadPhotos(page);
@@ -151,7 +151,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 test('who sees it opens as a menu inside the composer on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/?compose=post');
+  await page.goto('/?compose=post');
   const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
   // «Del» is at the top on a phone, where the keyboard cannot cover it
   await expect(sheet.locator('header').getByRole('button', { name: 'Del' })).toBeVisible();
@@ -170,7 +170,7 @@ test('who sees it opens as a menu inside the composer on a phone', async ({ page
 
 test('writing a post: a mention, who sees it, the day, a place and a photo', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/');
+  await page.goto('/');
   await page.getByRole('button', { name: 'Nytt innlegg' }).click();
   const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
   const text = sheet.getByRole('textbox', { name: 'Hva har skjedd?' });
@@ -230,13 +230,13 @@ test('writing a post: a mention, who sees it, the day, a place and a photo', asy
   await expect(mine).toContainText('Skøytetur med Ella på Dalgård');
   await expect(mine.getByRole('link', { name: 'Ella' }).first()).toHaveAttribute(
     'href',
-    '/v2/contacts/p-ella'
+    '/contacts/p-ella'
   );
 });
 
 test('closing asks before written text is thrown away', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/?compose=post');
+  await page.goto('/?compose=post');
   const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
   // Nothing written: it just closes
   await sheet.locator('header').getByRole('button', { name: 'Lukk' }).click();
@@ -258,14 +258,14 @@ test('closing asks before written text is thrown away', async ({ page }) => {
 
 test('the + sheet opens the composer on Hjem', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/contacts');
+  await page.goto('/contacts');
   await page.getByRole('button', { name: 'Legg til', exact: true }).click();
   await page
     .getByRole('dialog', { name: 'Legg til' })
     .getByRole('link', { name: 'Bilder' })
     .click();
   await expect(page.getByRole('dialog', { name: 'Nytt innlegg' })).toBeVisible();
-  await expect(page).toHaveURL(/\/v2\/?$/);
+  await expect(page).toHaveURL((url) => url.pathname === '/' && !url.search);
 });
 
 test('a post written on a phone shows up on an open desktop without a reload', async ({
@@ -278,7 +278,7 @@ test('a post written on a phone shows up on an open desktop without a reload', a
     streams.push(route);
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(page.locator('[data-post]')).toHaveCount(2);
   await page.evaluate(() => {
     (window as unknown as { stayed: boolean }).stayed = true;
@@ -291,7 +291,7 @@ test('a post written on a phone shows up on an open desktop without a reload', a
   if (store) await fakePosts(phone, store);
   await phone.clock.setFixedTime(NOW);
   await phone.setViewportSize({ width: 390, height: 844 });
-  await phone.goto('/v2/?compose=post');
+  await phone.goto('/?compose=post');
   await phone
     .getByRole('dialog', { name: 'Nytt innlegg' })
     .getByRole('textbox', { name: 'Hva har skjedd?' })

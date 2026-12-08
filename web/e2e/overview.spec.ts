@@ -214,7 +214,7 @@ async function fakeReport(page: Page) {
 
 /** v1's link from the brief: a label, birthday, phone and e-mail, by first name. */
 const V1_LINK =
-  '/v2/contacts/overview?v=' +
+  '/contacts/overview?v=' +
   encodeURIComponent(
     JSON.stringify({
       filters: [{ type: 'label', id: 19 }],
@@ -278,7 +278,7 @@ test("v1's links open the same view, and the page itself does not scroll", async
   );
 
   // v1's contact list sent plain params, and a label by name
-  await page.goto('/v2/contacts/overview?company=g-class&company_name=3B&label=Klasse%203B');
+  await page.goto('/contacts/overview?company=g-class&company_name=3B&label=Klasse%203B');
   await expect(page.getByText('I 3B', { exact: true })).toBeVisible();
   await expect(page.getByText('Merkelapp: Klasse 3B', { exact: true })).toBeVisible();
   await expect
@@ -295,7 +295,7 @@ test('types a missing number, a parent’s number and a birthday into their cell
   const { sent } = await fakeReport(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(
-    '/v2/contacts/overview?v=' +
+    '/contacts/overview?v=' +
       encodeURIComponent(
         JSON.stringify({
           filters: [],
@@ -365,7 +365,7 @@ test('types a missing number, a parent’s number and a birthday into their cell
 test('a filter from the sheet ends up in the URL, and «Nullstill» clears it', async ({ page }) => {
   const { reports } = await fakeReport(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/contacts/overview');
+  await page.goto('/contacts/overview');
   // Nothing in the link or this browser: birthday, age, phone and e-mail
   await expect(grid(page).locator('thead th .sort')).toHaveText([
     'Navn',
@@ -402,17 +402,17 @@ test('ways in: a group, a label and Personer', async ({ page }) => {
   await fakeReport(page);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await page.goto('/v2/groups/g-class');
+  await page.goto('/groups/g-class');
   await page.getByRole('button', { name: 'Mer om 3B' }).click();
   await page.getByRole('menuitem', { name: 'Vis som tabell' }).click();
-  await expect(page).toHaveURL(/\/v2\/contacts\/overview\?v=/);
+  await expect(page).toHaveURL(/\/contacts\/overview\?v=/);
   await expect(page.getByText('I 3B', { exact: true })).toBeVisible();
 
-  await page.goto('/v2/contacts?q=Ola');
+  await page.goto('/contacts?q=Ola');
   const table = page.getByRole('link', { name: 'Tabell' });
   await expect(table).toHaveAttribute(
     'href',
-    '/v2/contacts/overview?v=' +
+    '/contacts/overview?v=' +
       encodeURIComponent(JSON.stringify({ filters: [{ type: 'name', value: 'Ola' }] }))
   );
 });

@@ -102,7 +102,7 @@ for (const [device, width] of Object.entries({ phone: 390, desktop: 1440 })) {
   }) => {
     await fakeSignIn(page);
     await page.setViewportSize({ width, height: 844 });
-    await page.goto('/v2/contacts');
+    await page.goto('/contacts');
     await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeVisible({
       timeout: 15_000
     });
@@ -119,7 +119,7 @@ test('a wrong password says so; the code from the app signs in and the page come
 }) => {
   const { sent } = await fakeSignIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/');
+  await page.goto('/');
   await page.getByLabel('E-post').fill('kari@example.com');
   await page.getByLabel('Passord', { exact: true }).fill('feil-passord');
   await page.getByRole('button', { name: 'Logg inn', exact: true }).click();
@@ -149,7 +149,7 @@ test('a wrong password says so; the code from the app signs in and the page come
 
 test('a password that came by e-mail is swapped before going on', async ({ page }) => {
   const { sent } = await fakeSignIn(page);
-  await page.goto('/v2/login');
+  await page.goto('/login');
   await page.getByLabel('E-post').fill('ola@example.com');
   await page.getByLabel('Passord', { exact: true }).fill('fra-eposten');
   await page.getByRole('button', { name: 'Logg inn', exact: true }).click();
@@ -159,7 +159,7 @@ test('a password that came by e-mail is swapped before going on', async ({ page 
   await expect(page.getByText('Passordet må ha minst 8 tegn')).toBeVisible();
   await page.getByLabel('Nytt passord').fill('olas-eget-passord');
   await page.getByRole('button', { name: 'Lagre og fortsett' }).click();
-  await expect(page).toHaveURL(/\/v2\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === '/' && !url.search);
   await expect(home(page)).toBeVisible();
   expect(sent).toContainEqual({
     path: '/auth/change-password',
@@ -169,7 +169,7 @@ test('a password that came by e-mail is swapped before going on', async ({ page 
 
 test('«Glemt passordet?» sends a link', async ({ page }) => {
   const { sent } = await fakeSignIn(page);
-  await page.goto('/v2/login');
+  await page.goto('/login');
   await page.getByRole('button', { name: 'Glemt passordet?' }).click();
   await expect(page.getByRole('heading', { name: 'Glemt passordet' })).toBeVisible();
   await page.getByRole('button', { name: 'Send lenke' }).click();
@@ -188,7 +188,7 @@ test('«Glemt passordet?» sends a link', async ({ page }) => {
 test('an invitation link lets the member choose a password and come in', async ({ page }) => {
   const { sent } = await fakeSignIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/invite#ny-lenke');
+  await page.goto('/invite#ny-lenke');
   await expect(page.getByRole('heading', { name: 'Bli med i Familien Nordby' })).toBeVisible({
     timeout: 15_000
   });
@@ -203,7 +203,7 @@ test('an invitation link lets the member choose a password and come in', async (
   await page.getByLabel('Gjenta passordet').fill('ingrids-passord');
   await page.getByRole('button', { name: 'Bli med' }).click();
 
-  await expect(page).toHaveURL(/\/v2\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === '/' && !url.search);
   await expect(page.getByText('Velkommen, Ingrid!')).toBeVisible();
   expect(sent).toContainEqual({
     path: '/auth/invitation/accept',
@@ -215,16 +215,16 @@ test('an invitation link lets the member choose a password and come in', async (
 
 test('an expired or unknown invitation link says what to do', async ({ page }) => {
   await fakeSignIn(page);
-  await page.goto('/v2/invite#gammel-lenke');
+  await page.goto('/invite#gammel-lenke');
   await expect(page.getByRole('heading', { name: 'Invitasjonen har utløpt' })).toBeVisible({
     timeout: 15_000
   });
   await expect(page.getByText('Be den som inviterte deg om å sende en ny lenke.')).toBeVisible();
   // Another link: a new page, not a jump within this one.
   await page.goto('about:blank');
-  await page.goto('/v2/invite#ukjent');
+  await page.goto('/invite#ukjent');
   await expect(page.getByRole('heading', { name: 'Fant ikke invitasjonen' })).toBeVisible();
   await page.getByRole('link', { name: 'Til innlogging' }).click();
-  await expect(page).toHaveURL(/\/v2\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Logg inn' })).toBeVisible();
 });

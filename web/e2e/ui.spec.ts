@@ -32,7 +32,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const [device, width] of Object.entries(WIDTHS)) {
       test(`frame at ${device} width`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
-        await page.goto('/v2/_ui');
+        await page.goto('/_ui');
         await expect(page.getByRole('heading', { name: 'Stilguide' })).toBeVisible();
         await expect(page).toHaveScreenshot(`frame-${device}-${theme}.png`);
       });
@@ -41,7 +41,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const device of ['phone', 'desktop'] as const) {
       test(`sections at ${device} width`, async ({ page }) => {
         await page.setViewportSize({ width: WIDTHS[device], height: 900 });
-        await page.goto('/v2/_ui');
+        await page.goto('/_ui');
         for (const section of SECTIONS) {
           const element = page.locator(`[data-section="${section}"]`);
           await element.scrollIntoViewIfNeeded();
@@ -59,7 +59,7 @@ test.describe('open overlays', () => {
       ['desktop', 1440]
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/v2/_ui');
+      await page.goto('/_ui');
       await page.getByRole('button', { name: 'Åpne ark' }).click();
       const sheet = page.getByRole('dialog', { name: 'Rediger Kari' });
       await expect(sheet).toBeVisible();
@@ -69,7 +69,7 @@ test.describe('open overlays', () => {
 
   test('add sheet from the + on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
-    await page.goto('/v2/_ui');
+    await page.goto('/_ui');
     await page
       .getByRole('navigation', { name: 'Hovedmeny' })
       .getByRole('button', { name: 'Legg til' })
@@ -80,7 +80,7 @@ test.describe('open overlays', () => {
 
   test('the list of a select on a desktop looks like a menu', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/v2/_ui');
+    await page.goto('/_ui');
     const select = page.getByRole('combobox', { name: 'Relasjon' });
     await select.scrollIntoViewIfNeeded();
     await select.click();
@@ -91,7 +91,7 @@ test.describe('open overlays', () => {
 
   test('menu and search on a desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/v2/_ui');
+    await page.goto('/_ui');
     await page.getByRole('button', { name: 'Meny' }).click();
     await expect(page.getByRole('menu', { name: 'Valg for Jonas' })).toBeVisible();
     await expect(page).toHaveScreenshot('menu-desktop-light.png');

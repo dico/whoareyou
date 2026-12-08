@@ -17,7 +17,7 @@ function pagePaths(dir = ROUTES): string[] {
       .split(sep)
       .filter((s) => s && !/^\(.*\)$/.test(s))
       .map((s) => (s.startsWith('[') ? 'x' : s));
-    return [`/v2/${segments.join('/')}`];
+    return [`/${segments.join('/')}`];
   });
 }
 
@@ -28,7 +28,7 @@ export default async function warmUp(config: FullConfig): Promise<void> {
   const page = await browser.newPage();
   // Without the faked API the pages ask for a login or show an error: that is fine, their
   // code is loaded all the same. The style guide comes first: it uses most components.
-  const paths = ['/v2/_ui', ...pagePaths().filter((p) => p !== '/v2/_ui')];
+  const paths = ['/_ui', ...pagePaths().filter((p) => p !== '/_ui')];
   for (const path of paths) {
     await page.goto(new URL(path, baseURL).href, { waitUntil: 'networkidle', timeout: 120_000 });
   }

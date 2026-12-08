@@ -233,11 +233,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 const PAGES = {
-  hub: { path: '/v2/settings', ready: 'Eksporter data' },
-  profile: { path: '/v2/profile', ready: 'Haugen-familien' },
-  notifications: { path: '/v2/settings/notifications', ready: 'Lise Aune' },
-  security: { path: '/v2/settings/security', ready: 'Safari på iPhone' },
-  ai: { path: '/v2/settings/ai-access', ready: 'Rydding i adresser' }
+  hub: { path: '/settings', ready: 'Eksporter data' },
+  profile: { path: '/profile', ready: 'Haugen-familien' },
+  notifications: { path: '/settings/notifications', ready: 'Lise Aune' },
+  security: { path: '/settings/security', ready: 'Safari på iPhone' },
+  ai: { path: '/settings/ai-access', ready: 'Rydding i adresser' }
 } as const;
 
 for (const theme of ['light', 'dark'] as const) {
@@ -266,7 +266,7 @@ for (const theme of ['light', 'dark'] as const) {
 test('the hub has a tile per section, and no way to v1 any more', async ({ page }) => {
   await fakeAccount(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   const tiles = page.getByRole('navigation', { name: 'Innstillinger' }).getByRole('link');
   await expect(tiles).toHaveText([
     /Profil/,
@@ -285,7 +285,7 @@ test('the hub has a tile per section, and no way to v1 any more', async ({ page 
   await expect(page.getByRole('button', { name: 'Logg ut' })).toHaveCount(0);
   // «Eksporter data» says «sikkerhetskopi», so match the start
   await tiles.filter({ hasText: /^\s*Sikkerhet/ }).click();
-  await expect(page).toHaveURL(/\/v2\/settings\/security$/);
+  await expect(page).toHaveURL(/\/settings\/security$/);
 });
 
 test('a member gets no AI keys or administration on the hub', async ({ page }) => {
@@ -299,7 +299,7 @@ test('a member gets no AI keys or administration on the hub', async ({ page }) =
     cleanup: 'none'
   };
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   const tiles = page.getByRole('navigation', { name: 'Innstillinger' }).getByRole('link');
   await expect(tiles).toHaveText([/Profil/, /Varsler/, /Sikkerhet/, /Infoskjerm/, /Merkelapper/]);
 });
@@ -310,7 +310,7 @@ test('a system admin who is limited here gets nothing of the household’s', asy
   me.user.is_system_admin = true;
   me.permissions = Object.fromEntries(Object.keys(me.permissions).map((k) => [k, 'none']));
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   const tiles = page.getByRole('navigation', { name: 'Innstillinger' }).getByRole('link');
   // Only system administration, which is not the household's
   await expect(tiles).toHaveText([
@@ -324,7 +324,7 @@ test('a system admin who is limited here gets nothing of the household’s', asy
 
 test('quick settings on the hub change theme and language at once', async ({ page }) => {
   const { sent } = await fakeAccount(page);
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   const quick = page.getByRole('region', { name: 'Hurtiginnstillinger' });
   await quick.getByRole('button', { name: 'Mørk' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -342,7 +342,7 @@ test('quick settings on the hub change theme and language at once', async ({ pag
 test('«Logg ut» is at the top of Profil on a phone, and signs out', async ({ page }) => {
   const { sent } = await fakeAccount(page);
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto('/v2/profile');
+  await page.goto('/profile');
   const logOut = page.getByRole('button', { name: 'Logg ut' });
   await expect(logOut).toBeInViewport();
   await logOut.click();
@@ -352,7 +352,7 @@ test('«Logg ut» is at the top of Profil on a phone, and signs out', async ({ p
 
 test('the name saves at once, and the language changes without a reload', async ({ page }) => {
   const { sent } = await fakeAccount(page);
-  await page.goto('/v2/profile');
+  await page.goto('/profile');
   await page.getByRole('button', { name: 'Rediger profil' }).click();
   const sheet = page.getByRole('dialog', { name: 'Rediger profil' });
   await sheet.getByLabel('Fornavn').fill('Karianne');
@@ -379,7 +379,7 @@ test('the name saves at once, and the language changes without a reload', async 
 
 test('sensitive content turns on for the chosen time', async ({ page }) => {
   const { sent } = await fakeAccount(page);
-  await page.goto('/v2/profile');
+  await page.goto('/profile');
   await page
     .getByRole('combobox', { name: 'Hvor lenge når du slår det på' })
     .selectOption('forever');
@@ -394,7 +394,7 @@ test('sensitive content turns on for the chosen time', async ({ page }) => {
 
 test('notification rules and exceptions save at once', async ({ page }) => {
   const { sent } = await fakeAccount(page);
-  await page.goto('/v2/settings/notifications');
+  await page.goto('/settings/notifications');
   await page.getByRole('combobox', { name: 'Hvem du får varsel om: Bursdag' }).selectOption('all');
   await expect
     .poll(() => sent)
@@ -440,7 +440,7 @@ test('two-factor shows the backup codes once, and another device can be signed o
   page
 }) => {
   const { sent } = await fakeAccount(page);
-  await page.goto('/v2/settings/security');
+  await page.goto('/settings/security');
   await page.getByRole('button', { name: 'Aktiver 2FA' }).click();
   const sheet = page.getByRole('dialog', { name: 'Aktiver 2FA' });
   await expect(sheet.getByText('JBSWY3DPEHPK3PXP')).toBeVisible();
@@ -468,7 +468,7 @@ test('two-factor shows the backup codes once, and another device can be signed o
 test('an AI key is made, shown once, logged and revoked', async ({ page }) => {
   const { sent } = await fakeAccount(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/v2/settings/ai-access');
+  await page.goto('/settings/ai-access');
   await page.getByRole('button', { name: 'Ny nøkkel' }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Ny nøkkel' });
   await sheet.getByLabel('Navn').fill('Agent for gaver');

@@ -71,7 +71,7 @@ case $mode in
       -e DEV_ALLOWED_HOSTS=web -e TZ=Europe/Oslo -w /src/web node:24-alpine \
       sh -c "$install_web && exec npx vite dev --host 0.0.0.0 --port 5173 --strictPort" >/dev/null
     i=0
-    until docker run --rm --network "$p" alpine wget -q -O /dev/null http://web:5173/v2/ >/dev/null 2>&1; do
+    until docker run --rm --network "$p" alpine wget -q -O /dev/null http://web:5173/ >/dev/null 2>&1; do
       i=$((i + 1))
       if [ $i -gt 90 ] || [ "$(docker inspect -f '{{.State.Running}}' "$p-web" 2>/dev/null)" != true ]; then
         echo "Vite did not start:" >&2; docker logs --tail 30 "$p-web" >&2 || true
