@@ -16,3 +16,5 @@ Det eieren ser når v2 brukes med ekte data. Én linje per sak, med hvor den ble
 - [ ] **Personsiden: høyre kolonne kan skjules** som de andre sidepanelene (`SidePanel` med `hideKey`, eller samme bryter på kolonnen den bruker nå).
 - [ ] **Personsiden: plassholderen i hurtigfeltet kuttes** («Lim inn e-post, telefon eller lenk…»). Gjør den kortere, for eksempel «Lim inn e-post, telefon, lenke».
 - [ ] **Årlige påminnelser:** «Gjort» på en årlig påminnelse avslutter bare årets. Den kommer tilbake neste år, i stedet for å avsluttes for godt som i v1.
+- [ ] **Opprydding: å legge til side og hente tilbake skjer med en gang, med angre,** i stedet for et spørsmål først. Personer og adresser endres ikke av disse handlingene.
+- [ ] **Opprydding: v1-sidene for opprydding sender videre til `/v2/settings/cleanup`**, slik kontaktoversikten gjør.
