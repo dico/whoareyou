@@ -2822,7 +2822,7 @@
     "info": {
       "title": "Contact info",
       "add": "Add contact info",
-      "placeholder": "E-mail, phone or link",
+      "placeholder": "Paste email, phone, link",
       "type": "Type",
       "pickType": "Choose what it is (press «Type»)",
       "open": "Open",

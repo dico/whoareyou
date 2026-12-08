@@ -33,6 +33,8 @@
   import Phone from '@lucide/svelte/icons/phone';
   import Plus from '@lucide/svelte/icons/plus';
   import Star from '@lucide/svelte/icons/star';
+  import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
+  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
   import TagIcon from '@lucide/svelte/icons/tag';
   import Trash from '@lucide/svelte/icons/trash-2';
   import UserX from '@lucide/svelte/icons/user-x';
@@ -81,6 +83,7 @@
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { ageOn, nextBirthday } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
+  import { PanelHidden } from '#lib/ui/panel-hidden.svelte.ts';
   import Menu from '#lib/ui/Menu.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Photo from '#lib/ui/Photo.svelte';
@@ -216,6 +219,7 @@
   // A computer has the column beside the timeline; smaller screens have «Om» as a tab.
   const wide = new MediaQuery('(width >= 980px)');
   let sideWidth = $state(360);
+  const sideFolded = new PanelHidden('person-side');
   let sideHeight = $state(0);
   /** Space above and below the column when it stays in view: --s6. */
   const GAP = 24;
@@ -502,22 +506,40 @@
     {#if wide.current}
       <aside
         class="side"
+        class:folded={sideFolded.hidden}
         aria-label={t('people.profile.about', { name: person.first_name })}
-        style:width="{sideWidth}px"
+        style:width={sideFolded.hidden ? undefined : `${sideWidth}px`}
         style:top="{sideTop}px"
         bind:offsetHeight={sideHeight}
       >
-        <ResizeHandle
-          bind:width={sideWidth}
-          initial={360}
-          min={300}
-          max={560}
-          edge="left"
-          from="tablet"
-          label={t('ui.resize')}
-          storageKey="person-side"
-        />
-        {@render side(data)}
+        {#if sideFolded.hidden}
+          <IconButton
+            icon={PanelRightOpen}
+            label={t('ui.showPanel')}
+            size="sm"
+            onclick={() => sideFolded.set(false)}
+          />
+        {:else}
+          <ResizeHandle
+            bind:width={sideWidth}
+            initial={360}
+            min={300}
+            max={560}
+            edge="left"
+            from="tablet"
+            label={t('ui.resize')}
+            storageKey="person-side"
+          />
+          <div class="fold">
+            <IconButton
+              icon={PanelRightClose}
+              label={t('ui.hidePanel')}
+              size="sm"
+              onclick={() => sideFolded.set(true)}
+            />
+          </div>
+          {@render side(data)}
+        {/if}
       </aside>
     {/if}
   </div>
@@ -647,6 +669,12 @@
     position: sticky;
     flex-shrink: 0;
     min-width: 0;
+  }
+
+  .fold {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--s1);
   }
 
   .cards {

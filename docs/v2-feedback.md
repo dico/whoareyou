@@ -13,8 +13,8 @@ Det eieren ser når v2 brukes med ekte data. Én linje per sak, med hvor den ble
 - [x] **Slektstreet: jevnere zoom:** zoom med hjulet eller styreflaten hopper for mye, så det er vanskelig å treffe riktig størrelse. Zoom etter hvor mye hjulet faktisk rulles (`deltaY`, med `deltaMode` og knip på styreflate via `ctrlKey`), ikke et fast steg per hendelse. Zoom rundt musepekeren, gjerne med en kort, myk overgang. «+»/«−»-knappene kan beholde faste steg.
 - [x] **Innstillinger: ingen seksjonsmeny på undersidene.** Flisene på `/settings` er navigasjonen, så menyen til venstre på hver innstillingsside (fra 1100 px) fjernes. «‹ Innstillinger» øverst er veien tilbake. Dette erstatter §10-raden fra 5. desember om at seksjonsmenyen blir.
 - [x] **Gaver: teksten i anledningsvelgeren står for høyt** («❄ Julen 2025 · 24 Dec ⌄», sett på `/gifts/events/<uuid>` på desktop). Teksten skal stå midt i knappen, på linje med ikonet og pila. Sjekk om det er `Select` (base-select) eller en menyknapp, og rett det i den felles komponenten.
-- [ ] **Personsiden: høyre kolonne kan skjules** som de andre sidepanelene (`SidePanel` med `hideKey`, eller samme bryter på kolonnen den bruker nå).
-- [ ] **Personsiden: plassholderen i hurtigfeltet kuttes** («Lim inn e-post, telefon eller lenk…»). Gjør den kortere, for eksempel «Lim inn e-post, telefon, lenke».
+- [x] **Personsiden: høyre kolonne kan skjules** som de andre sidepanelene (`SidePanel` med `hideKey`, eller samme bryter på kolonnen den bruker nå).
+- [x] **Personsiden: plassholderen i hurtigfeltet kuttes** («Lim inn e-post, telefon eller lenk…»). Gjør den kortere, for eksempel «Lim inn e-post, telefon, lenke».
 - [ ] **Årlige påminnelser:** «Gjort» på en årlig påminnelse avslutter bare årets. Den kommer tilbake neste år, i stedet for å avsluttes for godt som i v1.
 - [ ] **Opprydding: å legge til side og hente tilbake skjer med en gang, med angre,** i stedet for et spørsmål først. Personer og adresser endres ikke av disse handlingene.
 - [ ] **Opprydding: v1-sidene for opprydding sender videre til `/v2/settings/cleanup`**, slik kontaktoversikten gjør.

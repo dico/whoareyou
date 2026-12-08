@@ -2822,7 +2822,7 @@
     "info": {
       "title": "Kontaktinfo",
       "add": "Legg til kontaktinfo",
-      "placeholder": "E-post, telefon eller lenke",
+      "placeholder": "Lim inn e-post, telefon, lenke",
       "type": "Type",
       "pickType": "Velg hva det er (trykk på «Type»)",
       "open": "Åpne",
