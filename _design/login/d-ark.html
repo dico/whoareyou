@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="nb" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Innlogging D · Ark</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;650;700;750&display=swap">
+<link rel="stylesheet" href="../shared/klar.css">
+<link rel="stylesheet" href="assets/login.css">
+<script>(() => { const q = new URLSearchParams(location.search).get('theme'); const t = q || localStorage.getItem('way2-theme') || 'auto'; const d = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = d ? 'dark' : 'light'; })();</script>
+<style>
+  /* D «Ark»: phone first. The logo's colours fill the screen, with rings of faces around the
+     logo (a circle of people), and the form is a sheet from below, the way v2 opens
+     everything on a phone. On a wide screen the sheet floats as a card under the logo. */
+  body { background: #4f46e5; }
+  .screen {
+    position: relative; overflow: hidden; isolation: isolate;
+    min-height: calc(100dvh - var(--bar-h, 44px));
+    display: grid; grid-template-rows: 1fr auto;
+    background: var(--brand);
+  }
+  html[data-theme="dark"] .screen { background: linear-gradient(rgba(8, 6, 24, .45), rgba(8, 6, 24, .45)), var(--brand); }
+
+  .top { display: grid; place-items: center; align-content: center; gap: var(--s4); padding: var(--s10) var(--s5) var(--s8); color: #fff; text-align: center; position: relative; }
+  .logo { position: relative; width: 88px; height: 88px; border-radius: 50%; padding: 6px; background: rgba(255, 255, 255, .2); box-shadow: 0 12px 40px rgba(40, 10, 80, .35); }
+  .logo img { width: 100%; height: 100%; display: block; position: relative; }
+  .top b { font-size: var(--t-3xl); font-weight: 750; letter-spacing: -0.035em; line-height: 1; }
+  .top p { opacity: .85; font-size: var(--t-md); }
+
+  /* Rings of people around the logo */
+  .rings { --k: 1; position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: -1; pointer-events: none; }
+  .rings span.r { position: absolute; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); translate: -50% -50%; }
+  .r1 { width: 260px; height: 260px; } .r2 { width: 440px; height: 440px; } .r3 { width: 640px; height: 640px; }
+  .face {
+    position: absolute; left: calc(var(--x) * var(--k, 1) * 1px); top: calc(var(--y) * var(--k, 1) * 1px); translate: -50% -50%; width: var(--d, 40px); height: var(--d, 40px); border-radius: 50%;
+    display: grid; place-items: center; font-size: calc(var(--d, 40px) * .36); font-weight: 600; color: #fff;
+    background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3); backdrop-filter: blur(2px);
+  }
+  .face.ph { background: var(--ph); border: 2px solid rgba(255, 255, 255, .7); }
+
+  .sheet {
+    background: var(--surface); border-radius: 28px 28px 0 0; padding: var(--s3) var(--s5) var(--s8);
+    box-shadow: 0 -10px 40px rgba(30, 10, 60, .25); display: grid; gap: var(--s5);
+  }
+  .grab { width: 40px; height: 5px; border-radius: 99px; background: var(--border-strong); justify-self: center; margin-bottom: var(--s2); }
+  .sheet .step h1 { font-size: var(--t-xl); }
+  .sheet .rule { color: var(--text-3); font-size: var(--t-xs); text-align: center; line-height: 1.5; }
+
+  @media (min-width: 720px) {
+    .screen { grid-template-rows: auto auto; align-content: center; justify-items: center; padding: var(--s10) var(--s6); gap: var(--s6); }
+    .top { padding: 0; }
+    .rings { --k: 1.4; }
+    .r1 { width: 364px; height: 364px; } .r2 { width: 616px; height: 616px; } .r3 { width: 896px; height: 896px; }
+    .sheet { width: 26rem; border-radius: 24px; padding: var(--s8) var(--s6); box-shadow: 0 24px 60px rgba(30, 10, 60, .35); }
+    .grab { display: none; }
+    .sheet .step h1 { font-size: var(--t-2xl); }
+  }
+</style>
+</head>
+<body>
+<main class="screen">
+
+  <header class="top">
+    <div class="logo">
+      <div class="rings" aria-hidden="true">
+        <span class="r r1"></span><span class="r r2"></span><span class="r r3"></span>
+        <!-- faces on the rings: --x/--y are offsets from the logo, scaled by --k -->
+        <span class="face" style="--x:-122;--y:-44;--d:34px">OH</span>
+        <span class="face ph ph-portrait" style="--x:112;--y:-66;--d:42px"></span>
+        <span class="face" style="--x:-170;--y:-140;--d:44px">ML</span>
+        <span class="face ph ph-portrait" style="--x:-210;--y:70;--d:36px"></span>
+        <span class="face" style="--x:205;--y:80;--d:38px">TB</span>
+        <span class="face" style="--x:150;--y:-160;--d:30px">KS</span>
+        <span class="face" style="--x:0;--y:-220;--d:32px">EH</span>
+        <span class="face" style="--x:-300;--y:110;--d:32px">AL</span>
+        <span class="face" style="--x:310;--y:-75;--d:40px">JN</span>
+        <span class="face" style="--x:-290;--y:-135;--d:28px">SR</span>
+        <span class="face ph ph-portrait" style="--x:120;--y:-297;--d:34px"></span>
+      </div>
+      <img src="../../web/static/logo.svg" alt="">
+    </div>
+    <b>WhoareYou</b>
+    <p>Alle dine folk, på ett sted</p>
+  </header>
+
+  <section class="sheet">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="step" data-step="login">
+      <div class="head"><h1>Logg inn</h1></div>
+      <form data-submit="kode">
+        <p class="alert" data-when="feil"><i data-i="alert"></i>Feil e-post eller passord. Prøv igjen, eller velg «Glemt passord?».</p>
+        <div class="field">
+          <div class="lab"><label for="email">E-post</label></div>
+          <div class="input"><i data-i="mail"></i><input id="email" type="email" autocomplete="username" placeholder="navn@eksempel.no" data-demo="ingrid@haugen.no"></div>
+        </div>
+        <div class="field pw">
+          <div class="lab"><label for="pw">Passord</label><a class="link" data-go="glemt">Glemt passord?</a></div>
+          <div class="input"><i data-i="lock"></i><input id="pw" type="password" autocomplete="current-password" data-demo="feilpassord"><button type="button" class="eye" data-eye aria-label="Vis passord"><i data-i="eye"></i></button></div>
+        </div>
+        <button class="btn primary">Logg inn</button>
+      </form>
+      <button class="btn outline" data-toast="Enheten spør om ansikt, finger eller PIN. Så åpner appen Hjem."><i data-i="fingerprint"></i>Bruk passnøkkel</button>
+    </div>
+    <div data-shared-steps></div>
+    <p class="rule">Bare de i husstanden kan logge inn. Ny her? Be noen i familien om en invitasjon.</p>
+  </section>
+</main>
+<script src="assets/login.js"></script>
+</body>
+</html>

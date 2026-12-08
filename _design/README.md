@@ -60,6 +60,17 @@ Første versjon av A la for mye vekt på gaver og familie. Rundt 90 % av persone
 
 Ikke tegnet ennå: Kart, egen tidslinjeside med søk, skjemaene (nytt innlegg, ny person, ny relasjon), varsler og innstillinger.
 
+## Innlogging: fire utkast
+
+[login/index.html](login/index.html) sammenligner fire varianter av innloggingssiden, med anbefaling og spørsmål. Alle har de samme stegene (logg inn, feil passord, kode, glemt passord, passnøkkel), og linjen øverst bytter variant, steg og lys/mørk.
+
+| Variant | Hva den er |
+|---|---|
+| [A Rolig](login/a-rolig.html) | Dagens oppsett, gjort ferdig: logo, ett kort, regelen om invitasjon under |
+| [B Delt](login/b-delt.html) | Delt skjerm med logofargene og en collage til venstre, skjemaet til høyre |
+| [C Kjent enhet](login/c-kjent.html) | «Hei igjen, Ingrid» med passnøkkel som hovedknapp, og andre på samme enhet under |
+| [D Ark](login/d-ark.html) | Logofargene over hele skjermen med ringer av ansikter, skjemaet som et ark nedenfra |
+
 ## Hvorfor v1 føles gammel
 
 Dette er målt i koden, ikke gjettet:
@@ -126,6 +137,7 @@ Hvis v2 er et stykke unna, gir tre ting i v1 mye for lite arbeid: bunnmeny på m
 - `shared/conceptbar.js`: linjen øverst i B og C (bytter konsept, side og tema)
 - `a-oversikt/`: konsept A, med egne tokens (Album og Klar), komponenter og skall i `assets/`. `assets/person.css` deles av personsidene og gruppesiden. Sidene er nummerert 01–07, og linjen øverst lenker til alle. Gaveplan-variantene deler data og visninger i `assets/gaveplan.js` og stil i `assets/gaveplan.css`.
 - `b-journal/`, `c-krets/`: konsept B og C, hver med `style.css` og sidene sine (C har også `shell.js` for skinne, personkolonne og bunnmeny)
+- `login/`: fire utkast til innloggingssiden, med felles stil og steg i `login/assets/` og egne skjermbilder i `login/skjermbilder/`
 - `skjermbilder/`: mobil (390 px), nettbrett (900 px) og desktop (1440 px), lys og mørk
 
 Fonter og ikoner hentes fra Google Fonts og unpkg, så utkastene trenger nett.

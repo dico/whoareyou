@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="nb" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Innlogging B · Delt</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;650;700;750&display=swap">
+<link rel="stylesheet" href="../shared/klar.css">
+<link rel="stylesheet" href="assets/login.css">
+<script>(() => { const q = new URLSearchParams(location.search).get('theme'); const t = q || localStorage.getItem('way2-theme') || 'auto'; const d = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = d ? 'dark' : 'light'; })();</script>
+<style>
+  /* B «Delt»: the logo's colours on the left with a collage that says what the app is for,
+     the form on the right without a card. On a phone the colour becomes a band on top. */
+  .split { min-height: calc(100dvh - var(--bar-h, 44px)); display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(400px, 1fr); }
+
+  .hero {
+    position: relative; overflow: hidden; color: #fff;
+    background: var(--brand);
+    display: grid; grid-template-rows: auto 1fr auto; gap: var(--s8);
+    padding: var(--s10) var(--s12);
+  }
+  html[data-theme="dark"] .hero { background: linear-gradient(rgba(8, 6, 24, .38), rgba(8, 6, 24, .38)), var(--brand); }
+  .hero::after { /* soft light from top left */
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(40rem 26rem at 0% 0%, rgba(255, 255, 255, .16), transparent 70%);
+  }
+  .mark { display: flex; align-items: center; gap: var(--s3); font-size: var(--t-lg); font-weight: 700; letter-spacing: -0.01em; position: relative; z-index: 1; }
+  .mark svg { width: 34px; height: 34px; }
+
+  .collage { position: relative; min-height: 340px; }
+  .tile {
+    position: absolute; background: #fff; color: #13161b; border-radius: 14px; padding: 8px;
+    box-shadow: 0 18px 40px rgba(30, 10, 60, .28); display: grid; gap: 8px;
+  }
+  .tile .ph { border-radius: 8px; aspect-ratio: 4 / 3; }
+  .tile figcaption { font-size: var(--t-xs); font-weight: 600; padding: 0 4px 2px; display: flex; gap: 6px; align-items: center; }
+  .tile figcaption .ic { width: 14px; height: 14px; color: #d6457a; }
+  .t1 { left: 4%; top: 6%; width: 38%; rotate: -5deg; }
+  .t2 { left: 46%; top: 0; width: 32%; rotate: 4deg; }
+  .t3 { left: 30%; top: 50%; width: 34%; rotate: -2deg; }
+  .chip {
+    position: absolute; display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px;
+    background: #fff; color: #13161b; border-radius: 999px; box-shadow: 0 14px 32px rgba(30, 10, 60, .26);
+    font-size: var(--t-sm); line-height: 1.25;
+  }
+  .chip small { display: block; color: #586070; font-size: var(--t-xs); }
+  .chip .avatar { --size: 34px; background: hsl(var(--h) 45% 90%); color: hsl(var(--h) 45% 32%); }
+  .chip.bubble { padding: 8px 14px; gap: 8px; font-weight: 600; }
+  .chip.bubble .ic { width: 16px; height: 16px; color: #d6457a; }
+  .c1 { left: 68%; top: 46%; }
+  .c2 { left: 0; top: 66%; }
+  .c3 { left: 64%; top: 82%; }
+
+  .pitch { position: relative; z-index: 1; display: grid; gap: var(--s3); max-width: 30rem; }
+  .pitch h2 { font-size: clamp(1.75rem, 3.2vw, 2.6rem); font-weight: 750; letter-spacing: -0.035em; line-height: 1.08; }
+  .pitch p { font-size: var(--t-lg); opacity: .88; line-height: 1.5; }
+
+  .pane { display: grid; place-items: center; padding: var(--s10) var(--s6); background: var(--surface); }
+  html[data-theme="dark"] .pane { background: var(--bg); }
+  .form { width: 100%; max-width: 22.5rem; display: grid; gap: var(--s8); }
+  .form .step h1 { font-size: var(--t-3xl); letter-spacing: -0.035em; }
+  .rule { display: flex; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); line-height: 1.5; border-top: 1px solid var(--border); padding-top: var(--s5); }
+  .rule .ic { width: 16px; height: 16px; margin-top: 2px; }
+
+  @media (max-width: 880px) {
+    .split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .hero { padding: var(--s6) var(--s5) var(--s6); gap: var(--s5); }
+    .collage { min-height: 150px; }
+    .t1 { width: 34%; left: 2%; top: 4%; } .t2 { width: 30%; left: 40%; top: 0; } .t3, .c3 { display: none; }
+    .c1 { left: auto; right: 0; top: 18%; } .c2 { left: 46%; top: auto; bottom: -2%; }
+    .chip { font-size: var(--t-xs); }
+    .pitch h2 { font-size: 1.6rem; }
+    .pitch p { font-size: var(--t-md); }
+    .pane { place-items: start center; padding: var(--s8) var(--s5) var(--s10); }
+  }
+  @media (max-width: 480px) {
+    .collage { display: none; }
+    .hero { grid-template-rows: auto auto; gap: var(--s8); padding-top: var(--s5); }
+  }
+</style>
+</head>
+<body>
+<div class="split">
+  <aside class="hero">
+    <div class="mark">
+      <svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="240" fill="rgba(255,255,255,.18)"/><circle cx="256" cy="195" r="46" fill="#fff"/><path d="M176 320c0-48 30-68 80-68s80 20 80 68v20c0 12-8 20-20 20H196c-12 0-20-8-20-20Z" fill="#fff"/><circle cx="160" cy="185" r="34" fill="rgba(255,255,255,.6)"/><path d="M100 290c0-35 22-50 60-50s60 15 60 50v15c0 9-6 15-15 15h-90c-9 0-15-6-15-15Z" fill="rgba(255,255,255,.6)"/><circle cx="352" cy="185" r="34" fill="rgba(255,255,255,.6)"/><path d="M292 290c0-35 22-50 60-50s60 15 60 50v15c0 9-6 15-15 15h-90c-9 0-15-6-15-15Z" fill="rgba(255,255,255,.6)"/></svg>
+      WhoareYou
+    </div>
+
+    <div class="collage" aria-hidden="true">
+      <figure class="tile t1"><div class="ph ph-beach"></div><figcaption>Sommer på hytta</figcaption></figure>
+      <figure class="tile t2"><div class="ph ph-cake"></div><figcaption><i data-i="cake"></i>9 år på lørdag</figcaption></figure>
+      <figure class="tile t3"><div class="ph ph-snow"></div><figcaption>Jul hos besteforeldrene</figcaption></figure>
+      <div class="chip c1"><span class="avatar" style="--h:200">ML</span><span><b>Marte</b><small>Mor til Ella i 3B</small></span></div>
+      <div class="chip bubble c2"><i data-i="heart"></i>I dag for tre år siden</div>
+      <div class="chip c3"><span class="avatar" style="--h:30">TB</span><span><b>Tor</b><small>Kollega · Trondheim</small></span></div>
+    </div>
+
+    <div class="pitch">
+      <h2>Alle dine folk.<br>På ett sted.</h2>
+      <p>Bursdager, minner og hvem som er hvem. Bare for husstanden.</p>
+    </div>
+  </aside>
+
+  <main class="pane">
+    <div class="form">
+      <div class="step" data-step="login">
+        <div class="head">
+          <h1>Logg inn</h1>
+          <p class="text">Bruk e-posten du ble invitert med.</p>
+        </div>
+        <form data-submit="kode">
+          <p class="alert" data-when="feil"><i data-i="alert"></i>Feil e-post eller passord. Prøv igjen, eller velg «Glemt passord?».</p>
+          <div class="field">
+            <div class="lab"><label for="email">E-post</label></div>
+            <div class="input"><i data-i="mail"></i><input id="email" type="email" autocomplete="username" placeholder="navn@eksempel.no" data-demo="ingrid@haugen.no"></div>
+          </div>
+          <div class="field pw">
+            <div class="lab"><label for="pw">Passord</label><a class="link" data-go="glemt">Glemt passord?</a></div>
+            <div class="input"><i data-i="lock"></i><input id="pw" type="password" autocomplete="current-password" data-demo="feilpassord"><button type="button" class="eye" data-eye aria-label="Vis passord"><i data-i="eye"></i></button></div>
+          </div>
+          <button class="btn primary">Logg inn<i data-i="arrow-right"></i></button>
+        </form>
+        <div class="or">eller</div>
+        <button class="btn outline" data-toast="Enheten spør om ansikt, finger eller PIN. Så åpner appen Hjem."><i data-i="fingerprint"></i>Bruk passnøkkel</button>
+      </div>
+      <div data-shared-steps></div>
+      <p class="rule"><i data-i="shield"></i><span>Bare de i husstanden kan logge inn. Ny her? Be noen i familien om en invitasjon.</span></p>
+    </div>
+  </main>
+</div>
+<script src="assets/login.js"></script>
+</body>
+</html>

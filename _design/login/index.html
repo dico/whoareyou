@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="nb" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Innlogging: fire utkast</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;650;700;750&display=swap">
+<link rel="stylesheet" href="../shared/klar.css">
+<script>(() => { const t = localStorage.getItem('way2-theme') || 'auto'; const d = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = d ? 'dark' : 'light'; })();</script>
+<style>
+  .wrap { max-width: 1160px; margin: 0 auto; padding: var(--s12) var(--s6) var(--s16); }
+  header { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s4); }
+  header img { width: 44px; height: 44px; }
+  header h1 { font-size: var(--t-3xl); font-weight: 750; letter-spacing: -0.03em; }
+  .lead { max-width: 760px; color: var(--text-2); font-size: var(--t-lg); line-height: 1.55; margin-bottom: var(--s10); }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5); }
+  .v { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; }
+  .shots { display: grid; grid-template-columns: 1fr 96px; gap: 10px; padding: 10px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  .shots img { width: 100%; display: block; border-radius: 8px; border: 1px solid var(--border); }
+  .shots img.m { aspect-ratio: 390 / 844; object-fit: cover; object-position: top; }
+  .body { padding: var(--s5); display: grid; gap: var(--s3); flex: 1; align-content: start; }
+  .letter { font-size: var(--t-xs); font-weight: 700; letter-spacing: .08em; color: var(--primary); text-transform: uppercase; }
+  .v h2 { font-size: var(--t-xl); font-weight: 700; letter-spacing: -0.02em; }
+  .v p { color: var(--text-2); font-size: var(--t-sm); line-height: 1.55; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px var(--s3); font-size: var(--t-sm); line-height: 1.5; }
+  dt { color: var(--text-3); font-weight: 600; }
+  .open { margin-top: auto; padding-top: var(--s2); }
+  .open a { display: inline-flex; padding: 7px 14px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: var(--t-sm); font-weight: 600; }
+  section.text { max-width: 760px; margin-top: var(--s12); display: grid; gap: var(--s3); }
+  section.text h2 { font-size: var(--t-2xl); font-weight: 700; letter-spacing: -0.02em; margin-bottom: var(--s1); }
+  section.text p, section.text li { color: var(--text-2); line-height: 1.6; }
+  section.text ol, section.text ul { display: grid; gap: var(--s2); padding-left: 1.3em; }
+  section.text ol { list-style: decimal; } section.text ul { list-style: disc; }
+  section.text b { color: var(--text); }
+  .reco { background: var(--primary-subtle); border-radius: var(--radius-lg); padding: var(--s5); }
+  .reco p { color: var(--text); }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="../../web/static/logo.svg" alt="">
+    <h1>Innlogging: fire utkast</h1>
+  </header>
+  <p class="lead">Fire forslag til innloggingssiden, alle i Klar-stilen (Inter, kjølig grått, indigo). De har samme steg: logg inn, feil passord, kode, glemt passord og tilbudet om passnøkkel. Linjen øverst på hver side bytter variant, steg og lys/mørk, og knappene i skjemaet virker. Gjør vinduet smalt, eller åpne på telefonen, for mobilvisning.</p>
+
+  <div class="grid">
+    <article class="v">
+      <div class="shots"><img src="skjermbilder/a-rolig-desktop.png" alt=""><img class="m" src="skjermbilder/a-rolig-mobil.png" alt=""></div>
+      <div class="body">
+        <span class="letter">Variant A</span>
+        <h2>Rolig</h2>
+        <p>Dagens oppsett, gjort ferdig. Større logo med en undertittel, et svakt lys i logofargene bak, ett kort, og regelen om invitasjon under kortet.</p>
+        <dl><dt>Passer</dt><dd>Minst endring, ser ut som resten av v2</dd><dt>Mindre bra</dt><dd>Lite personlighet. Ligner mange andre innlogginger.</dd></dl>
+        <div class="open"><a href="a-rolig.html">Åpne A</a></div>
+      </div>
+    </article>
+
+    <article class="v">
+      <div class="shots"><img src="skjermbilder/b-delt-desktop.png" alt=""><img class="m" src="skjermbilder/b-delt-mobil.png" alt=""></div>
+      <div class="body">
+        <span class="letter">Variant B</span>
+        <h2>Delt</h2>
+        <p>Delt skjerm: logofargene til venstre med en collage som viser hva appen er til (bursdag, minne, «Mor til Ella i 3B»), skjemaet til høyre uten kort. På telefon blir fargen et bånd øverst.</p>
+        <dl><dt>Passer</dt><dd>Desktop og nettbrett. Gir appen en egen identitet.</dd><dt>Mindre bra</dt><dd>Collagen må være illustrasjoner, ikke ekte bilder, siden siden vises før innlogging. På telefon blir det mest et bånd.</dd></dl>
+        <div class="open"><a href="b-delt.html">Åpne B</a></div>
+      </div>
+    </article>
+
+    <article class="v">
+      <div class="shots"><img src="skjermbilder/c-kjent-desktop.png" alt=""><img class="m" src="skjermbilder/c-kjent-mobil.png" alt=""></div>
+      <div class="body">
+        <span class="letter">Variant C</span>
+        <h2>Kjent enhet</h2>
+        <p>Som låseskjermen på en telefon. En enhet som har vært brukt før, hilser med navn og ansikt, og passnøkkel er hovedknappen. Passord er ett trykk unna. Andre som bruker samme enhet (familiens iPad) vises under, med «Noen andre» for en ny person.</p>
+        <dl><dt>Passer</dt><dd>Telefonen og familiens nettbrett, der det er de samme som logger inn hver gang</dd><dt>Mindre bra</dt><dd>Viser navn og initialer før innlogging, til alle som har enheten. «Glem meg på denne enheten» fjerner det.</dd></dl>
+        <div class="open"><a href="c-kjent.html">Åpne C</a></div>
+      </div>
+    </article>
+
+    <article class="v">
+      <div class="shots"><img src="skjermbilder/d-ark-desktop.png" alt=""><img class="m" src="skjermbilder/d-ark-mobil.png" alt=""></div>
+      <div class="body">
+        <span class="letter">Variant D</span>
+        <h2>Ark</h2>
+        <p>Telefonen først. Logofargene fyller skjermen, med ringer av ansikter rundt logoen. Skjemaet er et ark nedenfra, slik v2 åpner alt på telefon. På en bred skjerm flyter arket som et kort under logoen.</p>
+        <dl><dt>Passer</dt><dd>Telefonen, der appen brukes mest. Mest særpreg av de fire.</dd><dt>Mindre bra</dt><dd>Mye farge. Ansiktene er pynt og viser ikke ekte personer.</dd></dl>
+        <div class="open"><a href="d-ark.html">Åpne D</a></div>
+      </div>
+    </article>
+  </div>
+
+  <section class="text">
+    <h2>Felles for alle fire</h2>
+    <p>Dette er forbedringer fra dagens innlogging, uansett hvilken variant du velger:</p>
+    <ol>
+      <li><b>«Glemt passord?» ved passordfeltet</b>, der man ser etter det. I dag ligger lenken under knappen. Den vises fortsatt bare når en systemadministrator har slått på «Glemt passord» i innstillingene.</li>
+      <li><b>Vis passord</b> med øyet i feltet, nyttig på telefon.</li>
+      <li><b>Ikoner i feltene</b> og en tydeligere feilmelding: rød boks over feltene og rød kant på passordet. Se steget «Feil passord».</li>
+      <li><b>Koden</b> skrives i ett stort sifferfelt. Lenken for å få koden på e-post i stedet ligger rett under.</li>
+      <li><b>Passnøkkel</b> har fast plass i skjemaet. Merk at nettleseren bare tilbyr passnøkler på https. På <code>http://whoareyou.local</code> vises knappen derfor ikke i dag, uansett design.</li>
+      <li><b>Regelen om invitasjon</b> står under skjemaet med et skjold-ikon, så det er tydelig at det ikke finnes noen «Registrer deg».</li>
+    </ol>
+  </section>
+
+  <section class="text reco">
+    <h2>Anbefaling</h2>
+    <p><b>A som standard, med C når enheten er kjent.</b> A passer best med resten av v2 og er det minste steget fra i dag. Når enheten allerede har en passnøkkel, kan siden vise C sin «Hei igjen» med passnøkkel som hovedknapp. Appen vet det allerede: i dag settes passnøkkel-knappen øverst i det tilfellet.</p>
+    <p>Vil du at appen skal ha mer særpreg, er D det beste valget for telefon og B for desktop.</p>
+  </section>
+
+  <section class="text">
+    <h2>Spørsmål</h2>
+    <ul>
+      <li>Er det greit at C viser navn og initialer før innlogging, på enheter der noen har logget inn før?</li>
+      <li>Skal C vise andre i husstanden som har brukt samme enhet, eller bare den siste?</li>
+    </ul>
+  </section>
+</div>
+</body>
+</html>
