@@ -1,7 +1,7 @@
 <!--
   One row in a List: something at the start (avatar, icon tile), title and subtitle, and
-  something at the end (date, status, chevron). A link with `href`, a button with `onclick`,
-  plain otherwise. Long titles and subtitles are cut with an ellipsis.
+  something at the end (date, status, chevron). A link with `href` (`external` opens it in a
+  new tab), a button with `onclick`, plain otherwise. Long titles and subtitles are cut with an ellipsis.
   Design: _design/a-oversikt app.css ".row".
 -->
 <script lang="ts">
@@ -13,6 +13,7 @@
     href,
     onclick,
     current = false,
+    external = false,
     compact = false,
     start,
     end,
@@ -25,6 +26,8 @@
     onclick?: (event: MouseEvent) => void;
     /** Marks the row for the page it links to (aria-current). */
     current?: boolean;
+    /** With `href`: opens in a new tab (a file, another site). */
+    external?: boolean;
     compact?: boolean;
     start?: Snippet;
     end?: Snippet;
@@ -48,7 +51,15 @@
 
 <li>
   {#if href}
-    <a class="row" class:compact {href} {onclick} aria-current={current ? 'page' : undefined}>
+    <a
+      class="row"
+      class:compact
+      {href}
+      {onclick}
+      aria-current={current ? 'page' : undefined}
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noopener noreferrer' : undefined}
+    >
       {@render inner()}
     </a>
   {:else if onclick}

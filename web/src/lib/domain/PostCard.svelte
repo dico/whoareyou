@@ -1,7 +1,8 @@
 <!--
   One post in the timeline (draft 01): who wrote it and who it is about («Kari med Jonas og
-  Ella»), when and where (and in which group), the text with mentions as links, photos, a link
-  card, and likes and comments. A sensitive post says so next to the time. The ⋯ menu opens the post in v1 or deletes it.
+  Ella»), when and where (and in which group), the text with mentions as links, photos,
+  documents as rows that open the file, a link card, and likes and comments. A sensitive post
+  says so next to the time. The ⋯ menu opens the post in v1 or deletes it.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -24,11 +25,13 @@
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import { formatAgo, formatList, listSeparators } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
+  import List from '#lib/ui/List.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import PhotoGrid from '#lib/ui/PhotoGrid.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import DocumentRow from './DocumentRow.svelte';
   import { allowed, deniedText } from './permissions.ts';
-  import { headline, isImage, nameOf, parseBody } from './posts.ts';
+  import { fileName, headline, isDocument, isImage, nameOf, parseBody } from './posts.ts';
 
   let {
     post,
@@ -61,13 +64,15 @@
     return out;
   });
   const parts = $derived(parseBody(post.body.trim()));
-  const photos = $derived(
-    post.media.filter(isImage).map((m, i) => ({
+  const photos = $derived.by(() => {
+    const images = post.media.filter(isImage);
+    return images.map((m, i) => ({
       src: mediaUrl(m.medium_path ?? m.thumbnail_path ?? m.file_path),
       href: mediaUrl(m.file_path),
-      alt: t('timeline.post.photo', { n: i + 1, count: post.media.length })
-    }))
-  );
+      alt: t('timeline.post.photo', { n: i + 1, count: images.length })
+    }));
+  });
+  const documents = $derived(post.media.filter(isDocument));
   const v1Post = $derived(`/?post=${post.uuid}`);
 
   async function askDelete() {
@@ -152,6 +157,16 @@
         {photos}
         label={(n: number, count: number) => t('timeline.post.photo', { n, count })}
       />
+    </div>
+  {/if}
+
+  {#if documents.length}
+    <div class="files">
+      <List inset label={t('timeline.post.files')}>
+        {#each documents as doc (doc.id)}
+          <DocumentRow name={fileName(doc)} href={mediaUrl(doc.file_path)} />
+        {/each}
+      </List>
     </div>
   {/if}
 
@@ -263,6 +278,10 @@
   }
 
   .photos {
+    margin-top: var(--s3);
+  }
+
+  .files {
     margin-top: var(--s3);
   }
 

@@ -20,6 +20,7 @@
   import ImagePlus from '@lucide/svelte/icons/image-plus';
   import Lock from '@lucide/svelte/icons/lock';
   import MapPin from '@lucide/svelte/icons/map-pin';
+  import Paperclip from '@lucide/svelte/icons/paperclip';
   import Search from '@lucide/svelte/icons/search';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import Users from '@lucide/svelte/icons/users';
@@ -41,21 +42,25 @@
   import FormError from '#lib/ui/FormError.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
+  import List from '#lib/ui/List.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
   import PhotoInput from '#lib/ui/PhotoInput.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Textarea from '#lib/ui/Textarea.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import DocumentRow from './DocumentRow.svelte';
   import { isoToday } from './groups.ts';
   import { contextText, fold, fullName } from './people.ts';
   import {
+    DOCUMENT_ACCEPT,
     dayLabel,
     everyoneToTag,
     groupMembers,
     mentionAt,
     mentionsIn,
     peopleOnPost,
+    sortFiles,
     suggestPeople,
     toMarkup,
     type ComposerStart,
@@ -100,6 +105,8 @@
   let mentions = $state<Mention[]>([]);
   let tags = $state<Mention[]>([]);
   let files = $state<File[]>([]);
+  /** PDFs and other files that are not photos (v1's «Legg ved dokument»). */
+  let documents = $state<File[]>([]);
   let place = $state('');
   let placeOpen = $state(false);
   let tagOpen = $state(false);
@@ -119,6 +126,7 @@
   let area = $state<HTMLTextAreaElement>();
   let placeInput = $state<HTMLInputElement>();
   let dayInput = $state<HTMLInputElement>();
+  let docInput = $state<HTMLInputElement>();
   let tagRow = $state<HTMLDivElement>();
   /** What the toolbar asks of the photo field (its exported functions). */
   type PhotoField = {
@@ -136,6 +144,7 @@
       mentions = [];
       tags = [];
       files = [];
+      documents = [];
       place = '';
       placeOpen = start === 'place';
       tagOpen = false;
@@ -188,7 +197,7 @@
   );
   /** Opened for photos and none chosen yet: the photo box comes first. */
   const photosFirst = $derived(start === 'photos' && files.length === 0);
-  const dirty = $derived(text.trim() !== '' || files.length > 0);
+  const dirty = $derived(text.trim() !== '' || files.length > 0 || documents.length > 0);
   const dayText = $derived(dayLabel(day || null));
 
   const avatarOf = (uuid: string) => mediaUrl(people.find((p) => p.uuid === uuid)?.avatar);
@@ -367,7 +376,23 @@
     if (!hasFiles(event)) return;
     event.preventDefault();
     dragging = false;
-    photos?.add(event.dataTransfer?.files);
+    addFiles(event.dataTransfer?.files);
+  }
+
+  /** Dropped or attached files: photos to the photos, documents to the list, the rest refused. */
+  function addFiles(list: FileList | null | undefined) {
+    const sorted = sortFiles(Array.from(list ?? []));
+    if (sorted.photos.length) photos?.add(sorted.photos);
+    if (sorted.documents.length) documents = [...documents, ...sorted.documents];
+    failure = sorted.refused.length
+      ? t('timeline.composer.refused', { names: sorted.refused.map((f) => f.name).join(', ') })
+      : '';
+  }
+
+  function attached(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    addFiles(input.files);
+    input.value = '';
   }
 
   /** Before closing by hand: written text and chosen photos are not thrown away by mistake. */
@@ -387,7 +412,7 @@
     if (share.isPending) return;
     failure = '';
     const body = toMarkup(text, named).trim();
-    if (!body && !files.length) {
+    if (!body && !files.length && !documents.length) {
       failure = t('timeline.composer.empty');
       area?.focus();
       return;
@@ -403,13 +428,17 @@
     if (group) post.company_uuid = group.uuid;
     if (day && day !== today) post.post_date = day;
     if (sensitive) post.is_sensitive = true;
+    const withDocuments = documents.length > 0;
     share.mutate(
-      { post, files },
+      { post, files: [...files, ...documents] },
       {
         onSuccess: ({ photosError }) => {
           open = false;
           if (photosError) {
-            toast(t('timeline.composer.photosFailed', { message: photosError }), { tone: 'bad' });
+            const key = withDocuments
+              ? 'timeline.composer.attachmentsFailed'
+              : 'timeline.composer.photosFailed';
+            toast(t(key, { message: photosError }), { tone: 'bad' });
           } else if (post.is_sensitive && !sensitiveModeOn(user)) {
             // It is hidden from the timeline here, so say where it went
             toast(t('timeline.composer.sharedSensitive'), { tone: 'ok' });
@@ -546,6 +575,25 @@
         bare={!photosFirst}
       />
     </div>
+
+    {#if documents.length}
+      <List inset label={t('timeline.composer.documents')}>
+        {#each documents as file, i (file)}
+          <DocumentRow
+            name={file.name}
+            onremove={() => (documents = documents.filter((_, j) => j !== i))}
+          />
+        {/each}
+      </List>
+    {/if}
+    <input
+      bind:this={docInput}
+      type="file"
+      accept={DOCUMENT_ACCEPT}
+      multiple
+      hidden
+      onchange={attached}
+    />
 
     {#if onPost.length}
       <div class="chips" role="group" aria-label={t('timeline.composer.people')}>
@@ -684,6 +732,11 @@
             onclick={() => photos?.shoot()}
           />
         </span>
+        <IconButton
+          icon={Paperclip}
+          label={t('timeline.composer.addDocument')}
+          onclick={() => docInput?.click()}
+        />
         <IconButton
           icon={UserPlus}
           label={t('timeline.composer.tag')}

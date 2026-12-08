@@ -9,7 +9,9 @@ import type {
 import {
   dayLabel,
   dayParts,
+  documentOf,
   everyoneToTag,
+  fileName,
   groupMembers,
   greeting,
   groupByYear,
@@ -21,6 +23,7 @@ import {
   plainText,
   restOf,
   soonTitle,
+  sortFiles,
   suggestPeople,
   titleOf,
   toMarkup,
@@ -141,6 +144,34 @@ describe('the composer', () => {
     const members = groupMembers(people);
     expect(members.map((p) => p.first_name)).toEqual(['Ella', 'Hemmelig', 'Leif']);
     expect(everyoneToTag(members).map((p) => p.first_name)).toEqual(['Ella']);
+  });
+});
+
+describe('documents', () => {
+  const file = (name: string, type: string, size = 10) =>
+    new File([new Uint8Array(size)], name, { type });
+
+  it('sorts files into photos, documents and what cannot go on a post', () => {
+    const photo = file('IMG_1.jpg', 'image/jpeg');
+    const film = file('klipp.mov', 'video/quicktime');
+    const pdf = file('Innkalling.PDF', 'application/pdf');
+    const sheet = file('liste.xlsx', '');
+    const empty = file('tom.pdf', 'application/pdf', 0);
+    const zip = file('alt.zip', 'application/zip');
+    const sorted = sortFiles([photo, film, pdf, sheet, empty, zip]);
+    expect(sorted.photos).toEqual([photo, film]);
+    expect(sorted.documents).toEqual([pdf, sheet]);
+    expect(sorted.refused).toEqual([empty, zip]);
+  });
+
+  it('names a document by its original name, with the kind in capitals', () => {
+    expect(fileName({ file_path: '/uploads/x/a1b2.pdf', original_name: 'Innkalling.pdf' })).toBe(
+      'Innkalling.pdf'
+    );
+    expect(fileName({ file_path: '/uploads/x/a1b2.csv', original_name: null })).toBe('a1b2.csv');
+    expect(documentOf('Innkalling.pdf')).toEqual({ ext: 'PDF', kind: 'text' });
+    expect(documentOf('liste.CSV')).toEqual({ ext: 'CSV', kind: 'sheet' });
+    expect(documentOf('notat')).toEqual({ ext: '', kind: 'file' });
   });
 });
 

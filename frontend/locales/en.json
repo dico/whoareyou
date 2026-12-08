@@ -818,7 +818,8 @@
       "commentInV1": "Comment in the old version",
       "private": "Only you",
       "photo": "Photo {n} of {count}",
-      "more": "{count} more photos"
+      "more": "{count} more photos",
+      "files": "Attachments"
     },
     "composer": {
       "button": "Post",
@@ -857,7 +858,12 @@
       "membersAll": "Tag everyone ({count})",
       "membersClear": "Remove everyone",
       "membersFilter": "Find a member",
-      "membersEmpty": "No members to tag"
+      "membersEmpty": "No members to tag",
+      "addDocument": "Attach a document",
+      "documents": "Documents",
+      "removeDocument": "Remove {name}",
+      "refused": "Cannot be attached: {names}. A document can be PDF, Word, Excel, text or CSV, and the file cannot be empty.",
+      "attachmentsFailed": "The post is shared, but the attachments did not come along: {message}"
     },
     "tabs": {
       "label": "About {name}",

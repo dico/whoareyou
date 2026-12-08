@@ -818,7 +818,8 @@
       "commentInV1": "Kommenter i den gamle versjonen",
       "private": "Bare deg",
       "photo": "Bilde {n} av {count}",
-      "more": "{count} bilder til"
+      "more": "{count} bilder til",
+      "files": "Vedlegg"
     },
     "composer": {
       "button": "Innlegg",
@@ -857,7 +858,12 @@
       "membersAll": "Merk alle ({count})",
       "membersClear": "Fjern alle",
       "membersFilter": "Finn et medlem",
-      "membersEmpty": "Ingen medlemmer å merke"
+      "membersEmpty": "Ingen medlemmer å merke",
+      "addDocument": "Legg ved dokument",
+      "documents": "Dokumenter",
+      "removeDocument": "Fjern {name}",
+      "refused": "Kan ikke legges ved: {names}. Et dokument kan være PDF, Word, Excel, tekst eller CSV, og filen kan ikke være tom.",
+      "attachmentsFailed": "Innlegget er delt, men vedleggene kom ikke med: {message}"
     },
     "tabs": {
       "label": "Om {name}",

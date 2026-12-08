@@ -201,6 +201,49 @@ export function coverOf(post: { media: readonly Media[] }): string | null {
 /** How many photos a post has. */
 export const photoCount = (post: { media: readonly Media[] }) => post.media.filter(isImage).length;
 
+// ── Documents ───────────────────────────────────────────────────────────────
+
+/** What «Legg ved dokument» offers (v1's list; routes/uploads.js checks the type again). */
+export const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv';
+const DOCUMENT_NAME = /\.(pdf|docx?|xlsx?|txt|csv)$/i;
+
+const isMedia = (type: string) => type.startsWith('image/') || type.startsWith('video/');
+
+/** A file on a post that is not a photo or a video: a PDF, a spreadsheet. */
+export const isDocument = (m: { file_type: string }) => !isMedia(m.file_type);
+
+/**
+ * Picked or dropped files sorted for the composer: photos and videos, documents, and the
+ * ones that cannot go on a post (another kind, or empty, which v1 skipped too).
+ */
+export function sortFiles(files: readonly File[]): {
+  photos: File[];
+  documents: File[];
+  refused: File[];
+} {
+  const out = { photos: [] as File[], documents: [] as File[], refused: [] as File[] };
+  for (const file of files) {
+    if (!file.size) out.refused.push(file);
+    else if (isMedia(file.type)) out.photos.push(file);
+    else if (DOCUMENT_NAME.test(file.name)) out.documents.push(file);
+    else out.refused.push(file);
+  }
+  return out;
+}
+
+export type DocumentKind = 'text' | 'sheet' | 'file';
+
+/** A file's name on a post: the name it had, or the end of its path. */
+export const fileName = (m: { file_path: string; original_name: string | null }) =>
+  m.original_name ?? m.file_path.split('/').pop() ?? m.file_path;
+
+/** A document as a row: the kind in capitals («PDF») and which icon. */
+export function documentOf(name: string): { ext: string; kind: DocumentKind } {
+  const ext = /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toLowerCase() ?? '';
+  const kind = /^(xlsx?|csv)$/.test(ext) ? 'sheet' : /^(pdf|docx?|txt)$/.test(ext) ? 'text' : 'file';
+  return { ext: ext.toUpperCase(), kind };
+}
+
 // ── Memories ────────────────────────────────────────────────────────────────
 
 const TITLE_MAX = 70;
