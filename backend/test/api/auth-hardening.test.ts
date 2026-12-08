@@ -1,6 +1,7 @@
 // Signing in leaves a trace and has limits: the time an unknown address takes, the audit
 // log for every way in and out, the limit on routes that check a password, and the
 // authenticator app's codes (five wrong ones lock them, and one code works once).
+// @ts-expect-error bcrypt has no types here (@types/bcrypt is not installed); only spied on
 import bcrypt from 'bcrypt';
 import * as OTPAuth from 'otpauth';
 import request from 'supertest';
