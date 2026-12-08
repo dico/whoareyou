@@ -21,6 +21,16 @@ export type EventMap = {
   'contact.restored': { uuid: string };
   /** A person in the bin was deleted for good, with their links (domain/contacts). */
   'contact.purged': { uuid: string };
+  /**
+   * Two people were one: `merged` went to the bin, and everything about them (posts, gifts,
+   * relationships, addresses …) is `kept`'s now (domain/contacts/merge.ts).
+   */
+  'contact.merged': { kept: string; merged: string };
+  /**
+   * A clean-up suggestion was set aside or brought back: «not the same person» or a family
+   * link that is not wanted (Innstillinger → Opprydding). Nothing about the people changed.
+   */
+  'cleanup.dismissed': { kind: 'duplicate' | 'suggestion' };
   /** A relationship between two people was added, changed or removed (domain/relationships). */
   'relationship.changed': { uuids: readonly [string, string] };
   /** An address, or who lives there, changed (domain/addresses). */

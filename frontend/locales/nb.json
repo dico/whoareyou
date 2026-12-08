@@ -2965,5 +2965,174 @@
       "partnerOf": "Partner til {name}",
       "relatedTo": "{relation} til {name}"
     }
+  },
+  "cleanup": {
+    "title": "Opprydding",
+    "cardDesc": "Like personer og adresser, manglende familiekoblinger og relasjoner som ikke stemmer",
+    "intro": "Det som kan være lagret dobbelt eller feil. Ingenting endres før du har sett nøyaktig hva som skjer, og sagt ja.",
+    "and": "{list} og {last}",
+    "relation": "{a} er {type} til {b}",
+    "dismissed": "Satt til side",
+    "showDismissed": "Vis det som er satt til side",
+    "hideDismissed": "Skjul det som er satt til side",
+    "noDismissed": "Ingenting er satt til side.",
+    "restore": "Vis igjen",
+    "setAside": "Sett til side",
+    "more": "Flere valg for {name}",
+    "tabs": {
+      "label": "Hva som ryddes",
+      "people": "Personer",
+      "addresses": "Adresser",
+      "family": "Familie",
+      "relations": "Relasjoner"
+    },
+    "people": {
+      "title": "Kan være samme person",
+      "none": "Ingen ser ut til å være lagret to ganger.",
+      "sure": "{n} %",
+      "merge": "Slå sammen",
+      "notSame": "Ikke samme person",
+      "notSameQuestion": "Er {a} og {b} to forskjellige personer?",
+      "notSameText": "Paret vises ikke her lenger. Det ligger under «Satt til side» og kan hentes fram igjen. Ingen av dem endres.",
+      "restoreQuestion": "Vis {a} og {b} som mulig samme person igjen?",
+      "restoreText": "Paret kommer tilbake i listen. Ingen av dem endres."
+    },
+    "merge": {
+      "title": "Slå sammen to personer",
+      "keep": "Hvem skal beholdes?",
+      "keepOption": "Behold {name}",
+      "loading": "Finner ut hva som skjer …",
+      "question": "Slå sammen {merge} ({what}) inn i {keep}?",
+      "questionEmpty": "Slå sammen {merge} inn i {keep}?",
+      "moved": "Flyttes til {keep}: {what}.",
+      "dropped": "Har {keep} allerede, så det slettes: {what}.",
+      "betweenOne": "Relasjonen mellom dem slettes.",
+      "between": "De {n} relasjonene mellom dem slettes.",
+      "filled": "Fylles inn hos {keep}, der det er tomt: {fields}.",
+      "differ": "Ulikt hos de to, og {keep} sitt beholdes: {fields}.",
+      "favorite": "{keep} blir fulgt, slik {merge} var.",
+      "sensitive": "{keep} blir sensitiv, slik {merge} var.",
+      "visibility": "Synlighet: {keep} beholder «{keepVis}». {merge} hadde «{mergeVis}».",
+      "forgotten": "{n} forslag om {merge} som var satt til side, glemmes.",
+      "bin": "{merge} legges i papirkurven.",
+      "confirm": "Slå sammen",
+      "done": "{merge} er slått sammen inn i {keep}"
+    },
+    "area": {
+      "posts": {
+        "one": "1 innlegg",
+        "many": "{n} innlegg"
+      },
+      "photos": {
+        "one": "1 bilde",
+        "many": "{n} bilder"
+      },
+      "fields": {
+        "one": "1 felt",
+        "many": "{n} felt"
+      },
+      "addresses": {
+        "one": "1 adresse",
+        "many": "{n} adresser"
+      },
+      "groups": {
+        "one": "1 gruppe",
+        "many": "{n} grupper"
+      },
+      "labels": {
+        "one": "1 merkelapp",
+        "many": "{n} merkelapper"
+      },
+      "relationships": {
+        "one": "1 relasjon",
+        "many": "{n} relasjoner"
+      },
+      "lifeEvents": {
+        "one": "1 livshendelse",
+        "many": "{n} livshendelser"
+      },
+      "gifts": {
+        "one": "1 i gaver",
+        "many": "{n} i gaver"
+      },
+      "reminders": {
+        "one": "1 påminnelse",
+        "many": "{n} påminnelser"
+      },
+      "portal": {
+        "one": "1 i familieportalen",
+        "many": "{n} i familieportalen"
+      },
+      "account": {
+        "one": "1 brukerkobling",
+        "many": "{n} brukerkoblinger"
+      },
+      "other": {
+        "one": "1 annen ting",
+        "many": "{n} andre ting"
+      }
+    },
+    "field": {
+      "last_name": "etternavn",
+      "nickname": "kallenavn",
+      "birth_year": "fødselsår",
+      "birth_month": "fødselsmåned",
+      "birth_day": "fødselsdag",
+      "deceased_date": "dødsdato",
+      "how_we_met": "hvordan dere møttes",
+      "notes": "notater"
+    },
+    "addresses": {
+      "title": "Samme adresse flere ganger",
+      "none": "Ingen adresser er lagret flere ganger.",
+      "copy": "Kopi {n}",
+      "onMap": "på kartet",
+      "nobody": "Ingen bor her",
+      "before": "tidligere",
+      "othersOne": "1 du ikke ser",
+      "others": "{n} du ikke ser",
+      "merge": "Slå sammen",
+      "mergeAll": "Slå sammen alle",
+      "question": "Slå sammen {n} like adresser til én: {address}?",
+      "keptOnMap": "Kopien som er på kartet, beholdes.",
+      "keptFirst": "Den første kopien beholdes.",
+      "moved": "Flyttes dit: {names}.",
+      "dropped": "Har adressen fra før og mister bare kopien: {names}.",
+      "hiddenOne": "1 person du ikke ser, flyttes også.",
+      "hidden": "{n} personer du ikke ser, flyttes også.",
+      "removedOne": "1 kopi slettes.",
+      "removed": "{n} kopier slettes.",
+      "allQuestion": "Slå sammen alle {n} adressene som er lagret flere ganger?",
+      "allText": "{copies} kopier slettes, og {links} koblinger til personer flyttes til adressen som beholdes. Kopien som er på kartet, beholdes der det finnes en.",
+      "done": "Adressene er slått sammen",
+      "doneAll": "{n} adresser er slått sammen"
+    },
+    "family": {
+      "title": "Familiekoblinger som kan mangle",
+      "none": "Ingen forslag. Familien henger sammen.",
+      "add": "Legg til",
+      "notWanted": "Ikke riktig",
+      "addQuestion": "Legg til: {sentence}?",
+      "addText": "Relasjonen lagres og vises på begge personsidene og i slektstreet.",
+      "asideQuestion": "Sett til side: {sentence}?",
+      "asideText": "Forslaget vises ikke her lenger. Det ligger under «Satt til side» og kan hentes fram igjen. Ingen relasjoner endres.",
+      "restoreQuestion": "Vis forslaget igjen: {sentence}?",
+      "restoreText": "Forslaget kommer tilbake i listen. Ingen relasjoner endres.",
+      "added": "Lagt til: {sentence}",
+      "noType": "Typen finnes ikke i denne husstanden"
+    },
+    "relations": {
+      "title": "Relasjoner som ikke stemmer",
+      "stored": "{sentence} (slik den er lagret)",
+      "age": "Fødselsårene passer ikke: {b} og {a}.",
+      "swap": "Snu",
+      "swapQuestion": "Snu relasjonen?",
+      "swapText": "Nå: {now}. Etter: {after}.",
+      "remove": "Slett relasjonen",
+      "removeQuestion": "Slette relasjonen: {sentence}?",
+      "removeText": "Relasjonen forsvinner fra begge personsidene og fra slektstreet. Personene blir ikke slettet.",
+      "swapped": "Relasjonen er snudd",
+      "removed": "Relasjonen er slettet"
+    }
   }
 }

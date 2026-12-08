@@ -36,6 +36,24 @@ export function keysFor(event: AppEvent): QueryKey[] {
     case 'contact.restored':
     case 'contact.purged':
       return [['contacts'], ['relationships'], ['companies'], ['posts'], ['addresses']];
+    // Everything about the one who went is the other's now: posts, gifts, groups, labels,
+    // where they live, and the member they are (the household list and /auth/me).
+    case 'contact.merged':
+      return [
+        ['contacts'],
+        ['relationships'],
+        ['companies'],
+        ['posts'],
+        ['addresses'],
+        ['gifts'],
+        ['labels'],
+        ['reminders'],
+        ['household'],
+        ['me']
+      ];
+    // The clean-up lists are under ['contacts', 'cleanup']
+    case 'cleanup.dismissed':
+      return [['contacts', 'cleanup']];
     case 'relationship.changed':
       return [['contacts'], ['relationships']];
     case 'address.changed':
