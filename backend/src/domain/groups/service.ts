@@ -19,6 +19,7 @@ import { AppError, ConflictError, NotFoundError } from '../../platform/errors.ts
 import { withTx } from '../../platform/tx.ts';
 import { processImage } from '../../services/image.js';
 import { loadGroupTree, wouldCreateCycle } from '../../utils/group-tree.js';
+import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, visibleContacts, type MemberCtx } from '../contacts/access.ts';
 import { findContact } from '../contacts/detail.ts';
 
@@ -131,6 +132,8 @@ export async function updateGroup(anyCtx: Ctx, uuid: string, patch: GroupPatch):
 export async function deleteGroup(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
   const group = await findGroup(ctx, uuid);
+  // Groups do not record who made them, so this is all or nothing (domain/auth/permissions.ts).
+  await requirePermission(ctx, 'groups.delete');
   await withTx(ctx, async (tx, emit) => {
     await tx('companies')
       .where({ parent_id: group.id, tenant_id: ctx.tenantId })

@@ -18,6 +18,7 @@ import type {
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { descendantIds, loadGroupTree } from '../../utils/group-tree.js';
+import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle, toIso } from '../contacts/queries.ts';
 import { postsInBin, visiblePosts } from './access.ts';
@@ -264,7 +265,8 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
       reaction_count: reaction?.count ?? 0,
       reacted: reaction?.reacted ?? false,
       reaction_names: reaction?.names ?? [],
-      close: isClosePost(circle, p, tagged)
+      close: isClosePost(circle, p, tagged),
+      mine: p.created_by !== null && p.created_by === ctx.userId
     };
   });
 }
@@ -516,6 +518,7 @@ export async function memoryDay(anyCtx: Ctx, query: MemoryDayQuery): Promise<Mem
 /** GET /api/posts/trash: posts in the bin the caller may see, the newest first (Papirkurv). */
 export async function listPostBin(anyCtx: Ctx): Promise<{ posts: TrashedPost[] }> {
   const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   const rows = (await db('posts')
     .modify(postsInBin(ctx))
     .select(

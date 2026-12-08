@@ -47,6 +47,7 @@ export const BACKUP_TABLES: Readonly<Record<string, BackupTable>> = {
     }
   },
   tenant_members: { scope: tenant },
+  household_permissions: { scope: tenant },
 
   // Built-in types the household's rows point at, and its own
   contact_field_types: { scope: { by: 'tenant-or-built-in' } },

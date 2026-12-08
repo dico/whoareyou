@@ -294,7 +294,9 @@ export const ContactProfile = z.object({
     is_self: z.boolean(),
     family: z.boolean(),
     followed: z.boolean(),
-    context: ContextLine.nullable()
+    context: ContextLine.nullable(),
+    /** Added by the signed-in user (created_by): «egne» in the role's permissions. */
+    mine: z.boolean()
   }),
   fields: z.array(ContactField),
   addresses: z.array(ContactAddress),

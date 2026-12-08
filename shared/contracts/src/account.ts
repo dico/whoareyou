@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Timestamp } from './common.ts';
+import { HouseholdRole } from './permissions.ts';
 
 // The signed-in user's own account: profile, language, sensitive mode, security
 // (password, two-factor, passkeys, sessions), households and API tokens for AI agents.
@@ -20,7 +21,7 @@ export const ProfileSaved = z.object({
     email: z.string().nullable(),
     first_name: z.string(),
     last_name: z.string(),
-    role: z.enum(['admin', 'member']),
+    role: HouseholdRole,
     is_system_admin: z.boolean(),
     language: z.string().nullable(),
     tenant_name: z.string(),
@@ -132,7 +133,7 @@ export type PasskeyRegistrationOptions = z.infer<typeof PasskeyRegistrationOptio
 /** GET /api/auth/my-tenants: the households the user belongs to. */
 export const MyTenants = z.object({
   tenants: z.array(
-    z.object({ uuid: z.string(), name: z.string(), role: z.enum(['admin', 'member']) })
+    z.object({ uuid: z.string(), name: z.string(), role: HouseholdRole })
   ),
   current_uuid: z.string().optional()
 });

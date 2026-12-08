@@ -4,6 +4,8 @@ import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
 import { userCircleIds } from '../utils/visibility.js';
 import { logAuditFromReq } from '../utils/audit.js';
+import { ctxFromRequest } from '../platform/ctx.ts';
+import { requirePermission } from '../domain/auth/permissions.ts';
 
 /**
  * Visibility circles — admin-defined subsets of tenant members used as a
@@ -19,8 +21,10 @@ function audit(req, action, circleId, details) {
   });
 }
 
-function requireAdmin(req) {
-  if (req.user.role !== 'admin') throw new AppError('Admin access required', 403);
+// Listing every circle with its members, and making, changing and deleting circles, is
+// 'circles.manage': admins, and whoever they let (domain/auth/permissions.ts).
+function requireManage(req) {
+  return requirePermission(ctxFromRequest(req), 'circles.manage');
 }
 
 // Resolve user UUIDs to ids, keeping only members of this tenant.
@@ -64,7 +68,7 @@ router.get('/mine', async (req, res, next) => {
 // GET /api/circles — all circles with members (admin)
 router.get('/', async (req, res, next) => {
   try {
-    requireAdmin(req);
+    await requireManage(req);
     const circles = await db('visibility_circles')
       .where({ tenant_id: req.tenantId })
       .select('id', 'uuid', 'name')
@@ -96,7 +100,7 @@ router.get('/', async (req, res, next) => {
 // POST /api/circles — create { name, user_uuids } (admin)
 router.post('/', async (req, res, next) => {
   try {
-    requireAdmin(req);
+    await requireManage(req);
     const name = validateName(req.body.name);
     const existing = await db('visibility_circles').where({ tenant_id: req.tenantId, name }).first();
     if (existing) throw new AppError('Circle already exists', 409);
@@ -118,7 +122,7 @@ router.post('/', async (req, res, next) => {
 // PUT /api/circles/:uuid — rename and/or replace members (admin)
 router.put('/:uuid', async (req, res, next) => {
   try {
-    requireAdmin(req);
+    await requireManage(req);
     const circle = await loadCircle(req);
 
     await db.transaction(async (trx) => {
@@ -150,7 +154,7 @@ router.put('/:uuid', async (req, res, next) => {
 // private (creator-only) so they never widen to a broader audience.
 router.delete('/:uuid', async (req, res, next) => {
   try {
-    requireAdmin(req);
+    await requireManage(req);
     const circle = await loadCircle(req);
     await pruneCircleNotifications(circle.id, req.tenantId, { all: true });
     await db.transaction(async (trx) => {

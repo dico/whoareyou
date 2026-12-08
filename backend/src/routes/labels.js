@@ -3,8 +3,22 @@ import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
 import { filterVisibleContacts } from '../utils/visibility.js';
 import { filterSensitiveContacts } from '../utils/sensitive.js';
+import { ctxFromRequest } from '../platform/ctx.ts';
+import { requirePermission } from '../domain/auth/permissions.ts';
 
 const router = Router();
+
+// Everyone reads labels. Making, changing and deleting them, and putting people on them, is
+// 'labels.manage' (domain/auth/permissions.ts).
+router.use(async (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  try {
+    await requirePermission(ctxFromRequest(req), 'labels.manage');
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 // GET /api/labels — list all labels for tenant (optionally filter by category)
 router.get('/', async (req, res, next) => {

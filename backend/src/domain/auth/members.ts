@@ -49,8 +49,8 @@ type MemberRow = {
   email: string | null;
   first_name: string;
   last_name: string | null;
-  role: 'admin' | 'member';
-  membership_role: 'admin' | 'member' | null;
+  role: HouseholdRole;
+  membership_role: HouseholdRole | null;
   is_active: number | boolean;
   is_system_admin: number | boolean;
   totp_enabled: number | boolean;
@@ -186,7 +186,7 @@ async function personToLink(ctx: UserCtx, uuid: string, memberId: number | null)
 
 export type Invited = HouseholdInvited & {
   /** For the audit log. */
-  audit: { userId: number; email: string | null; role: 'admin' | 'member'; loginEnabled: boolean };
+  audit: { userId: number; email: string | null; role: HouseholdRole; loginEnabled: boolean };
 };
 
 /**
@@ -218,7 +218,7 @@ export async function inviteMember(anyCtx: Ctx, input: HouseholdInvite): Promise
   const firstName = input.first_name || person?.first_name || '';
   const lastName = input.last_name || person?.last_name || '';
   if (!firstName) throw new ValidationError('first_name is required', { first_name: 'first_name is required' });
-  const role: HouseholdRole = input.role === 'admin' ? 'admin' : 'member';
+  const role: HouseholdRole = input.role ?? 'member';
   const passwordHash = password ? await hashPassword(password) : await unusablePasswordHash();
   const uuid = randomUUID();
 
@@ -346,7 +346,7 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
   await withTx(ctx, async (tx, emit) => {
     // The only admin cannot step down. Counted with the admins locked, so two admins
     // stepping down at the same time cannot leave the household without one.
-    if (self && patch.role === 'member' && roleHere === 'admin') {
+    if (self && patch.role !== undefined && patch.role !== 'admin' && roleHere === 'admin') {
       const admins = await tx('tenant_members')
         .join('users', 'users.id', 'tenant_members.user_id')
         .where('tenant_members.tenant_id', ctx.tenantId)

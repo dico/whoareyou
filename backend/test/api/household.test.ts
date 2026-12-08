@@ -367,7 +367,8 @@ describe('the bin', () => {
     ).body.post;
 
     await as(liv).delete(`/api/contacts/${uuid}`).expect(200);
-    await as(tor).delete(`/api/contacts/tools/permanent/${tor.contactUuid}`).expect(404); // not in the bin
+    await as(liv).delete(`/api/contacts/tools/permanent/${tor.contactUuid}`).expect(404); // not in the bin
+    await as(tor).delete(`/api/contacts/tools/permanent/${uuid}`).expect(403); // clean-up is for admins
     await as(liv).delete(`/api/contacts/tools/permanent/${uuid}`).expect(200);
 
     expect(await db('contacts').where({ id }).first()).toBeUndefined();
@@ -544,6 +545,10 @@ describe('stricter than v1', () => {
 
   it('the bin shows nobody you could not see before, and no sensitive posts outside sensitive mode', async () => {
     const [liv, tor] = (await createFamily(['Liv', 'Tor'])).members as [Member, Member];
+    // Clean-up is for admins unless they let members (domain/auth/permissions.ts); the bin
+    // still shows only what the member could see.
+    await as(tor).get('/api/contacts/tools/trash').expect(403);
+    await as(liv).put('/api/auth/permissions').send({ role: 'member', action: 'cleanup', scope: 'all' }).expect(200);
     const secret = (
       await as(liv).post('/api/contacts').send({ first_name: 'Privat', visibility: 'private' }).expect(201)
     ).body.contact.uuid;

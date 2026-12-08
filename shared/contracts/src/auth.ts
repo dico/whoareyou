@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Timestamp } from './common.ts';
+import { HouseholdRole, Permissions } from './permissions.ts';
 
 /** GET /api/auth/me: the signed-in user in the active tenant. */
 export const Me = z.object({
@@ -8,7 +9,7 @@ export const Me = z.object({
     email: z.string().nullable(),
     first_name: z.string(),
     last_name: z.string(),
-    role: z.enum(['admin', 'member']),
+    role: HouseholdRole,
     is_system_admin: z.boolean(),
     language: z.string().nullable(),
     /** Thumbnail path of the linked contact's primary photo, under /uploads. */
@@ -18,7 +19,9 @@ export const Me = z.object({
     tenant_uuid: z.string().optional(),
     show_sensitive: z.boolean(),
     sensitive_until: Timestamp.nullable()
-  })
+  }),
+  /** What the user may do in the active household (their role there and its permissions). */
+  permissions: Permissions
 });
 export type Me = z.infer<typeof Me>;
 
@@ -36,7 +39,7 @@ export const SignedIn = z.object({
     email: z.string().nullable(),
     first_name: z.string(),
     last_name: z.string(),
-    role: z.enum(['admin', 'member']),
+    role: HouseholdRole,
     is_system_admin: z.boolean()
   })
 });

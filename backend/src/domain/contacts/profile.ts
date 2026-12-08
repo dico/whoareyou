@@ -162,7 +162,8 @@ export async function contactProfile(anyCtx: Ctx, uuid: string): Promise<{ id: n
       is_self: isSelf,
       family,
       followed: circle.closeness.followed.has(contact.id),
-      context: circle.contextOf(contact.id)
+      context: circle.contextOf(contact.id),
+      mine: contact.created_by === ctx.userId
     },
     fields,
     addresses,

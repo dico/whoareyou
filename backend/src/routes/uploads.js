@@ -9,6 +9,7 @@ import { config } from '../config/index.js';
 import { loadVisiblePost } from '../utils/visibility.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { addMedia, removeMedia } from '../domain/posts/service.ts';
+import { requirePermission } from '../domain/auth/permissions.ts';
 
 const router = Router();
 
@@ -107,6 +108,7 @@ router.post('/contacts/:uuid/photos', upload.single('photo'), async (req, res, n
       .whereNull('deleted_at')
       .first();
     if (!contact) throw new AppError('Contact not found', 404);
+    await requirePermission(ctxFromRequest(req), 'contacts.edit', contact);
 
     // Process image
     const timestamp = Date.now();
@@ -155,6 +157,7 @@ router.put('/contacts/:uuid/photos/:photoId/primary', async (req, res, next) => 
       .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
       .first();
     if (!contact) throw new AppError('Contact not found', 404);
+    await requirePermission(ctxFromRequest(req), 'contacts.edit', contact);
 
     // Unset all, then set the one
     await db('contact_photos').where({ contact_id: contact.id }).update({ is_primary: false });
@@ -175,6 +178,7 @@ router.delete('/contacts/:uuid/photos/:photoId', async (req, res, next) => {
       .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
       .first();
     if (!contact) throw new AppError('Contact not found', 404);
+    await requirePermission(ctxFromRequest(req), 'contacts.edit', contact);
 
     const photo = await db('contact_photos')
       .where({ id: req.params.photoId, contact_id: contact.id })

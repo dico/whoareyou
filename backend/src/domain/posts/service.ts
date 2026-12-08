@@ -17,6 +17,7 @@ import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { getLinkedContactId } from '../../utils/tenant.js';
+import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { markMentioned } from '../contacts/service.ts';
 import {
@@ -303,12 +304,19 @@ export async function updatePost(anyCtx: Ctx, uuid: string, patch: PostPatch): P
   return post;
 }
 
-/** To the bin (v1's soft delete). A guest may remove their own posts. */
+/**
+ * To the bin (v1's soft delete). A guest may remove their own posts; a member as their
+ * role allows: any post they see, only their own, or none (domain/auth/permissions.ts).
+ */
 export async function deletePost(anyCtx: Ctx, uuid: string): Promise<void> {
-  const post =
-    anyCtx.actor === 'portalGuest'
-      ? await findGuestPost(requireGuest(anyCtx), uuid, 'own')
-      : await findVisiblePost(requireMember(anyCtx), uuid);
+  let post: PostRow;
+  if (anyCtx.actor === 'portalGuest') {
+    post = await findGuestPost(requireGuest(anyCtx), uuid, 'own');
+  } else {
+    const ctx = requireMember(anyCtx);
+    post = await findVisiblePost(ctx, uuid);
+    await requirePermission(ctx, 'posts.delete', post);
+  }
   await withTx(anyCtx, async (tx, emit) => {
     await tx('posts').where({ id: post.id }).update({ deleted_at: tx.fn.now() });
     emit('post.deleted', { uuid });
@@ -318,6 +326,7 @@ export async function deletePost(anyCtx: Ctx, uuid: string): Promise<void> {
 /** POST /api/posts/restore/:uuid: back from the bin. */
 export async function restorePost(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   const post = await findVisiblePost(ctx, uuid, { inBin: true });
   await withTx(ctx, async (tx, emit) => {
     await tx('posts').where({ id: post.id }).update({ deleted_at: null });
@@ -328,6 +337,7 @@ export async function restorePost(anyCtx: Ctx, uuid: string): Promise<void> {
 /** DELETE /api/posts/permanent/:uuid: a post in the bin, its files and everything on it. */
 export async function purgePost(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   const post = await findVisiblePost(ctx, uuid, { inBin: true });
   const media = (await db('post_media')
     .where({ post_id: post.id })
@@ -346,6 +356,7 @@ export async function purgePost(anyCtx: Ctx, uuid: string): Promise<void> {
 /** DELETE /api/posts/trash: every post in the bin the caller may see, for good. Returns how many. */
 export async function emptyPostBin(anyCtx: Ctx): Promise<number> {
   const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   const binned = (await db('posts').modify(postsInBin(ctx)).select('uuid')) as { uuid: string }[];
   for (const { uuid } of binned) await purgePost(ctx, uuid);
   return binned.length;

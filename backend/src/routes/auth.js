@@ -17,7 +17,7 @@ import { logAuditFromReq } from '../utils/audit.js';
 import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
 import {
   HouseholdInvite, HouseholdMemberPatch, HouseholdRename, HouseholdSecurityPatch, InvitationAccept, InvitationLookup,
-  InvitationResend, LanguageInput, ProfilePatch, SensitiveModeInput,
+  InvitationResend, LanguageInput, PermissionChange, ProfilePatch, SensitiveModeInput,
 } from '../contracts.ts';
 import { setLanguage, setSensitiveMode, updateProfile } from '../domain/auth/account.ts';
 import { isFreshInstall, registrationOpen } from '../domain/auth/registration.ts';
@@ -25,6 +25,9 @@ import {
   endHouseholdSession, householdSecurity, householdSessions, renameHousehold, saveHouseholdSecurity,
 } from '../domain/auth/household.ts';
 import { inviteMember, listMembers, updateMember } from '../domain/auth/members.ts';
+import {
+  householdPermissions, permissionsOf, resetPermissions, setPermission,
+} from '../domain/auth/permissions.ts';
 import {
   acceptInvitation, lookupInvitation, resendInvitation, revokeInvitation,
 } from '../domain/auth/invitations.ts';
@@ -797,6 +800,8 @@ router.get('/me', authenticate, async (req, res, next) => {
         show_sensitive: !!req.showSensitive,
         sensitive_until,
       },
+      // What they may do here: the role's permissions in this household (domain/auth/permissions.ts).
+      permissions: await permissionsOf(ctxOf(req)),
     });
   } catch (err) {
     next(err);
@@ -1140,6 +1145,47 @@ router.put('/members/:uuid', authenticate, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// ── Roles and permissions (domain/auth/permissions.ts) ──
+
+// GET /api/auth/permissions — what members and limited members may do here (admins)
+router.get('/permissions', authenticate, async (req, res, next) => {
+  try {
+    res.json(await householdPermissions(ctxOf(req)));
+  } catch (err) { next(err); }
+});
+
+// PUT /api/auth/permissions — one cell of the matrix (admins)
+router.put('/permissions', authenticate, async (req, res, next) => {
+  try {
+    const change = parse(PermissionChange, req.body);
+    await setPermission(ctxOf(req), change);
+    logAuditFromReq(req, {
+      action: 'household.permission',
+      userId: req.user.id,
+      tenantId: req.user.tenantId,
+      entityType: 'tenant',
+      entityId: req.user.tenantId,
+      details: change,
+    });
+    res.json({ message: 'Permission updated' });
+  } catch (err) { next(err); }
+});
+
+// DELETE /api/auth/permissions — back to the defaults (admins)
+router.delete('/permissions', authenticate, async (req, res, next) => {
+  try {
+    await resetPermissions(ctxOf(req));
+    logAuditFromReq(req, {
+      action: 'household.permission_reset',
+      userId: req.user.id,
+      tenantId: req.user.tenantId,
+      entityType: 'tenant',
+      entityId: req.user.tenantId,
+    });
+    res.json({ message: 'Permissions reset' });
+  } catch (err) { next(err); }
 });
 
 // ── Invitations by link (domain/auth/invitations.ts) ──

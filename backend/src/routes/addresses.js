@@ -8,6 +8,7 @@ import {
   addAddress, linkAddress, moveIn, moveOut, unlinkAddress, updateAddress,
 } from '../domain/addresses/service.ts';
 import { addressMap } from '../domain/addresses/queries.ts';
+import { requirePermission } from '../domain/auth/permissions.ts';
 
 const router = Router();
 
@@ -105,6 +106,8 @@ router.get('/duplicates', async (req, res, next) => {
 // POST /api/addresses/merge — merge duplicate addresses into one
 router.post('/merge', async (req, res, next) => {
   try {
+    // Clean-up (domain/auth/permissions.ts), as merging people
+    await requirePermission(ctxFromRequest(req), 'cleanup');
     const { keep_id, merge_ids } = req.body;
     if (!keep_id || !merge_ids?.length) {
       throw new AppError('keep_id and merge_ids are required');

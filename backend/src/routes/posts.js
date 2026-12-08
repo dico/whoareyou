@@ -547,7 +547,7 @@ router.get('/link-preview', async (req, res, next) => {
 // GET /api/posts/mg-imported — list MomentGarden-imported posts for author reassignment
 router.get('/mg-imported', async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
+    if (req.user.role !== 'admin') {
       throw new AppError('Admin required', 403);
     }
     const contactUuid = req.query.contact_uuid;
@@ -652,7 +652,7 @@ router.get('/mg-imported', async (req, res, next) => {
 // PUT /api/posts/:uuid/author — reassign post author (admin only)
 router.put('/:uuid/author', async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
+    if (req.user.role !== 'admin') {
       throw new AppError('Admin required', 403);
     }
     const { user_id, guest_id, contact_uuid } = req.body;
@@ -664,7 +664,7 @@ router.put('/:uuid/author', async (req, res, next) => {
 // PUT /api/posts/mg-bulk-author — bulk reassign author on MG-imported posts (admin only)
 router.put('/mg-bulk-author', async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
+    if (req.user.role !== 'admin') {
       throw new AppError('Admin required', 403);
     }
     const { contact_uuid, about_contact_uuid } = req.body;
