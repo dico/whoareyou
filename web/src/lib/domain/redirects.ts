@@ -22,6 +22,18 @@ const MOVED: Record<string, string> = {
 /** v2 lived under /v2 until the switch: bookmarks and the home screen may still have it. */
 const UNDER_V2 = /^\/v2(\/.*)?$/;
 
+const HERE = 'http://here.invalid';
+
+/**
+ * A path on this site, never another: one leading slash (`/v2//evil.com` and `/v2/\evil.com`
+ * would otherwise be `//evil.com`, which the browser reads as another site), and Home if it
+ * still resolves elsewhere (tabs or line breaks the URL parser drops, say).
+ */
+function onThisSite(path: string): string {
+  const local = '/' + path.replace(/^[/\\]+/, '');
+  return new URL(local, HERE).origin === HERE ? local : '/';
+}
+
 /** A person's posts had a page of their own in v1; in the app they are a tab on the person. */
 const PERSON_POSTS = /^\/contacts\/([^/]+)\/posts$/;
 
@@ -32,8 +44,8 @@ const PERSON_POSTS = /^\/contacts\/([^/]+)\/posts$/;
 export function redirectFor(pathname: string, search = ''): string | null {
   const v2 = UNDER_V2.exec(pathname);
   if (v2) {
-    const rest = v2[1] || '/';
-    return redirectFor(rest, search) ?? rest + search;
+    const rest = onThisSite(v2[1] || '/');
+    return onThisSite(redirectFor(rest, search) ?? rest + search);
   }
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   const posts = PERSON_POSTS.exec(path);

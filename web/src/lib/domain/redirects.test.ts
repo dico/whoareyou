@@ -37,6 +37,31 @@ describe('redirectFor', () => {
     expect(redirectFor('/v2x')).toBeNull();
   });
 
+  it('never leaves the site from /v2', () => {
+    const here = 'https://app.example';
+    const cases = [
+      '/v2//evil.com',
+      '/v2///evil.com/x',
+      '/v2/\\evil.com',
+      '/v2/\\\\evil.com',
+      '/v2//\\evil.com',
+      '/v2/\t/evil.com',
+      '/v2/%2Fevil.com',
+      '/v2/%2F%2Fevil.com',
+      '/v2/%5Cevil.com',
+      '/v2/%5C%5Cevil.com',
+      '/v2//%2Fevil.com'
+    ];
+    for (const path of cases) {
+      const to = redirectFor(path, '?a=1') ?? '';
+      expect(to, path).toMatch(/^\/[^/\\]/);
+      expect(new URL(to, here).origin, path).toBe(here);
+    }
+    expect(redirectFor('/v2//evil.com')).toBe('/evil.com');
+    expect(redirectFor('/v2/\\evil.com', '?a=1')).toBe('/evil.com?a=1');
+    expect(redirectFor('/v2//timeline', '?post=p1')).toBe('/?post=p1');
+  });
+
   it('accepts a trailing slash', () => {
     expect(redirectFor('/timeline/')).toBe('/');
   });
