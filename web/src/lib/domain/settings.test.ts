@@ -24,6 +24,17 @@ describe('sectionsFor', () => {
       '/settings/security'
     ]);
   });
+
+  it('shows the household and the bin to admins only', () => {
+    const member = { role: 'member' as const, is_system_admin: false };
+    const admin = { role: 'admin' as const, is_system_admin: false };
+    const paths = (user: typeof member | typeof admin) => sectionsFor(user).map((s) => s.path);
+    expect(paths(member)).not.toContain('/settings/household');
+    expect(paths(member)).not.toContain('/settings/trash');
+    expect(paths(admin)).toEqual(
+      expect.arrayContaining(['/settings/household', '/settings/trash'])
+    );
+  });
 });
 
 describe('sensitive mode', () => {

@@ -21,3 +21,60 @@ export const Me = z.object({
   })
 });
 export type Me = z.infer<typeof Me>;
+
+/**
+ * A finished sign-in (POST /api/auth/login, /2fa/verify, /2fa/email/verify, /passkey/login,
+ * /invitation/accept): the access token, the refresh token, and who signed in.
+ * must_change_password is set when the password came in a welcome e-mail (v1's invitation).
+ */
+export const SignedIn = z.object({
+  token: z.string(),
+  refreshToken: z.string(),
+  must_change_password: z.boolean().optional(),
+  user: z.object({
+    uuid: z.string(),
+    email: z.string().nullable(),
+    first_name: z.string(),
+    last_name: z.string(),
+    role: z.enum(['admin', 'member']),
+    is_system_admin: z.boolean()
+  })
+});
+export type SignedIn = z.infer<typeof SignedIn>;
+
+/**
+ * POST /api/auth/login { email, password }: signed in, or one more step first. A code from
+ * the authenticator app (or a backup code), a code sent by e-mail (outside the trusted
+ * network, without the app), or «set up two-factor first» when neither can be used.
+ */
+export const LoginStep = z.union([
+  SignedIn,
+  z.object({ requires_2fa: z.literal(true), challengeToken: z.string() }),
+  z.object({
+    requires_email_code: z.literal(true),
+    challengeToken: z.string(),
+    email_hint: z.string()
+  }),
+  z.object({ requires_2fa_setup: z.literal(true), challengeToken: z.string() })
+]);
+export type LoginStep = z.infer<typeof LoginStep>;
+
+/** POST /api/auth/2fa/email/resend { challengeToken }: a new code is on its way. */
+export const EmailCodeResent = z.object({ sent: z.boolean(), email_hint: z.string() });
+export type EmailCodeResent = z.infer<typeof EmailCodeResent>;
+
+/**
+ * GET /api/system/registration-status (no login): whether «forgot password» is on. v2 never
+ * offers registration, whatever `enabled` says: an invitation is the only way in.
+ */
+export const SignInOptions = z.object({ enabled: z.boolean(), password_reset: z.boolean() });
+export type SignInOptions = z.infer<typeof SignInOptions>;
+
+/** POST /api/auth/passkey/login-options (no login): the WebAuthn request for the browser. */
+export const PasskeyLoginOptions = z.looseObject({
+  challenge: z.string(),
+  allowCredentials: z
+    .array(z.looseObject({ id: z.string(), type: z.literal('public-key') }))
+    .optional()
+});
+export type PasskeyLoginOptions = z.infer<typeof PasskeyLoginOptions>;

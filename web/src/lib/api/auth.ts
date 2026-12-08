@@ -73,6 +73,12 @@ export async function freshToken(): Promise<string> {
   return renewToken();
 }
 
+/** After signing in (v2's sign-in screen, an invitation): both tokens, for v1 and v2 alike. */
+export function storeLogin(token: string, refreshToken: string): void {
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(REFRESH_KEY, refreshToken);
+}
+
 /** After switching household: the new access token, for v1 and v2 alike. */
 export function setAccessToken(token: string): void {
   localStorage.setItem(TOKEN_KEY, token);

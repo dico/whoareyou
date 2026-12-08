@@ -114,10 +114,10 @@ test('Search: Ctrl K opens it, results are grouped, Enter opens the active one',
 test.describe('without a login', () => {
   test.use({ signedIn: false });
 
-  test('pages ask you to sign in to v1; the style guide still works', async ({ page }) => {
+  test('pages show the sign-in screen; the style guide still works', async ({ page }) => {
     await page.goto('/v2/');
-    await expect(page.getByRole('heading', { name: 'Du er logget ut' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Logg inn' })).toHaveAttribute('href', '/login');
+    await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeVisible();
+    await expect(page.getByLabel('E-post')).toBeVisible();
 
     await page.goto('/v2/_ui');
     await expect(page.getByRole('heading', { name: 'Stilguide' })).toBeVisible();
@@ -125,14 +125,14 @@ test.describe('without a login', () => {
 
   test('signing in in another tab brings the page back without a reload', async ({ page }) => {
     await page.goto('/v2/');
-    await expect(page.getByRole('heading', { name: 'Du er logget ut' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeVisible();
     const other = await page.context().newPage();
     await other.goto('/v2/_ui');
     await other.evaluate((token) => {
       localStorage.setItem('token', token);
       localStorage.setItem('refreshToken', 'fake');
     }, FAKE_TOKEN);
-    await expect(page.getByRole('heading', { name: 'Du er logget ut' })).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeHidden();
     await expect(page.getByRole('heading', { level: 1, name: /, Kari$/ })).toBeVisible();
   });
 });

@@ -24,6 +24,24 @@ export function requireMember(ctx: Ctx): MemberCtx {
 export function visibleContacts(ctx: Ctx, table = 'contacts') {
   return (query: Knex.QueryBuilder) => {
     query.where(`${table}.tenant_id`, ctx.tenantId).whereNull(`${table}.deleted_at`);
+    seenBy(ctx, table)(query);
+  };
+}
+
+/**
+ * People in the bin the caller may see, by the same rule as when they were not deleted:
+ * nobody restores or deletes for good someone they could not see (domain/contacts/bin.ts).
+ */
+export function contactsInBin(ctx: Ctx, table = 'contacts') {
+  return (query: Knex.QueryBuilder) => {
+    query.where(`${table}.tenant_id`, ctx.tenantId).whereNotNull(`${table}.deleted_at`);
+    seenBy(ctx, table)(query);
+  };
+}
+
+/** Shared with the family or made by the caller, and sensitive ones only in sensitive mode. */
+function seenBy(ctx: Ctx, table: string) {
+  return (query: Knex.QueryBuilder) => {
     query.where((w) => {
       w.whereIn(`${table}.visibility`, ['shared', 'family']);
       if (ctx.userId !== null) w.orWhere(`${table}.created_by`, ctx.userId);

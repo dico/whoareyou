@@ -13,7 +13,7 @@ import type {
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
-import { withTx } from '../../platform/tx.ts';
+import { withTx, type Emit } from '../../platform/tx.ts';
 import { requireMember, type MemberCtx } from './access.ts';
 import { findContact, type ContactRow } from './detail.ts';
 
@@ -29,20 +29,31 @@ function columnsOf(input: ContactPatch): Record<string, unknown> {
 /** POST /api/contacts */
 export async function createContact(anyCtx: Ctx, input: ContactInput): Promise<ContactRow> {
   const ctx = requireMember(anyCtx);
+  return withTx(ctx, (tx, emit) => insertContact(tx, emit, ctx, input));
+}
+
+/**
+ * A new person in the caller's transaction: POST /api/contacts, and the person a new
+ * household member gets (domain/auth/members.ts).
+ */
+export async function insertContact(
+  tx: Knex.Transaction,
+  emit: Emit,
+  ctx: MemberCtx,
+  input: ContactInput
+): Promise<ContactRow> {
   const uuid = randomUUID();
-  return withTx(ctx, async (tx, emit) => {
-    const [id] = await tx('contacts').insert({
-      ...columnsOf(input),
-      uuid,
-      tenant_id: ctx.tenantId,
-      created_by: ctx.userId,
-      is_favorite: input.is_favorite ?? false,
-      is_sensitive: input.is_sensitive ?? false,
-      visibility: input.visibility ?? 'shared'
-    });
-    emit('contact.created', { uuid });
-    return (await tx('contacts').where({ id }).first()) as ContactRow;
+  const [id] = await tx('contacts').insert({
+    ...columnsOf(input),
+    uuid,
+    tenant_id: ctx.tenantId,
+    created_by: ctx.userId,
+    is_favorite: input.is_favorite ?? false,
+    is_sensitive: input.is_sensitive ?? false,
+    visibility: input.visibility ?? 'shared'
   });
+  emit('contact.created', { uuid });
+  return (await tx('contacts').where({ id }).first()) as ContactRow;
 }
 
 /** PUT /api/contacts/:uuid: only what is sent changes. */

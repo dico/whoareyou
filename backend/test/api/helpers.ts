@@ -6,6 +6,7 @@ import request from 'supertest';
 import app from '../../src/app.js';
 import { db } from '../../src/db.js';
 import { generateAccessToken } from '../../src/utils/session.js';
+import { setSetting } from '../../src/utils/settings.js';
 
 export { app, db };
 
@@ -23,12 +24,17 @@ export type Family = { tenantId: number; members: Member[] };
 let seq = 0;
 const PASSWORD = 'test-passord-123';
 
-/** A tenant whose first name registers (admin) and invites the rest (members with login). */
+/**
+ * A tenant whose first name registers (admin) and invites the rest (members with login).
+ * Turns open registration on for the test database first.
+ */
 export async function createFamily(firstNames: string[]): Promise<Family> {
   const tag = `${process.pid}-${Date.now()}-${++seq}`;
   const [ownerName, ...others] = firstNames;
   if (!ownerName) throw new Error('createFamily needs at least one name');
 
+  // Registration is off unless a system admin turns it on (domain/auth/registration.ts).
+  await setSetting('registration_enabled', 'true');
   const reg = await request(app)
     .post('/api/auth/register')
     .send({

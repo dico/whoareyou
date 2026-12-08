@@ -58,6 +58,8 @@ describe('v1Href', () => {
     expect(v1Href('/tree')).toBe('/contacts');
     expect(v1Href('/more')).toBe('/');
     expect(v1Href('/settings/security')).toBe('/profile');
+    expect(v1Href('/settings/household')).toBe('/admin/tenant');
+    expect(v1Href('/settings/trash')).toBe('/admin/trash');
     expect(v1Href('/settings/ai-access')).toBe('/settings/ai-access');
   });
 });

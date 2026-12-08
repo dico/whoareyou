@@ -1,6 +1,7 @@
 // The only code that writes addresses and who lives where (domain/ownership.ts).
 // An address is shared by everyone who lives there; contact_addresses links a
 // person to it, with their own label and moving dates.
+import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type { AddressInput, AddressLink, AddressPatch } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
@@ -197,4 +198,12 @@ export function moveIn(ctx: Ctx, contactUuid: string, addressId: number) {
 /** DELETE /api/addresses/contact/:contactUuid/:addressId */
 export function unlinkAddress(ctx: Ctx, contactUuid: string, addressId: number) {
   return changeLink(ctx, contactUuid, addressId, 'remove');
+}
+
+/**
+ * Moves a person away from every address, in the caller's transaction (deleted for good,
+ * domain/contacts/bin.ts). The addresses stay for the others who live there.
+ */
+export async function unlinkAllAddresses(tx: Knex.Transaction, contactId: number): Promise<void> {
+  await tx('contact_addresses').where({ contact_id: contactId }).del();
 }

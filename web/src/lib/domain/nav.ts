@@ -59,6 +59,12 @@ export const SETTINGS_PATH = '/settings';
 export const PROFILE_PATH = '/profile';
 /** The style guide (plan §4.6): every component in every state. */
 export const STYLE_GUIDE_PATH = '/_ui';
+/** v2's sign-in screen at its own address; it is also shown on any page while signed out. */
+export const SIGN_IN_PATH = '/login';
+/** Where the link in an invitation e-mail leads (backend domain/auth/invitations.ts). */
+export const INVITE_PATH = '/invite';
+/** Pages shown without the app's menus: nobody is signed in on them yet. */
+export const BARE_PATHS: readonly string[] = [SIGN_IN_PATH, INVITE_PATH];
 
 /**
  * Pages for anyone with a link, without a login and without the app around them
@@ -99,6 +105,9 @@ const V1_FALLBACK: Record<string, string> = {
   '/more': '/',
   '/notifications': '/',
   '/settings/security': '/profile',
+  '/settings/household': '/admin/tenant',
+  '/settings/household/security': '/admin/tenant',
+  '/settings/trash': '/admin/trash',
   '/settings/circles': '/admin/tenant',
   '/settings/labels': '/admin/labels',
   '/_ui': '/'

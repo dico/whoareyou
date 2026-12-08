@@ -1,6 +1,6 @@
 // Whether there is a login, shared with v1 through localStorage (./auth.ts).
-// v2 has no sign-in screen until phase 6, so when the login is gone the layout
-// asks the user to sign in to v1. Signing in or out of v1 in another tab is
+// When the login is gone the layout shows v2's sign-in screen instead of the page
+// (lib/domain/SignIn.svelte). Signing in or out in another tab, also in v1, is
 // picked up through the storage event, without a reload.
 import type { QueryClient } from '@tanstack/svelte-query';
 import { endSession, hasLogin } from './auth.ts';
@@ -49,7 +49,13 @@ export function watchSession(queryClient: QueryClient): () => void {
   return () => window.removeEventListener('storage', onStorage);
 }
 
-/** «Logg ut» in v2: ends the session, forgets all data and shows the sign-in message. */
+/** Signed in in this tab (the sign-in screen, an invitation): show the page and fetch it all. */
+export function signedInHere(queryClient: QueryClient): void {
+  markSignedIn();
+  void queryClient.resetQueries();
+}
+
+/** «Logg ut» in v2: ends the session, forgets all data and shows the sign-in screen. */
 export async function signOut(queryClient: QueryClient): Promise<void> {
   await endSession();
   markSignedOut();

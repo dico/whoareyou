@@ -31,6 +31,11 @@ export function keysFor(event: AppEvent): QueryKey[] {
     case 'contact.created':
     case 'contact.updated':
       return [['contacts']];
+    // Back from the bin or gone for good: the person shows (or not) in the tree, groups,
+    // posts and on the map too. The bin lists are under ['contacts'] and ['posts'].
+    case 'contact.restored':
+    case 'contact.purged':
+      return [['contacts'], ['relationships'], ['companies'], ['posts'], ['addresses']];
     case 'relationship.changed':
       return [['contacts'], ['relationships']];
     case 'address.changed':
@@ -39,6 +44,9 @@ export function keysFor(event: AppEvent): QueryKey[] {
       return [['notifications']];
     case 'account.changed':
       return [['me'], ['account']];
+    // The name is in /auth/me and the household switcher; members are «dere» in gifts.
+    case 'household.changed':
+      return [['household'], ['me'], ['account', 'tenants'], ['gifts', 'family']];
     case 'group.changed':
       // The group list and pages are under ['contacts'] too: they show people.
       return [['contacts'], ['companies']];

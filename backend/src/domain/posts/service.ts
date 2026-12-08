@@ -23,6 +23,7 @@ import {
   findGuestPost,
   findVisiblePost,
   guestContactIds,
+  postsInBin,
   loadGuest,
   requireGuest,
   resolveAudience,
@@ -340,6 +341,14 @@ export async function purgePost(anyCtx: Ctx, uuid: string): Promise<void> {
     await tx('posts').where({ id: post.id }).del();
     emit('post.deleted', { uuid });
   });
+}
+
+/** DELETE /api/posts/trash: every post in the bin the caller may see, for good. Returns how many. */
+export async function emptyPostBin(anyCtx: Ctx): Promise<number> {
+  const ctx = requireMember(anyCtx);
+  const binned = (await db('posts').modify(postsInBin(ctx)).select('uuid')) as { uuid: string }[];
+  for (const { uuid } of binned) await purgePost(ctx, uuid);
+  return binned.length;
 }
 
 /**
@@ -697,4 +706,12 @@ export async function hideMemory(anyCtx: Ctx, uuid: string, hidden: boolean): Pr
     }
     emit('post.updated', { uuid, audienceChanged: false });
   });
+}
+
+/**
+ * Takes a person off every post they are tagged in, in the caller's transaction. For a
+ * person deleted for good (domain/contacts/bin.ts); the posts themselves stay.
+ */
+export async function untagEverywhere(tx: Knex.Transaction, contactId: number): Promise<void> {
+  await tx('post_contacts').where({ contact_id: contactId }).del();
 }

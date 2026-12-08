@@ -10,10 +10,10 @@ import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { CommentInput, PostInput, PostPatch } from '../contracts.ts';
 import {
-  addComment, createPost, deletePost, purgePost, removeComment, restorePost, setAuthor,
+  addComment, createPost, deletePost, emptyPostBin, purgePost, removeComment, restorePost, setAuthor,
   setImportedAuthor, toggleReaction, updatePost,
 } from '../domain/posts/service.ts';
-import { photoMap } from '../domain/posts/queries.ts';
+import { listPostBin, photoMap } from '../domain/posts/queries.ts';
 
 const router = Router();
 
@@ -411,17 +411,18 @@ router.get('/geo', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// GET /api/posts/trash — list soft-deleted posts
+// GET /api/posts/trash — list soft-deleted posts (domain/posts/queries.ts)
 router.get('/trash', async (req, res, next) => {
   try {
-    const posts = await db('posts')
-      .where({ tenant_id: req.tenantId })
-      .whereNotNull('deleted_at')
-      .modify(filterVisiblePosts(req))
-      .select('uuid', 'body', 'post_date', 'deleted_at',
-        db.raw('(SELECT COUNT(*) FROM post_media WHERE post_media.post_id = posts.id) as media_count'))
-      .orderBy('deleted_at', 'desc');
-    res.json({ posts });
+    res.json(await listPostBin(ctxFromRequest(req)));
+  } catch (err) { next(err); }
+});
+
+// DELETE /api/posts/trash — permanently delete every post in the bin the caller may see
+router.delete('/trash', async (req, res, next) => {
+  try {
+    const count = await emptyPostBin(ctxFromRequest(req));
+    res.json({ message: `${count} posts permanently deleted` });
   } catch (err) { next(err); }
 });
 

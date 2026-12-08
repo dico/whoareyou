@@ -2,6 +2,7 @@
 // (contact, related, type) means "related is contact's <type>"; seen from
 // related, contact is their <inverse_name>. One row per pair: the same two
 // people never get a second row the other way round.
+import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type { RelationshipInput, RelationshipPatch } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
@@ -108,4 +109,9 @@ export async function removeRelationship(anyCtx: Ctx, id: number): Promise<void>
     await tx('relationships').where({ id: rel.id }).del();
     emit('relationship.changed', { uuids });
   });
+}
+
+/** Every relationship to or from a person, in the caller's transaction (deleted for good, domain/contacts/bin.ts). */
+export async function removeAllRelationships(tx: Knex.Transaction, contactId: number): Promise<void> {
+  await tx('relationships').where({ contact_id: contactId }).orWhere({ related_contact_id: contactId }).del();
 }
