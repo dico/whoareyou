@@ -19,6 +19,7 @@ import type {
   TimelineQuery,
   TrashedPost
 } from '../../contracts.ts';
+import { safeLinkPreview } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { descendantIds, loadGroupTree } from '../../utils/group-tree.js';
@@ -293,7 +294,7 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
     );
   }
   const linkOf = new Map<number, TimelinePost['link_preview']>();
-  for (const { post_id, ...l } of links) if (!linkOf.has(post_id)) linkOf.set(post_id, l);
+  for (const { post_id, ...l } of links) if (!linkOf.has(post_id)) linkOf.set(post_id, safeLinkPreview(l));
   const commentsOf = new Map(comments.map((c) => [c.post_id, Number(c.n)]));
   const authorOf = new Map(authors.map((a) => [a.id, a]));
   const guestOf = new Map(guests.map((g) => [g.id, g.display_name]));

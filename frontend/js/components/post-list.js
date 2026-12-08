@@ -11,12 +11,16 @@ import { loadMyCircles, visibilityIconHtml, visibilityMenuItemsHtml } from './vi
 // Store edit link preview per post UUID
 const editLinkPreviewMap = new Map();
 
+// Only http(s) links and pictures: a stored card could hold javascript: or a quote that
+// breaks out of the attribute (docs/security.md «Links from users»).
+const isWebUrl = (url) => typeof url === 'string' && /^https?:\/\/\S/i.test(url.trim());
+
 function renderLinkPreview(lp) {
-  if (!lp?.url) return '';
+  if (!isWebUrl(lp?.url)) return '';
   const title = lp.title || lp.url;
   const domain = lp.site_name || (() => { try { return new URL(lp.url).hostname.replace(/^www\./, ''); } catch { return ''; } })();
-  return `<a href="${lp.url}" target="_blank" rel="noopener noreferrer" class="link-preview-card">
-    ${lp.image_url ? `<div class="link-preview-image"><img src="${lp.image_url}" alt="" loading="lazy"></div>` : ''}
+  return `<a href="${escapeHtml(lp.url.trim())}" target="_blank" rel="noopener noreferrer" class="link-preview-card">
+    ${isWebUrl(lp.image_url) ? `<div class="link-preview-image"><img src="${escapeHtml(lp.image_url.trim())}" alt="" loading="lazy"></div>` : ''}
     <div class="link-preview-body">
       ${domain ? `<span class="link-preview-site">${escapeHtml(domain)}</span>` : ''}
       <span class="link-preview-title">${escapeHtml(title)}</span>
@@ -47,8 +51,8 @@ const VISIBLE_TAGS = 6;
 
 function formatLikeNames(names, count) {
   if (!names?.length) return count;
-  if (names.length <= 2) return names.join(` ${t('common.and')} `);
-  return `${names[0]}, ${names[1]} ${t('posts.andOthers', { count: count - 2 })}`;
+  if (names.length <= 2) return names.map(escapeHtml).join(` ${t('common.and')} `);
+  return `${escapeHtml(names[0])}, ${escapeHtml(names[1])} ${t('posts.andOthers', { count: count - 2 })}`;
 }
 
 let currentLimit = {};
@@ -101,7 +105,7 @@ export async function renderPostList(containerId, contactUuid, onChanged, { load
               <a href="${authorHref}" data-link class="post-about-avatar">
                 ${avatar
                   ? `<img src="${authUrl(avatar)}" alt="">`
-                  : `<span>${initials}</span>`
+                  : `<span>${escapeHtml(initials)}</span>`
                 }
               </a>
               <div>
@@ -183,7 +187,7 @@ export async function renderPostList(containerId, contactUuid, onChanged, { load
                 const name = m.original_name || m.file_path.split('/').pop();
                 const size = m.file_size ? formatFileSize(m.file_size) : '';
                 const canPreview = m.file_type?.includes('pdf') || m.file_type?.includes('text');
-                return `<a href="${authUrl(m.file_path)}" class="post-document-link${canPreview ? ' doc-previewable' : ''}" ${canPreview ? '' : `target="_blank" download="${escapeHtml(name)}"`} data-name="${escapeHtml(name)}" data-type="${m.file_type || ''}">
+                return `<a href="${authUrl(m.file_path)}" class="post-document-link${canPreview ? ' doc-previewable' : ''}" ${canPreview ? '' : `target="_blank" download="${escapeHtml(name)}"`} data-name="${escapeHtml(name)}" data-type="${escapeHtml(m.file_type || '')}">
                   <i class="bi ${icon}"></i> <span>${escapeHtml(name)}</span>${size ? ` <span class="text-muted small">(${size})</span>` : ''}
                 </a>`;
               }).join('')}</div>`;
@@ -249,7 +253,7 @@ export async function renderPostList(containerId, contactUuid, onChanged, { load
             <div class="edit-about" data-has-about="true">
               <span class="edit-about-contact" data-uuid="${p.about.uuid}">
                 <i class="bi bi-person-fill"></i>
-                <span class="edit-about-name">${p.about.first_name} ${p.about.last_name || ''}</span>
+                <span class="edit-about-name">${escapeHtml(p.about.first_name)} ${escapeHtml(p.about.last_name || '')}</span>
               </span>
               <button type="button" class="edit-action btn-change-about" title="${t('relationships.change')}"><i class="bi bi-pencil"></i></button>
               <button type="button" class="edit-action btn-remove-about" title="Remove"><i class="bi bi-x-lg"></i></button>
@@ -274,7 +278,7 @@ export async function renderPostList(containerId, contactUuid, onChanged, { load
                 return `<div class="media-preview-item" data-media-id="${m.id}"><video src="${authUrl(m.file_path)}" muted style="height:64px;width:64px;object-fit:cover;border-radius:var(--radius-sm)"></video><div class="media-preview-video-badge"><i class="bi bi-play-fill"></i></div><button type="button" class="media-preview-remove btn-remove-media" data-media-id="${m.id}"><i class="bi bi-x"></i></button></div>`;
               }
               const icon = m.file_type?.includes('pdf') ? 'bi-file-earmark-pdf' : 'bi-file-earmark';
-              return `<div class="media-preview-item media-preview-doc" data-media-id="${m.id}"><i class="${icon}"></i><span class="media-preview-doc-name">${m.original_name || 'file'}</span><button type="button" class="media-preview-remove btn-remove-media" data-media-id="${m.id}"><i class="bi bi-x"></i></button></div>`;
+              return `<div class="media-preview-item media-preview-doc" data-media-id="${m.id}"><i class="${icon}"></i><span class="media-preview-doc-name">${escapeHtml(m.original_name || 'file')}</span><button type="button" class="media-preview-remove btn-remove-media" data-media-id="${m.id}"><i class="bi bi-x"></i></button></div>`;
             }).join('')}
           </div>
           ` : ''}
@@ -286,7 +290,7 @@ export async function renderPostList(containerId, contactUuid, onChanged, { load
                   <span class="contact-chip-avatar">
                     ${c.avatar
                       ? `<img src="${authUrl(c.avatar)}" alt="">`
-                      : `<span>${(c.first_name[0] || '') + (c.last_name?.[0] || '')}</span>`
+                      : `<span>${escapeHtml((c.first_name[0] || '') + (c.last_name?.[0] || ''))}</span>`
                     }
                   </span>
                   ${escapeHtml(c.first_name)} ${escapeHtml(c.last_name || '')}
@@ -386,7 +390,7 @@ export async function renderPostList(containerId, contactUuid, onChanged, { load
                   div.innerHTML = `<img src="${authUrl(m.thumbnail_path || m.file_path)}" alt=""><button type="button" class="media-preview-remove" data-media-id="${m.id}"><i class="bi bi-x"></i></button>`;
                 } else {
                   div.className += ' media-preview-doc';
-                  div.innerHTML = `<i class="bi bi-file-earmark"></i><span class="media-preview-doc-name">${m.original_name || 'file'}</span><button type="button" class="media-preview-remove" data-media-id="${m.id}"><i class="bi bi-x"></i></button>`;
+                  div.innerHTML = `<i class="bi bi-file-earmark"></i><span class="media-preview-doc-name">${escapeHtml(m.original_name || 'file')}</span><button type="button" class="media-preview-remove" data-media-id="${m.id}"><i class="bi bi-x"></i></button>`;
                 }
                 div.querySelector('.media-preview-remove').addEventListener('click', async () => {
                   await api.delete(`/posts/${uuid}/media/${m.id}`);
@@ -767,7 +771,7 @@ export async function renderPostList(containerId, contactUuid, onChanged, { load
                 const initials = (p.name?.[0] || '?');
                 const avatarHtml = p.avatar
                   ? `<img src="${authUrl(p.avatar)}" alt="">`
-                  : `<span>${initials}</span>`;
+                  : `<span>${escapeHtml(initials)}</span>`;
                 return p.contact_uuid
                   ? `<a href="/contacts/${p.contact_uuid}" data-link class="contact-chip">
                       <span class="contact-chip-avatar">${avatarHtml}</span>
@@ -843,7 +847,7 @@ export async function renderPostList(containerId, contactUuid, onChanged, { load
       return `<div class="post-comment" data-id="${c.id}">
         <div class="post-comment-avatar">
           ${c.contact_uuid ? `<a href="/contacts/${c.contact_uuid}" data-link>` : ''}
-          ${c.user?.avatar ? `<img src="${authUrl(c.user.avatar)}" alt="">` : `<span>${initials}</span>`}
+          ${c.user?.avatar ? `<img src="${authUrl(c.user.avatar)}" alt="">` : `<span>${escapeHtml(initials)}</span>`}
           ${c.contact_uuid ? '</a>' : ''}
         </div>
         <div>
@@ -919,7 +923,7 @@ export async function renderPostList(containerId, contactUuid, onChanged, { load
       window.history.replaceState({}, '', cleanUrl);
     }
   } catch (err) {
-    el.innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
+    el.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -942,7 +946,7 @@ function renderLifeEventCard(e, currentContactUuid) {
   const showLinked = unique.length > 0 && !noLinkedTypes.includes(e.event_type);
 
   const linkedNames = unique.map(c =>
-    `<a href="/contacts/${c.uuid}" data-link class="mention-link">${c.first_name} ${c.last_name || ''}</a>`
+    `<a href="/contacts/${c.uuid}" data-link class="mention-link">${escapeHtml(c.first_name)} ${escapeHtml(c.last_name || '')}</a>`
   ).join(', ');
 
   const preposition = t(`lifeEvents.withPerson.${e.event_type}`) || t('lifeEvents.withPerson.other');
@@ -950,8 +954,8 @@ function renderLifeEventCard(e, currentContactUuid) {
   return `
     <div class="timeline-post glass-card life-event-card">
       <div class="life-event-card-inner">
-        <div class="life-event-card-icon" style="color:${e.color}">
-          <i class="${e.icon}"></i>
+        <div class="life-event-card-icon" style="color:${escapeHtml(e.color)}">
+          <i class="${escapeHtml(e.icon)}"></i>
         </div>
         <div class="life-event-card-content">
           <div>
@@ -1055,10 +1059,14 @@ function showMediaLightbox(images, startIndex, opts = {}) {
   modal.show();
 }
 
+// Also quotes: the result goes into attributes (data-name, href) as well as text.
 function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function formatFileSize(bytes) {
@@ -1091,10 +1099,11 @@ function linkifyPost(rawBody, contacts) {
       for (const c of sorted) {
         const fullName = c.first_name + (c.last_name ? ' ' + c.last_name : '');
         const link = `<a href="/contacts/${c.uuid}" data-link class="mention-link">${escapeHtml(fullName)}</a>`;
+        // The text is escaped by now, so the names are looked for as they read there
         const patterns = [
-          `@${escapeRegex(fullName)}`,
-          `@${escapeRegex(c.first_name)}(?![\\wæøåÆØÅ])`,
-          escapeRegex(fullName),
+          `@${escapeRegex(escapeHtml(fullName))}`,
+          `@${escapeRegex(escapeHtml(c.first_name))}(?![\\wæøåÆØÅ])`,
+          escapeRegex(escapeHtml(fullName)),
         ];
         for (const pat of patterns) {
           const before = html;

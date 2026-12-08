@@ -8,7 +8,7 @@ import { filterSensitivePosts } from '../utils/sensitive.js';
 import { filterVisiblePosts, loadVisiblePost } from '../utils/visibility.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
-import { CommentInput, PostInput, PostPatch } from '../contracts.ts';
+import { CommentInput, PostInput, PostPatch, safeLinkPreview } from '../contracts.ts';
 import {
   addComment, createPost, deletePost, emptyPostBin, purgePost, removeComment, restorePost, setAuthor,
   setImportedAuthor, toggleReaction, updatePost,
@@ -120,7 +120,7 @@ async function assemblePosts(req, posts) {
   const linkPreviewByPost = {};
   for (const lp of linkPreviews) {
     if (!linkPreviewByPost[lp.post_id]) {
-      linkPreviewByPost[lp.post_id] = { url: lp.url, title: lp.title, description: lp.description, image_url: lp.image_url, site_name: lp.site_name };
+      linkPreviewByPost[lp.post_id] = safeLinkPreview({ url: lp.url, title: lp.title, description: lp.description, image_url: lp.image_url, site_name: lp.site_name });
     }
   }
 
@@ -774,7 +774,7 @@ async function getPostWithDetails(postId, tenantId) {
     contacts,
     media,
     posted_by,
-    link_preview: linkPreview ? { url: linkPreview.url, title: linkPreview.title, description: linkPreview.description, image_url: linkPreview.image_url, site_name: linkPreview.site_name } : null,
+    link_preview: linkPreview ? safeLinkPreview({ url: linkPreview.url, title: linkPreview.title, description: linkPreview.description, image_url: linkPreview.image_url, site_name: linkPreview.site_name }) : null,
   };
 }
 

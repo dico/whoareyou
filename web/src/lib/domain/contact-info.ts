@@ -1,6 +1,7 @@
 // Contact info on a person page: what a pasted or typed text is (an e-mail address, a phone
 // number, a Facebook or Instagram link …), and how it is stored, shown and opened.
 import type { ContactField } from '#contracts';
+import { safeHref } from '#lib/safe-href.ts';
 
 /** Hosts of the networks v1 has field types for (contact_field_types, migrations 021 and 026). */
 const NETWORKS: [type: string, hosts: string[]][] = [
@@ -67,10 +68,11 @@ export function fieldValue(type: string, text: string): string {
 export function fieldHref(field: Pick<ContactField, 'type' | 'value' | 'protocol'>): string | null {
   const value = field.value.trim();
   if (field.type === 'phone') return `tel:${value.replace(/[^\d+]/g, '')}`;
-  if (field.type === 'email') return `mailto:${value}`;
-  if (/^https?:\/\//i.test(value)) return value;
+  if (field.type === 'email') return safeHref(`mailto:${value}`, ['mailto']);
+  if (/^https?:\/\//i.test(value)) return safeHref(value);
   if (!field.protocol) return null;
-  return `${field.protocol}${value.replace(/^@/, '')}`;
+  // A field type's protocol is the household's own data: only web, mail and phone open.
+  return safeHref(`${field.protocol}${value.replace(/^@/, '')}`, ['mailto', 'tel', 'sms']);
 }
 
 /** How a field reads: a link without https:// and www., anything else as it is. */

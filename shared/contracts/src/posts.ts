@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { OptionalText, PersonRef, GroupRef, Yes } from './contacts.ts';
-import { Timestamp } from './common.ts';
+import { isWebUrl, Timestamp } from './common.ts';
 
 /** Who may see a post: everyone in the family ('shared', 'family'), a circle, or only the writer. */
 export const PostVisibility = z.enum(['shared', 'family', 'circle', 'private']);
@@ -29,6 +29,16 @@ export const LinkPreview = z.object({
   site_name: z.string().nullable()
 });
 export type LinkPreview = z.infer<typeof LinkPreview>;
+
+/**
+ * A stored link card as it may be shown: null when its address is not http(s), and without a
+ * picture that is not. Rows written before the server checked this can hold anything
+ * (docs/security.md «Links from users»).
+ */
+export function safeLinkPreview<T extends { url: string; image_url: string | null }>(row: T): T | null {
+  if (!isWebUrl(row.url)) return null;
+  return isWebUrl(row.image_url) ? row : { ...row, image_url: null };
+}
 
 /** Scraped text: v1 sends '' for what the page did not have. */
 const Scraped = z
@@ -240,10 +250,16 @@ const PostDate = z
 
 export const LinkPreviewInput = z
   .object({
-    url: z.string().trim().min(1),
+    /** Only http(s): the card is a link others open. */
+    url: z.string().trim().min(1).refine(isWebUrl, 'Not a web address'),
     title: z.string().nullish(),
     description: z.string().nullish(),
-    image_url: z.string().nullish(),
+    /** http(s), or nothing ('' from v1's scraper is nothing). */
+    image_url: z
+      .string()
+      .trim()
+      .nullish()
+      .refine((v) => !v || isWebUrl(v), 'Not a web address'),
     site_name: z.string().nullish()
   })
   .nullable();

@@ -15,6 +15,7 @@
   import Chip from '#lib/ui/Chip.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { formatKroner } from '#lib/ui/format.ts';
+  import { safeHref } from '#lib/safe-href.ts';
   import Thumb from '#lib/ui/Thumb.svelte';
   import { fullName } from './people.ts';
 
@@ -67,7 +68,12 @@
                       {#if wish.price}<span class="price">{formatKroner(wish.price)}</span>{/if}
                       {#if wish.url}
                         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a shop outside the app -->
-                        <a class="shop" href={wish.url} target="_blank" rel="noopener noreferrer">
+                        <a
+                          class="shop"
+                          href={safeHref(wish.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
                           {t('gifts.public.view')}<ExternalLink />
                         </a>
                       {/if}

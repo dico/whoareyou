@@ -8,6 +8,7 @@
   import type { LinkPreview } from '#contracts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
+  import { safeHref } from '#lib/safe-href.ts';
   import { siteOf } from './posts.ts';
 
   let {
@@ -28,9 +29,9 @@
 
 <div class="card" class:removable={Boolean(onremove)}>
   <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- another site -->
-  <a class="link" href={link.url} target="_blank" rel="noopener noreferrer">
-    {#if link.image_url && !failed}
-      <img src={link.image_url} alt="" loading="lazy" onerror={() => (failed = true)} />
+  <a class="link" href={safeHref(link.url)} target="_blank" rel="noopener noreferrer">
+    {#if safeHref(link.image_url) && !failed}
+      <img src={safeHref(link.image_url)} alt="" loading="lazy" onerror={() => (failed = true)} />
     {/if}
     <span class="text">
       <small>{siteOf(link)}</small>

@@ -37,6 +37,7 @@
   import Textarea from '#lib/ui/Textarea.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { safeHref } from '#lib/safe-href.ts';
   import { isUrl, priceOf } from './gifts.ts';
   import { allowed } from './permissions.ts';
 
@@ -280,7 +281,7 @@
             {#each detail.data.links as link (link.id)}
               <li>
                 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a shop outside the app -->
-                <a href={link.url} target="_blank" rel="noopener noreferrer" class="shop">
+                <a href={safeHref(link.url)} target="_blank" rel="noopener noreferrer" class="shop">
                   <ExternalLink />
                   <span>{link.store_name ?? link.url}</span>
                 </a>

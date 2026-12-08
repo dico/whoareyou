@@ -14,6 +14,14 @@ export const Flag = z.union([z.boolean(), z.literal(0), z.literal(1)]).transform
  */
 export const Timestamp = z.string();
 
+/**
+ * A web address someone typed or a page gave us: http:// or https:// and something after it.
+ * Anything else (javascript:, data:, a bare word) is not a link to show or open.
+ */
+export function isWebUrl(value: string | null | undefined): value is string {
+  return typeof value === 'string' && /^https?:\/\/\S/i.test(value.trim());
+}
+
 export const Pagination = z.object({
   total: z.number().int(),
   page: z.number().int(),

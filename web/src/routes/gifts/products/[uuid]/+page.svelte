@@ -42,6 +42,7 @@
   import Status from '#lib/ui/Status.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { safeHref } from '#lib/safe-href.ts';
 
   type Order = GiftProductDetail['orders'][number];
 
@@ -262,12 +263,16 @@
         {#if product.url || links.length}
           <List>
             {#if product.url}
-              <Row title={hostOf(product.url)} href={product.url} external>
+              <Row title={hostOf(product.url)} href={safeHref(product.url) ?? undefined} external>
                 {#snippet end()}<ExternalLink />{/snippet}
               </Row>
             {/if}
             {#each links as link (link.id)}
-              <Row title={link.store_name ?? link.url} href={link.url} external>
+              <Row
+                title={link.store_name ?? link.url}
+                href={safeHref(link.url) ?? undefined}
+                external
+              >
                 {#snippet end()}
                   {#if link.price}<span class="amount">{formatKroner(link.price)}</span>{/if}
                   <ExternalLink />

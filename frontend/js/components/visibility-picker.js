@@ -64,10 +64,14 @@ function isSelected(opt, vis, circleUuid) {
   return opt.vis === vis && (vis !== 'circle' || opt.circleUuid === circleUuid);
 }
 
+// Also quotes: a circle's name goes into a title attribute.
 function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str ?? '';
-  return div.innerHTML;
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /** Icon + title for a post's current visibility (used in post headers). */

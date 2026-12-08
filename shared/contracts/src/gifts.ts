@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Flag, Timestamp } from './common.ts';
+import { Flag, isWebUrl, Timestamp } from './common.ts';
 import { ContextLine, OptionalDate, OptionalText, PersonRef, Visibility } from './contacts.ts';
 
 // ── Words ───────────────────────────────────────────────────────────────────
@@ -187,11 +187,22 @@ export const GiftEventPatch = GiftEventInput.extend({
 });
 export type GiftEventPatch = z.infer<typeof GiftEventPatch>;
 
+/** A typed shop address without a scheme («komplett.no/…») gets https:// in front. */
+const withScheme = (s: string) => (/^[a-z][a-z0-9+-]*:/i.test(s) ? s : `https://${s}`);
+
+/**
+ * A link to a shop or a product page, which others open: http(s) only (javascript: and
+ * the like are refused, 400). Empty is none.
+ */
+const ShopUrl = OptionalText(2048)
+  .transform((s) => (s ? withScheme(s) : null))
+  .refine((s) => s === null || isWebUrl(s), 'Not a web address');
+
 /** POST /api/gifts/products */
 export const GiftProductInput = z.object({
   name: z.string().trim().min(1).max(300),
   description: OptionalText(65_000).optional(),
-  url: OptionalText(2048).optional(),
+  url: ShopUrl.optional(),
   image_url: OptionalText(2048).optional(),
   default_price: OptionalPrice.optional(),
   currency_code: OptionalText(3).optional()
@@ -205,7 +216,13 @@ export type GiftProductPatch = z.infer<typeof GiftProductPatch>;
 /** POST /api/gifts/products/:uuid/links */
 export const GiftProductLinkInput = z.object({
   store_name: OptionalText(200).optional(),
-  url: z.string().trim().min(1).max(2048),
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2048)
+    .transform(withScheme)
+    .refine(isWebUrl, 'Not a web address'),
   price: OptionalPrice.optional()
 });
 export type GiftProductLinkInput = z.infer<typeof GiftProductLinkInput>;

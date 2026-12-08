@@ -301,6 +301,15 @@ Public read-only links (`/w/{token}`) so relatives without an account can see wh
 - Image proxy only serves avatars of the shared people (by position) or the uploaded image of an open item on their lists (by item id) — never an arbitrary path.
 - Rate limit 120 req/min per IP. Subject to the global IP/country whitelist: with a whitelist active, recipients outside it cannot open the link.
 
+## Links from users
+
+Addresses that someone typed or a scraped page gave us are only opened when they are `http://` or `https://` (8 Dec 2026). A `javascript:` or `data:` link would otherwise run in the app's page for everyone who clicks it.
+
+- **Server, on write:** a post's link card (`LinkPreviewInput`: `url` and `image_url`) and a product's shop links (`GiftProductInput.url`, `GiftProductLinkInput.url`) must be http(s), or the request is refused with 400. A shop address typed without a scheme (`komplett.no/…`) gets `https://`. `isWebUrl` in `shared/contracts/src/common.ts`.
+- **Server, on read:** link cards stored before the check go through `safeLinkPreview` (`shared/contracts/src/posts.ts`) in v1's post routes and v2's timeline: no card when the link is not http(s), no picture when the picture is not.
+- **v2:** every href or image from user data goes through `safeHref()` (`web/src/lib/safe-href.ts`): http(s) only, plus `mailto:`, `tel:` and `sms:` where a field is meant to be one (contact fields). Control characters anywhere make it no link, since browsers drop them inside a scheme (`java\tscript:`).
+- **v1:** the post list escapes `& < > " '` in everything it puts into HTML, attributes included (link card, file names and types, initials, names, error text), and shows a link card only when its link is http(s). The old `escapeHtml` (via `textContent`/`innerHTML`) did not escape quotes, so a value in an attribute could break out of it.
+
 ## Signage Security
 
 Token-based, read-only display for TVs — conceptually similar to portal share links but entirely passive (no write operations, no login).
