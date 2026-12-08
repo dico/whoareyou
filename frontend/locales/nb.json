@@ -2621,6 +2621,7 @@
   },
   "ui": {
     "photos": "Bilder",
+    "dropPhoto": "Slipp bildet her",
     "photoInput": {
       "choose": "Velg bilder",
       "chooseOne": "Velg bilde",

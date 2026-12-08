@@ -33,7 +33,8 @@
     photos,
     index = $bindable(0),
     actions,
-    empty
+    empty,
+    ondropfile
   }: {
     open: boolean;
     title: string;
@@ -44,6 +45,8 @@
     actions?: Snippet<[number]>;
     /** Instead of the photo when there are none. */
     empty?: Snippet;
+    /** Lets a file be dropped on the viewer (a new logo or profile picture). */
+    ondropfile?: (file: File) => void;
   } = $props();
 
   const count = $derived(photos.length);
@@ -61,6 +64,24 @@
     else return;
     event.preventDefault();
   }
+
+  // A picture dragged in from the desktop goes to `ondropfile` (a new logo or profile picture).
+  let over = $state(false);
+
+  function dragging(event: DragEvent) {
+    if (!ondropfile || !event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    over = true;
+  }
+
+  function dropped(event: DragEvent) {
+    if (!ondropfile) return;
+    event.preventDefault();
+    over = false;
+    const file = event.dataTransfer?.files[0];
+    if (file) ondropfile(file);
+  }
 </script>
 
 <svelte:window {onkeydown} />
@@ -68,70 +89,100 @@
 {#snippet foot()}{@render actions?.(at)}{/snippet}
 
 <Sheet bind:open {title} size="lg" footer={actions ? foot : undefined}>
-  {#if photo}
-    <figure class="stage">
-      <div class="frame">
-        {#if photo.kind === 'video' && photo.src}
-          {#key photo.src}
-            <!-- svelte-ignore a11y_media_has_caption -->
-            <video
-              src={photo.src}
-              poster={photo.thumb ?? undefined}
-              aria-label={photo.alt || undefined}
-              controls
-              autoplay
-              playsinline
-            ></video>
-          {/key}
-        {:else if photo.src}
-          <img src={photo.src} alt={photo.alt ?? ''} />
-        {/if}
-        {#if count > 1}
-          <span class="nav prev">
-            <IconButton icon={ChevronLeft} label={t('ui.previous')} onclick={() => go(-1)} />
-          </span>
-          <span class="nav next">
-            <IconButton icon={ChevronRight} label={t('ui.next')} onclick={() => go(1)} />
-          </span>
-        {/if}
-      </div>
-      {#if photo.caption || count > 1}
-        <figcaption>
-          {#if photo.caption}<span class="caption">{photo.caption}</span>{/if}
-          {#if count > 1}
-            <span class="n">{t('ui.photoOf', { n: at + 1, count })}</span>
+  <div
+    class="drop"
+    class:over
+    role="presentation"
+    ondragenter={dragging}
+    ondragover={dragging}
+    ondragleave={(e) => {
+      if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) over = false;
+    }}
+    ondrop={dropped}
+  >
+    {#if photo}
+      <figure class="stage">
+        <div class="frame">
+          {#if photo.kind === 'video' && photo.src}
+            {#key photo.src}
+              <!-- svelte-ignore a11y_media_has_caption -->
+              <video
+                src={photo.src}
+                poster={photo.thumb ?? undefined}
+                aria-label={photo.alt || undefined}
+                controls
+                autoplay
+                playsinline
+              ></video>
+            {/key}
+          {:else if photo.src}
+            <img src={photo.src} alt={photo.alt ?? ''} />
           {/if}
-        </figcaption>
+          {#if count > 1}
+            <span class="nav prev">
+              <IconButton icon={ChevronLeft} label={t('ui.previous')} onclick={() => go(-1)} />
+            </span>
+            <span class="nav next">
+              <IconButton icon={ChevronRight} label={t('ui.next')} onclick={() => go(1)} />
+            </span>
+          {/if}
+        </div>
+        {#if photo.caption || count > 1}
+          <figcaption>
+            {#if photo.caption}<span class="caption">{photo.caption}</span>{/if}
+            {#if count > 1}
+              <span class="n">{t('ui.photoOf', { n: at + 1, count })}</span>
+            {/if}
+          </figcaption>
+        {/if}
+      </figure>
+      {#if count > 1}
+        <ul class="strip">
+          {#each photos as p, i (i)}
+            <li>
+              <button
+                type="button"
+                class:current={i === at}
+                aria-current={i === at ? 'true' : undefined}
+                aria-label={t('ui.photoOf', { n: i + 1, count })}
+                onclick={() => (index = i)}
+              >
+                {#if p.kind === 'video' && !p.thumb && p.src}
+                  <video src="{p.src}#t=0.1" preload="metadata" muted playsinline></video>
+                {:else if p.thumb ?? p.src}
+                  <img src={p.thumb ?? p.src} alt="" loading="lazy" />
+                {/if}
+                {#if p.kind === 'video'}<span class="mark" aria-hidden="true"><Play /></span>{/if}
+              </button>
+            </li>
+          {/each}
+        </ul>
       {/if}
-    </figure>
-    {#if count > 1}
-      <ul class="strip">
-        {#each photos as p, i (i)}
-          <li>
-            <button
-              type="button"
-              class:current={i === at}
-              aria-current={i === at ? 'true' : undefined}
-              aria-label={t('ui.photoOf', { n: i + 1, count })}
-              onclick={() => (index = i)}
-            >
-              {#if p.kind === 'video' && !p.thumb && p.src}
-                <video src="{p.src}#t=0.1" preload="metadata" muted playsinline></video>
-              {:else if p.thumb ?? p.src}
-                <img src={p.thumb ?? p.src} alt="" loading="lazy" />
-              {/if}
-              {#if p.kind === 'video'}<span class="mark" aria-hidden="true"><Play /></span>{/if}
-            </button>
-          </li>
-        {/each}
-      </ul>
+    {:else}
+      {@render empty?.()}
     {/if}
-  {:else}
-    {@render empty?.()}
-  {/if}
+    {#if over}<div class="drop-hint" aria-hidden="true">{t('ui.dropPhoto')}</div>{/if}
+  </div>
 </Sheet>
 
 <style>
+  .drop {
+    position: relative;
+  }
+
+  .drop-hint {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--primary);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    color: var(--primary);
+    font-weight: 600;
+    pointer-events: none;
+  }
+
   .stage {
     display: grid;
     gap: var(--s2);

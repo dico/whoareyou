@@ -82,7 +82,11 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (file) take(file);
+  }
+
+  /** A picked or dropped file: to the CropSheet if it is a picture. */
+  function take(file: File) {
     if (!file.type.startsWith('image/')) {
       toast(t('people.photos.notImage'), { tone: 'bad' });
       return;
@@ -126,7 +130,7 @@
   data-testid="profile-photo-input"
 />
 
-<PhotoViewer bind:open bind:index title={t('photos.profilePhoto')} photos={shown}>
+<PhotoViewer bind:open bind:index title={t('photos.profilePhoto')} photos={shown} ondropfile={take}>
   {#snippet actions(at: number)}
     {@const photo = photos[at]}
     {#if photo}
