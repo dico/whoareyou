@@ -2,14 +2,18 @@
 
 Base URL: `/api`
 
-All endpoints require authentication unless noted. Responses are JSON.
+All endpoints require authentication unless noted. Responses are JSON. The contracts for most answers and requests are zod schemas in [shared/contracts/src](../shared/contracts/src).
+
+**Authentication:** send `Authorization: Bearer <access token>`. The access token is a JWT that lasts 15 minutes; get a new one from `POST /api/auth/refresh`. An API token (`way_…`, [ai-agent.md](ai-agent.md)) goes in the same header. Pictures under `/uploads` can take the access token as `?token=`.
 
 ## Auth (`/api/auth`)
 
+The refresh token is never in a body. Every way in sets it as the httpOnly cookie `way_refresh` (`Path=/api/auth`, `SameSite=Strict`) and answers `{ token, must_change_password, user }`. `/refresh` and `/logout` read the cookie and need the header `X-Requested-With` (any value). Details: [security.md](security.md#session-cookie).
+
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/register` | No | Create tenant + admin user |
-| POST | `/login` | No | Email + password login |
+| POST | `/register` | No | Create tenant + admin user (only when open registration is on, or for the first user) |
+| POST | `/login` | No | Email + password. Answers the session, or the next step (`requires_2fa`, `requires_email_code`, `requires_2fa_setup`) with a `challengeToken` |
 | POST | `/forgot-password` | No | Request password reset email |
 | POST | `/reset-password` | No | Set new password with token |
 | POST | `/2fa/verify` | No | Complete 2FA challenge |
@@ -17,12 +21,15 @@ All endpoints require authentication unless noted. Responses are JSON.
 | POST | `/2fa/email/resend` | No | Send a new email code for the same login (max 3, 30 s apart) |
 | POST | `/passkey/login-options` | No | Start passkey auth |
 | POST | `/passkey/login` | No | Verify passkey + create session |
-| POST | `/refresh` | No | Exchange refresh token |
-| POST | `/logout` | Yes | End session |
-| GET | `/me` | Yes | Current user + avatar |
+| POST | `/invitation` | No | What an invitation link is for (token in the body) |
+| POST | `/invitation/accept` | No | Choose a password and sign in |
+| POST | `/refresh` | Cookie | A new access token `{ token }`. Swaps the refresh token in the cookie. 401 and a cleared cookie when the session is gone |
+| POST | `/logout` | Cookie | End the session and clear the cookie |
+| GET | `/me` | Yes | Current user, avatar, role and permissions in the active household |
 | PUT | `/profile` | Yes | Update name/email |
 | POST | `/change-password` | Yes | Change password (revokes other sessions) |
 | PATCH | `/language` | Yes | Set preferred language |
+| POST | `/sensitive-mode` | Yes | Show sensitive content on this session: `{ enabled, durationMinutes? }` |
 | GET | `/2fa/status` | Yes | 2FA enabled? |
 | POST | `/2fa/setup` | Yes | Get QR code + secret |
 | POST | `/2fa/enable` | Yes | Verify code + enable |
@@ -34,25 +41,38 @@ All endpoints require authentication unless noted. Responses are JSON.
 | GET | `/sessions` | Yes | Active sessions (with country) |
 | DELETE | `/sessions/:uuid` | Yes | Revoke session |
 | DELETE | `/sessions` | Yes | Revoke all other sessions |
+| GET | `/my-tenants` | Yes | List user's tenant memberships |
+| POST | `/switch-tenant` | Yes | Switch active tenant (stored on the session) |
+| GET | `/household` | Yes | The household's members: name, avatar, linked contact |
 | GET | `/members` | Admin | List tenant members |
-| POST | `/invite` | Admin | Add member (with/without login) |
+| POST | `/invite` | Admin | Add member: without login, by link (`by_link: true`), or with a password |
 | PUT | `/members/:uuid` | Admin | Update member |
+| POST | `/members/:uuid/invitation` | Admin | A new invitation link (the old one stops working) |
+| DELETE | `/members/:uuid/invitation` | Admin | Withdraw the invitation |
+| GET | `/permissions` | Admin | What members and limited members may do |
+| PUT | `/permissions` | Admin | Change one cell of the matrix |
+| DELETE | `/permissions` | Admin | Back to the defaults |
+| PUT | `/tenant` | Admin | Rename tenant |
 | GET | `/tenant/security` | Admin | Get trusted IP ranges |
 | PUT | `/tenant/security` | Admin | Set trusted IP ranges |
-| GET | `/my-tenants` | Yes | List user's tenant memberships |
-| POST | `/switch-tenant` | Yes | Switch active tenant |
-| PUT | `/tenant/name` | Admin | Rename tenant |
+| GET | `/tenant-sessions` | Admin | Active sessions of the household's members |
+| DELETE | `/tenant-sessions/:uuid` | Admin | Revoke a member's session |
+| GET | `/tenants` | System admin | Every household |
 
 ## Contacts (`/api/contacts`)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| GET | `/directory` | Everyone the caller can see (not themselves), in one list, for the app's people list |
+| GET | `/:uuid/profile` | The app's person page: the person, fields, addresses, groups, relationships, household, recent posts |
 | GET | `/` | List contacts (search, filter, sort, paginate). Filters: `label` (name), `company` (uuid) + optional `company_active=true` (current members only) and `company_subgroups=true` (include members of subgroups — used by group tagging), `favorite`, `birth_year` |
 | GET | `/:uuid` | Contact detail with photos, fields, labels, relationships, addresses |
 | POST | `/` | Create contact |
 | PUT | `/:uuid` | Update contact |
 | DELETE | `/:uuid` | Soft delete |
 | GET | `/search/global` | Search contacts + posts + companies |
+| GET | `/mention-suggestions` | People for @-mentions |
+| GET | `/birth-years/list` | Birth years in use |
 | GET | `/upcoming-birthdays/list` | Next 30 days (works without birth year) |
 | GET | `/field-types/list` | Available field types |
 | POST | `/:uuid/fields` | Add contact field |
@@ -63,6 +83,7 @@ All endpoints require authentication unless noted. Responses are JSON.
 | DELETE | `/tools/permanent/:uuid` | Permanently delete contact and files |
 | DELETE | `/tools/empty-trash` | Permanently delete all trashed contacts |
 | GET | `/tools/duplicates` | Find potential duplicate contacts (filters dismissed) |
+| GET | `/tools/merge-preview` | What a merge would do, row by row (run in a transaction that is rolled back) |
 | POST | `/tools/merge` | Merge two contacts |
 | POST | `/tools/dismiss-duplicate` | Dismiss a duplicate pair |
 | POST | `/tools/restore-duplicate` | Restore a dismissed duplicate |
@@ -70,23 +91,46 @@ All endpoints require authentication unless noted. Responses are JSON.
 
 ## Posts (`/api/posts`)
 
+Reading posts. Every list applies visibility and sensitive mode (`visiblePosts` in `domain/posts/access.ts`). Contracts in [posts.ts](../shared/contracts/src/posts.ts).
+
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/` | Timeline (filter by contact or `company`, paginate). `subgroups=1` with `company` includes posts in its subgroups |
-| GET | `/memories` | Posts from the same MM-DD in previous years. Same shape as `/` plus `years_ago` per post and `today: { month, day }`. No pagination — returns all matching posts ordered by date desc. |
-| GET | `/geo` | Photos with GPS coordinates for map |
-| GET | `/trash` | List soft-deleted posts |
-| POST | `/restore/:uuid` | Restore soft-deleted post |
-| DELETE | `/permanent/:uuid` | Permanently delete post and files |
+| GET | `/timeline` | The timeline, newest first. `scope` (Hjem's choices), `contact` (a person's tab), `group` (a group's tab, with its subgroups), `cursor`, `limit` (max 50) |
+| GET | `/memories/day` | Posts from this day in earlier years. `date` (YYYY-MM-DD, default today), `days` (1 or 7) |
+| GET | `/map` | The map's photo layer: photos with GPS coordinates |
+| GET | `/:uuid/view` | One post, as in the timeline |
+| GET | `/:uuid/groups/:groupUuid/members` | Who was in a tagged group when the post was made |
+| POST, DELETE | `/:uuid/hide-memory` | Hide a post from Minner, or show it again |
 | GET | `/gallery` | Photo gallery for a contact or `company` (`subgroups=1` includes subgroups) |
+| GET | `/:uuid/comments` | List comments |
+| GET | `/link-preview` | Read a link's title, description and picture (safe fetch, [security.md](security.md#url-scraping-ssrf-protection)) |
+
+Writing posts:
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
 | POST | `/` | Create post. `visibility` ∈ shared/family/circle/private; `circle_uuid` required for `circle` (must be a circle the user belongs to). Optional `post_date` (backdated post, validated; defaults to now) |
 | PUT | `/:uuid` | Update post (supports `about_contact_uuid` and `company_uuid` for moving between walls — mutually exclusive, setting one clears the other) |
-| PUT | `/:uuid/author` | Admin: reassign post author. Accepts `{ contact_uuid }` (any contact), `{ user_id }`, or `{ guest_id }`. Sets `author_contact_id` directly — works for contacts without user/guest accounts. |
-| DELETE | `/:uuid` | Delete post |
-| GET | `/:uuid/comments` | List comments |
+| DELETE | `/:uuid` | Delete post (to the bin) |
 | POST | `/:uuid/comments` | Add comment |
 | DELETE | `/:uuid/comments/:id` | Delete own comment |
 | POST | `/:uuid/reactions` | Toggle reaction (❤️) |
+| PUT | `/:uuid/author` | Admin: reassign post author. Accepts `{ contact_uuid }` (any contact), `{ user_id }`, or `{ guest_id }`. Sets `author_contact_id` directly — works for contacts without user/guest accounts. |
+| GET | `/mg-imported` | Admin: MomentGarden-imported posts, for reassigning authors |
+| PUT | `/mg-bulk-author` | Admin: reassign the author on many MomentGarden-imported posts |
+
+The bin and clean-up:
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/trash` | List soft-deleted posts the caller may see |
+| POST | `/restore/:uuid` | Restore soft-deleted post |
+| DELETE | `/permanent/:uuid` | Permanently delete post and files |
+| DELETE | `/trash` | Permanently delete every post in the bin the caller may see |
+| GET | `/duplicates` | The same moment stored more than once («Like innlegg») |
+| POST | `/duplicates/merge` | Merge such copies into one post |
+
+`GET /api/calendar/upcoming` gives «Snart»: birthdays, anniversaries, gift events and group dates ahead (`scope`: `close` or `all`).
 
 ## Uploads (`/api`)
 
@@ -97,11 +141,13 @@ All endpoints require authentication unless noted. Responses are JSON.
 | DELETE | `/contacts/:uuid/photos/:id` | Delete photo |
 | POST | `/posts/:uuid/media` | Upload post media (images, videos, documents). Returns `suggestedDate` from EXIF. |
 | DELETE | `/posts/:uuid/media/:mediaId` | Delete individual media item and files |
+| POST | `/posts/:uuid/media/:mediaId/rotate` | Turn a picture 90° |
 
 ## Relationships (`/api/relationships`)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| GET | `/graph` | The family graph for the tree (everyone the caller can see) |
 | GET | `/types` | List relationship types |
 | POST | `/` | Create relationship |
 | PUT | `/:id` | Update relationship |
@@ -123,18 +169,20 @@ CRUD, geocoding, map data, merge duplicates, move in/out history.
 CRUD, batch assign/remove contacts, category (group/interest).
 
 ### Companies / Groups (`/api/companies`)
-CRUD with type (company/school/club/team/association/class/other), description, parent groups. Employee/member management with titles and dates. Brreg lookup (`GET /brreg/:orgNumber`). Photo CRUD (`GET/POST /:uuid/photos`, `PUT/DELETE /photos/:id`). Label import (`POST /import-from-label`). Frontend URL: `/groups`.
+CRUD with type (company/school/club/team/association/class/other), description, parent groups. Employee/member management with titles and dates. Brreg lookup (`GET /brreg/:orgNumber`). Photo CRUD (`GET/POST /:uuid/photos`, `PUT/DELETE /photos/:id`). Label import (`POST /import-from-label`). The app's page is `/groups`.
 
 **Subgroups** (`companies.parent_id`, any depth — e.g. Åsly skole › 9. trinn › 9A). Tree helpers in [utils/group-tree.js](../backend/src/utils/group-tree.js) load the tenant's tree once and walk it in memory.
 - `GET /` — `top_level=1` returns only groups without a parent (the list page uses it when browsing; search/type filter cover all levels). Each row adds `subgroup_count`, `total_member_count` (distinct current members incl. all subgroups) and `path` (ancestor names, root first).
 - `GET /:uuid` — `currentEmployees`/`previousEmployees` cover the group **and all subgroups**; each row has `group_uuid`/`group_name` so the page can toggle "all" ↔ "direct only" without a new request. `company.ancestors` (breadcrumb, root → parent), `company.parent`, `company.children` (with `member_count` incl. their subgroups, `subgroup_count`).
 - `POST /` / `PUT /:uuid` — `parent_uuid` sets the parent (`null` = top level). PUT rejects loops (under itself or one of its subgroups) with 400; unknown parent → 404.
 - `DELETE /:uuid` — subgroups move up to the deleted group's parent (not deleted).
-- `POST /:uuid/dates` (v2) — a date of the group's own: `{ title, date (YYYY-MM-DD), time? (HH:MM), note? }`; returns 201 `{ id }`. `PUT /dates/:id` changes what is sent and `DELETE /dates/:id` removes it (204). Each sends `group.changed`. v2's group page (`GET /:uuid/page`) lists them in `dates`, with the dates of the groups above it (`group` names the one it belongs to; null for its own). «Snart» (`GET /api/calendar/upcoming`) has them as `group_date` items for groups you or your family are in, or follow.
+- `GET /directory` — every group at once, for the app's group list and map. `GET /:uuid/page` — the app's group page. `GET /:uuid/member-history` — who is or was in it.
+- `GET /tools/duplicates`, `/tools/dismissed-duplicates`, `/tools/merge-preview`; `POST /tools/dismiss-duplicate`, `/tools/restore-duplicate`, `/tools/merge` — groups with the same name (Opprydding → Like grupper).
+- `POST /:uuid/dates` — a date of the group's own: `{ title, date (YYYY-MM-DD), time? (HH:MM), note? }`; returns 201 `{ id }`. `PUT /dates/:id` changes what is sent and `DELETE /dates/:id` removes it (204). Each sends `group.changed`. The group page (`GET /:uuid/page`) lists them in `dates`, with the dates of the groups above it (`group` names the one it belongs to; null for its own). «Snart» (`GET /api/calendar/upcoming`) has them as `group_date` items for groups you or your family are in, or follow.
 - `POST /:uuid/employees` — `{ contact_uuid, title?, start_date?, end_date? }`; returns `link_id`. 409 if the person already has a current link (no `end_date`) or a past link with the same `start_date`. `PUT /employees/:linkId` updates `title`/`start_date`/`end_date`.
 
 ### Contact overview (`/api/reports`)
-`POST /api/reports/contacts` — body `{ filters: [...], columns: [...] }`, returns `{ total, truncated, rows }` (max 2000 rows). Powers `/contacts/overview`. The client sends typed pieces, never SQL; unknown types → 400. Contract in [shared/contracts/src/reports.ts](../shared/contracts/src/reports.ts), implemented in [domain/contacts/report.ts](../backend/src/domain/contacts/report.ts). Each field value has its `id`, so v2's table can change it.
+`POST /api/reports/contacts` — body `{ filters: [...], columns: [...] }`, returns `{ total, truncated, rows }` (max 2000 rows). Powers `/contacts/overview`. The client sends typed pieces, never SQL; unknown types → 400. Contract in [shared/contracts/src/reports.ts](../shared/contracts/src/reports.ts), implemented in [domain/contacts/report.ts](../backend/src/domain/contacts/report.ts). Each field value has its `id`, so the app's table can change it.
 - **Filters** (all AND-ed): `name`, `last_name` (`match: 'exact'` optional), `group` (`uuid`, `subgroups` default true, `former`), `label` (`id`), `birth_year` (`from`/`to`), `birth_month`, `city` (current address), `favorite`, `deceased`, `relation` (`role` = relationship type name or inverse_name, e.g. `parent`), `field` (`field` = contact field type name, or builtin `birthday`/`birth_year`/`address`/`photo`/`group`/`label`). `mode: 'missing'`/`'not'` negates.
 - **Columns**: `birthday`, `address` (primary current), `groups`, `labels`, `field` (`field`), `relation` (`role`, `fields: [...]` — fields of the related people, e.g. parents' phone).
 - Every contact in the response — including people pulled in via `relation` — passes `filterVisibleContacts` + `filterSensitiveContacts`. Relationships with `end_date` set are ignored.
@@ -146,7 +194,14 @@ CRUD, 10 types, annual reminder opt-in, linked contacts.
 CRUD, recurring (yearly).
 
 ### Notifications (`/api/notifications`)
-List, mark-read, generate (birthdays, anniversaries, reminders, memories). Notification payloads beyond `title` put structured data in `body` as pipe-separated strings so the navbar can render a richer item:
+The feed, read marks, each user's rules and overrides, and push devices. API tokens never get here.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/feed` | The newest notifications (`limit`, default 50, max 100), for the bell and the notification page |
+| POST | `/mark-read` | `{ ids? }`: these, or all unread |
+
+Notification payloads beyond `title` put structured data in `body` as pipe-separated strings so the app can render a richer item:
 
 | Type | `body` format |
 |------|---------------|
@@ -157,7 +212,7 @@ List, mark-read, generate (birthdays, anniversaries, reminders, memories). Notif
 | `family_post` | `{post_uuid}\|{thumbnail_path?}` |
 | `family_comment` | `{post_uuid}\|{preview}` |
 
-**Generation** (`POST /generate`) is idempotent — duplicates for the same day are suppressed. `memory` notifications only fire on **milestone anniversaries** to avoid annual repeats: years_ago ∈ {1, 5, 10, 15, 20, 25, 30, 40, 50}. The `/memories` page still lists every matching post regardless of milestone.
+**Generation** is the hourly job `notifications` (`src/jobs.ts`, `services/notification-generate.js`) for every tenant: birthdays, anniversaries, reminders and memories, then the e-mail digest. It is idempotent — duplicates for the same day are suppressed. `memory` notifications only fire on **milestone anniversaries** to avoid annual repeats: years_ago ∈ {1, 5, 10, 15, 20, 25, 30, 40, 50}. The `/memories` page still lists every matching post regardless of milestone.
 
 **Per-user preferences and per-contact overrides** (`utils/notification-prefs.js`):
 
@@ -171,9 +226,9 @@ List, mark-read, generate (birthdays, anniversaries, reminders, memories). Notif
 
 **Filter logic** (`shouldNotify`): override (always/never) → global type scope → channel toggles. Never notifies the actor about their own actions. `family_post` scope filters by `authorIsGuest`; `family_comment` scope filters by whether the post is the viewer's own.
 
-**New hooks:** `POST /api/posts` and `POST /api/portal/posts` fire `family_post` notifications to every other active tenant user. `POST /api/posts/:uuid/comments` and `POST /api/portal/posts/:uuid/comments` fire `family_comment`. All hooks are fire-and-forget after the response is sent.
+**Posts and comments:** `domain/posts` sends `post.created` and `comment.created` for every way in (app, portal, import, API tokens). The subscriber `events/subscribers/notifications.ts` alone decides who is told, by the event's source (`RULES`): the app and API tokens tell the members who can see the post (`family_post`, `family_comment`), the portal tells the family, and import and timed jobs tell nobody. It runs after the response is sent.
 
-**Email digest** ([services/notification-email.js](../backend/src/services/notification-email.js)): the `deliver_email=true` toggle triggers an hourly-throttled digest email. `sendDigestsForTenant(tenantId)` is called from `/generate` and from the post/comment hooks. Per-recipient throttle: 60 minutes, implemented as `MAX(notifications.email_sent_at) < now - 1h OR IS NULL`. Digest renders all unsent email-flagged notifications for the user as one email grouped by type. Defense-in-depth: `sendDigestFor(userId, tenantId)` only emails users that are active `tenant_members` with a non-null `users.email` — never contacts, never portal guests, never users outside the tenant.
+**Email digest** ([services/notification-email.js](../backend/src/services/notification-email.js)): the `deliver_email=true` toggle triggers an hourly-throttled digest email. `sendDigestsForTenant(tenantId)` is called from the hourly job and from the post/comment subscriber. Per-recipient throttle: 60 minutes, implemented as `MAX(notifications.email_sent_at) < now - 1h OR IS NULL`. Digest renders all unsent email-flagged notifications for the user as one email grouped by type. Defense-in-depth: `sendDigestFor(userId, tenantId)` only emails users that are active `tenant_members` with a non-null `users.email` — never contacts, never portal guests, never users outside the tenant.
 
 **Web Push** ([services/notification-push.js](../backend/src/services/notification-push.js)): the `deliver_push=true` toggle (on by default) sends an immediate web push from `tryCreateNotification`. VAPID keys are auto-generated on first use and stored in `system_settings`. Expired subscriptions (HTTP 404/410 from the push service) are pruned automatically.
 
@@ -184,7 +239,7 @@ List, mark-read, generate (birthdays, anniversaries, reminders, memories). Notif
 | POST | `/push/unsubscribe` | Remove a subscription by endpoint |
 | POST | `/push/test` | Send a test push to the current user's active subscriptions |
 
-Frontend: [frontend/sw.js](../frontend/sw.js) is registered from [app.js](../frontend/js/app.js) on boot. It handles `push` (showNotification) and `notificationclick` (open/focus URL). [utils/push.js](../frontend/js/utils/push.js) provides `subscribe()`, `unsubscribe()`, `isSubscribed()`, `pushPermission()`. iOS note: Web Push only works in PWAs installed to the home screen (iOS 16.4+) — in a regular Safari tab, `Notification.requestPermission` resolves to `denied`.
+In the app: [web/static/sw.js](../web/static/sw.js) is served at `/sw.js` and handles `push` (showNotification) and `notificationclick` (focus the app's window and go to the link, or open a new one). [web/src/lib/api/push.ts](../web/src/lib/api/push.ts) registers it and provides `pushState()`, `enablePush()`, `disablePush()` and `testPush()`, used on Innstillinger → Varsler. iOS note: Web Push only works in PWAs installed to the home screen (iOS 16.4+) — in a regular Safari tab, `Notification.requestPermission` resolves to `denied`.
 
 ### Visibility circles (`/api/circles`)
 Named subsets of tenant members used as a post audience (`visibility = 'circle'`). Grant visibility only. See [security.md](security.md#visibility-circles).
@@ -219,6 +274,13 @@ Gift history is ordered by when the gift belongs, not when it was registered: `C
 - `GET /api/gifts/products/:uuid` → `{ product, links, orders, wishlist_items }` — `orders` (the product's gift history) include `notes`, `event_uuid`, `event_name`, `event_date`.
 - `PUT /api/gifts/orders/:uuid` `{ product_uuid, title, … }` — relinks that one gift to another product (used by «Bytt produkt»); other gifts with the old product are untouched.
 
+The gift plan (the app's Gaver page):
+- `GET /api/gifts/planning?event=<uuid>` — an occasion with its recipients, gifts and ideas (the next occasion when left out)
+- `GET /api/gifts/history/:contactUuid` — what a person got and gave, and from whom
+- `POST /api/gifts/events/:uuid/recipients` (one or more), `PUT` and `DELETE /api/gifts/recipients/:uuid` — the recipients on an occasion. Removing one deletes only the gifts and ideas the caller can see
+- `POST /api/gifts/events/:uuid/received` — gifts received («Fått»); `PUT /api/gifts/events/:uuid/givers` turns a giver typed as a name into people or groups on all their gifts
+- `POST /api/gifts/products/:uuid/merge` — merge another product into this one
+
 Wishlist share links — one token covering one or more contacts (one person, or the whole family):
 - `GET /api/gifts/wishlist-shares` → `{ shares: [{ uuid, token, created_at, contacts: [{ uuid, first_name, last_name }] }] }`
 - `POST /api/gifts/wishlist-shares` `{ contact_uuids }` → `{ uuid, token }`
@@ -231,6 +293,8 @@ Wishlist share links — one token covering one or more contacts (one person, or
 - Rate limit: 120 req/min per IP.
 
 ### Books (`/api/books`)
+The app has no book pages yet; they come back in phase 8 ([v2-plan.md](v2-plan.md)). The API and the saved books are still there.
+
 Photo book generation. Books are definitions stored in `book_jobs`; the HTML preview is rendered client-side from `/data`, and PDF is produced via browser print (`window.print()` with `@media print` CSS). No server-side PDF generation.
 
 | Method | Endpoint | Description |
@@ -242,7 +306,7 @@ Photo book generation. Books are definitions stored in `book_jobs`; the HTML pre
 | PATCH | `/:uuid` | Update title/subtitle/layout_options (including `layout_options.overrides` for per-post weight, template, focal point, media/post exclusion, custom text, comment visibility, batch order/variant) |
 | DELETE | `/:uuid` | Delete book |
 | GET | `/:uuid/data` | Full rendered content: contacts + posts (with media, comments, reactions). Posts come from the saved **snapshot** (`layout_options.snapshot.postUuids`) — falls back to a dynamic query for legacy books without one. **Never includes `private` posts from any user** — enforces `WHERE visibility IN ('shared','family')`. Comment rows include `author_avatar` (thumbnail_path) for bubble rendering. |
-| GET | `/:uuid/regenerate-preview` | Returns `{ added, removed, total, currentTotal, generatedAt }` describing what a regenerate would change. Used by the frontend on book load to show a "new posts available" badge. No mutation. |
+| GET | `/:uuid/regenerate-preview` | Returns `{ added, removed, total, currentTotal, generatedAt }` describing what a regenerate would change. Shows that new posts are available. No mutation. |
 | POST | `/:uuid/regenerate` | Re-runs the post query for the book's current contacts/dates/visibility, replaces `layout_options.snapshot`, and prunes per-post overrides (`postWeight`, `templates`, `customText`, `hideComments`) that reference posts no longer in the book. Returns `{ added, removed, total, generatedAt }`. |
 | POST | `/:uuid/cover` | Upload a custom cover image (multipart `cover` field, image only). Processed via sharp, stored under `/uploads/books/{uuid}/cover_*.webp`, replaces previous cover file. Updates `layout_options.theme.coverImage`. |
 | DELETE | `/:uuid/cover` | Remove the custom cover image, reverting to the default gradient or theme color. |
@@ -286,8 +350,8 @@ Photo book generation. Books are definitions stored in `book_jobs`; the HTML pre
 `pageSize` selects the physical book dimensions in mm. Two groups: Bokfabrikken (Norwegian, much cheaper for Norwegian customers — 130×210, A5, 170×240, A4) and Blurb ImageWrap Hardcover (mini/small/large square + standard portrait/landscape + large landscape).
 
 **Security notes:**
-- All override values are validated frontend-side against allow-lists/regex before rendering to prevent CSS or class injection from saved JSON.
-- Cover files at `/uploads/books/{uuid}/` are scoped to the book owner only (never readable by other tenant members or portal guests). Validated in the `/uploads/` route handler in `index.js`.
+- Override values are saved as JSON. The book reader must check them against allow-lists before rendering, to prevent CSS or class injection (v1's reader did).
+- Cover files at `/uploads/books/{uuid}/` are scoped to the book owner only (never readable by other tenant members or portal guests). Checked in `middleware/uploads-access.js`.
 - `/preview` enforces tenant isolation and visibility filtering (same rules as `/data`).
 
 ### Signage (`/api/signage`)
@@ -303,7 +367,7 @@ Token-based, read-only display of timeline posts on TVs / digital signage.
 | DELETE | `/:uuid` | Delete screen |
 | POST | `/:uuid/regenerate-token` | Issue a new token (invalidates old URL) |
 
-Every write goes through `domain/signage/service.ts` and sends `signage.changed` (v2 refreshes `['signage']`). v2 manages screens at `/v2/settings/signage` and shows them at `/v2/signage/:token`; the link to copy stays `/signage/:token`.
+Every write goes through `domain/signage/service.ts` and sends `signage.changed` (the app refreshes `['signage']`). The app manages screens at `/settings/signage` and shows them at `/signage/:token`.
 
 **Public (token-based, no auth):**
 
@@ -321,10 +385,16 @@ Data export with two modes: instant JSON ZIP (`GET /data`) and full backup with 
 System settings, SMTP config, tenant management, IP security.
 
 ### Import (`/api/import`)
-MomentGarden ZIP import, loves/comments sync with user mapping.
+MomentGarden ZIP import, loves/comments sync with user mapping. The app has no page for it yet (phase 8).
 
 ### Portal (`/api/portal`)
-Guest auth (login, share link), timeline, comments, reactions.
+Guest auth (login, share link), timeline, comments, reactions. See [portal.md](portal.md). The portal has no pages yet (phase 8).
 
 ### Portal Admin (`/api/portal-admin`)
 Guest CRUD, share link management, session oversight.
+
+### Live updates (`/api/events`)
+Server-Sent Events for the app. Each message is a `RealtimeMessage` ([realtime.ts](../shared/contracts/src/realtime.ts)) that names the query keys that changed; it carries no data. The first message is `{ type: "hello", keys: [] }`, and a comment line every 25 s keeps proxies from closing the stream. The server closes the stream when the access token expires; the app renews the token and connects again.
+
+### Remote pictures (`/api/media`)
+`GET /api/media/remote-image?url=` fetches a picture from another site through the safe fetch and answers with the bytes (a photo dragged in from another site onto a profile picture or a logo). The app then crops and uploads it like a file.
