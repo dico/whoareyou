@@ -22,7 +22,7 @@ p="way-$name"
 owner=$(stat -c %u:%g "$root/web/package.json")
 docker network inspect "$p" >/dev/null 2>&1 || docker network create "$p" >/dev/null
 
-web_mounts="-v $root/web:/src/web -v $root/shared:/src/shared -v $root/frontend/locales:/src/frontend/locales:ro -v $root/tsconfig.base.json:/src/tsconfig.base.json:ro"
+web_mounts="-v $root/web:/src/web -v $root/shared:/src/shared -v $root/tsconfig.base.json:/src/tsconfig.base.json:ro"
 # Installs only when a lockfile changed since the last run (like the compose entrypoints).
 install_web='for d in /src/shared/contracts /src/web; do cd $d; cmp -s package-lock.json node_modules/.installed-lock || { npm ci --no-audit --no-fund --loglevel=error && cp package-lock.json node_modules/.installed-lock; } || exit 1; done; cd /src/web'
 

@@ -1,6 +1,6 @@
 // Norwegian notification sentences shared by e-mail digest and push, so the
 // two channels say the same thing. Mirrors notifications.anniversaryByType
-// in frontend/locales/nb.json (the in-app list) — keep them in sync.
+// in web/src/locales/nb.json (the in-app list) — keep them in sync.
 
 const ANNIVERSARY_NB = {
   married: '{name} har bryllupsdag – {years}',

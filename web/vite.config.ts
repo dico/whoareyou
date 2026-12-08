@@ -30,14 +30,14 @@ export default defineConfig(({ mode }) => {
       // outside web/ and npm links (symlinks) don't work on the SMB share.
       alias: {
         '#contracts': fileURLToPath(new URL('../shared/contracts/src/index.ts', import.meta.url)),
-        // v1's translations: one source for both versions until the switch (plan §10, 2026-12-05).
-        '#locales': fileURLToPath(new URL('../frontend/locales', import.meta.url))
+        // The translations (src/locales), as in tsconfig.json.
+        '#locales': fileURLToPath(new URL('./src/locales', import.meta.url))
       }
     },
     server: {
       // Dev host names besides localhost and IPs, e.g. whoareyou.local (DEV_ALLOWED_HOSTS, comma-separated).
       allowedHosts: env.DEV_ALLOWED_HOSTS ? env.DEV_ALLOWED_HOSTS.split(',') : [],
-      // shared/contracts and frontend/locales live outside web/.
+      // shared/contracts lives outside web/.
       fs: { allow: ['..'] },
       // Everything outside /v2 (v1, /api, /uploads) goes to the running app, so v1 and v2
       // share one origin in dev just like in prod, and with it the login in localStorage.

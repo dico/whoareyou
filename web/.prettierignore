@@ -2,3 +2,5 @@ package-lock.json
 /static/
 /build/
 /.svelte-kit/
+# The translations are edited by hand (and were v1's); keep their layout as it is.
+/src/locales/

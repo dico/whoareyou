@@ -55,7 +55,6 @@ services:
     volumes:
       - ./web:/src/web
       - ./shared:/src/shared
-      - ./frontend/locales:/src/frontend/locales:ro
       - ./tsconfig.base.json:/src/tsconfig.base.json:ro
       - web_node_modules:/src/web/node_modules
       - contracts_node_modules:/src/shared/contracts/node_modules
@@ -134,7 +133,6 @@ services:
     volumes:
       - ./web:/src/web
       - ./shared:/src/shared
-      - ./frontend/locales:/src/frontend/locales:ro
       - ./tsconfig.base.json:/src/tsconfig.base.json:ro
       - web_e2e_node_modules:/src/web/node_modules
       - web_e2e_contracts_node_modules:/src/shared/contracts/node_modules

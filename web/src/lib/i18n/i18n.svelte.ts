@@ -1,5 +1,5 @@
-// t(): typed keys from v1's translation files (frontend/locales), shared until the switch.
-// Norwegian is bundled; English is loaded when someone picks it. The language follows v1:
+// t(): typed keys from the translation files (src/locales, as #locales).
+// Norwegian is bundled; English is loaded when someone picks it. The language:
 // localStorage 'locale' first, then the user's setting from /api/auth/me (setLocale).
 import nb from '#locales/nb.json';
 import { escapeHtml, flatten, interpolate, type Leaves, type Params } from './messages.ts';

@@ -3,7 +3,7 @@
   "compilerOptions": {
     "paths": {
       "#contracts": ["../shared/contracts/src/index.ts"],
-      "#locales/*": ["../frontend/locales/*"]
+      "#locales/*": ["./src/locales/*"]
     },
     "types": ["$app/types", "node"]
   },

@@ -37,7 +37,7 @@ Vite proxies everything outside `/v2` to that address. That means v1 and v2 shar
 
 - `#lib/*` maps to `src/lib/*`, through subpath imports in `package.json`.
 - `#contracts` maps to `../shared/contracts/src`, through `paths` in `tsconfig.json` and `resolve.alias` in `vite.config.ts`. This is not an npm link, because symlinks don't work on the SMB share.
-- `#locales` maps to `../frontend/locales` the same way. v1 and v2 share the translation files until the switch, so a text exists once.
+- `#locales` maps to `src/locales` the same way.
 
 ## Components
 
@@ -55,7 +55,7 @@ The catalogue is in plan §4.5, and every component is shown in its states at **
 
 ## Texts
 
-Every text a user sees goes through `t('area.key', { param })` from `#lib/i18n/i18n.svelte.ts`. The keys are typed from `frontend/locales/nb.json`, so a misspelt key fails `npm run check`.
+Every text a user sees goes through `t('area.key', { param })` from `#lib/i18n/i18n.svelte.ts`. The keys are typed from `src/locales/nb.json`, so a misspelt key fails `npm run check`.
 
 - **New texts** go in both `nb.json` and `en.json`, under the area they belong to. The frame of the app is under `shell`, generic component texts under `ui`. A test fails if a language is missing a key or a `{placeholder}`.
 - **`t()` returns plain text.** Svelte escapes it when it is shown, so params are safe. For the few texts with markup, use `{@html tHtml(key, params)}`: it escapes the params.
