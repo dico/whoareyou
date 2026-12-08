@@ -1,7 +1,8 @@
 <!--
   Add or change an occasion (jul, a birthday, a wedding), in a Sheet. Christmas starts as
   «Jul <year>» on Christmas Eve and is for everyone, so it has no honorees; a birthday or a
-  wedding is about someone, and gifts there are mostly received.
+  wedding is about someone, and gifts there are mostly received. The budget is what the
+  family means to spend on gifts there; the plan shows what is spent of it.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -22,7 +23,7 @@
   import Select from '#lib/ui/Select.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import PersonPicker from './PersonPicker.svelte';
-  import { nextChristmas } from './gifts.ts';
+  import { nextChristmas, priceOf } from './gifts.ts';
   import { fullName, type PickPerson, type Picked } from './people.ts';
 
   let {
@@ -49,6 +50,7 @@
   let type = $state<GiftEventType>('christmas');
   let date = $state('');
   let directions = $state<GiftEventDirections>('both');
+  let budget = $state('');
   let honorees = $state<PickPerson[]>([]);
   let addHonoree = $state<Picked | null>(null);
   let errors = $state<Record<string, string>>({});
@@ -66,6 +68,7 @@
     directions = event?.directions ?? defaultDirections(type);
     name = event?.name ?? '';
     date = event?.date ?? '';
+    budget = event?.budget ? String(Number(event.budget)) : '';
     named = Boolean(event);
     if (!event) suggest();
     errors = {};
@@ -127,6 +130,11 @@
       errors.name = t('gifts.sheet.needName');
       return;
     }
+    const amount = priceOf(budget);
+    if (budget.trim() && amount === null) {
+      errors.budget = t('gifts.sheet.budgetInvalid');
+      return;
+    }
     save.mutate(
       {
         uuid: event?.uuid,
@@ -135,6 +143,7 @@
           event_type: type,
           event_date: date || null,
           directions,
+          budget: amount,
           honoree_contact_uuids: type === 'christmas' ? [] : honorees.map((h) => h.uuid)
         }
       },
@@ -214,6 +223,14 @@
     />
     <DateInput label={t('gifts.eventDate')} bind:value={date} error={errors.event_date} optional />
     <Select label={t('gifts.directions')} bind:value={directions} options={directionOptions} />
+    <Input
+      label={t('gifts.sheet.budget')}
+      hint={t('gifts.sheet.budgetHint')}
+      bind:value={budget}
+      inputmode="decimal"
+      optional
+      error={errors.budget}
+    />
     {#if event}
       <div class="danger">
         <Button variant="ghost" icon={Trash} onclick={drop} loading={remove.isPending}>

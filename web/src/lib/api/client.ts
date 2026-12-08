@@ -81,6 +81,24 @@ export async function apiGet<T>(
   return schema.parse(body);
 }
 
+/**
+ * Read without the login, for the pages anyone with a link may open (a shared wishlist,
+ * routes/(public)). Nothing is sent that says who is looking.
+ */
+export async function publicGet<T>(
+  path: string,
+  schema: Schema<T>,
+  options: { signal?: AbortSignal } = {}
+): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    headers: { Accept: 'application/json' },
+    signal: options.signal
+  });
+  const body = await bodyOf(res);
+  if (!res.ok) throw errorFrom(res.status, body);
+  return schema.parse(body);
+}
+
 export type Method = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
@@ -115,17 +133,14 @@ export async function apiSend<T>(
 }
 
 /**
- * A call without a login, for signing in and accepting an invitation (./signin.ts). GET
- * without a body, POST with a JSON body. Errors are ApiErrors, as for the other calls.
+ * A POST without a login, for signing in and accepting an invitation (./signin.ts); reads
+ * without a login use publicGet. Errors are ApiErrors, as for the other calls.
  */
 export async function apiOpen<T>(path: string, body: unknown, schema: Schema<T>): Promise<T> {
   const res = await fetch(`/api${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: {
-      Accept: 'application/json',
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
-    },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
   });
   const parsed = await bodyOf(res);
   if (!res.ok) throw errorFrom(res.status, parsed);

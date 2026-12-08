@@ -1,6 +1,7 @@
-// Signing in and accepting an invitation: the calls made without a login (apiOpen), and
-// keeping the login that comes back. The screens are lib/domain/SignIn.svelte and
-// routes/invite. Only household members sign in; there is no registration in v2.
+// Signing in and accepting an invitation: the calls made without a login (apiOpen,
+// publicGet), and keeping the login that comes back. The screens are
+// lib/domain/SignIn.svelte and routes/invite. Only household members sign in; there is no
+// registration in v2.
 import { queryOptions, type QueryClient } from '@tanstack/svelte-query';
 import {
   EmailCodeResent,
@@ -12,14 +13,14 @@ import {
   type InvitationLookup
 } from '#contracts';
 import { storeLogin } from './auth.ts';
-import { apiOpen, apiSend } from './client.ts';
+import { apiOpen, apiSend, publicGet } from './client.ts';
 import { signedInHere } from './session.svelte.ts';
 
 /** Whether «Glemt passordet?» is offered (a system setting). */
 export const signInOptionsQuery = () =>
   queryOptions({
     queryKey: ['sign-in-options'] as const,
-    queryFn: () => apiOpen('/system/registration-status', undefined, SignInOptions),
+    queryFn: ({ signal }) => publicGet('/system/registration-status', SignInOptions, { signal }),
     staleTime: Infinity
   });
 

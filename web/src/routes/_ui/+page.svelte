@@ -49,6 +49,7 @@
   import Photo from '#lib/ui/Photo.svelte';
   import PhotoGrid from '#lib/ui/PhotoGrid.svelte';
   import PhotoInput from '#lib/ui/PhotoInput.svelte';
+  import Thumb from '#lib/ui/Thumb.svelte';
   import Tile from '#lib/ui/Tile.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Menu from '#lib/ui/Menu.svelte';
@@ -449,6 +450,17 @@
       {#if scope === 'close'}Familien og de 14 du følger.{:else}Alle 412 personer.{/if}
     </ScopeSwitch>
     <HiddenNote onclick={() => (scope = 'all')}>2 innlegg om andre denne uken</HiddenNote>
+    <Segmented
+      nav
+      label="Undermeny"
+      value="events"
+      options={[
+        { value: 'planning', label: 'Planlegging', href: here },
+        { value: 'events', label: 'Hendelser', href: here },
+        { value: 'wishlists', label: 'Ønskelister', href: here },
+        { value: 'products', label: 'Produkter', href: here }
+      ]}
+    />
   </section>
 
   <section data-section="states" aria-labelledby="s-states">
@@ -761,6 +773,12 @@
           <b>Tile med roomy, som kortene under «Snart»</b>
           <span class="muted">Mer luft rundt teksten</span>
         </Tile>
+        <div class="row-wrap">
+          <Thumb size="lg" src={sunset} alt="Produktbilde" />
+          <Thumb src={forest} />
+          <Thumb />
+          <span class="muted"><Thumb size="xs" src={snow} /> Thumb i en tekstlinje</span>
+        </div>
         <PhotoInput
           label="Bilder"
           hint="Velg flere på en gang, eller dra dem hit"

@@ -274,7 +274,7 @@ async function queryAllData(tenantId) {
 
   // Gifts
   const giftEvents = await db('gift_events').where({ tenant_id: tenantId })
-    .select('id', 'uuid', 'name', 'event_type', 'event_date', 'honoree_contact_id', 'notes');
+    .select('id', 'uuid', 'name', 'event_type', 'event_date', 'honoree_contact_id', 'notes', 'budget');
   const giftProducts = await db('gift_products').where({ tenant_id: tenantId })
     .select('id', 'uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code');
   const giftProductLinks = await db('gift_product_links')
