@@ -274,12 +274,14 @@ test('the hub has a tile per section, and admins get administration in v1', asyn
     /AI-tilgang/,
     /Kretser/,
     /Merkelapper/,
+    /Eksporter data/,
     /Administrasjon/
   ]);
   await expect(tiles.filter({ hasText: 'Administrasjon' })).toHaveAttribute('href', '/settings');
   // «Logg ut» is on Profil, not here
   await expect(page.getByRole('button', { name: 'Logg ut' })).toHaveCount(0);
-  await tiles.filter({ hasText: 'Sikkerhet' }).click();
+  // «Eksporter data» says «sikkerhetskopi», so match the start
+  await tiles.filter({ hasText: /^Sikkerhet/ }).click();
   await expect(page).toHaveURL(/\/v2\/settings\/security$/);
 });
 

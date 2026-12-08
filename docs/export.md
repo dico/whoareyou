@@ -1,10 +1,10 @@
 # Data Export
 
-> **Important:** When adding new tables or fields to the schema, update this document and the export queries in `backend/src/routes/export.js`.
+> **Important:** A new table must be added to `BACKUP_TABLES` or `LEFT_OUT` (with the reason) in `backend/src/domain/export/tables.ts`; `backend/test/api/export.test.ts` fails until it is. New columns are in the backup by themselves (`tables/`); a secret column must be listed under `omit`, and the test fails on columns that look secret (`*_hash`, `*secret*`, `token`, `password`, `*backup_codes*`).
 
 ## Overview
 
-Two export modes available from Settings → Export Data (`/admin/export-data`):
+Two export modes, for admins, under Innstillinger → Eksporter data (v2 `/v2/settings/export`, v1 `/admin/export-data`):
 
 1. **Data only (JSON)** — instant ZIP download with all metadata as JSON files
 2. **Full backup** — background job producing ZIP with JSON + all media files
@@ -13,18 +13,18 @@ Two export modes available from Settings → Export Data (`/admin/export-data`):
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/export/encryption` | Get encryption status |
-| PUT | `/api/export/encryption` | Set/clear encryption password (admin only) |
+| GET | `/api/export/encryption` | Get encryption status (admin only) |
+| PUT | `/api/export/encryption` | Set/clear the household's encryption password (admin only) |
 | GET | `/api/export/data` | Instant JSON-only ZIP download |
 | POST | `/api/export/full` | Start full export job (returns jobId) |
 | GET | `/api/export/status/:jobId` | Poll job progress (includes encrypted flag) |
 | GET | `/api/export/download/:jobId` | Download completed full export |
-| GET | `/api/export/log` | Export history (all tenant members) |
+| GET | `/api/export/log` | Export history (admin only) |
 
 ## Security
 
 - All endpoints require authentication + tenant scope
-- `GET /data` and `POST /full` are **admin only** — the export is a full household backup including other members' `private` and `circle` posts, private contacts and gifts
+- Every route is **admin only** — the export is a full household backup including other members' `private` and `circle` posts, private contacts and gifts; the log has IP addresses
 - Export rate limited: 10 requests per hour per user
 - Jobs are tied to userId + tenantId — other users get 404
 - Temp files use random UUIDs (not guessable)
@@ -34,11 +34,10 @@ Two export modes available from Settings → Export Data (`/admin/export-data`):
 ## Encryption
 
 - Optional AES-256-GCM encryption with PBKDF2 key derivation (310,000 iterations)
-- Password set once in Settings → Export Data (admin only)
+- Password set in Settings → Export Data (admin only), per household: `system_settings` key `export_encryption_password:<tenant id>`. v1's one key for the whole server (`export_encryption_password`) still applies to a household that has not set its own; in v1 an admin of any household could change it for all
 - Encrypted files use `.zip.enc` extension
 - Format: salt (16 bytes) + IV (12 bytes) + auth tag (16 bytes) + encrypted data
 - Admin can skip encryption per download for local use
-- Non-admin users always get encrypted exports if password is configured
 
 ## Export Log
 
@@ -46,7 +45,7 @@ All export activity is logged in `export_log` table:
 - Logged at request start (status: started), updated through lifecycle
 - Status values: started → ready → downloaded (or failed)
 - Records: user, IP address, country (via ipgeolocation), type, encryption status, file size
-- Visible to all tenant members (audit trail)
+- Visible to admins (audit trail)
 - Auto-cleanup of temp files older than 1 hour
 
 ## ZIP Structure
@@ -63,6 +62,10 @@ whoareyou-export-YYYY-MM-DD.zip
 ├── life-events.json
 ├── reminders.json
 ├── gifts.json
+├── tables/                   (the complete backup: one file per table)
+│   ├── contacts.json
+│   ├── posts.json
+│   └── …                     (every table in BACKUP_TABLES)
 └── media/                    (full export only)
     ├── contacts/{uuid}/      (profile photos)
     ├── posts/{uuid}/         (post media)
@@ -72,10 +75,24 @@ whoareyou-export-YYYY-MM-DD.zip
 ## JSON File Fields
 
 ### manifest.json
-- `version` — export format version
+- `version` — export format version (`2.0` since `tables/` was added)
 - `exportDate` — ISO timestamp
 - `format` — "data-only" or "full"
-- `stats` — counts per entity type
+- `stats` — counts per entity type (v1's files)
+- `migration` — the last migration that had run, so a restore knows which schema the rows fit
+- `tables` — rows per table in `tables/`
+- `leftOut` — the tables that are not in the backup, with the reason
+- `omittedColumns` — the secret columns taken out, per table, with the reason
+
+### tables/*.json (the complete backup)
+Every table of the household, row by row with all its columns, as the database has them (internal ids included, so the rows can be put back with their references). The list and how each table's rows are found are in `backend/src/domain/export/tables.ts`, in an order where a row's references come first:
+- Rows with `tenant_id` = the household; built-in types (`contact_field_types`, `relationship_types`, `life_event_types`) with `tenant_id` NULL as well; the household's row in `tenants`; the accounts that are members (`users`, via `tenant_members`); join tables through their parent (`contact_labels`, `post_contacts`, `gift_event_honorees` …)
+- Deleted contacts and posts (the trash) are included
+- `DATE` columns are `YYYY-MM-DD`; `DATETIME`/`TIMESTAMP` are ISO strings in UTC; `TIME` is `HH:MM:SS`
+- Taken out: password hashes, two-factor secrets and backup codes, reset and login codes, and the tokens of shared links (wishlists, portal, info screens), which are made again after a restore
+- The full export's `media/` holds the files these rows point at (people's and groups' photos, group logos, post media), the trash included; thumbnails and medium sizes are made again from the originals
+
+The JSON files above `tables/` are v1's readable format, unchanged.
 
 ### contacts.json
 Each contact includes:
@@ -140,12 +157,12 @@ Nested structure:
 
 ## Tables NOT Exported
 
-These tables are excluded from export (system/transient data):
-- `tenants`, `users`, `sessions`, `passkeys` — auth/system
-- `system_settings` — system configuration
-- `notifications` — transient queue
-- `portal_*` tables — portal guest data
-- `audit_log` — security logs
-- `dismissed_suggestions`, `dismissed_duplicates` — UI state
-- `ip_geo_cache` — transient cache
-- `tenant_members` — membership state
+`LEFT_OUT` in `backend/src/domain/export/tables.ts`, also in the manifest:
+- `sessions`, `portal_sessions` — logins on devices: everyone logs in again after a restore
+- `passkeys` — belong to a device and are made again
+- `api_tokens` — AI keys are secrets and are made again
+- `push_subscriptions` — push keys belong to a browser
+- `notifications` — the list tells about changes; what it points at is in the backup
+- `system_settings` — the server's settings, shared by every household and holding its secrets
+- `ip_geo_cache` — a cache
+- `knex_migrations`, `knex_migrations_lock` — the schema's history; the manifest names the last migration

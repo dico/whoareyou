@@ -195,3 +195,21 @@ export function formatKroner(amount: number | string): string {
   }
   return format.format(Number(amount));
 }
+
+const SIZE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
+
+/** 340 kB, 1,2 MB: a file's size, in steps of 1024 as v1 showed it. */
+export function formatFileSize(bytes: number): string {
+  let value = bytes;
+  let step = 0;
+  while (value >= 1024 && step < SIZE_UNITS.length - 1) {
+    value /= 1024;
+    step += 1;
+  }
+  return new Intl.NumberFormat(intlLocale(), {
+    style: 'unit',
+    unit: SIZE_UNITS[step] ?? 'byte',
+    unitDisplay: 'short',
+    maximumFractionDigits: step >= 2 ? 1 : 0
+  }).format(value);
+}

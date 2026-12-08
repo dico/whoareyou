@@ -10,6 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import { getCountryForIp } from '../services/geolocation.js';
 import { getClientIp } from '../utils/ip.js';
+import { backupManifest, backupMedia, readBackup } from '../domain/export/backup.ts';
 
 async function createExportLog(req, exportType) {
   try {
@@ -62,6 +63,17 @@ function encryptFile(inputPath, outputPath, password) {
   const data = fs.readFileSync(inputPath);
   const encrypted = encryptBuffer(data, password);
   fs.writeFileSync(outputPath, encrypted);
+}
+
+// The encryption password is per household. v1 kept one for the whole server
+// (export_encryption_password), which an admin of any household could change; it still
+// applies to a household that has not set its own.
+const PASSWORD_KEY = 'export_encryption_password';
+
+async function encryptionPassword(tenantId) {
+  const own = await getSetting(`${PASSWORD_KEY}:${tenantId}`, null);
+  if (own !== null) return own;
+  return getSetting(PASSWORD_KEY, '');
 }
 
 // In-memory job tracker (short-lived, cleaned up automatically)
@@ -336,6 +348,51 @@ async function queryAllData(tenantId) {
   };
 }
 
+// The JSON part of an export, the same for both kinds: v1's readable files (people,
+// posts and the rest with uuids) and, under tables/, every table of the household with
+// all its columns (domain/export/tables.ts), which is the complete backup.
+async function buildDataZip(tenantId, format) {
+  const data = await queryAllData(tenantId);
+  const backup = await readBackup(tenantId);
+
+  const manifest = {
+    version: '2.0',
+    exportDate: new Date().toISOString(),
+    format,
+    stats: {
+      contacts: data.contacts.length,
+      relationships: data.relationships.length,
+      posts: data.posts.length,
+      companies: data.companies.length,
+      labels: data.labels.length,
+      addresses: data.addresses.length,
+      lifeEvents: data.lifeEvents.length,
+      reminders: data.reminders.length,
+      giftEvents: data.gifts.events.length,
+      giftProducts: data.gifts.products.length,
+      giftOrders: data.gifts.orders.length,
+    },
+    ...backupManifest(backup),
+  };
+
+  const json = (value) => Buffer.from(JSON.stringify(value, null, 2));
+  const zip = new AdmZip();
+  zip.addFile('manifest.json', json(manifest));
+  zip.addFile('contacts.json', json(data.contacts));
+  zip.addFile('relationships.json', json(data.relationships));
+  zip.addFile('posts.json', json(data.posts));
+  zip.addFile('companies.json', json(data.companies));
+  zip.addFile('labels.json', json(data.labels));
+  zip.addFile('addresses.json', json(data.addresses));
+  zip.addFile('life-events.json', json(data.lifeEvents));
+  zip.addFile('reminders.json', json(data.reminders));
+  zip.addFile('gifts.json', json(data.gifts));
+  for (const [table, rows] of Object.entries(backup.tables)) {
+    zip.addFile(`tables/${table}.json`, json(rows));
+  }
+  return { zip, data, backup };
+}
+
 // Collect all media file paths from the data (exclude thumbnails to reduce size)
 function collectMediaPaths(data) {
   const paths = new Set();
@@ -354,9 +411,9 @@ function collectMediaPaths(data) {
 
 // ── GET /api/export/encryption — get encryption status ──
 
-router.get('/encryption', async (req, res, next) => {
+router.get('/encryption', requireAdmin, async (req, res, next) => {
   try {
-    const pass = await getSetting('export_encryption_password', '');
+    const pass = await encryptionPassword(req.tenantId);
     res.json({ configured: !!pass });
   } catch (err) { next(err); }
 });
@@ -368,14 +425,17 @@ router.put('/encryption', async (req, res, next) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
     const { password } = req.body;
     if (password === undefined) return res.status(400).json({ error: 'password is required' });
-    await setSetting('export_encryption_password', password || '');
+    if (typeof password !== 'string' || password.length > 200) {
+      return res.status(400).json({ error: 'password must be a string of at most 200 characters' });
+    }
+    await setSetting(`${PASSWORD_KEY}:${req.tenantId}`, password);
     res.json({ configured: !!password, message: password ? 'Encryption password set' : 'Encryption disabled' });
   } catch (err) { next(err); }
 });
 
 // ── GET /api/export/log — export history ──
 
-router.get('/log', async (req, res, next) => {
+router.get('/log', requireAdmin, async (req, res, next) => {
   try {
     const logs = await db('export_log')
       .where({ 'export_log.tenant_id': req.tenantId })
@@ -404,43 +464,12 @@ function requireAdmin(req, res, next) {
 router.get('/data', requireAdmin, async (req, res, next) => {
   const logId = await createExportLog(req, 'data');
   try {
-    const data = await queryAllData(req.tenantId);
+    const { zip } = await buildDataZip(req.tenantId, 'data-only');
     const today = new Date().toISOString().split('T')[0];
-
-    const manifest = {
-      version: '1.0',
-      exportDate: new Date().toISOString(),
-      format: 'data-only',
-      stats: {
-        contacts: data.contacts.length,
-        relationships: data.relationships.length,
-        posts: data.posts.length,
-        companies: data.companies.length,
-        labels: data.labels.length,
-        addresses: data.addresses.length,
-        lifeEvents: data.lifeEvents.length,
-        reminders: data.reminders.length,
-        giftEvents: data.gifts.events.length,
-        giftProducts: data.gifts.products.length,
-        giftOrders: data.gifts.orders.length,
-      },
-    };
-
-    const zip = new AdmZip();
-    zip.addFile('manifest.json', Buffer.from(JSON.stringify(manifest, null, 2)));
-    zip.addFile('contacts.json', Buffer.from(JSON.stringify(data.contacts, null, 2)));
-    zip.addFile('relationships.json', Buffer.from(JSON.stringify(data.relationships, null, 2)));
-    zip.addFile('posts.json', Buffer.from(JSON.stringify(data.posts, null, 2)));
-    zip.addFile('companies.json', Buffer.from(JSON.stringify(data.companies, null, 2)));
-    zip.addFile('labels.json', Buffer.from(JSON.stringify(data.labels, null, 2)));
-    zip.addFile('addresses.json', Buffer.from(JSON.stringify(data.addresses, null, 2)));
-    zip.addFile('life-events.json', Buffer.from(JSON.stringify(data.lifeEvents, null, 2)));
-    zip.addFile('reminders.json', Buffer.from(JSON.stringify(data.reminders, null, 2)));
-    zip.addFile('gifts.json', Buffer.from(JSON.stringify(data.gifts, null, 2)));
 
     let buffer = zip.toBuffer();
     const skipEncryption = req.query.skip_encryption === 'true' && req.user.role === 'admin';
-    const encPassword = skipEncryption ? '' : await getSetting('export_encryption_password', '');
+    const encPassword = skipEncryption ? '' : await encryptionPassword(req.tenantId);
     const encrypted = !!encPassword;
 
     if (encrypted) {
@@ -497,46 +526,12 @@ async function runFullExport(jobId, job, tenantId) {
   if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
 
   job.progress = 10;
-  const data = await queryAllData(tenantId);
-
-  job.progress = 30;
-  const today = new Date().toISOString().split('T')[0];
-
-  const manifest = {
-    version: '1.0',
-    exportDate: new Date().toISOString(),
-    format: 'full',
-    stats: {
-      contacts: data.contacts.length,
-      relationships: data.relationships.length,
-      posts: data.posts.length,
-      companies: data.companies.length,
-      labels: data.labels.length,
-      addresses: data.addresses.length,
-      lifeEvents: data.lifeEvents.length,
-      reminders: data.reminders.length,
-      giftEvents: data.gifts.events.length,
-      giftProducts: data.gifts.products.length,
-      giftOrders: data.gifts.orders.length,
-    },
-  };
-
-  const zip = new AdmZip();
-  zip.addFile('manifest.json', Buffer.from(JSON.stringify(manifest, null, 2)));
-  zip.addFile('contacts.json', Buffer.from(JSON.stringify(data.contacts, null, 2)));
-  zip.addFile('relationships.json', Buffer.from(JSON.stringify(data.relationships, null, 2)));
-  zip.addFile('posts.json', Buffer.from(JSON.stringify(data.posts, null, 2)));
-  zip.addFile('companies.json', Buffer.from(JSON.stringify(data.companies, null, 2)));
-  zip.addFile('labels.json', Buffer.from(JSON.stringify(data.labels, null, 2)));
-  zip.addFile('addresses.json', Buffer.from(JSON.stringify(data.addresses, null, 2)));
-  zip.addFile('life-events.json', Buffer.from(JSON.stringify(data.lifeEvents, null, 2)));
-  zip.addFile('reminders.json', Buffer.from(JSON.stringify(data.reminders, null, 2)));
-  zip.addFile('gifts.json', Buffer.from(JSON.stringify(data.gifts, null, 2)));
+  const { zip, data, backup } = await buildDataZip(tenantId, 'full');
 
   job.progress = 50;
 
-  // Add media files
-  const mediaPaths = collectMediaPaths(data);
+  // Add media files: v1's list, and the backup's (which has the trash too)
+  const mediaPaths = [...new Set([...collectMediaPaths(data), ...backupMedia(backup)])];
   let processed = 0;
   for (const mediaPath of mediaPaths) {
     // mediaPath is like /uploads/contacts/uuid/file.webp
@@ -553,7 +548,7 @@ async function runFullExport(jobId, job, tenantId) {
   zip.writeZip(zipPath);
 
   // Encrypt if password is set and not skipped
-  const encPassword = job.skipEncryption ? '' : await getSetting('export_encryption_password', '');
+  const encPassword = job.skipEncryption ? '' : await encryptionPassword(tenantId);
   if (encPassword) {
     const encPath = zipPath + '.enc';
     encryptFile(zipPath, encPath, encPassword);

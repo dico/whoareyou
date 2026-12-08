@@ -4,6 +4,7 @@
 import type { Component } from 'svelte';
 import Bell from '@lucide/svelte/icons/bell';
 import Bot from '@lucide/svelte/icons/bot';
+import DatabaseBackup from '@lucide/svelte/icons/database-backup';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import Tags from '@lucide/svelte/icons/tags';
 import UserRound from '@lucide/svelte/icons/user-round';
@@ -18,7 +19,8 @@ export type SettingsPath =
   | '/settings/security'
   | '/settings/ai-access'
   | '/settings/circles'
-  | '/settings/labels';
+  | '/settings/labels'
+  | '/settings/export';
 
 export type SettingsSection = {
   path: SettingsPath;
@@ -75,6 +77,14 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     desc: 'labels.cardDesc',
     icon: Tags,
     tone: 'orange',
+    admin: true
+  },
+  {
+    path: '/settings/export',
+    label: 'export.title',
+    desc: 'export.desc',
+    icon: DatabaseBackup,
+    tone: 'blue',
     admin: true
   }
 ];

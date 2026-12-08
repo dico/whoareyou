@@ -1489,7 +1489,42 @@
     "complete": "Export ready!",
     "failed": "Export failed. Please try again.",
     "download": "Download",
-    "startExport": "Start export"
+    "startExport": "Start export",
+    "intro": "A backup has everything in the household: people, relationships, addresses, groups with their dates, posts with places, circles, labels, gifts and everyone's settings. Logins, passkeys and AI keys are not included, and shared links must be made again after a restore.",
+    "backupTitle": "Backup",
+    "dataOnlyHint": "All data as JSON in a ZIP file, one file per table. No pictures. Downloads at once.",
+    "fullHint": "All data and every picture, video and document. Made in the background, and can be downloaded once.",
+    "running": "Making the backup … {percent} %",
+    "ready": "Ready to download",
+    "downloadFile": "Download",
+    "downloaded": "Downloaded: {name}",
+    "newExport": "New export",
+    "skipHint": "Applies to the downloads here. Only use it when the file stays on your own computer.",
+    "encryptionOn": "Exports are encrypted",
+    "encryptionOff": "Exports are not encrypted",
+    "passwordTitle": "Password for exports",
+    "password": "Password",
+    "passwordRepeat": "Repeat the password",
+    "passwordMissing": "Enter a password.",
+    "passwordMismatch": "The passwords are not the same.",
+    "passwordHint": "Without the password, nobody can open the backups. Keep it somewhere safe.",
+    "passwordSaved": "The password is saved. New exports are encrypted.",
+    "disableTitle": "Turn off encryption?",
+    "disableText": "New exports will not be encrypted. Files you already have still need the password.",
+    "disabledToast": "Encryption is turned off.",
+    "encryptedTag": "Encrypted",
+    "types": {
+      "data": "Data only",
+      "full": "Full backup"
+    },
+    "status": {
+      "started": "Started",
+      "ready": "Ready",
+      "downloaded": "Downloaded",
+      "failed": "Failed"
+    },
+    "adminOnly": "For administrators only",
+    "adminOnlyText": "The export has the whole household's data. Ask an administrator if you need a backup."
   },
   "duplicates": {
     "title": "Duplicate contacts",

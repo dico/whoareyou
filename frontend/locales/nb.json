@@ -1489,7 +1489,42 @@
     "complete": "Eksport klar!",
     "failed": "Eksport feilet. Pr\u00f8v igjen.",
     "download": "Last ned",
-    "startExport": "Start eksport"
+    "startExport": "Start eksport",
+    "intro": "En sikkerhetskopi har alt i husstanden: personer, relasjoner, adresser, grupper med datoene deres, innlegg med steder, kretser, merkelapper, gaver og innstillingene til hver enkelt. Innlogginger, passnøkler og AI-nøkler er ikke med, og delingslenker må lages på nytt etter en gjenoppretting.",
+    "backupTitle": "Sikkerhetskopi",
+    "dataOnlyHint": "Alle data som JSON i en ZIP-fil, med en fil per tabell. Uten bilder. Lastes ned med en gang.",
+    "fullHint": "Alle data og alle bilder, videoer og dokumenter. Lages i bakgrunnen, og kan lastes ned én gang.",
+    "running": "Lager sikkerhetskopien … {percent} %",
+    "ready": "Klar til nedlasting",
+    "downloadFile": "Last ned",
+    "downloaded": "Lastet ned: {name}",
+    "newExport": "Ny eksport",
+    "skipHint": "Gjelder nedlastingene herfra. Bruk det bare når filen blir på din egen maskin.",
+    "encryptionOn": "Eksportene krypteres",
+    "encryptionOff": "Eksportene krypteres ikke",
+    "passwordTitle": "Passord for eksportene",
+    "password": "Passord",
+    "passwordRepeat": "Gjenta passordet",
+    "passwordMissing": "Skriv et passord.",
+    "passwordMismatch": "Passordene er ikke like.",
+    "passwordHint": "Uten passordet kan ingen åpne sikkerhetskopiene. Ta vare på det et trygt sted.",
+    "passwordSaved": "Passordet er lagret. Nye eksporter krypteres.",
+    "disableTitle": "Slå av kryptering?",
+    "disableText": "Nye eksporter blir ikke kryptert. Filer du allerede har, trenger fortsatt passordet.",
+    "disabledToast": "Kryptering er slått av.",
+    "encryptedTag": "Kryptert",
+    "types": {
+      "data": "Kun data",
+      "full": "Full sikkerhetskopi"
+    },
+    "status": {
+      "started": "Startet",
+      "ready": "Klar",
+      "downloaded": "Lastet ned",
+      "failed": "Feilet"
+    },
+    "adminOnly": "Bare for administratorer",
+    "adminOnlyText": "Eksporten har hele husstandens data. Spør en administrator om du trenger en sikkerhetskopi."
   },
   "duplicates": {
     "title": "Duplikate kontakter",

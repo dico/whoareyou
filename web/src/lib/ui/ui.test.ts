@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hueFor, initials } from './avatar.ts';
+import { formatFileSize } from './format.ts';
 import { placeBelow, pointBox } from './position.ts';
 
 describe('initials', () => {
@@ -45,5 +46,13 @@ describe('placeBelow', () => {
   it('stays inside the viewport', () => {
     expect(placeBelow(pointBox(390, 10), menu, viewport).left).toBe(192);
     expect(placeBelow(pointBox(-20, 10), menu, viewport).left).toBe(8);
+  });
+});
+
+describe('formatFileSize', () => {
+  it('counts in steps of 1024, with one decimal from megabytes', () => {
+    expect(formatFileSize(340 * 1024)).toMatch(/^340\skB$/);
+    expect(formatFileSize(1.2 * 1024 * 1024)).toMatch(/^1,2\sMB$/);
+    expect(formatFileSize(3 * 1024 ** 3)).toMatch(/^3\sGB$/);
   });
 });
