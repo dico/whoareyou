@@ -2,11 +2,13 @@
 // belongs to this browser.
 // The server makes the options and checks the answer (@simplewebauthn/server); the browser part
 // is the platform's own API, converted to and from JSON here, so v2 needs no extra library.
-// «This device» is remembered in localStorage the same way v1 does (utils/passkey.js).
+// «This device» and «Ikke nå» on the offer after signing in are remembered in localStorage,
+// per user, with the same keys as v1 (utils/passkey.js), so v1 and v2 agree.
 import { PasskeyLoginOptions, PasskeyRegistrationOptions, SignedIn } from '#contracts';
 import { apiOpen, apiSend } from './client.ts';
 
 const hereKey = (userUuid: string) => `passkey.${userUuid}.credential`;
+const offerKey = (userUuid: string) => `passkey.${userUuid}.offer`;
 
 /** WebAuthn works here: a secure page in a browser that has it. */
 export function passkeysSupported(): boolean {
@@ -27,17 +29,28 @@ export function anyPasskeyHere(): boolean {
   return Object.keys(localStorage).some((key) => /^passkey\..+\.credential$/.test(key));
 }
 
-/** A name for the list, so nobody has to type one (as v1). */
-export function guessDeviceName(): string {
-  const ua = navigator.userAgent;
-  if (/iPhone/.test(ua)) return 'iPhone';
-  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
-  if (/Android/.test(ua)) return 'Android';
-  if (/Macintosh/.test(ua)) return 'Mac';
-  if (/Windows/.test(ua)) return 'Windows';
-  if (/CrOS/.test(ua)) return 'Chromebook';
-  if (/Linux/.test(ua)) return 'Linux';
-  return 'Passkey';
+/** The device can unlock with a face, a finger or its PIN (Windows Hello, Face ID, …). */
+export async function hasBuiltInUnlock(): Promise<boolean> {
+  if (!passkeysSupported()) return false;
+  try {
+    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+  } catch {
+    return false;
+  }
+}
+
+/** What «Ikke nå» stored for this user on this device (lib/domain/passkey-offer.ts reads it). */
+export function passkeyOfferState(userUuid: string): string | null {
+  return localStorage.getItem(offerKey(userUuid));
+}
+
+export function snoozePasskeyOffer(userUuid: string, until: string): void {
+  localStorage.setItem(offerKey(userUuid), until);
+}
+
+/** This device already holds a passkey for the user that was not known here (v1 does the same). */
+export function rememberPasskeyHere(userUuid: string): void {
+  if (!passkeyHere(userUuid)) localStorage.setItem(hereKey(userUuid), '1');
 }
 
 function fromBase64url(text: string): ArrayBuffer {
@@ -72,16 +85,26 @@ function registrationJson(credential: PublicKeyCredential) {
 }
 
 /**
- * Asks the device for a new passkey and saves it on the account. Throws the browser's error
- * when the user cancels (a DOMException named NotAllowedError).
+ * The options for a new passkey. Fetched ahead where a tap starts it (the offer after signing
+ * in): Safari opens the passkey dialog only right after the tap, so a slow fetch first can
+ * make it fail. The server keeps the challenge for five minutes.
  */
-export async function addPasskey(userUuid: string): Promise<void> {
-  const options = await apiSend(
-    'POST',
-    '/auth/passkey/register-options',
-    {},
-    PasskeyRegistrationOptions
-  );
+export function passkeyOptions(): Promise<PasskeyRegistrationOptions> {
+  return apiSend('POST', '/auth/passkey/register-options', {}, PasskeyRegistrationOptions);
+}
+
+/**
+ * Asks the device for a new passkey and saves it on the account with the given name
+ * («Chrome på Windows», lib/domain/passkey-offer.ts). Throws the browser's error when the
+ * user cancels (a DOMException named NotAllowedError), and InvalidStateError when this
+ * device already has a passkey for the user.
+ */
+export async function addPasskey(
+  userUuid: string,
+  deviceName: string,
+  ready?: PasskeyRegistrationOptions
+): Promise<void> {
+  const options = ready ?? (await passkeyOptions());
   const publicKey = {
     ...options,
     challenge: fromBase64url(options.challenge),
@@ -97,7 +120,7 @@ export async function addPasskey(userUuid: string): Promise<void> {
   if (!credential) throw new DOMException('No passkey was made', 'NotAllowedError');
   await apiSend('POST', '/auth/passkey/register', {
     credential: registrationJson(credential),
-    deviceName: guessDeviceName()
+    deviceName
   });
   localStorage.setItem(hereKey(userUuid), credential.id);
 }

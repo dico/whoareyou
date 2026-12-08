@@ -28,15 +28,15 @@ export type PermissionScope = z.infer<typeof PermissionScope>;
 export const Permissions = z.object({
   /** Add people. */
   'contacts.create': PermissionScope,
-  /** Change a person: name, dates, contact fields and photos. */
+  /** Change a person: name, dates, contact fields, photos, addresses and relationships. */
   'contacts.edit': PermissionScope,
   /** Delete a person (to the bin). */
   'contacts.delete': PermissionScope,
   /** Delete posts. «egne»: only the ones they wrote. */
   'posts.delete': PermissionScope,
-  /** Delete gifts, occasions and products. */
+  /** Delete gifts, occasions, products, wishes and product links. */
   'gifts.delete': PermissionScope,
-  /** Delete groups. Groups do not record who made them, so there is no «egne». */
+  /** Delete groups. */
   'groups.delete': PermissionScope,
   /** Make, change and delete labels, and put people on them. */
   'labels.manage': PermissionScope,
@@ -71,8 +71,9 @@ const ALL_NONE = ['all', 'none'] as const;
 
 /**
  * The scopes each action can have. «egne» only where the rows record who made them
- * (contacts, posts, gift orders, occasions and products: created_by). Adding is all or
- * nothing.
+ * (created_by): contacts, posts, gift orders, occasions, products, wishes and product links,
+ * and groups, labels and circles since migration 097 (older ones have no maker and are
+ * nobody's own). Adding, export and clean-up are all or nothing.
  */
 export const ACTION_SCOPES: Readonly<Record<PermissionAction, readonly PermissionScope[]>> = {
   'contacts.create': ALL_NONE,
@@ -80,9 +81,9 @@ export const ACTION_SCOPES: Readonly<Record<PermissionAction, readonly Permissio
   'contacts.delete': ALL_OWN_NONE,
   'posts.delete': ALL_OWN_NONE,
   'gifts.delete': ALL_OWN_NONE,
-  'groups.delete': ALL_NONE,
-  'labels.manage': ALL_NONE,
-  'circles.manage': ALL_NONE,
+  'groups.delete': ALL_OWN_NONE,
+  'labels.manage': ALL_OWN_NONE,
+  'circles.manage': ALL_OWN_NONE,
   export: ALL_NONE,
   cleanup: ALL_NONE
 };

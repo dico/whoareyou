@@ -43,6 +43,8 @@ export type GroupRow = {
   latitude: string | number | null;
   longitude: string | number | null;
   is_followed: number | boolean;
+  /** Who made it (migration 097); null for older groups. */
+  created_by: number | null;
 };
 
 /** The group, or 404 with v1's message. Groups belong to the whole family. */
@@ -86,7 +88,8 @@ export async function createGroup(anyCtx: Ctx, input: GroupInput) {
       website: input.website ?? null,
       phone: input.phone ?? null,
       email: input.email ?? null,
-      notes: input.notes ?? null
+      notes: input.notes ?? null,
+      created_by: ctx.userId
     })) as [number];
     emit('group.changed', { uuid });
     return { id, uuid, name: input.name };
@@ -132,8 +135,8 @@ export async function updateGroup(anyCtx: Ctx, uuid: string, patch: GroupPatch):
 export async function deleteGroup(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
   const group = await findGroup(ctx, uuid);
-  // Groups do not record who made them, so this is all or nothing (domain/auth/permissions.ts).
-  await requirePermission(ctx, 'groups.delete');
+  // «Egne»: groups made before migration 097 have no maker and are nobody's own.
+  await requirePermission(ctx, 'groups.delete', group);
   await withTx(ctx, async (tx, emit) => {
     await tx('companies')
       .where({ parent_id: group.id, tenant_id: ctx.tenantId })
@@ -296,7 +299,8 @@ export async function groupFromPeople(
       uuid,
       tenant_id: ctx.tenantId,
       name: input.name,
-      type: input.type ?? 'other'
+      type: input.type ?? 'other',
+      created_by: ctx.userId
     })) as [number];
     if (input.contactIds.length) {
       await tx('contact_companies').insert(

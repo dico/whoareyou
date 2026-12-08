@@ -8,8 +8,17 @@ import { requirePermission } from '../domain/auth/permissions.ts';
 
 const router = Router();
 
+/** The label, or 404; and 403 when the caller may not manage this one («egne»). */
+async function manageableLabel(req, id) {
+  const label = await db('labels').where({ id, tenant_id: req.tenantId }).first();
+  if (!label) throw new AppError('Label not found', 404);
+  await requirePermission(ctxFromRequest(req), 'labels.manage', label);
+  return label;
+}
+
 // Everyone reads labels. Making, changing and deleting them, and putting people on them, is
-// 'labels.manage' (domain/auth/permissions.ts).
+// 'labels.manage' (domain/auth/permissions.ts): asked here in general, and again for the one
+// label (manageableLabel), where «egne» means the caller made it (created_by, migration 097).
 router.use(async (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
   try {
@@ -59,6 +68,7 @@ router.post('/', async (req, res, next) => {
       category: category === 'interest' ? 'interest' : 'group',
       name: name.trim(),
       color: color || '#007AFF',
+      created_by: req.user.id,
     });
 
     const label = await db('labels').where({ id }).first();
@@ -71,10 +81,7 @@ router.post('/', async (req, res, next) => {
 // PUT /api/labels/:id — update label
 router.put('/:id', async (req, res, next) => {
   try {
-    const label = await db('labels')
-      .where({ id: req.params.id, tenant_id: req.tenantId })
-      .first();
-    if (!label) throw new AppError('Label not found', 404);
+    const label = await manageableLabel(req, req.params.id);
 
     const updates = {};
     if (req.body.name !== undefined) updates.name = req.body.name.trim();
@@ -94,10 +101,7 @@ router.put('/:id', async (req, res, next) => {
 // DELETE /api/labels/:id — delete label
 router.delete('/:id', async (req, res, next) => {
   try {
-    const label = await db('labels')
-      .where({ id: req.params.id, tenant_id: req.tenantId })
-      .first();
-    if (!label) throw new AppError('Label not found', 404);
+    const label = await manageableLabel(req, req.params.id);
 
     // Remove associations first
     await db('contact_labels').where({ label_id: label.id }).del();
@@ -141,10 +145,7 @@ router.post('/:id/contacts/batch', async (req, res, next) => {
     const { contact_uuids } = req.body;
     if (!contact_uuids?.length) throw new AppError('contact_uuids is required');
 
-    const label = await db('labels')
-      .where({ id: req.params.id, tenant_id: req.tenantId })
-      .first();
-    if (!label) throw new AppError('Label not found', 404);
+    const label = await manageableLabel(req, req.params.id);
 
     const contacts = await db('contacts')
       .whereIn('uuid', contact_uuids)
@@ -174,6 +175,7 @@ router.post('/:id/contacts/batch-remove', async (req, res, next) => {
   try {
     const { contact_uuids } = req.body;
     if (!contact_uuids?.length) throw new AppError('contact_uuids is required');
+    await manageableLabel(req, req.params.id);
 
     const contacts = await db('contacts')
       .whereIn('uuid', contact_uuids)
@@ -198,10 +200,7 @@ router.post('/:id/contacts', async (req, res, next) => {
     const { contact_uuid } = req.body;
     if (!contact_uuid) throw new AppError('contact_uuid is required');
 
-    const label = await db('labels')
-      .where({ id: req.params.id, tenant_id: req.tenantId })
-      .first();
-    if (!label) throw new AppError('Label not found', 404);
+    const label = await manageableLabel(req, req.params.id);
 
     const contact = await db('contacts')
       .where({ uuid: contact_uuid, tenant_id: req.tenantId })
@@ -229,6 +228,7 @@ router.post('/:id/contacts', async (req, res, next) => {
 // DELETE /api/labels/:id/contacts/:contactUuid — remove label from contact
 router.delete('/:id/contacts/:contactUuid', async (req, res, next) => {
   try {
+    await manageableLabel(req, req.params.id);
     const contact = await db('contacts')
       .where({ uuid: req.params.contactUuid, tenant_id: req.tenantId })
       .first();

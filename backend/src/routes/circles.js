@@ -5,7 +5,7 @@ import { AppError } from '../utils/errors.js';
 import { userCircleIds } from '../utils/visibility.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
-import { requirePermission } from '../domain/auth/permissions.ts';
+import { permissionsOf, requirePermission } from '../domain/auth/permissions.ts';
 
 /**
  * Visibility circles — admin-defined subsets of tenant members used as a
@@ -22,9 +22,11 @@ function audit(req, action, circleId, details) {
 }
 
 // Listing every circle with its members, and making, changing and deleting circles, is
-// 'circles.manage': admins, and whoever they let (domain/auth/permissions.ts).
-function requireManage(req) {
-  return requirePermission(ctxFromRequest(req), 'circles.manage');
+// 'circles.manage': admins, and whoever they let (domain/auth/permissions.ts). With «egne»
+// the list has only the circles the caller made (created_by, migration 097), and only those
+// can be changed or deleted.
+function requireManage(req, circle) {
+  return requirePermission(ctxFromRequest(req), 'circles.manage', circle);
 }
 
 // Resolve user UUIDs to ids, keeping only members of this tenant.
@@ -69,8 +71,10 @@ router.get('/mine', async (req, res, next) => {
 router.get('/', async (req, res, next) => {
   try {
     await requireManage(req);
+    const onlyOwn = (await permissionsOf(ctxFromRequest(req)))['circles.manage'] === 'own';
     const circles = await db('visibility_circles')
       .where({ tenant_id: req.tenantId })
+      .modify((q) => { if (onlyOwn) q.where({ created_by: req.user.id }); })
       .select('id', 'uuid', 'name')
       .orderBy('name');
 
@@ -108,7 +112,7 @@ router.post('/', async (req, res, next) => {
     const memberIds = await resolveMemberIds(req.tenantId, req.body.user_uuids);
     const uuid = uuidv4();
     const id = await db.transaction(async (trx) => {
-      const [newId] = await trx('visibility_circles').insert({ uuid, tenant_id: req.tenantId, name });
+      const [newId] = await trx('visibility_circles').insert({ uuid, tenant_id: req.tenantId, name, created_by: req.user.id });
       if (memberIds.length) {
         await trx('visibility_circle_members').insert(memberIds.map(user_id => ({ circle_id: newId, user_id })));
       }
@@ -124,6 +128,7 @@ router.put('/:uuid', async (req, res, next) => {
   try {
     await requireManage(req);
     const circle = await loadCircle(req);
+    await requireManage(req, circle);
 
     await db.transaction(async (trx) => {
       if (req.body.name !== undefined) {
@@ -156,6 +161,7 @@ router.delete('/:uuid', async (req, res, next) => {
   try {
     await requireManage(req);
     const circle = await loadCircle(req);
+    await requireManage(req, circle);
     await pruneCircleNotifications(circle.id, req.tenantId, { all: true });
     await db.transaction(async (trx) => {
       await trx('posts').where({ circle_id: circle.id, tenant_id: req.tenantId })

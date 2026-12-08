@@ -4,13 +4,27 @@
   the authenticator app or by e-mail when the server asks for it. There is no «Registrer
   deg»: only the household's members sign in, and an invitation is the only way in. When the
   first password came by e-mail, a new one is chosen before going on.
+  After a password (with or without a code), a device that can unlock with a face, a finger or
+  a PIN and has no passkey for the user here is offered one: «Lag passnøkkel» or «Ikke nå»
+  (30 days, lib/domain/passkey-offer.ts). The password keeps working either way.
 -->
 <script lang="ts">
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import Fingerprint from '@lucide/svelte/icons/fingerprint';
-  import type { SignedIn } from '#contracts';
+  import type { PasskeyRegistrationOptions, SignedIn } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
-  import { anyPasskeyHere, passkeysSupported, signInWithPasskey } from '#lib/api/passkey.ts';
+  import {
+    addPasskey,
+    anyPasskeyHere,
+    hasBuiltInUnlock,
+    passkeyHere,
+    passkeyOfferState,
+    passkeyOptions,
+    passkeysSupported,
+    rememberPasskeyHere,
+    signInWithPasskey,
+    snoozePasskeyOffer
+  } from '#lib/api/passkey.ts';
   import {
     changeFirstPassword,
     enter,
@@ -22,12 +36,14 @@
     verifyAppCode,
     verifyEmailCode
   } from '#lib/api/signin.ts';
+  import { offerSnoozed, passkeyName, snoozeUntil } from './passkey-offer.ts';
   import { afterPassword, cleanCode, isSignedIn, MIN_PASSWORD, type Step } from './signin.ts';
   import SignInFrame from './SignInFrame.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import FormError from '#lib/ui/FormError.svelte';
   import Input from '#lib/ui/Input.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
 
   const queryClient = useQueryClient();
   const options = createQuery(() => signInOptionsQuery());
@@ -45,6 +61,10 @@
   let info = $state('');
   let fieldError = $state('');
   let codeInput = $state<HTMLInputElement>();
+  // The options for the offered passkey, fetched when the offer shows (passkeyOptions).
+  let offerOptions = $state<{ options: PasskeyRegistrationOptions; at: number } | null>(null);
+  // The server keeps the challenge for five minutes; older options are fetched again.
+  const OPTIONS_FRESH_MS = 4 * 60 * 1000;
 
   // The code field gets the focus when its step comes.
   $effect(() => {
@@ -65,14 +85,69 @@
     return t('signIn.failed', { message: err instanceof Error ? err.message : String(err) });
   }
 
-  /** Signed in: keep the login, and go in, unless a new password comes first. */
-  function done(result: SignedIn) {
+  /**
+   * Signed in: keep the login, and go in, unless a new password comes first or, after a
+   * password, the device is offered a passkey.
+   */
+  async function done(result: SignedIn, withPassword: boolean) {
     keep(result);
     if (result.must_change_password && password) {
       go({ kind: 'newPassword' });
       return;
     }
     password = '';
+    if (withPassword && (await offerPasskey(result.user.uuid))) {
+      go({ kind: 'passkeyOffer', userUuid: result.user.uuid });
+      offerOptions = null;
+      passkeyOptions().then(
+        (options) => (offerOptions = { options, at: Date.now() }),
+        () => {} // fetched again on the tap
+      );
+      return;
+    }
+    enter(queryClient);
+  }
+
+  /** No passkey for the user known here, no «Ikke nå» waiting, and a built-in unlock. */
+  async function offerPasskey(userUuid: string): Promise<boolean> {
+    if (!passkeys || passkeyHere(userUuid)) return false;
+    if (offerSnoozed(passkeyOfferState(userUuid), new Date())) return false;
+    return hasBuiltInUnlock();
+  }
+
+  function createPasskey() {
+    if (step.kind !== 'passkeyOffer') return;
+    const { userUuid } = step;
+    const fresh = offerOptions && Date.now() - offerOptions.at < OPTIONS_FRESH_MS;
+    const ready = fresh ? offerOptions?.options : undefined;
+    void run(async () => {
+      try {
+        await addPasskey(
+          userUuid,
+          passkeyName(navigator.userAgent, navigator.maxTouchPoints),
+          ready
+        );
+        toast(t('signIn.passkeyOffer.done'), { tone: 'ok' });
+        enter(queryClient);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'NotAllowedError') {
+          info = t('signIn.passkeyOffer.cancelled');
+        } else if (err instanceof DOMException && err.name === 'InvalidStateError') {
+          // The device already holds one for the user (the server's excludeCredentials).
+          rememberPasskeyHere(userUuid);
+          toast(t('signIn.passkeyOffer.exists'));
+          enter(queryClient);
+        } else {
+          failure = t('signIn.passkeyOffer.failed', {
+            message: err instanceof Error ? err.message : String(err)
+          });
+        }
+      }
+    });
+  }
+
+  function notNow() {
+    if (step.kind === 'passkeyOffer') snoozePasskeyOffer(step.userUuid, snoozeUntil(new Date()));
     enter(queryClient);
   }
 
@@ -97,7 +172,7 @@
     void run(async () => {
       try {
         const next = afterPassword(await logIn(email, password));
-        if (isSignedIn(next)) done(next);
+        if (isSignedIn(next)) await done(next, true);
         else go(next);
       } catch (err) {
         failure = reason(err, t('signIn.wrong'));
@@ -113,7 +188,10 @@
     if (!typed) return;
     void run(async () => {
       try {
-        done(await (kind === 'appCode' ? verifyAppCode : verifyEmailCode)(challenge, typed));
+        await done(
+          await (kind === 'appCode' ? verifyAppCode : verifyEmailCode)(challenge, typed),
+          true
+        );
       } catch (err) {
         failure = reason(err, t('signIn.wrongCode'));
       }
@@ -172,7 +250,7 @@
   function withPasskey() {
     void run(async () => {
       try {
-        done(await signInWithPasskey());
+        await done(await signInWithPasskey(), false);
       } catch (err) {
         // Cancelled in the device's own dialog: nothing to say.
         if (err instanceof DOMException && err.name === 'NotAllowedError') return;
@@ -184,7 +262,12 @@
   }
 </script>
 
-<SignInFrame>
+{#snippet invitedOnly()}
+  {t('signIn.invitedOnly')}
+{/snippet}
+
+<!-- Once signed in (the passkey offer), the note about invitations is beside the point. -->
+<SignInFrame below={step.kind === 'passkeyOffer' ? undefined : invitedOnly}>
   {#if step.kind === 'password'}
     <h1>{t('signIn.title')}</h1>
     <form class="form" onsubmit={submitPassword} novalidate>
@@ -253,6 +336,17 @@
         {/if}
       </div>
     </form>
+  {:else if step.kind === 'passkeyOffer'}
+    <h1>{t('signIn.passkeyOffer.title')}</h1>
+    <p class="text">{t('signIn.passkeyOffer.text')}</p>
+    <div class="form">
+      <FormError message={failure} />
+      {#if info}<p class="note" role="status">{info}</p>{/if}
+      <Button variant="primary" full icon={Fingerprint} loading={busy} onclick={createPasskey}>
+        {t('signIn.passkeyOffer.create')}
+      </Button>
+      <Button full disabled={busy} onclick={notNow}>{t('signIn.passkeyOffer.notNow')}</Button>
+    </div>
   {:else if step.kind === 'setup'}
     <h1>{t('signIn.setupTitle')}</h1>
     <p class="text">{t('signIn.setupText')}</p>
@@ -292,10 +386,6 @@
       </Button>
     </form>
   {/if}
-
-  {#snippet below()}
-    {t('signIn.invitedOnly')}
-  {/snippet}
 </SignInFrame>
 
 <style>
@@ -332,6 +422,11 @@
     border-radius: var(--radius-md);
     background: var(--ok-subtle);
     color: var(--ok);
+    font-size: var(--t-sm);
+  }
+
+  .note {
+    color: var(--text-2);
     font-size: var(--t-sm);
   }
 

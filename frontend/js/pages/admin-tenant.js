@@ -10,7 +10,7 @@ import { loadCircles, showCircleModal } from './admin-circles.js';
 export async function renderTenantAdmin() {
   const content = document.getElementById('app-content');
 
-  if (state.user?.role !== 'admin' && !state.user?.is_system_admin) {
+  if (state.user?.role !== 'admin') {
     content.innerHTML = `<div class="page-container"><div class="alert alert-danger">${t('admin.accessRequired')}</div></div>`;
     return;
   }

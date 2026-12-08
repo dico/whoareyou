@@ -1,6 +1,8 @@
 <!--
   Sikkerhet: password, two-factor sign-in, passkeys (this device is marked) and the devices
-  you are signed in on. Everything the server allows in v1, with the same checks.
+  you are signed in on. Everything the server allows in v1, with the same checks. A new passkey
+  is named after the browser and device («Chrome på Windows»), and the card says in short that
+  a passkey stays on its device or password manager, and how a phone's signs in on a PC.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -16,7 +18,8 @@
     addPasskey,
     forgetPasskeyHere,
     passkeyHere,
-    passkeysSupported
+    passkeysSupported,
+    rememberPasskeyHere
   } from '#lib/api/passkey.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import {
@@ -29,6 +32,7 @@
   } from '#lib/api/queries/account.ts';
   import { queryClient } from '#lib/api/query-client.ts';
   import { v2Path } from '#lib/domain/nav.ts';
+  import { passkeyName } from '#lib/domain/passkey-offer.ts';
   import PasswordSheet from '#lib/domain/PasswordSheet.svelte';
   import TwoFactorSheet from '#lib/domain/TwoFactorSheet.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -69,12 +73,16 @@
   async function newPasskey() {
     adding = true;
     try {
-      await addPasskey(userUuid);
+      await addPasskey(userUuid, passkeyName(navigator.userAgent, navigator.maxTouchPoints));
       await queryClient.invalidateQueries({ queryKey: passkeysQuery().queryKey });
       toast(t('account.security.passkeyAdded'), { tone: 'ok' });
     } catch (error) {
-      // Cancelled in the system dialog: nothing to say.
-      if (!(error instanceof DOMException && error.name === 'NotAllowedError')) {
+      if (error instanceof DOMException && error.name === 'InvalidStateError') {
+        // This device already holds one for the user.
+        rememberPasskeyHere(userUuid);
+        toast(t('signIn.passkeyOffer.exists'));
+      } else if (!(error instanceof DOMException && error.name === 'NotAllowedError')) {
+        // (Cancelled in the system dialog: nothing to say.)
         toast(t('account.failed', { message: (error as Error).message }), { tone: 'bad' });
       }
     } finally {
@@ -164,7 +172,7 @@
       {/if}
     {/snippet}
     <p class="hint">
-      {canPasskey ? t('settings.passkeysDesc') : t('settings.passkeyNotSupported')}
+      {canPasskey ? t('account.security.passkeysAbout') : t('settings.passkeyNotSupported')}
     </p>
     {#if passkeys.data}
       {#each passkeys.data.passkeys as passkey (passkey.id)}
