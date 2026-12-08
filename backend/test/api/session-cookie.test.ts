@@ -319,12 +319,38 @@ describe('requests from another site', () => {
       await refresh(cookie).set('Origin', 'https://evil.example').expect(403);
       await request(app).post('/api/auth/logout').set(CSRF).set('Cookie', cookie).set('Origin', 'https://evil.example').expect(403);
       await login(await emailOf(liv)).set('Origin', 'https://evil.example').expect(403);
-      // The app's own origin, and the site the request was sent to (any port)
+      // The listed origin is compared whole: the same host on http, or on another port, is not it.
+      await refresh(cookie).set('Origin', 'http://way.example').expect(403);
+      await refresh(cookie).set('Origin', 'https://way.example:8443').expect(403);
+      // The app's own origin, and the site the request was sent to (any port when nginx's
+      // Host has none; here, outside production, on the request's own scheme, http)
       await refresh(cookie).set('Origin', 'https://way.example').expect(200);
       const sameHost = await login(await emailOf(liv)).set('Host', '192.168.1.210').set('Origin', 'http://192.168.1.210:8080');
       expect(sameHost.status).toBe(200);
+      await login(await emailOf(liv)).set('Host', '192.168.1.210').set('Origin', 'https://192.168.1.210').expect(403);
+      await login(await emailOf(liv)).set('Host', '192.168.1.210:7600').set('Origin', 'http://192.168.1.210:8080').expect(403);
     } finally {
       config.cors.origin = before;
+    }
+  });
+
+  it('in production, the site the request was sent to counts on https only, and cookies are always Secure', async () => {
+    const [cors, env] = [config.cors.origin, config.env];
+    config.cors.origin = 'https://way.example';
+    config.env = 'production';
+    try {
+      // Another name for the same site (a second domain in the proxy), over https
+      const other = await login(await emailOf(liv)).set('Host', 'way.example.net').set('Origin', 'https://way.example.net').expect(200);
+      expect(cookieLine(other)).toMatch(/; Secure/i);
+      // The same names over plain http are refused (a page on http, e.g. injected on the way)
+      await login(await emailOf(liv)).set('Host', 'way.example.net').set('Origin', 'http://way.example.net').expect(403);
+      await refresh(cookieOf(other)).set('Host', 'way.example').set('Origin', 'http://way.example').expect(403);
+      // Secure even when no Origin says https
+      const noOrigin = await login(await emailOf(liv)).expect(200);
+      expect(cookieLine(noOrigin)).toMatch(/; Secure/i);
+    } finally {
+      config.cors.origin = cors;
+      config.env = env;
     }
   });
 });

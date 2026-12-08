@@ -31,15 +31,16 @@ export function readRefreshCookie(req: Request): string | null {
 }
 
 /**
- * Whether the browser loaded the page over https. The Origin header says what the browser
- * sees; behind the proxies (external TLS proxy → nginx in the container → node) the protocol
- * node sees is http, so req.secure alone would leave Secure off in prod. Without an Origin
- * (scripts, tests) it is req.secure, or production.
+ * Whether the cookies get Secure. Always in production, which is served over https (the
+ * external TLS proxy); an Origin header claiming http does not turn it off there. Elsewhere,
+ * whether the browser loaded the page over https: the Origin header says what the browser
+ * sees (behind the proxies node sees plain http), and without one (scripts, tests) req.secure.
  */
 export function overHttps(req: Request): boolean {
+  if (config.env === 'production') return true;
   const origin = req.headers.origin;
   if (origin && origin !== 'null') return origin.startsWith('https:');
-  return req.secure || config.env === 'production';
+  return req.secure;
 }
 
 function options(req: Request) {
@@ -56,9 +57,9 @@ export function clearRefreshCookie(req: Request, res: Response): void {
   res.clearCookie(REFRESH_COOKIE, options(req));
 }
 
-const hostOf = (value: string) => {
+const parse = (value: string) => {
   try {
-    return new URL(value.includes('://') ? value : `http://${value}`).hostname.toLowerCase();
+    return new URL(value);
   } catch {
     return null;
   }
@@ -67,18 +68,28 @@ const hostOf = (value: string) => {
 /**
  * A request from another site is refused. No Origin (a script, an old browser on a GET) is
  * let through: the cookie is SameSite=Strict and the header is required where it counts.
- * Allowed: the origins in CORS_ORIGIN, and the site the request was sent to (the host name,
- * without the port, which nginx's $host leaves out). In dev CORS_ORIGIN is '*', and any
- * origin is let through, as CORS does there.
+ * Allowed: an origin listed in CORS_ORIGIN (scheme, host and port), and the site the request
+ * was sent to: the same scheme (https in production, behind the TLS proxy; elsewhere the
+ * request's own) and host name. The port is compared only when the Host header has one:
+ * nginx's $host leaves it out. So http://<host> is refused in production, where the app is
+ * https only. In dev CORS_ORIGIN is '*', and any origin is let through, as CORS does there.
  */
 export function originAllowed(req: Request): boolean {
   const origin = req.headers.origin;
   if (!origin) return true;
   if (config.cors.origin === '*') return true;
-  const listed = config.cors.origin.split(',').map((o: string) => o.trim().replace(/\/$/, ''));
-  if (listed.includes(origin)) return true;
+  const from = parse(origin);
+  if (!from) return false;
+  const listed = config.cors.origin
+    .split(',')
+    .map((o: string) => parse(o.trim())?.origin)
+    .filter(Boolean);
+  if (listed.includes(from.origin)) return true;
   const host = req.headers.host;
-  return Boolean(host) && hostOf(origin) === hostOf(host ?? '');
+  const to = host ? parse(`http://${host}`) : null;
+  if (!to) return false;
+  const scheme = config.env === 'production' ? 'https:' : `${req.protocol}:`;
+  return from.protocol === scheme && from.hostname === to.hostname && (!to.port || from.port === to.port);
 }
 
 /** For the routes that sign in (they set the cookie): same site only. */
