@@ -45,6 +45,8 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 - **Felt som ikke trengs hele tiden** ligger bak en liten «+ Legg til» og åpnes ved behov, som kontaktinfo på personsiden.
 - **Sletting** spør først (`confirmDialog`), eller skjer med en gang med «Angre» i en toast. Alt som er raskt å gjøre om, gjøres med en gang med «Angre».
 - **Ja/Nei** på forslag (Opprydding), med ⋯ for alternativer («Legg til som …»).
+- **Ark med skjema:** «Slett …» er en rød `danger`-knapp **til venstre i bunnlinjen**, og «Avbryt» og «Lagre» står til høyre. Den står aldri som en grå knapp inne i skjemaet. Det er én løsning i `Sheet`, brukt i alle redigeringsark.
+- **Et redigeringsark inneholder bare det som redigeres.** Historikk og bruk (hvem fikk produktet) hører hjemme i visningen av tingen, ikke i «Endre».
 
 ## 6. Lister, rader og kort
 
