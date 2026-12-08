@@ -12,7 +12,7 @@ import { withTx } from '../../platform/tx.ts';
 import { processImage } from '../../services/image.js';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, visibleContacts, type MemberCtx } from '../contacts/access.ts';
-import { secretRecipientRows, selfContactId } from './access.ts';
+import { secretRecipientRows, selfContactId, visibleOrders } from './access.ts';
 import { findEvent, findProduct, participantsOf } from './queries.ts';
 import { contactKey, groupKey, namesFor, normalName, rowFor, type ListRow } from './recipients.ts';
 import { contactIds, findVisibleOrder, groupIds, peopleOn } from './service.ts';
@@ -100,7 +100,11 @@ export async function updateRecipient(anyCtx: Ctx, uuid: string, patch: Recipien
   });
 }
 
-/** The occasion's outgoing gifts that are a recipient's: its own, or matched by their people. */
+/**
+ * The occasion's outgoing gifts that are a recipient's (its own, or matched by their people)
+ * and that the caller may see (visibleOrders): someone else's private idea or a surprise for
+ * the caller is not theirs to count or delete.
+ */
 async function giftsOf(ctx: MemberCtx, row: RecipientRow) {
   const rows = (await db('gift_event_recipients').where({ event_id: row.event_id }).select('id')) as { id: number }[];
   const members = (await db('gift_event_recipient_members as m')
@@ -119,7 +123,8 @@ async function giftsOf(ctx: MemberCtx, row: RecipientRow) {
       .flatMap((m) => (m.contact_uuid ? [contactKey(m.contact_uuid)] : m.company_uuid ? [groupKey(m.company_uuid)] : []))
   }));
   const orders = (await db('gift_orders')
-    .where({ tenant_id: ctx.tenantId, event_id: row.event_id, order_type: 'outgoing' })
+    .modify(visibleOrders(ctx, await selfContactId(ctx)))
+    .where({ 'gift_orders.event_id': row.event_id, 'gift_orders.order_type': 'outgoing' })
     .select('id', 'uuid', 'status', 'recipient_id', 'created_by')) as {
     id: number;
     uuid: string;
@@ -137,7 +142,9 @@ async function giftsOf(ctx: MemberCtx, row: RecipientRow) {
 
 /**
  * DELETE /api/gifts/recipients/:uuid: off the list, with their ideas and gifts at the
- * occasion, ordered ones too (plans change; the page says how many go with them first).
+ * occasion, ordered ones too (plans change; the page says how many go with them first). Only
+ * the gifts the caller may see go: the others stay, and lose the row (recipient_id is SET
+ * NULL), so the plan shows them under their recipients' people for those who see them.
  */
 export async function deleteRecipient(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
