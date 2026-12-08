@@ -1535,6 +1535,7 @@
   "map": {
     "searchPlaceholder": "Søk adresser...",
     "title": "Kart",
+    "results": "Treff",
     "search": "Søk etter person eller sted",
     "show": {
       "label": "Vis",
@@ -2521,6 +2522,8 @@
     "fit": "Tilpass til skjermen",
     "overview": "Oversikt",
     "resize": "Dra for å endre bredden",
+    "hidePanel": "Skjul panelet",
+    "showPanel": "Vis panelet",
     "expand": "Vis mer",
     "collapse": "Vis mindre",
     "show": "Vis",

@@ -127,6 +127,8 @@
   const counts = $derived(placeCounts(shown));
 
   let panelExpanded = $state(false);
+  // The button that hides the panel (kept per page); a new pick or search shows it again.
+  let panelHidden = $state(false);
   // On a phone the folded panel covers the bottom of the map.
   let panelCover = $state(0);
 
@@ -134,15 +136,22 @@
   let picked = $state<string[] | null>(null);
   const pickedPlaces = $derived(picked ? onMap.filter((p) => picked?.includes(p.id)) : []);
 
+  // The panel is closed until something is picked or searched for (1000 contacts is no list).
+  const panelOpen = $derived(Boolean(selected) || pickedPlaces.length > 0 || query.trim() !== '');
+
   function select(id: string | null) {
     picked = null;
-    if (id) panelExpanded = true;
+    if (id) {
+      panelExpanded = true;
+      panelHidden = false;
+    }
     void go({ at: id });
   }
 
   function pick(ids: string[]) {
     picked = ids;
     panelExpanded = true;
+    panelHidden = false;
     if (params.at) void go({ at: null });
   }
 
@@ -286,107 +295,127 @@
         label={t('map.label')}
         storageKey="map"
         revealKey={params.q}
-        inset={panelCover}
+        inset={panelOpen ? panelCover : 0}
       />
     </div>
 
-    <SidePanel
-      label={selected
-        ? selected.title
-        : pickedPlaces.length
-          ? t('map.here', { count: pickedPlaces.length })
-          : t('map.title')}
-      bind:expanded={panelExpanded}
-      bind:cover={panelCover}
-      resize={{ storageKey: 'map-panel', initial: 340, min: 280, max: 560 }}
-      actions={selected?.group || selected?.photo ? placeActions : undefined}
-      onclose={selected
-        ? () => select(null)
-        : pickedPlaces.length
-          ? () => (picked = null)
-          : undefined}
-    >
-      {#snippet head()}
-        {#if selected}
-          <div class="place-head">
-            {#if selected.group}
-              <IconTile icon={groupIcon(selected.group.type)} src={mediaUrl(selected.group.logo)} />
-            {:else}
-              <span class="pin-icon">
-                {#if selected.photo}<Camera />{:else}<MapPin />{/if}
-              </span>
-            {/if}
-            <div>
-              <h2>{selected.kind === 'address' ? selected.sub : selected.title}</h2>
-              <p class="muted">
-                {selected.kind === 'address' ? t('map.livesHere') : selected.sub || t('map.photo')}
-              </p>
+    {#if panelOpen}
+      <SidePanel
+        label={selected
+          ? selected.title
+          : pickedPlaces.length
+            ? t('map.here', { count: pickedPlaces.length })
+            : t('map.results')}
+        bind:expanded={panelExpanded}
+        bind:cover={panelCover}
+        bind:hidden={panelHidden}
+        hideKey="map"
+        resize={{ storageKey: 'map-panel', initial: 340, min: 280, max: 560 }}
+        actions={selected?.group || selected?.photo ? placeActions : undefined}
+        onclose={selected
+          ? () => select(null)
+          : pickedPlaces.length
+            ? () => (picked = null)
+            : () => (query = '')}
+      >
+        {#snippet head()}
+          {#if selected}
+            <div class="place-head">
+              {#if selected.group}
+                <IconTile
+                  icon={groupIcon(selected.group.type)}
+                  src={mediaUrl(selected.group.logo)}
+                />
+              {:else}
+                <span class="pin-icon">
+                  {#if selected.photo}<Camera />{:else}<MapPin />{/if}
+                </span>
+              {/if}
+              <div>
+                <h2>{selected.kind === 'address' ? selected.sub : selected.title}</h2>
+                <p class="muted">
+                  {selected.kind === 'address'
+                    ? t('map.livesHere')
+                    : selected.sub || t('map.photo')}
+                </p>
+              </div>
             </div>
-          </div>
+          {:else if pickedPlaces.length}
+            <h2>{t('map.here', { count: pickedPlaces.length })}</h2>
+            <p class="muted">{countsText(placeCounts(pickedPlaces))}</p>
+          {:else}
+            <h2>{t('map.results')}</h2>
+            <p class="muted">
+              {#if loading}&nbsp;{:else}{countsText(counts)}{/if}
+            </p>
+          {/if}
+        {/snippet}
+        {#if selected?.photo}
+          {@const photo = selected.photo}
+          {@const text = plainText(photo.body).trim()}
+          {@const people = [photo.about, ...photo.people].filter((p) => p !== null)}
+          <!-- eslint-disable svelte/no-navigation-without-resolve -- a photo file -->
+          <a
+            class="photo-link"
+            href={mediaUrl(photo.file_path)}
+            target="_blank"
+            rel="noopener"
+            aria-label={t('map.openPhoto')}
+          >
+            <Photo src={mediaUrl(photo.medium_path ?? photo.file_path)} ratio="4 / 3" />
+          </a>
+          <!-- eslint-enable svelte/no-navigation-without-resolve -->
+          {#if text}<p class="text">{text}</p>{/if}
+          {#if people.length}
+            <div class="plist">
+              <List>
+                {#each people as p (p.uuid)}
+                  <Row title={fullName(p)} href={toPerson(p.uuid)} compact>
+                    {#snippet start()}<Avatar
+                        name={fullName(p)}
+                        src={mediaUrl(p.avatar)}
+                      />{/snippet}
+                  </Row>
+                {/each}
+              </List>
+            </div>
+          {/if}
+        {:else if selected}
+          {#if selected.people.length}
+            <div class="plist">
+              <List>
+                {#each selected.people as p (p.uuid)}
+                  <Row
+                    title={fullName(p)}
+                    sub={p.label ?? undefined}
+                    href={toPerson(p.uuid)}
+                    compact
+                  >
+                    {#snippet start()}<Avatar
+                        name={fullName(p)}
+                        src={mediaUrl(p.avatar)}
+                      />{/snippet}
+                    {#snippet end()}{#if p.is_self}<Tag tone="primary">
+                          {t('map.you')}
+                        </Tag>{/if}{/snippet}
+                  </Row>
+                {/each}
+              </List>
+            </div>
+          {/if}
+        {:else if loading}
+          <Skeleton lines={4} />
+        {:else if places.length === 0}
+          <EmptyState compact icon={MapPin} title={t('map.empty')} text={t('map.emptyText')} />
         {:else if pickedPlaces.length}
-          <h2>{t('map.here', { count: pickedPlaces.length })}</h2>
-          <p class="muted">{countsText(placeCounts(pickedPlaces))}</p>
+          {@render placeList(pickedPlaces)}
+        {:else if shown.length === 0}
+          <EmptyState compact icon={Search} title={t('map.noMatch', { q: active.q })} />
         {:else}
-          <h2>{t('map.title')}</h2>
-          <p class="muted">
-            {#if loading}&nbsp;{:else}{countsText(counts)}{/if}
-          </p>
+          {@render placeList(shown)}
         {/if}
-      {/snippet}
-      {#if selected?.photo}
-        {@const photo = selected.photo}
-        {@const text = plainText(photo.body).trim()}
-        {@const people = [photo.about, ...photo.people].filter((p) => p !== null)}
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- a photo file -->
-        <a
-          class="photo-link"
-          href={mediaUrl(photo.file_path)}
-          target="_blank"
-          rel="noopener"
-          aria-label={t('map.openPhoto')}
-        >
-          <Photo src={mediaUrl(photo.medium_path ?? photo.file_path)} ratio="4 / 3" />
-        </a>
-        <!-- eslint-enable svelte/no-navigation-without-resolve -->
-        {#if text}<p class="text">{text}</p>{/if}
-        {#if people.length}
-          <div class="plist">
-            <List>
-              {#each people as p (p.uuid)}
-                <Row title={fullName(p)} href={toPerson(p.uuid)} compact>
-                  {#snippet start()}<Avatar name={fullName(p)} src={mediaUrl(p.avatar)} />{/snippet}
-                </Row>
-              {/each}
-            </List>
-          </div>
-        {/if}
-      {:else if selected}
-        {#if selected.people.length}
-          <div class="plist">
-            <List>
-              {#each selected.people as p (p.uuid)}
-                <Row title={fullName(p)} sub={p.label ?? undefined} href={toPerson(p.uuid)} compact>
-                  {#snippet start()}<Avatar name={fullName(p)} src={mediaUrl(p.avatar)} />{/snippet}
-                  {#snippet end()}{#if p.is_self}<Tag tone="primary">
-                        {t('map.you')}
-                      </Tag>{/if}{/snippet}
-                </Row>
-              {/each}
-            </List>
-          </div>
-        {/if}
-      {:else if loading}
-        <Skeleton lines={4} />
-      {:else if places.length === 0}
-        <EmptyState compact icon={MapPin} title={t('map.empty')} text={t('map.emptyText')} />
-      {:else if pickedPlaces.length}
-        {@render placeList(pickedPlaces)}
-      {:else if shown.length === 0}
-        <EmptyState compact icon={Search} title={t('map.noMatch', { q: active.q })} />
-      {:else}
-        {@render placeList(shown)}
-      {/if}
-    </SidePanel>
+      </SidePanel>
+    {/if}
   </div>
 </div>
 

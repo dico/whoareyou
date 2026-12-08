@@ -23,6 +23,8 @@
   import Gift from '@lucide/svelte/icons/gift';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
+  import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
+  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
   import Repeat from '@lucide/svelte/icons/repeat';
   import type { GiftCard, GiftOccasion, PlanPerson, PlanState } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
@@ -30,6 +32,7 @@
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
+  import IconButton from '#lib/ui/IconButton.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { formatKroner } from '#lib/ui/format.ts';
   import Menu from '#lib/ui/Menu.svelte';
@@ -37,6 +40,7 @@
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Progress from '#lib/ui/Progress.svelte';
   import ResizeHandle from '#lib/ui/ResizeHandle.svelte';
+  import { PanelHidden } from '#lib/ui/panel-hidden.svelte.ts';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Tag from '#lib/ui/Tag.svelte';
@@ -80,6 +84,7 @@
   // The history sits beside the plan on a wide screen, in a sheet on smaller ones.
   const wide = new MediaQuery('(width >= 980px)');
   let panelWidth = $state(400);
+  const folded = new PanelHidden('gifts-history');
   let panelHeight = $state(0);
   /** Space above and below the history when it stays in view: --s6. */
   const GAP = 24;
@@ -400,26 +405,44 @@
     {#if wide.current && selected}
       <aside
         class="history"
+        class:folded={folded.hidden}
         aria-label={t('gifts.history')}
-        style:width="{panelWidth}px"
+        style:width={folded.hidden ? undefined : `${panelWidth}px`}
         style:top="{panelTop}px"
         bind:offsetHeight={panelHeight}
       >
-        <ResizeHandle
-          bind:width={panelWidth}
-          initial={400}
-          min={320}
-          max={640}
-          edge="left"
-          from="tablet"
-          label={t('ui.resize')}
-          storageKey="gifts-history"
-        />
-        <Card>
-          {#key selected}
-            <GiftHistory uuid={selected} {occasion} onedit={editGift} />
-          {/key}
-        </Card>
+        {#if folded.hidden}
+          <IconButton
+            icon={PanelRightOpen}
+            label={t('ui.showPanel')}
+            size="sm"
+            onclick={() => folded.set(false)}
+          />
+        {:else}
+          <ResizeHandle
+            bind:width={panelWidth}
+            initial={400}
+            min={320}
+            max={640}
+            edge="left"
+            from="tablet"
+            label={t('ui.resize')}
+            storageKey="gifts-history"
+          />
+          <div class="fold">
+            <IconButton
+              icon={PanelRightClose}
+              label={t('ui.hidePanel')}
+              size="sm"
+              onclick={() => folded.set(true)}
+            />
+          </div>
+          <Card>
+            {#key selected}
+              <GiftHistory uuid={selected} {occasion} onedit={editGift} />
+            {/key}
+          </Card>
+        {/if}
       </aside>
     {/if}
   </div>
@@ -632,6 +655,12 @@
   .history {
     position: sticky;
     min-width: 0;
+  }
+
+  .fold {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--s1);
   }
 
   @media (width <= 979px) {

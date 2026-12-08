@@ -1535,6 +1535,7 @@
   "map": {
     "searchPlaceholder": "Search addresses...",
     "title": "Map",
+    "results": "Results",
     "search": "Search for a person or place",
     "show": {
       "label": "Show",
@@ -2521,6 +2522,8 @@
     "fit": "Fit to screen",
     "overview": "Overview",
     "resize": "Drag to change the width",
+    "hidePanel": "Hide the panel",
+    "showPanel": "Show the panel",
     "expand": "Show more",
     "collapse": "Show less",
     "show": "Show",

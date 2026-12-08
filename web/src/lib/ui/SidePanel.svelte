@@ -9,9 +9,12 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
+  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
   import X from '@lucide/svelte/icons/x';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import IconButton from './IconButton.svelte';
+  import { PanelHidden } from './panel-hidden.svelte.ts';
   import ResizeHandle from './ResizeHandle.svelte';
 
   let {
@@ -19,6 +22,8 @@
     expanded = $bindable(false),
     cover = $bindable(0),
     resize,
+    hideKey,
+    hidden = $bindable(false),
     onclose,
     head,
     actions,
@@ -31,6 +36,13 @@
     cover?: number;
     /** Width in px, and where it is kept when dragged. */
     resize?: { storageKey: string; initial: number; min: number; max: number };
+    /**
+     * Computer only: a button hides the panel and leaves a thin strip to show it again. The
+     * choice is kept per page under this key. A phone's sheet ignores it.
+     */
+    hideKey?: string;
+    /** Out and in: hidden by the button. Set it to false to show the panel (a new pick). */
+    hidden?: boolean;
     /** Shows a close button (not on a phone). */
     onclose?: () => void;
     head: Snippet;
@@ -40,6 +52,14 @@
 
   // svelte-ignore state_referenced_locally (the starting width; the handle changes it after)
   let width = $state(resize?.initial ?? 0);
+
+  // svelte-ignore state_referenced_locally (the key is fixed for the panel's life)
+  const keeper = hideKey ? new PanelHidden(hideKey) : null;
+  if (keeper) hidden = keeper.hidden;
+  function setHidden(value: boolean) {
+    hidden = value;
+    keeper?.set(value);
+  }
 
   let panel: HTMLElement;
   // Measured while folded: opened, it covers the surface on purpose.
@@ -76,9 +96,20 @@
   bind:this={panel}
   class="panel"
   class:expanded
+  class:folded={hideKey && hidden}
   aria-label={label}
   style:--panel-w={resize ? `${width}px` : undefined}
 >
+  {#if hideKey}
+    <span class="reveal">
+      <IconButton
+        icon={PanelRightOpen}
+        label={t('ui.showPanel')}
+        size="sm"
+        onclick={() => setHidden(false)}
+      />
+    </span>
+  {/if}
   {#if resize}
     <ResizeHandle
       bind:width
@@ -103,6 +134,15 @@
     ></button>
     <div class="head">
       <div class="who">{@render head()}</div>
+      {#if hideKey}
+        <span class="close hide">
+          <IconButton
+            icon={PanelRightClose}
+            label={t('ui.hidePanel')}
+            onclick={() => setHidden(true)}
+          />
+        </span>
+      {/if}
       {#if onclose}
         <span class="close"><IconButton icon={X} label={t('ui.close')} onclick={onclose} /></span>
       {/if}
@@ -151,6 +191,32 @@
     margin: -6px -8px 0 0;
   }
 
+  .hide {
+    margin-right: 0;
+  }
+
+  .reveal {
+    display: none;
+  }
+
+  /* Hidden (computer): only a thin strip with the button to show it */
+  @media (width >= 768px) {
+    .folded {
+      width: auto;
+      align-items: flex-start;
+      padding: var(--s2);
+    }
+
+    .folded .inner,
+    .folded :global(.handle) {
+      display: none;
+    }
+
+    .folded .reveal {
+      display: block;
+    }
+  }
+
   .actions {
     display: flex;
     gap: var(--s2);
@@ -169,6 +235,10 @@
   }
 
   @media (width <= 767px) {
+    .hide {
+      display: none;
+    }
+
     .panel {
       position: absolute;
       right: 0;

@@ -576,6 +576,7 @@
         label={t('tree.selected')}
         bind:expanded={panelExpanded}
         resize={{ storageKey: 'tree-panel', initial: 340, min: 280, max: 560 }}
+        hideKey="tree"
         onclose={() => (panelOpen = false)}
       >
         {#snippet head()}
