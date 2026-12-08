@@ -92,15 +92,15 @@ for (const [device, width, height] of [
       await page.setViewportSize({ width, height });
       await fromPersonMenu('Rediger')(page);
       const sheet = page.getByRole('dialog').last();
-      const first = await sheet.getByLabel('Fornavn').boundingBox();
-      const last = await sheet.getByLabel('Etternavn').boundingBox();
-      const day = await sheet.getByLabel('Dag').boundingBox();
-      const year = await sheet.getByLabel('År', { exact: true }).boundingBox();
+      // The sheet slides in, so measure until it is still.
+      const y = async (label: string, exact = false) =>
+        (await sheet.getByLabel(label, { exact }).boundingBox())?.y ?? 0;
+      const gap = async () => (await y('Etternavn')) - (await y('Fornavn'));
       // At phone width the names stack; on a desktop they share a line. The birthday's day,
       // month and year share a line on both.
-      if (device === 'phone') expect(last?.y).toBeGreaterThan((first?.y ?? 0) + 20);
-      else expect(last?.y).toBeCloseTo(first?.y ?? 0, 0);
-      expect(year?.y).toBe(day?.y);
+      if (device === 'phone') await expect.poll(gap).toBeGreaterThan(20);
+      else await expect.poll(async () => Math.abs(await gap())).toBeLessThan(1);
+      await expect.poll(async () => Math.abs((await y('År', true)) - (await y('Dag')))).toBeLessThan(1);
       await expect(page).toHaveScreenshot(`sheet-person-${device}-light.png`);
     });
   });
