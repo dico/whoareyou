@@ -12,13 +12,10 @@ export type ShellLink = {
   badge?: boolean;
 };
 
-/** One choice in the «Legg til» sheet. */
+/** One choice in the «Legg til» sheet: a page to go to, or a sheet to open where you are. */
 export type ShellAction = {
-  href: string;
   label: string;
   icon: Component;
-  /** Outside v2 (a v1 page): a full page load. */
-  external?: boolean;
-};
+} & ({ href: string; onclick?: undefined } | { onclick: () => void; href?: undefined });
 
 export type ShellUser = { name: string; src?: string | null; href: string };

@@ -1,7 +1,7 @@
 <!--
   Kart: where people live, where groups meet, and where photos were taken. A work surface like
   the family tree: a search and Alle / Nære on top, the map, and a panel that lists the places
-  and photos or, when a pin is picked, who lives there with a way to their page, or the photo
+  and photos or, when a pin is picked, who lives there with a way to their page and the address's, or the photo
   with a way to its post (opened in a sheet). A cluster on one spot lists its pins in the
   panel. On a phone the panel peeks from the bottom. The search, Nære, hidden layers and the picked place live in the URL; where the map
   was is kept between visits, and changing what is shown never moves it (MapView). Places and
@@ -248,6 +248,15 @@
     >
       {t('map.openGroup')}
     </Button>
+  {:else if selected?.kind === 'address'}
+    <Button
+      size="sm"
+      variant="primary"
+      iconEnd={ArrowRight}
+      href={resolve('/addresses/[id]', { id: selected.id.replace(/^a/, '') })}
+    >
+      {t('map.openAddress')}
+    </Button>
   {:else if selected?.photo}
     {@const uuid = selected.photo.post_uuid}
     <Button size="sm" variant="primary" iconEnd={ArrowRight} onclick={() => openPost(uuid)}>
@@ -302,7 +311,7 @@
         bind:hidden={panelHidden}
         hideKey="map"
         resize={{ storageKey: 'map-panel', initial: 340, min: 280, max: 560 }}
-        actions={selected?.group || selected?.photo ? placeActions : undefined}
+        actions={selected ? placeActions : undefined}
         onclose={selected
           ? () => select(null)
           : pickedPlaces.length

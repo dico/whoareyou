@@ -33,11 +33,13 @@
     v2Href,
     v2Path,
     withoutBase,
-    type NavItem
+    type NavItem,
+    type QuickAddSheet
   } from '#lib/domain/nav.ts';
   import V1Link from '#lib/domain/V1Link.svelte';
   import GlobalSearch from '#lib/domain/GlobalSearch.svelte';
   import PersonPeek from '#lib/domain/PersonPeek.svelte';
+  import QuickAdd from '#lib/domain/QuickAdd.svelte';
   import SignIn from '#lib/domain/SignIn.svelte';
   import { onMutationError, queryClient } from '#lib/api/query-client.ts';
   import { startRealtime } from '#lib/api/realtime.svelte.ts';
@@ -143,14 +145,15 @@
     link(SETTINGS_PATH, t('shell.nav.settings'), Settings)
   ]);
 
-  // Until v2 has the forms, the + sheet opens the place in v1 where it is done.
+  // The + sheet: a page with the form (the composer, a gift), or a sheet over this page.
+  let quickAdd = $state<QuickAddSheet | null>(null);
   const actions: ShellAction[] = $derived(
-    ADD_ACTIONS.map((action) => ({
-      href: action.v2 ? v2Href(action.v2) : action.v1,
-      label: t(action.label),
-      icon: action.icon,
-      external: !action.v2
-    }))
+    ADD_ACTIONS.map((action): ShellAction => {
+      const label = t(action.label);
+      if ('v2' in action) return { label, icon: action.icon, href: v2Href(action.v2) };
+      const sheet = action.sheet;
+      return { label, icon: action.icon, onclick: () => (quickAdd = sheet) };
+    })
   );
 
   const user = $derived.by(() => {
@@ -198,7 +201,6 @@
       {bottomLinks}
       {secondaryLinks}
       {actions}
-      actionsNote={t('shell.add.inV1')}
       {user}
       {title}
       back={pageMeta.back}
@@ -212,6 +214,7 @@
     </AppShell>
     <GlobalSearch bind:open={searching} />
     <PersonPeek />
+    <QuickAdd bind:sheet={quickAdd} />
   {/if}
   <Toaster />
   <ConfirmDialog />

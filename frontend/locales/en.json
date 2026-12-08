@@ -388,7 +388,49 @@
     "noAddressToShare": "This contact has no addresses to share.",
     "addressShared": "Address shared with {name}.",
     "chooseAddress": "Choose address",
-    "addResident": "Add resident"
+    "addResident": "Add resident",
+    "livesThere": "Already lives here",
+    "same": "Same address",
+    "sameDone": "{name} now lives at {street}",
+    "livesHere": "{names} live here",
+    "newTyped": "New address: “{street}”",
+    "searchHint": "Type the street, or the name of someone who lives there",
+    "moveBack": "Move back",
+    "movedBackDone": "{name} lives at {street} again",
+    "stay": {
+      "who": "Who",
+      "whoMissing": "Choose a person",
+      "movedIn": "Moved in",
+      "movedOut": "Moved out",
+      "hint": "Empty: lives here now",
+      "outBeforeIn": "Cannot be before moving in",
+      "added": "{name} lives at {street}",
+      "addedBefore": "{name} lived at {street}",
+      "remove": "Remove from the address",
+      "removeText": "For a link that was wrong. If they moved, choose “Moved out” instead.",
+      "editDates": "Change dates",
+      "between": "{from} – {to}",
+      "until": "Until {date}",
+      "since": "Since {date}"
+    },
+    "page": {
+      "edit": "Edit the address",
+      "now": "Lives here",
+      "before": "Lived here before",
+      "nobody": "Nobody lives here now",
+      "nobodyText": "Add who lives here, or who lived here before.",
+      "livesCount": "{count} living here",
+      "livedCount": "{count} earlier",
+      "notFound": "Address not found",
+      "notFoundText": "It was deleted, or merged with another.",
+      "noMap": "Not on the map",
+      "noMapText": "The address was not found on the map. Check the spelling.",
+      "where": "Address and map",
+      "mapOf": "Map of {street}",
+      "movedOut": "{name} moved out",
+      "movedBack": "{name} lives here again",
+      "livesAgain": "Lives here again"
+    }
   },
   "permissions": {
     "title": "Roles and access",
@@ -1677,6 +1719,7 @@
     "you": "You",
     "livesHere": "Lives here",
     "openGroup": "Open the group",
+    "openAddress": "Open the address",
     "showOnMap": "Show on the map",
     "empty": "Nobody on the map yet",
     "emptyText": "Addresses get a place on the map when they are saved. Add an address to a person.",
@@ -2845,8 +2888,7 @@
       "gift": "Gift",
       "person": "Person",
       "reminder": "Reminder",
-      "event": "Event",
-      "inV1": "What is not here yet opens in the old version."
+      "event": "Life event"
     },
     "search": {
       "open": "Search",
@@ -3240,6 +3282,7 @@
     "edit": {
       "title": "Edit {name}",
       "newTitle": "New person",
+      "similar": "Already here?",
       "firstName": "First name",
       "lastName": "Last name",
       "nickname": "Nickname",
@@ -3657,5 +3700,12 @@
       "doneOne": "The posts were merged",
       "done": "{n} posts were merged"
     }
+  },
+  "quickAdd": {
+    "who": "Who is it about?",
+    "whoMissing": "Choose who it is about",
+    "reminderSaved": "Reminder saved for {name}",
+    "eventSaved": "Life event saved for {name}",
+    "show": "Show"
   }
 }

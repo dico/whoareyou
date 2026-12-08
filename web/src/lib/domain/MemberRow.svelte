@@ -1,5 +1,5 @@
 <!--
-  Someone on a group's page («Personer», «Andre i gruppen»): face, name, the line about them
+  Someone on a group's page («Personer», «Andre i gruppen») or an address's page: face, name, the line about them
   (role, whose parent they are), a tag for you and your family, and a ⋯ menu when there is
   something to do. The whole row opens the quick view (PersonPeek), marked while it is open;
   ⌘/Ctrl-click opens the person's page. The menu sits on top. Built like PersonRow.
@@ -23,7 +23,9 @@
     sub,
     menu = []
   }: {
-    person: GroupPerson;
+    /** A group's person, or anyone with a face (the address page knows less about them). */
+    person: Pick<GroupPerson, 'uuid' | 'first_name' | 'last_name' | 'avatar'> &
+      Partial<Pick<GroupPerson, 'deceased' | 'is_self' | 'family'>>;
     href: string;
     sub?: string;
     menu?: MenuItem[];

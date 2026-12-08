@@ -1,5 +1,6 @@
 <!--
-  «Bor» in «Om»: where the person lives now, with a small still map that opens Kart, and the
+  «Bor» in «Om»: where the person lives now (a link to the address's page), with a small still
+  map that opens Kart, and the
   faces of those who live there too. The rest is behind «Vis mer»: everyone in the household
   by name, other addresses, earlier addresses, and adding one. Husstand and Adresser were two
   cards before (8 December).
@@ -71,7 +72,9 @@
     </span>
   {/snippet}
   {#if home}
-    <div>{addressText(home)}</div>
+    <a class="address" href={resolve('/addresses/[id]', { id: String(home.address_id) })}>
+      {addressText(home)}
+    </a>
     {#if point}
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
       <a class="map" href={onMap} title={t('map.showOnMap')}>
@@ -151,6 +154,18 @@
   .map {
     display: block;
     margin-top: var(--s2);
+  }
+
+  .address {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+  }
+
+  .address:hover {
+    color: var(--primary);
+    text-decoration-color: currentColor;
   }
 
   .quiet {

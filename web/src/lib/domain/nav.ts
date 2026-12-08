@@ -76,23 +76,25 @@ export function isPublicPath(path: string): boolean {
   return path.startsWith('/w/') || path.startsWith('/signage/');
 }
 
+/** A sheet the + sheet opens where you are (QuickAdd), instead of going to a page. */
+export type QuickAddSheet = 'person' | 'reminder' | 'event';
+
 export type AddAction = {
   label: MessageKey;
   icon: Component;
-  /** Where it is done in v1 until v2 has the form (phases 3–6). */
-  v1: string;
-  /** Where it is done in v2, once it is (a path, may have a query). */
-  v2?: string;
-};
+} & (
+  | { /** A page that opens its form (a path, may have a query). */ v2: string }
+  | { /** Opened over the page you are on. */ sheet: QuickAddSheet }
+);
 
 /** The + sheet (design A, «Rask registrering på mobil»). */
 export const ADD_ACTIONS: AddAction[] = [
-  { label: 'shell.add.post', icon: MessageCircle, v1: '/', v2: '/?compose=post' },
-  { label: 'shell.add.photos', icon: Camera, v1: '/', v2: '/?compose=photos' },
-  { label: 'shell.add.gift', icon: Gift, v1: '/gifts', v2: '/gifts?add=gift' },
-  { label: 'shell.add.person', icon: UserPlus, v1: '/contacts' },
-  { label: 'shell.add.reminder', icon: BellPlus, v1: '/' },
-  { label: 'shell.add.event', icon: CalendarHeart, v1: '/contacts' }
+  { label: 'shell.add.post', icon: MessageCircle, v2: '/?compose=post' },
+  { label: 'shell.add.photos', icon: Camera, v2: '/?compose=photos' },
+  { label: 'shell.add.gift', icon: Gift, v2: '/gifts?add=gift' },
+  { label: 'shell.add.person', icon: UserPlus, sheet: 'person' },
+  { label: 'shell.add.reminder', icon: BellPlus, sheet: 'reminder' },
+  { label: 'shell.add.event', icon: CalendarHeart, sheet: 'event' }
 ];
 
 /** True when `path` (without base) belongs to the nav item, e.g. /contacts/abc → Personer. */

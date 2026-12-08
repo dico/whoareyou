@@ -388,7 +388,49 @@
     "noAddressToShare": "Denne kontakten har ingen adresser å dele.",
     "addressShared": "Adresse delt med {name}.",
     "chooseAddress": "Velg adresse",
-    "addResident": "Legg til beboer"
+    "addResident": "Legg til beboer",
+    "livesThere": "Bor allerede her",
+    "same": "Samme adresse",
+    "sameDone": "{name} bor nå i {street}",
+    "livesHere": "{names} bor her",
+    "newTyped": "Ny adresse: «{street}»",
+    "searchHint": "Skriv gaten, eller navnet på en som bor der",
+    "moveBack": "Flytt tilbake",
+    "movedBackDone": "{name} bor i {street} igjen",
+    "stay": {
+      "who": "Hvem",
+      "whoMissing": "Velg en person",
+      "movedIn": "Flyttet inn",
+      "movedOut": "Flyttet ut",
+      "hint": "Tomt: bor her nå",
+      "outBeforeIn": "Kan ikke være før innflyttingen",
+      "added": "{name} bor i {street}",
+      "addedBefore": "{name} bodde i {street}",
+      "remove": "Fjern fra adressen",
+      "removeText": "For en kobling som var feil. Har de flyttet, velg «Flyttet ut» i stedet.",
+      "editDates": "Endre datoer",
+      "between": "{from} – {to}",
+      "until": "Til {date}",
+      "since": "Siden {date}"
+    },
+    "page": {
+      "edit": "Endre adressen",
+      "now": "Bor her",
+      "before": "Bodde her før",
+      "nobody": "Ingen bor her nå",
+      "nobodyText": "Legg til de som bor her, eller de som bodde her før.",
+      "livesCount": "{count} bor her",
+      "livedCount": "{count} bodde her før",
+      "notFound": "Fant ikke adressen",
+      "notFoundText": "Den er slettet, eller slått sammen med en annen.",
+      "noMap": "Ikke på kartet",
+      "noMapText": "Fant ikke adressen på kartet. Sjekk at den er riktig skrevet.",
+      "where": "Adresse og kart",
+      "mapOf": "Kart over {street}",
+      "movedOut": "{name} flyttet ut",
+      "movedBack": "{name} bor her igjen",
+      "livesAgain": "Bor her igjen"
+    }
   },
   "permissions": {
     "title": "Roller og tilgang",
@@ -1677,6 +1719,7 @@
     "you": "Deg",
     "livesHere": "Bor her",
     "openGroup": "Åpne gruppen",
+    "openAddress": "Åpne adressen",
     "showOnMap": "Vis på kartet",
     "empty": "Ingen på kartet ennå",
     "emptyText": "Adresser får en plass på kartet når de lagres. Legg til en adresse på en person.",
@@ -2845,8 +2888,7 @@
       "gift": "Gave",
       "person": "Person",
       "reminder": "Påminnelse",
-      "event": "Hendelse",
-      "inV1": "Det som ikke finnes her ennå, åpnes i den gamle versjonen."
+      "event": "Livshendelse"
     },
     "search": {
       "open": "Søk",
@@ -3240,6 +3282,7 @@
     "edit": {
       "title": "Rediger {name}",
       "newTitle": "Ny person",
+      "similar": "Finnes allerede?",
       "firstName": "Fornavn",
       "lastName": "Etternavn",
       "nickname": "Kallenavn",
@@ -3657,5 +3700,12 @@
       "doneOne": "Innleggene er slått sammen",
       "done": "{n} innlegg er slått sammen"
     }
+  },
+  "quickAdd": {
+    "who": "Hvem gjelder det?",
+    "whoMissing": "Velg hvem det gjelder",
+    "reminderSaved": "Påminnelse lagret for {name}",
+    "eventSaved": "Livshendelse lagret for {name}",
+    "show": "Vis"
   }
 }

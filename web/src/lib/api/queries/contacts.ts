@@ -79,6 +79,18 @@ export const fieldTypesQuery = () =>
     staleTime: Infinity
   });
 
+/**
+ * The person a write is about: one who is there, or a new one made first from a name typed in
+ * a picker («Legg til «Mormor»»). Answers with their uuid.
+ */
+export async function personFor(v: {
+  person?: string;
+  newPerson?: { first_name: string; last_name: string | null };
+}): Promise<string> {
+  if (v.person) return v.person;
+  return (await apiSend('POST', '/contacts', v.newPerson, ContactCreated)).contact.uuid;
+}
+
 /** Saves a person's own fields: a new person when there is no uuid. Answers with the uuid. */
 export const savePerson = mutation({
   fn: async (v: { uuid?: string; values: ContactPatch }): Promise<string> =>
@@ -113,11 +125,15 @@ export type AddressValues = {
 };
 
 /**
- * Adds an address where the person lives (addressId missing), or changes one.
- * A change applies to everyone who lives there.
+ * Adds an address where the person lives (addressId missing), or changes one (the person
+ * may be left out then). A change applies to everyone who lives there.
  */
 export const saveAddress = mutation({
-  fn: (v: { uuid: string; addressId?: number; values: AddressValues }) =>
+  fn: (
+    v:
+      | { uuid: string; addressId?: undefined; values: AddressValues }
+      | { uuid?: string; addressId: number; values: AddressValues }
+  ) =>
     v.addressId === undefined
       ? apiSend('POST', '/addresses', { contact_uuid: v.uuid, ...v.values })
       : apiSend('PUT', `/addresses/${v.addressId}`, v.values),
@@ -125,12 +141,27 @@ export const saveAddress = mutation({
   silent: true
 });
 
-/** The person has moved from the address (kept as a former address), or the link is removed. */
+/** The person lives at an address that is already there («Samme adresse som Ella»). */
+export const shareAddress = mutation({
+  fn: (v: { uuid: string; addressId: number }) =>
+    apiSend('POST', '/addresses/link', { contact_uuid: v.uuid, address_id: v.addressId }),
+  invalidates: () => [['contacts'], ['addresses']],
+  silent: true
+});
+
+/**
+ * The person has moved from the address (kept as a former address), moved back to a former
+ * one, or the link is removed.
+ */
 export const leaveAddress = mutation({
-  fn: (v: { uuid: string; addressId: number; how: 'moved' | 'remove' }) =>
-    v.how === 'moved'
-      ? apiSend('PATCH', `/addresses/contact/${v.uuid}/${v.addressId}/move-out`, {})
-      : apiSend('DELETE', `/addresses/contact/${v.uuid}/${v.addressId}`),
+  fn: (v: { uuid: string; addressId: number; how: 'moved' | 'back' | 'remove' }) =>
+    v.how === 'remove'
+      ? apiSend('DELETE', `/addresses/contact/${v.uuid}/${v.addressId}`)
+      : apiSend(
+          'PATCH',
+          `/addresses/contact/${v.uuid}/${v.addressId}/${v.how === 'moved' ? 'move-out' : 'move-in'}`,
+          {}
+        ),
   invalidates: () => [['contacts'], ['addresses']]
 });
 

@@ -1,7 +1,8 @@
 <!--
   A person's own fields in a Sheet: name, birthday (day and month without a year is fine),
   when they died, how you met, a note, and who sees them. Makes a new person when there is no
-  `person`. The person page and the tree use the same sheet.
+  `person` (the + sheet, Personer); then people with the name typed are shown as «Finnes
+  allerede?», each a way to their page, as v1. The person page and the tree use the same sheet.
 -->
 <script lang="ts" module>
   /** What the sheet edits; the person page's profile and the tree both have it. */
@@ -22,12 +23,16 @@
 </script>
 
 <script lang="ts">
-  import { createMutation } from '@tanstack/svelte-query';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { createMutation, createQuery } from '@tanstack/svelte-query';
   import type { ContactPatch } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
-  import { savePerson } from '#lib/api/queries/contacts.ts';
+  import { mediaUrl } from '#lib/api/media.ts';
+  import { directoryQuery, savePerson } from '#lib/api/queries/contacts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
+  import Chip from '#lib/ui/Chip.svelte';
   import FormError from '#lib/ui/FormError.svelte';
   import DateInput from '#lib/ui/DateInput.svelte';
   import { monthNames } from '#lib/ui/format.ts';
@@ -38,7 +43,7 @@
   import Textarea from '#lib/ui/Textarea.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import Toggle from '#lib/ui/Toggle.svelte';
-  import { fullName } from './people.ts';
+  import { fold, fullName } from './people.ts';
 
   let {
     open = $bindable(false),
@@ -52,6 +57,7 @@
   } = $props();
 
   const save = createMutation(() => savePerson);
+  const directory = createQuery(() => ({ ...directoryQuery(), enabled: open && !person }));
 
   let first = $state('');
   let last = $state('');
@@ -96,6 +102,23 @@
     { value: 0, label: t('people.edit.noMonth') },
     ...monthNames().map((label, i) => ({ value: i + 1, label }))
   ]);
+
+  // A new person: those who already have the name typed (v1's duplicate hint)
+  const similar = $derived.by(() => {
+    if (person || first.trim().length < 2) return [];
+    const words = fold(`${first} ${last}`.trim()).split(/\s+/);
+    return (directory.data?.people ?? [])
+      .filter((p) => {
+        const name = fold(`${fullName(p)} ${p.nickname ?? ''}`);
+        return words.every((w) => name.includes(w));
+      })
+      .slice(0, 4);
+  });
+
+  function openExisting(uuid: string) {
+    open = false;
+    void goto(resolve('/contacts/[uuid]', { uuid }));
+  }
 
   const numberOrNull = (text: string) => (text.trim() ? Number(text) : null);
 
@@ -160,6 +183,18 @@
         autocomplete="off"
       />
     </FieldRow>
+    {#if similar.length}
+      <div class="similar" role="status">
+        <span>{t('people.edit.similar')}</span>
+        {#each similar as p (p.uuid)}
+          <Chip
+            label={fullName(p)}
+            avatar={{ name: fullName(p), src: mediaUrl(p.avatar) }}
+            onclick={() => openExisting(p.uuid)}
+          />
+        {/each}
+      </div>
+    {/if}
     <Input
       label={t('people.edit.nickname')}
       bind:value={nickname}
@@ -229,5 +264,15 @@
   .form {
     display: grid;
     gap: var(--s4);
+  }
+
+  .similar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    margin-top: calc(-1 * var(--s2));
+    color: var(--text-2);
+    font-size: var(--t-sm);
   }
 </style>

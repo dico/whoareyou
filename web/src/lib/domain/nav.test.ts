@@ -62,6 +62,7 @@ describe('v1Href', () => {
     expect(v1Href('/settings/trash')).toBe('/admin/trash');
     expect(v1Href('/settings/ai-access')).toBe('/settings/ai-access');
     expect(v1Href('/settings/signage')).toBe('/admin/signage');
+    expect(v1Href('/settings/system')).toBe('/settings');
   });
 });
 
@@ -73,12 +74,21 @@ describe('v2Href', () => {
 
   it('opens the composer from the + sheet for posts and photos', () => {
     const post = ADD_ACTIONS.find((a) => a.label === 'shell.add.post');
-    expect(post?.v2).toBe('/?compose=post');
+    expect(post).toMatchObject({ v2: '/?compose=post' });
   });
 
   it('opens the gift sheet on Planlegging from the + sheet', () => {
     const gift = ADD_ACTIONS.find((a) => a.label === 'shell.add.gift');
-    expect(gift?.v2).toBe('/gifts?add=gift');
+    expect(gift).toMatchObject({ v2: '/gifts?add=gift' });
+  });
+
+  it('opens a person, a reminder and a life event where you are, none in v1', () => {
+    expect(ADD_ACTIONS.filter((a) => 'sheet' in a).map((a) => 'sheet' in a && a.sheet)).toEqual([
+      'person',
+      'reminder',
+      'event'
+    ]);
+    expect(ADD_ACTIONS.every((a) => 'v2' in a || 'sheet' in a)).toBe(true);
   });
 });
 

@@ -4,6 +4,8 @@ import { queryOptions } from '@tanstack/svelte-query';
 import { LifeEventTypes } from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
 import { mutation } from '../mutations.ts';
+import { personFor } from './contacts.ts';
+import type { NewPerson } from './relationships.ts';
 
 /** The kinds (married, moved …), the family's own included. They seldom change. */
 export const lifeEventTypesQuery = () =>
@@ -23,12 +25,25 @@ export type LifeEventValues = {
   linked_contact_uuids: string[];
 };
 
-/** A new life event for the person (no uuid), or a change to one. */
+/**
+ * A new life event for the person (no uuid), or a change to one. The person may be new, made
+ * first from a name (the + sheet). Answers with the person's uuid.
+ */
 export const saveLifeEvent = mutation({
-  fn: (v: { contact: string; uuid?: string; values: LifeEventValues }) =>
-    v.uuid
-      ? apiSend('PUT', `/life-events/${v.uuid}`, v.values)
-      : apiSend('POST', '/life-events', { contact_uuid: v.contact, ...v.values }),
+  fn: async (v: {
+    contact?: string;
+    newPerson?: NewPerson;
+    uuid?: string;
+    values: LifeEventValues;
+  }): Promise<string> => {
+    if (v.uuid) {
+      await apiSend('PUT', `/life-events/${v.uuid}`, v.values);
+      return v.contact ?? '';
+    }
+    const contact = await personFor({ person: v.contact, newPerson: v.newPerson });
+    await apiSend('POST', '/life-events', { contact_uuid: contact, ...v.values });
+    return contact;
+  },
   invalidates: () => [['contacts']],
   silent: true
 });

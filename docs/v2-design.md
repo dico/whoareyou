@@ -47,8 +47,10 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 - **«Legg til» er alltid synlig** der det gir mening: «+ Mottaker», «+ Gave», «+ Legg til». Et tomt-felt i en tom tilstand er ikke nok når listen har innhold.
 - **Felt som ikke trengs hele tiden** ligger bak en liten «+ Legg til» og åpnes ved behov, som kontaktinfo på personsiden.
 - **Sletting** spør først (`confirmDialog`), eller skjer med en gang med «Angre» i en toast. Alt som er raskt å gjøre om, gjøres med en gang med «Angre».
+- **Farlige innstillinger** (hvem som slipper inn i appen) spør først og sier med ord hva som skjer («Bare 10.0.0.0/8 kommer inn i appen»). Serveren nekter det som ville stengt ute den som lagrer, og siden viser det ved feltet.
 - **Ja/Nei** på forslag (Opprydding), med ⋯ for alternativer («Legg til som …»).
 - **Ark med skjema:** «Slett …» er en rød `danger`-knapp **til venstre i bunnlinjen**, og «Avbryt» og «Lagre» står til høyre. Den står aldri som en grå knapp inne i skjemaet. Det er én løsning i `Sheet`, brukt i alle redigeringsark: `remove={{ label, onclick, loading }}` (og `icon` for «Slutt å dele» eller «Fjern relasjonen»). På telefon står den på en egen linje under.
+- **Et ark som åpnes fra et kort som også kan stå i et ark** (et innlegg i Minner eller på kartet), åpnes av en vert i layouten (`PostSheets`), ikke inne i kortet. Det er bare ett ark om gangen, og et ark inne i et ark som lukkes, vises ikke.
 - **Et redigeringsark inneholder bare det som redigeres.** Historikk og bruk (hvem fikk produktet) hører hjemme i visningen av tingen, ikke i «Endre».
 - **En ting som brukes mange steder har en egen side** (et produkt: `/gifts/products/<uuid>`), med bilde, fakta, «Endre» (`secondary`) og historikken. Et klikk på kortet i lista åpner siden, ikke redigeringsarket.
 - **Et felt som er tomt, men som vi vet noe om, fylles ut og sier hvorfra** (prisen fra siste gave: «Sist betalt 7 990 (Jul 2026)»).
@@ -61,6 +63,7 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 - **Lange navn** brytes på to linjer, eller kortes ned med det fulle navnet i `title`. Et navn kuttes aldri midt i uten videre.
 - **Grupper av ting** (tanter og onkler) foldes ut der de står, i stedet for å lenke ingen steder.
 - **Antall** står stille til høyre (`.n`), ikke som egen tekst.
+- **En ting med folk knyttet til seg over tid** (en adresse, en gruppe) har en egen side med «nå» og «før» som to kort med samme rader (`MemberRow`), datoene under navnet («Siden mars 2020», «Mars 2015 – juni 2019»), og ⋯ for å endre datoene.
 - **Tomme tilstander** (`EmptyState`) sier hva som mangler, og har handlingen som fyller det.
 - **Status hører til tingen, ikke raden.** Har en mottaker to valgte gaver, har hver gave sin egen status (en `Status button` med meny i den åpne raden). Raden viser den laveste og «1 av 2 bestilt», og et klikk åpner raden i stedet for å endre alle i stillhet.
 - **Kort med bilde** (produkter) har samme form: et kvadratisk bilde like bredt som kortet (`Thumb size="fill"`, hele bildet på lys bunn), navnet på to linjer, og tall nederst.
@@ -86,6 +89,9 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 
 - **En nedtrekksliste med ett meningsfullt valg** er feil komponent.
 - **«Ingen treff» er aldri en blindvei.** En velger som kan finne folk, tilbyr alltid «Legg til "…"» for det som er skrevet (en ny person, eller et navn som kobles senere), og skjuler ingen bare fordi de allerede står et annet sted (Ailo alene og Ailo i «Ailo og Veronica» er to mottakere).
+- **Et ark som gjelder en person, men åpnes uten en** («Legg til» → Påminnelse), spør om personen øverst i samme ark (`PersonPicker`), ikke i et eget steg. Står du på en personside, er den personen valgt fra før.
+- **Søk i det som finnes før du lager nytt** der kopier ville blitt et problem: en ny adresse viser først adressene som passer («Leif og Aud bor her»), og valget kobler til den samme i stedet for å lage en kopi. En ny person viser «Finnes allerede?» med dem som har navnet.
+- **Lim inn hele** («Karl Johans vei 49, 7100 Rissa») i det første feltet fyller resten av feltene.
 - **Enter lagrer og Esc avbryter** i hurtigfelt. Rask registrering («Mormor: ullgenser» + Enter) er en snarvei i tillegg til tydelige felt, ikke i stedet for dem.
 
 ## 8. Bilder og media
@@ -95,6 +101,8 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 - **Dra og slipp** et bilde på visningen for å bytte det (`PhotoViewer ondropfile`).
 - **Video** vises som et stillbilde med avspillingsknapp og spilles i `PhotoViewer`. Det blir aldri en tom grå boks.
 - **Ett bilde fyller innleggets bredde.**
+- **Et bilde i et innlegg roteres i `PhotoViewer`** («Roter» i bunnlinjen), og lagres med en gang.
+- **Når noe som er lagret endres**, står de lagrede bildene først i samme liste som de nye, med samme × (`PhotoInput kept`), og tas bort først når man lagrer.
 
 ## 9. Tekst
 

@@ -2,6 +2,8 @@
   Add, change or delete a life event (married, moved, a new job …) in a Sheet: the kind, the
   date, a few words, others it is about, and whether to be reminded every year. From the ⋯
   menu on a person page, or a milestone in their timeline. v1's /api/life-events as it is.
+  Without `person` (the + sheet, QuickAdd) it asks who it is about first, and can make a new
+  person from the name.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -27,18 +29,29 @@
   import { lifeEventIcon, lifeEventTone, lifeEventType } from './life.ts';
   import { fullName, type PickPerson, type Picked } from './people.ts';
   import PersonPicker from './PersonPicker.svelte';
+  import { aboutPicked, type About } from './picked.ts';
 
   let {
     open = $bindable(false),
     person,
-    event
+    event,
+    start = null,
+    onsaved
   }: {
     open: boolean;
-    /** Whose page it is on: a new event is theirs. */
-    person: { uuid: string };
+    /** Whose page it is on: a new event is theirs. Missing: asked for (the + sheet). */
+    person?: { uuid: string; first_name?: string };
     /** Missing: a new one. */
     event?: ProfileLifeEvent;
+    /** Without `person`: who is picked when it opens (the person page you are on). */
+    start?: PickPerson | null;
+    /** After a save: whose it is, and their first name. */
+    onsaved?: (uuid: string, firstName: string) => void;
   } = $props();
+
+  let who = $state<Picked | null>(null);
+  /** Whose it is: the page's person, or the one picked. */
+  const mainUuid = $derived(person?.uuid ?? (who && 'person' in who ? who.person.uuid : null));
 
   const types = createQuery(() => lifeEventTypesQuery());
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: open }));
@@ -64,6 +77,7 @@
       description = event?.description ?? '';
       annually = event?.remind_annually ?? false;
       others = event?.people.map((p) => ({ ...p, avatar: null })) ?? [];
+      who = start ? { person: start } : null;
       errors = {};
       failure = '';
     });
@@ -91,10 +105,15 @@
     failure = '';
     if (!typeId) errors.event_type_id = t('lifeEvents.chooseType');
     if (!date) errors.event_date = t('people.life.dateMissing');
-    if (!typeId || !date) return;
+    if (!person && !who) errors.who = t('quickAdd.whoMissing');
+    const about: About | null = person
+      ? { contact: person.uuid, first: person.first_name ?? '' }
+      : who && aboutPicked(who);
+    if (!typeId || !date || !about) return;
     save.mutate(
       {
-        contact: person.uuid,
+        contact: about.contact,
+        newPerson: about.newPerson,
         uuid: event?.uuid,
         values: {
           event_type_id: typeId,
@@ -105,7 +124,10 @@
         }
       },
       {
-        onSuccess: () => (open = false),
+        onSuccess: (uuid) => {
+          open = false;
+          onsaved?.(uuid, about.first);
+        },
         onError: (error) => (failure = t('people.edit.failed', { message: error.message }))
       }
     );
@@ -131,6 +153,14 @@
 >
   <form id="life-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
+    {#if !person}
+      <PersonPicker
+        label={t('quickAdd.who')}
+        people={directory.data?.people ?? []}
+        bind:value={who}
+        error={errors.who}
+      />
+    {/if}
     <!-- The kinds as a grid of coloured icons, one tap each (as v1). -->
     <fieldset class="kinds">
       <legend>{t('lifeEvents.eventType')}</legend>
@@ -168,7 +198,7 @@
       <PersonPicker
         label={t('lifeEvents.linkContact')}
         people={directory.data?.people ?? []}
-        exclude={[person.uuid, ...others.map((o) => o.uuid)]}
+        exclude={[...(mainUuid ? [mainUuid] : []), ...others.map((o) => o.uuid)]}
         allowNew={false}
         bind:value={adding}
       />

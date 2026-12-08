@@ -24,7 +24,6 @@
     bottomLinks,
     secondaryLinks = [],
     actions,
-    actionsNote,
     user,
     title,
     back,
@@ -41,8 +40,6 @@
     secondaryLinks?: ShellLink[];
     /** The «Legg til» sheet. */
     actions: ShellAction[];
-    /** One line under the actions. */
-    actionsNote?: string;
     user?: ShellUser;
     /** Shown in the phone's top bar. */
     title: string;
@@ -180,18 +177,28 @@
   <ul class="add-grid">
     {#each actions as action (action.label)}
       <li>
-        <a
-          href={action.href}
-          data-sveltekit-reload={action.external ? '' : undefined}
-          onclick={() => (adding = false)}
-        >
-          <action.icon />
-          {action.label}
-        </a>
+        {#if action.onclick}
+          {@const run = action.onclick}
+          <!-- The sheet closes first: never a sheet on top of a sheet -->
+          <button
+            type="button"
+            onclick={() => {
+              adding = false;
+              run();
+            }}
+          >
+            <action.icon />
+            {action.label}
+          </button>
+        {:else}
+          <a href={action.href} onclick={() => (adding = false)}>
+            <action.icon />
+            {action.label}
+          </a>
+        {/if}
       </li>
     {/each}
   </ul>
-  {#if actionsNote}<p class="add-note">{actionsNote}</p>{/if}
 </Sheet>
 
 <style>
@@ -556,8 +563,10 @@
     list-style: none;
   }
 
-  .add-grid a {
+  .add-grid a,
+  .add-grid button {
     display: flex;
+    width: 100%;
     flex-direction: column;
     align-items: center;
     gap: var(--s2);
@@ -569,7 +578,8 @@
     transition: background var(--fast);
   }
 
-  .add-grid a:hover {
+  .add-grid a:hover,
+  .add-grid button:hover {
     background: var(--primary-subtle);
   }
 
@@ -577,13 +587,6 @@
     width: 24px;
     height: 24px;
     color: var(--primary);
-  }
-
-  .add-note {
-    margin-top: var(--s4);
-    color: var(--text-3);
-    font-size: var(--t-xs);
-    text-align: center;
   }
 
   /* Printing (the overview table): only the page, at full height */

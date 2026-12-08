@@ -26,7 +26,8 @@
   import { mediaUrl } from '#lib/api/media.ts';
   import { directoryQuery, followPerson } from '#lib/api/queries/contacts.ts';
   import { groupIcon } from '#lib/domain/groups.ts';
-  import { ADD_ACTIONS, v2Path } from '#lib/domain/nav.ts';
+  import { v2Path } from '#lib/domain/nav.ts';
+  import PersonSheet from '#lib/domain/PersonSheet.svelte';
   import { overviewHref, type OverviewFilter } from '#lib/domain/overview.ts';
   import {
     countFacets,
@@ -204,7 +205,8 @@
     { label: t('people.table.open'), icon: Table2, href: tableHref }
   ]);
 
-  const newPerson = ADD_ACTIONS.find((a) => a.label === 'shell.add.person');
+  // «Ny person»: the same sheet as the + sheet's, then the new person's page
+  let adding = $state(false);
 
   function onfollow(person: DirectoryPerson, followNow: boolean) {
     const name = fullName(person);
@@ -234,11 +236,9 @@
       {t('people.table.open')}
     </Button>
     <Button href={v2Path('/tree')} icon={Network}>{t('people.tree')}</Button>
-    {#if newPerson}
-      <Button variant="primary" href={newPerson.v1} icon={UserPlus} data-sveltekit-reload>
-        {t('people.new')}
-      </Button>
-    {/if}
+    <Button variant="primary" icon={UserPlus} onclick={() => (adding = true)}>
+      {t('people.new')}
+    </Button>
   {/snippet}
 </PageHeader>
 
@@ -417,6 +417,11 @@
     </aside>
   {/if}
 </div>
+
+<PersonSheet
+  bind:open={adding}
+  onsaved={(uuid: string) => void goto(resolve('/contacts/[uuid]', { uuid }))}
+/>
 
 <style>
   .chips {
