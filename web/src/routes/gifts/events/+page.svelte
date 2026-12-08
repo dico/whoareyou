@@ -1,7 +1,7 @@
 <!--
-  Hendelser: every occasion, the coming ones first (soonest at the top), then the ones that
-  have been (latest first). Each opens its plan under Hendelser (/gifts/events/<uuid>); a
-  new one starts as the next Christmas.
+  Anledninger: every occasion, the coming ones first (soonest at the top), then the ones that
+  have been (latest first). Each opens its page (/gifts/events/<uuid>, GiftPlanner); a new
+  one starts as the next Christmas.
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
@@ -58,13 +58,13 @@
 
 <PageHeader
   eyebrow={t('gifts.title')}
-  title={t('gifts.events')}
+  title={t('gifts.planner.occasions')}
   phoneTitle={t('gifts.title')}
   showOnPhone
 >
   {#snippet actions()}
     <Button variant="primary" icon={Plus} onclick={() => (sheetOpen = true)}>
-      {t('gifts.newEvent')}
+      {t('gifts.planner.newOccasion')}
     </Button>
   {/snippet}
 </PageHeader>
@@ -75,17 +75,21 @@
   <Skeleton lines={6} />
 {:else if !events.data.events.length}
   <Card>
-    <EmptyState icon={CalendarHeart} title={t('gifts.noEvents')} text={t('gifts.plan.noneText')}>
+    <EmptyState
+      icon={CalendarHeart}
+      title={t('gifts.planner.noOccasions')}
+      text={t('gifts.plan.noneText')}
+    >
       {#snippet action()}
         <Button variant="primary" icon={Plus} onclick={() => (sheetOpen = true)}>
-          {t('gifts.newEvent')}
+          {t('gifts.planner.newOccasion')}
         </Button>
       {/snippet}
     </EmptyState>
   </Card>
 {:else}
   <div class="sections">
-    {#each [{ title: t('gifts.upcomingEvents'), list: split.coming }, { title: t('gifts.latestEvents'), list: split.past }] as section (section.title)}
+    {#each [{ title: t('gifts.planner.upcoming'), list: split.coming }, { title: t('gifts.planner.earlier'), list: split.past }] as section (section.title)}
       {#if section.list.length}
         <Card title={section.title} count={section.list.length} flush>
           <List>

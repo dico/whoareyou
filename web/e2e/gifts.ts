@@ -60,7 +60,46 @@ function gift(uuid: string, title: string, extra: object = {}) {
     visibility: 'shared',
     givers: [KARI, OLA],
     recipients: [],
+    chosen: false,
+    giver_name: null,
+    shop: null,
     ...extra
+  };
+}
+
+const STEP_ORDER = ['idea', 'reserved', 'purchased', 'wrapped', 'given'];
+
+/** The plan's row for one person (draft 03c), from the v1-shaped entry. */
+function recipientOf(e: {
+  person: ReturnType<typeof person>;
+  gifts: ReturnType<typeof gift>[];
+  wishes: number;
+}) {
+  const gifts = e.gifts.map((g) => ({ ...g, chosen: g.status !== 'idea' || g.chosen }));
+  const chosen = gifts.filter((g) => g.chosen);
+  const spent = chosen
+    .filter((g) => g.status !== 'idea')
+    .reduce((sum, g) => sum + Number(g.price ?? 0), 0);
+  const step = chosen.length
+    ? (STEP_ORDER[Math.min(...chosen.map((g) => STEP_ORDER.indexOf(g.status)))] ?? 'idea')
+    : gifts.length
+      ? 'pick'
+      : 'none';
+  return {
+    key: `v:c:${e.person.uuid}`,
+    uuid: null,
+    label: null,
+    members: [{ type: 'contact', ...e.person, notes: null }],
+    context: null,
+    budget: null,
+    comment: null,
+    gifts,
+    status: step,
+    spent,
+    planned: 0,
+    wishes: e.wishes,
+    hidden_from: null,
+    past: []
   };
 }
 
@@ -103,8 +142,17 @@ export const PLANNING = {
     })
   ],
   received: [],
-  totals: { people: 7, ready: 2, ideas: 2, missing: 3, spent: 648 }
+  totals: { people: 7, ready: 2, ideas: 2, missing: 3, spent: 648 },
+  recipients: [] as ReturnType<typeof recipientOf>[],
+  shared_ideas: [],
+  family: [
+    { ...person('p-kari', 'Kari', 'Nordby'), adult: true },
+    { ...person('p-ola', 'Ola', 'Nordby'), adult: true }
+  ],
+  previous: LAST_CHRISTMAS,
+  money: { budget: 0, spent: 648, planned: 0 }
 };
+PLANNING.recipients = PLANNING.people.map(recipientOf);
 
 const from = (...givers: object[]) => ({ givers, ours: false });
 
@@ -497,6 +545,12 @@ export async function fakeGifts(page: Page, sent: Sent = []) {
         sent.push({ method, path, body });
         if (method === 'POST' && path === '/api/gifts/orders') {
           return route.fulfill({ status: 201, json: { uuid: 'g-new' } });
+        }
+        if (method === 'POST' && /^\/api\/gifts\/events\/[^/]+\/received$/.test(path)) {
+          return route.fulfill({ status: 201, json: { uuids: ['g-got'], linked: false } });
+        }
+        if (method === 'POST' && /^\/api\/gifts\/events\/[^/]+\/recipients$/.test(path)) {
+          return route.fulfill({ status: 201, json: { uuids: ['r-new'] } });
         }
         if (method === 'POST' && path === '/api/gifts/products') {
           return route.fulfill({

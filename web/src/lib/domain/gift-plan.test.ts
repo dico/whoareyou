@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import type { GiftCard, GiftFamilyPerson, GiftParticipant } from '#contracts';
+import { byGiver, byRecipient, familyFromText, normalName, parseLine } from './gift-plan.ts';
+
+const kari: GiftFamilyPerson = {
+  uuid: 'k',
+  first_name: 'Kari',
+  last_name: 'Nordby',
+  avatar: null,
+  adult: true
+};
+const ola: GiftFamilyPerson = { ...kari, uuid: 'o', first_name: 'Ola' };
+const ella: GiftFamilyPerson = { ...kari, uuid: 'e', first_name: 'Ella', adult: false };
+const family = [kari, ola, ella];
+
+const to = (p: GiftFamilyPerson): GiftParticipant => ({
+  type: 'contact',
+  uuid: p.uuid,
+  first_name: p.first_name,
+  last_name: p.last_name,
+  avatar: null
+});
+
+function got(uuid: string, title: string, extra: Partial<GiftCard> = {}): GiftCard {
+  return {
+    uuid,
+    title,
+    status: 'given',
+    order_type: 'incoming',
+    price: null,
+    image: null,
+    product_uuid: null,
+    event_uuid: 'e1',
+    from_wishlist: false,
+    ours: false,
+    notes: null,
+    visibility: 'shared',
+    chosen: true,
+    giver_name: null,
+    shop: null,
+    givers: [],
+    recipients: [],
+    ...extra
+  };
+}
+
+describe('«Fått» as a note', () => {
+  it('reads «giver: gift, gift», and nothing without a colon or gifts', () => {
+    expect(parseLine('Mormor og morfar: ullgenser, bok ')).toEqual({
+      who: 'Mormor og morfar',
+      items: ['ullgenser', 'bok']
+    });
+    expect(parseLine('ullgenser')).toBeNull();
+    expect(parseLine('Mormor:  ')).toBeNull();
+  });
+
+  it('«og», «&» and «+» are the same name', () => {
+    expect(normalName('Mormor og Morfar')).toBe(normalName('mormor & morfar'));
+    expect(normalName('Mormor+morfar')).toBe('mormor & morfar');
+  });
+
+  it('«oss» is the grown-ups, «alle» everyone, and an unknown name nobody', () => {
+    expect(familyFromText('oss', family)).toEqual(['k', 'o']);
+    expect(familyFromText('Ella og Ola', family)).toEqual(['e', 'o']);
+    expect(familyFromText('alle', family)).toEqual(['k', 'o', 'e']);
+    expect(familyFromText('Tante Berit', family)).toBeNull();
+  });
+
+  it('per recipient: the grown-ups together first, then each one, a line per giver', () => {
+    const received = [
+      got('3', 'Bok', { recipients: [to(ella)], giver_name: 'Mormor' }),
+      got('2', 'Ullgenser', { recipients: [to(ella)], giver_name: 'mormor' }),
+      got('1', 'Vin', { recipients: [to(kari), to(ola)], giver_name: 'Naboen' })
+    ];
+    const sections = byRecipient(received, family);
+    expect(sections.map((s) => s.key)).toEqual(['r:k,o', 'r:k', 'r:o', 'r:e']);
+    expect(sections[0]?.lines.map((l) => l.label)).toEqual(['Naboen']);
+    const ellas = sections[3]?.lines ?? [];
+    expect(ellas).toHaveLength(1);
+    expect(ellas[0]?.gifts.map((g) => g.title)).toEqual(['Ullgenser', 'Bok']);
+    expect(ellas[0]?.linked).toBe(false);
+  });
+
+  it('per giver: a section per giver, a line per who got it', () => {
+    const received = [
+      got('2', 'Sokker', { recipients: [to(ola)], giver_name: 'Mormor' }),
+      got('1', 'Bok', { recipients: [to(ella)], giver_name: 'Mormor' })
+    ];
+    const sections = byGiver(received, family);
+    expect(sections).toHaveLength(1);
+    expect(sections[0]?.lines.map((l) => l.gifts[0]?.title)).toEqual(['Bok', 'Sokker']);
+  });
+});

@@ -1,0 +1,732 @@
+<!--
+  Gaver (draft 03c, C): the plan for one occasion. On top the occasion (a menu to switch it),
+  when it is, and ⋯ for the rare things. Then «Gitt | Fått» and one line: what is spent of the
+  budget, or what the family got. «Gitt» is the recipients, a row each: the picked gift, the
+  budget (changed right in the row) and the status in five steps; a row opens in place, on a
+  phone in a sheet. Under them «Legg til mottaker», and the grid for everyone at once.
+  «Fått» is a note, one column (ReceivedNotes).
+  The occasion's page under Gaver › Anledninger (/gifts/events/<uuid>; /gifts leads here for
+  the next one). The occasion is the heading, and its ⌄ switches to another. ?modus=fatt opens
+  «Fått» (the default from the occasion's day on), ?add=gift (the + sheet) the gift sheet.
+-->
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import { MediaQuery, SvelteSet } from 'svelte/reactivity';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Gift from '@lucide/svelte/icons/gift';
+  import Info from '@lucide/svelte/icons/info';
+  import Lightbulb from '@lucide/svelte/icons/lightbulb';
+  import List from '@lucide/svelte/icons/list';
+  import ListPlus from '@lucide/svelte/icons/list-plus';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Settings2 from '@lucide/svelte/icons/settings-2';
+  import Wallet from '@lucide/svelte/icons/wallet';
+  import type { GiftCard, GiftOccasion, PlanRecipient } from '#contracts';
+  import { ApiError } from '#lib/api/client.ts';
+  import {
+    addRecipients,
+    deleteRecipient,
+    planningQuery,
+    saveGift,
+    saveRecipient,
+    setGiftStatus,
+    type RecipientValues
+  } from '#lib/api/queries/gifts.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import Button from '#lib/ui/Button.svelte';
+  import Card from '#lib/ui/Card.svelte';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import EmptyState from '#lib/ui/EmptyState.svelte';
+  import IconButton from '#lib/ui/IconButton.svelte';
+  import IconTile from '#lib/ui/IconTile.svelte';
+  import Input from '#lib/ui/Input.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
+  import type { MenuItem } from '#lib/ui/menu.ts';
+  import PageHeader from '#lib/ui/PageHeader.svelte';
+  import Popover from '#lib/ui/Popover.svelte';
+  import Segmented from '#lib/ui/Segmented.svelte';
+  import Sheet from '#lib/ui/Sheet.svelte';
+  import Skeleton from '#lib/ui/Skeleton.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
+  import EventSheet from './EventSheet.svelte';
+  import GiftSheet from './GiftSheet.svelte';
+  import GiftsNav from './GiftsNav.svelte';
+  import LinkGiverSheet from './LinkGiverSheet.svelte';
+  import MergeProductSheet from './MergeProductSheet.svelte';
+  import PlanBudget from './PlanBudget.svelte';
+  import PlanDetail from './PlanDetail.svelte';
+  import PlanGrid from './PlanGrid.svelte';
+  import PlanRow from './PlanRow.svelte';
+  import PlanSteps from './PlanSteps.svelte';
+  import ReceivedNotes from './ReceivedNotes.svelte';
+  import RecipientAdd from './RecipientAdd.svelte';
+  import SharedIdeasSheet from './SharedIdeasSheet.svelte';
+  import SwapProductSheet from './SwapProductSheet.svelte';
+  import TakeOverSheet from './TakeOverSheet.svelte';
+  import {
+    STEPS,
+    formatNumber,
+    isReady,
+    kroner,
+    membersOf,
+    recipientName,
+    type Step
+  } from './gift-plan.ts';
+  import { nextChristmas, occasionIcon, occasionLabel, occasionLine } from './gifts.ts';
+
+  let { event }: { event: string } = $props();
+
+  const plan = createQuery(() => planningQuery(event));
+  const data = $derived(plan.data);
+  const occasion = $derived(data?.occasion ?? null);
+  const recipients = $derived(data?.recipients ?? []);
+
+  const phone = new MediaQuery('(width <= 767px)');
+
+  // ── Links ─────────────────────────────────────────────────────────────────
+  type Change = { event?: string | null; modus?: 'gitt' | 'fatt' | null };
+  function hrefWith(change: Change): string {
+    // A one-off copy to build a link from, not state.
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
+    const next = new URLSearchParams(page.url.search);
+    next.delete('add');
+    next.delete('person');
+    if (change.modus !== undefined) {
+      if (change.modus) next.set('modus', change.modus);
+      else next.delete('modus');
+    }
+    if (change.event !== undefined) next.delete('modus');
+    const target = change.event === undefined ? event : change.event;
+    next.delete('event');
+    const path = target
+      ? resolve('/gifts/events/[uuid]', { uuid: target })
+      : resolve('/gifts/events');
+    const query = next.toString();
+    return path + (query ? `?${query}` : '');
+  }
+  function go(change: Change, replace = false) {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- hrefWith resolves the path
+    return goto(hrefWith(change), { replace, reset: false });
+  }
+
+  // ── Gitt | Fått ─────────────────────────────────────────────────────────
+  /** From the occasion's day on, what the family got is what is written down. */
+  const isPast = $derived.by(() => {
+    if (!occasion?.date) return false;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return occasion.date.slice(0, 10) <= today;
+  });
+  const modus = $derived.by((): 'gitt' | 'fatt' => {
+    const param = page.url.searchParams.get('modus');
+    if (param === 'fatt' || param === 'gitt') return param;
+    return isPast ? 'fatt' : 'gitt';
+  });
+  const modes = $derived([
+    { value: 'gitt' as const, label: `${t('gifts.planner.given')} ${recipients.length}` },
+    {
+      value: 'fatt' as const,
+      label: `${t('gifts.planner.received')} ${data?.received.length ?? 0}`
+    }
+  ]);
+
+  // ── Money ───────────────────────────────────────────────────────────────
+  const money = $derived(data?.money ?? { budget: 0, spent: 0, planned: 0 });
+  const cap = $derived(kroner(occasion?.budget));
+  const left = $derived(money.budget - money.spent);
+  const capOver = $derived(cap !== null && money.spent > cap);
+  const ready = $derived(recipients.filter(isReady).length);
+  const max = $derived(Math.max(money.budget, money.spent + money.planned, 1));
+
+  // ── Rows: open in place, on a phone in a sheet ─────────────────────────
+  const open = new SvelteSet<string>();
+  let sheetKey = $state<string | null>(null);
+  const sheetRow = $derived(recipients.find((r) => r.key === sheetKey) ?? null);
+  function toggle(r: PlanRecipient) {
+    if (phone.current) {
+      sheetKey = r.key;
+      return;
+    }
+    if (open.has(r.key)) open.delete(r.key);
+    else open.add(r.key);
+  }
+  // A new occasion starts closed.
+  $effect(() => {
+    void occasion?.uuid;
+    untrack(() => {
+      open.clear();
+      sheetKey = null;
+    });
+  });
+
+  const addRecs = createMutation(() => addRecipients);
+  const saveRec = createMutation(() => saveRecipient);
+  const removeRec = createMutation(() => deleteRecipient);
+  const status = createMutation(() => setGiftStatus);
+  const save = createMutation(() => saveGift);
+
+  /** A change to a recipient: their row, or a row made for one who has none yet. */
+  async function change(r: PlanRecipient, values: RecipientValues) {
+    if (r.uuid) return saveRec.mutateAsync({ uuid: r.uuid, values });
+    if (!occasion) return;
+    return addRecs.mutateAsync({
+      event: occasion.uuid,
+      recipients: [{ ...membersOf(r), ...values }]
+    });
+  }
+  const setBudget = (r: PlanRecipient, budget: number | null) => change(r, { budget });
+  const setComment = (r: PlanRecipient, comment: string | null) => change(r, { comment });
+
+  async function add(values: RecipientValues) {
+    if (!occasion) return;
+    await addRecs.mutateAsync({ event: occasion.uuid, recipients: [values] });
+  }
+
+  /** The steps in the phone's sheet (PlanRow has the same on its line). */
+  const idx = (s: string) => (STEPS as readonly string[]).indexOf(s);
+  function setStep(r: PlanRecipient, step: Step, onlyBehind: boolean) {
+    for (const g of r.gifts.filter((x) => x.chosen)) {
+      if (g.status === step || (onlyBehind && idx(g.status) >= idx(step))) continue;
+      if (step === 'idea')
+        save.mutate({ uuid: g.uuid, values: { status: 'idea', is_chosen: true } });
+      else status.mutate({ uuid: g.uuid, status: step });
+    }
+  }
+
+  // ── Rename ───────────────────────────────────────────────────────────────
+  let renameOpen = $state(false);
+  let renaming = $state<PlanRecipient | null>(null);
+  let renameText = $state('');
+  function rename(r: PlanRecipient) {
+    renaming = r;
+    renameText = r.label ?? '';
+    sheetKey = null;
+    renameOpen = true;
+  }
+  async function saveName(e: SubmitEvent) {
+    e.preventDefault();
+    if (!renaming) return;
+    await change(renaming, { label: renameText.trim() || null });
+    renameOpen = false;
+  }
+
+  async function remove(r: PlanRecipient) {
+    if (!r.uuid) return;
+    const name = recipientName(r);
+    const ok = await confirmDialog({
+      title: t('gifts.planner.removeConfirm', { name }),
+      text: t('gifts.planner.removeText', { name }),
+      confirmLabel: t('gifts.planner.remove'),
+      danger: true
+    });
+    if (!ok) return;
+    removeRec.mutate(
+      { uuid: r.uuid },
+      {
+        onSuccess: () => {
+          sheetKey = null;
+          toast(t('gifts.planner.removed', { name }));
+        },
+        onError: (err) => {
+          if (err instanceof ApiError && err.status === 409)
+            toast(t('gifts.planner.removeBlocked'), { tone: 'bad' });
+        }
+      }
+    );
+  }
+
+  // ── Sheets (one at a time) ────────────────────────────────────────────────
+  let giftOpen = $state(false);
+  let giftEdit = $state<GiftCard | null>(null);
+  let swapOpen = $state(false);
+  let swapGift = $state<GiftCard | null>(null);
+  let mergeOpen = $state(false);
+  let mergeGift = $state<GiftCard | null>(null);
+  let linkOpen = $state(false);
+  let linkName = $state('');
+  let eventOpen = $state(false);
+  let eventEdit = $state<GiftOccasion | null>(null);
+  let takeOpen = $state(false);
+  let sharedOpen = $state(false);
+
+  function addGift() {
+    giftEdit = null;
+    giftOpen = true;
+  }
+  function editGift(gift: GiftCard) {
+    giftEdit = gift;
+    giftOpen = true;
+  }
+  function swapProduct(gift: GiftCard) {
+    giftOpen = false;
+    swapGift = gift;
+    swapOpen = true;
+  }
+  function mergeProduct(gift: GiftCard) {
+    mergeGift = gift;
+    mergeOpen = true;
+  }
+  function linkGiver(name: string) {
+    linkName = name;
+    linkOpen = true;
+  }
+  function newEvent() {
+    eventEdit = null;
+    eventOpen = true;
+  }
+  function editEvent() {
+    eventEdit = occasion;
+    eventOpen = true;
+  }
+
+  // The + sheet links here with ?add=gift: a new gift for the occasion shown, once it is known.
+  $effect(() => {
+    if (page.url.searchParams.get('add') !== 'gift' || !data) return;
+    untrack(() => {
+      addGift();
+      void go({}, true);
+    });
+  });
+
+  const occasionItems: MenuItem[] = $derived([
+    ...(data?.occasions ?? []).slice(0, 12).map((o) => ({
+      label: occasionLabel(o),
+      icon: occasionIcon(o.event_type),
+      selected: o.uuid === occasion?.uuid,
+      onselect: () => void go({ event: o.uuid })
+    })),
+    { separator: true } as const,
+    { label: t('gifts.planner.allOccasions'), icon: List, href: resolve('/gifts/events') },
+    { label: t('gifts.planner.newOccasion'), icon: Plus, onselect: newEvent }
+  ]);
+
+  const previous = $derived(data?.previous ?? null);
+  const moreItems: MenuItem[] = $derived([
+    ...(previous
+      ? [
+          {
+            label: t('gifts.planner.takeOver', { name: previous.name }),
+            icon: ListPlus,
+            onselect: () => (takeOpen = true)
+          }
+        ]
+      : []),
+    {
+      label: t('gifts.planner.shared'),
+      icon: Lightbulb,
+      hint: data?.shared_ideas.length ? String(data.shared_ideas.length) : undefined,
+      onselect: () => (sharedOpen = true)
+    },
+    {
+      label: cap === null ? t('gifts.planner.capSet') : t('gifts.planner.capEdit'),
+      icon: Wallet,
+      onselect: editEvent
+    },
+    { separator: true } as const,
+    { label: t('gifts.planner.editOccasion'), icon: Settings2, onselect: editEvent },
+    { label: t('gifts.planner.newOccasion'), icon: Plus, onselect: newEvent }
+  ]);
+
+  const christmas = $derived(nextChristmas());
+  const OccasionIcon = $derived(occasionIcon(occasion?.event_type ?? 'other'));
+  const tip = $derived(
+    [
+      t('gifts.planner.info'),
+      cap !== null ? t('gifts.planner.infoCap', { cap: formatNumber(cap) }) : ''
+    ]
+      .filter(Boolean)
+      .join(' ')
+  );
+</script>
+
+<PageHeader
+  title={occasion?.name ?? t('gifts.title')}
+  phoneTitle={t('gifts.title')}
+  back={{ href: resolve('/gifts/events'), label: t('gifts.planner.occasions') }}
+  showOnPhone
+>
+  {#snippet titleEnd()}
+    {#if data?.occasions.length}
+      <Menu label={t('gifts.planner.switchOccasion')} items={occasionItems} align="start">
+        {#snippet trigger(props)}
+          <IconButton icon={ChevronDown} label={t('gifts.planner.switchOccasion')} {...props} />
+        {/snippet}
+      </Menu>
+    {/if}
+  {/snippet}
+  {#if occasion}
+    <span class="when"><OccasionIcon />{occasionLine(occasion)}</span>
+  {/if}
+  {#snippet actions()}
+    {#if occasion}
+      <Menu label={t('ui.moreActions')} items={moreItems}>
+        {#snippet trigger(props)}
+          <IconButton icon={Ellipsis} label={t('ui.moreActions')} {...props} />
+        {/snippet}
+      </Menu>
+    {/if}
+  {/snippet}
+</PageHeader>
+<GiftsNav current="events" />
+
+{#if !data && plan.error}
+  <Card>
+    <EmptyState compact title={t('ui.failed', { message: plan.error.message })}>
+      {#snippet action()}
+        <Button onclick={() => plan.refetch()}>{t('ui.retry')}</Button>
+      {/snippet}
+    </EmptyState>
+  </Card>
+{:else if !data}
+  <div class="loading" aria-busy="true">
+    <Skeleton lines={2} />
+    <Skeleton lines={5} />
+  </div>
+{:else if !occasion}
+  <Card>
+    <EmptyState icon={Gift} title={t('gifts.plan.noneTitle')} text={t('gifts.plan.noneText')}>
+      {#snippet action()}
+        <Button variant="primary" onclick={newEvent}>
+          {t('gifts.plan.planChristmas', { name: christmas.name })}
+        </Button>
+      {/snippet}
+    </EmptyState>
+  </Card>
+{:else}
+  <div class="cbar">
+    <Segmented
+      label={t('gifts.title')}
+      options={modes}
+      value={modus}
+      onchange={(v: 'gitt' | 'fatt') =>
+        void go({ modus: v === (isPast ? 'fatt' : 'gitt') ? null : v }, true)}
+    />
+    {#if modus === 'gitt'}
+      <div class="sum" class:over={left < 0}>
+        <span class="b">
+          <b>{formatNumber(money.spent)}</b>
+          <span class="muted">
+            {t('gifts.planner.budgetOf', { budget: formatNumber(money.budget) })}
+          </span>
+        </span>
+        <span class="bar" class:over={left < 0} aria-hidden="true">
+          <span class="fill" style:width="{(money.spent / max) * 100}%"></span>
+          <span class="planned" style:width="{(money.planned / max) * 100}%"></span>
+        </span>
+        <span class="b" class:bad={left < 0}>
+          {left < 0
+            ? t('gifts.planner.over', { amount: formatNumber(-left) })
+            : t('gifts.planner.left', { amount: formatNumber(left) })}
+        </span>
+        {#if recipients.length}
+          <span class="b muted wide">
+            · {t('gifts.planner.ready', { ready, count: recipients.length })}
+          </span>
+        {/if}
+        {#if capOver && cap !== null}
+          <span class="b bad wide">· {t('gifts.planner.capOver', { cap: formatNumber(cap) })}</span>
+        {/if}
+        <Popover label={t('gifts.planner.colBudget')} align="end" width="20rem">
+          {#snippet trigger(props)}
+            <IconButton icon={Info} label={t('gifts.planner.colBudget')} size="sm" {...props} />
+          {/snippet}
+          <p class="tip">{tip}</p>
+          {#if money.planned}
+            <p class="tip">
+              {t('gifts.planner.notOrdered', { amount: formatNumber(money.planned) })}
+            </p>
+          {/if}
+        </Popover>
+      </div>
+    {/if}
+  </div>
+
+  {#if modus === 'fatt'}
+    <ReceivedNotes
+      event={occasion.uuid}
+      received={data.received}
+      family={data.family}
+      {recipients}
+      onedit={editGift}
+      onswap={swapProduct}
+      onmerge={mergeProduct}
+      onlink={linkGiver}
+    />
+  {:else if !recipients.length}
+    <Card>
+      <div class="empty">
+        <IconTile icon={ListPlus} />
+        <h2>{t('gifts.planner.emptyTitle')}</h2>
+        {#if previous}
+          <Button variant="primary" icon={ListPlus} onclick={() => (takeOpen = true)}>
+            {t('gifts.planner.takeOver', { name: previous.name })}
+          </Button>
+        {/if}
+        <div class="empty-add">
+          <RecipientAdd {recipients} onadd={add} />
+        </div>
+      </div>
+    </Card>
+  {:else}
+    <div class="head" aria-hidden="true">
+      <span></span><span></span>
+      <span>{t('gifts.planner.colWho')}</span>
+      <span>{t('gifts.planner.colGift')}</span>
+      <span>{t('gifts.planner.colBudget')}</span>
+      <span>{t('gifts.planner.colStatus')}</span>
+    </div>
+    <div class="rows">
+      {#each recipients as r (r.key)}
+        <PlanRow
+          {r}
+          event={occasion.uuid}
+          shared={data.shared_ideas}
+          open={open.has(r.key) || sheetKey === r.key}
+          inline={!phone.current}
+          ontoggle={() => toggle(r)}
+          onbudget={setBudget}
+          onrename={rename}
+          onremove={remove}
+        />
+      {/each}
+    </div>
+    <RecipientAdd {recipients} onadd={add} />
+    <PlanGrid {recipients} onbudget={setBudget} oncomment={setComment} />
+  {/if}
+{/if}
+
+{#if phone.current && occasion}
+  <Sheet
+    open={Boolean(sheetRow)}
+    title={sheetRow ? recipientName(sheetRow) : ''}
+    onclose={() => (sheetKey = null)}
+  >
+    {#if sheetRow}
+      <div class="sheet-top">
+        <PlanBudget
+          spent={sheetRow.spent}
+          planned={sheetRow.planned}
+          budget={kroner(sheetRow.budget)}
+          name={recipientName(sheetRow)}
+          onsave={(b: number | null) => setBudget(sheetRow, b)}
+        />
+        <PlanSteps
+          step={sheetRow.status}
+          name={recipientName(sheetRow)}
+          onset={(s: Step) => setStep(sheetRow, s, false)}
+          onadvance={(s: Step) => setStep(sheetRow, s, true)}
+          onpick={() => {}}
+        />
+      </div>
+      <PlanDetail r={sheetRow} event={occasion.uuid} shared={data?.shared_ideas ?? []} inSheet />
+    {/if}
+  </Sheet>
+{/if}
+
+<Sheet bind:open={renameOpen} title={t('gifts.planner.rename')}>
+  <form id="recipient-name" onsubmit={saveName}>
+    <Input label={t('gifts.planner.renameLabel')} bind:value={renameText} autocomplete="off" />
+  </form>
+  {#snippet footer()}
+    <Button onclick={() => (renameOpen = false)}>{t('common.cancel')}</Button>
+    <Button variant="primary" type="submit" form="recipient-name">{t('common.save')}</Button>
+  {/snippet}
+</Sheet>
+
+{#if occasion && previous}
+  <TakeOverSheet bind:open={takeOpen} event={occasion.uuid} {previous} {recipients} />
+{/if}
+{#if occasion}
+  <SharedIdeasSheet
+    bind:open={sharedOpen}
+    event={occasion.uuid}
+    ideas={data?.shared_ideas ?? []}
+    {recipients}
+  />
+  <LinkGiverSheet bind:open={linkOpen} event={occasion.uuid} name={linkName} />
+{/if}
+<MergeProductSheet bind:open={mergeOpen} gift={mergeGift} />
+<GiftSheet
+  bind:open={giftOpen}
+  gift={giftEdit}
+  occasion={occasion?.uuid ?? null}
+  occasions={data?.occasions ?? []}
+  onswap={swapProduct}
+/>
+<SwapProductSheet bind:open={swapOpen} gift={swapGift} />
+<EventSheet
+  bind:open={eventOpen}
+  event={eventEdit}
+  onsaved={(uuid: string) => void go({ event: uuid })}
+  ondeleted={() => void go({ event: null })}
+/>
+
+<style>
+  .when {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .when :global(.lucide) {
+    width: 15px;
+    height: 15px;
+    color: var(--primary);
+  }
+
+  .loading {
+    display: grid;
+    gap: var(--s6);
+  }
+
+  .cbar {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    margin-bottom: var(--s5);
+  }
+
+  .sum {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--s3);
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 var(--s1) 0 var(--s4);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    font-size: var(--t-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .b {
+    white-space: nowrap;
+  }
+
+  .b b {
+    font-weight: 650;
+  }
+
+  .sum.over .b:first-child b,
+  .bad {
+    color: var(--bad);
+  }
+
+  .muted {
+    color: var(--text-3);
+  }
+
+  .bar {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 48px;
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    background: var(--surface-2);
+  }
+
+  .fill {
+    background: var(--primary);
+  }
+
+  .bar.over .fill {
+    background: var(--bad);
+  }
+
+  .planned {
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in sRGB, var(--primary) 55%, transparent) 0 3px,
+      transparent 3px 6px
+    );
+  }
+
+  .tip {
+    margin: 0;
+    padding: var(--s1) var(--s2);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .head {
+    display: grid;
+    grid-template-columns: 16px 40px minmax(130px, 1fr) minmax(0, 1.5fr) 124px 180px 30px;
+    gap: var(--s3);
+    padding: 0 var(--s2) var(--s2) calc(var(--card-pad) + var(--hairline));
+    color: var(--text-3);
+    font-size: var(--t-xs);
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+  }
+
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s10) var(--s6);
+    text-align: center;
+  }
+
+  .empty h2 {
+    font-size: var(--t-xl);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-tracking);
+  }
+
+  .empty-add {
+    width: min(480px, 100%);
+    text-align: left;
+  }
+
+  .sheet-top {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--s4);
+    align-items: center;
+    margin-bottom: var(--s4);
+  }
+
+  @media (width <= 1100px) {
+    .head {
+      grid-template-columns: 16px 40px minmax(110px, 1fr) minmax(0, 1fr) 110px auto 30px;
+    }
+  }
+
+  @media (width <= 767px) {
+    .cbar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--s2);
+      margin-bottom: var(--s4);
+    }
+
+    .sum {
+      gap: var(--s2);
+      padding: 0 var(--s1) 0 var(--s3);
+    }
+
+    .wide,
+    .head {
+      display: none;
+    }
+  }
+</style>

@@ -1,10 +1,12 @@
 <!--
-  One occasion's plan, opened from Hendelser (v1's path too): the same plan as Planlegging,
-  with «Hendelser» as the current pill and a link back to the list (GiftPlan).
+  One occasion's page under Gaver › Anledninger (v1's path too): who gets what, and what the
+  family got (GiftPlanner, draft 03c C).
 -->
 <script lang="ts">
   import { page } from '$app/state';
-  import GiftPlan from '#lib/domain/GiftPlan.svelte';
+  import GiftPlanner from '#lib/domain/GiftPlanner.svelte';
 </script>
 
-<GiftPlan event={page.params.uuid ?? null} section="events" />
+{#if page.params.uuid}
+  <GiftPlanner event={page.params.uuid} />
+{/if}

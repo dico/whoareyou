@@ -19,6 +19,7 @@
     showOnPhone = false,
     hero = false,
     lead,
+    titleEnd,
     children
   }: {
     title: string;
@@ -32,6 +33,8 @@
     hero?: boolean;
     /** Before the title, e.g. a large avatar. */
     lead?: Snippet;
+    /** Right after the title, in the heading: e.g. ⌄ to switch to another occasion. */
+    titleEnd?: Snippet;
     /** Under the title, e.g. a line about the person. */
     children?: Snippet;
   } = $props();
@@ -56,7 +59,14 @@
       <a class="crumb" href={back.href}><ChevronLeft />{back.label}</a>
     {/if}
     {#if eyebrow}<div class="eyebrow">{eyebrow}</div>{/if}
-    <h1>{title}</h1>
+    {#if titleEnd}
+      <div class="title-row">
+        <h1>{title}</h1>
+        {@render titleEnd()}
+      </div>
+    {:else}
+      <h1>{title}</h1>
+    {/if}
     {#if children}<div class="below">{@render children()}</div>{/if}
   </div>
   {#if actions}<div class="actions">{@render actions()}</div>{/if}
@@ -72,6 +82,13 @@
   }
 
   .heading {
+    min-width: 0;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
     min-width: 0;
   }
 

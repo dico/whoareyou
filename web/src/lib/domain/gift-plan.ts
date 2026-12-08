@@ -1,0 +1,275 @@
+// The gift plan (draft 03c, C) in words and lists: the five steps, a recipient's name, and
+// «Fått» as a note: «Mormor og morfar: ullgenser, bok» parsed, and the gifts grouped per
+// family member or per giver. The rules (who is on the list, what counts in «Brukt») are the
+// backend's (domain/gifts/planning.ts); this only reads and phrases them, so it is unit tested.
+import type {
+  GiftCard,
+  GiftFamilyPerson,
+  GiftParticipant,
+  PlanRecipient,
+  PlanStep,
+  RecipientMember
+} from '#contracts';
+import { intlLocale, t } from '#lib/i18n/i18n.svelte.ts';
+import { formatList } from '#lib/ui/format.ts';
+import { fold, fullName } from './people.ts';
+
+/** The steps of a picked gift: Idé → Bestilt → Kjøpt → Pakket → Levert. */
+export const STEPS = ['idea', 'reserved', 'purchased', 'wrapped', 'given'] as const;
+export type Step = (typeof STEPS)[number];
+
+export function stepLabel(step: PlanStep): string {
+  return t(`gifts.planner.steps.${step}`);
+}
+
+/** Where the step is: not started, under way (ordered), or done. */
+export function stepTone(step: PlanStep): 'none' | 'idea' | 'warn' | 'ok' {
+  if (step === 'none' || step === 'pick') return 'none';
+  if (step === 'idea') return 'idea';
+  return step === 'reserved' ? 'warn' : 'ok';
+}
+
+/** The step one click moves to, or null at the end (or before a gift is picked). */
+export function nextStep(step: PlanStep): Step | null {
+  const i = (STEPS as readonly string[]).indexOf(step);
+  return i >= 0 && i < STEPS.length - 1 ? (STEPS[i + 1] ?? null) : null;
+}
+
+const memberFirst = (m: RecipientMember | GiftParticipant) =>
+  m.type === 'contact' ? m.first_name : m.name;
+
+/** «Aud og Leif Nordby», «Mats Berg og Sara Holm», a group's name, or a mix. */
+export function membersName(members: readonly (RecipientMember | GiftParticipant)[]): string {
+  const people = members.filter((m) => m.type === 'contact');
+  const groups = members.filter((m) => m.type === 'company').map((m) => m.name);
+  let names: string[] = [];
+  if (people.length === 1 && people[0]) names = [fullName(people[0])];
+  else if (people.length > 1) {
+    const last = people[0]?.last_name;
+    names =
+      last && people.every((p) => p.last_name === last)
+        ? [`${formatList(people.map((p) => p.first_name))} ${last}`]
+        : people.map(fullName);
+  }
+  return formatList([...names, ...groups]);
+}
+
+/** The name on the row: the label, or the members' names. */
+export function recipientName(r: Pick<PlanRecipient, 'label' | 'members'>): string {
+  return r.label || membersName(r.members) || t('gifts.planner.nobody');
+}
+
+/** «Randi og Tor», for «Notat om …». */
+export function firstNames(r: Pick<PlanRecipient, 'label' | 'members'>): string {
+  return r.members.length ? formatList(r.members.map(memberFirst)) : (r.label ?? '');
+}
+
+/** What a recipient's line shows: the first picked gift, how many more, and the ideas. */
+export function giftSummary(r: Pick<PlanRecipient, 'gifts'>) {
+  const chosen = r.gifts.filter((g) => g.chosen);
+  const ideas = r.gifts.filter((g) => !g.chosen);
+  return { first: chosen[0] ?? null, more: Math.max(0, chosen.length - 1), ideas };
+}
+
+/** «1 990», without «kr»: the plan's numbers sit under a heading that says kroner. */
+export function formatNumber(n: number): string {
+  return new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 0 }).format(n);
+}
+
+/** A price as a number, or null. */
+export const kroner = (value: string | null | undefined): number | null =>
+  value === null || value === undefined || value === '' ? null : Number(value);
+
+/** Who a recipient is, for saving it as a row (a recipient without a row gets one so). */
+export function membersOf(r: Pick<PlanRecipient, 'label' | 'members'>) {
+  return {
+    contact_uuids: r.members.filter((m) => m.type === 'contact').map((m) => m.uuid),
+    company_uuids: r.members.filter((m) => m.type === 'company').map((m) => m.uuid),
+    label: r.label
+  };
+}
+
+/** A new gift for a recipient at the occasion: for its members, shared with the family. */
+export function giftValuesFor(r: Pick<PlanRecipient, 'uuid' | 'members'>, event: string) {
+  return {
+    event_uuid: event,
+    plan_recipient_uuid: r.uuid,
+    recipient_uuids: r.members.filter((m) => m.type === 'contact').map((m) => m.uuid),
+    recipient_company_uuids: r.members.filter((m) => m.type === 'company').map((m) => m.uuid),
+    visibility: 'shared' as const
+  };
+}
+
+/** Ready: the picked gift is wrapped or given. */
+export const isReady = (r: Pick<PlanRecipient, 'status'>) =>
+  r.status === 'wrapped' || r.status === 'given';
+
+// ── Fått ────────────────────────────────────────────────────────────────────
+
+/** «Mormor og morfar: ullgenser, bok» → who and the gifts; null without a colon or gifts. */
+export function parseLine(text: string): { who: string; items: string[] } | null {
+  const at = text.indexOf(':');
+  if (at < 0) return null;
+  const who = text.slice(0, at).trim();
+  const items = text
+    .slice(at + 1)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return who && items.length ? { who, items } : null;
+}
+
+/** «Mormor og morfar», «mormor & morfar»: the same name. */
+export function normalName(text: string): string {
+  return fold(text)
+    .replace(/\s+(og|and|\+)\s+|\s*[&+]\s*/g, ' & ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * «Ella og Emil», «Ella, Emil», «oss», «begge», «alle» → family members' uuids. «Oss» and
+ * «begge» are the grown-ups (with a login). null when a name is not in the family.
+ */
+export function familyFromText(text: string, family: readonly GiftFamilyPerson[]): string[] | null {
+  const words = normalName(text)
+    .split(/\s*(?:&|,)\s*/)
+    .filter(Boolean);
+  if (!words.length) return null;
+  const out = new Set<string>();
+  for (const w of words) {
+    if (['oss', 'begge', 'vi', 'us', 'both'].includes(w)) {
+      for (const p of family.filter((f) => f.adult)) out.add(p.uuid);
+    } else if (w === 'alle' || w === 'all') {
+      for (const p of family) out.add(p.uuid);
+    } else {
+      const hit = family.filter((p) => fold(p.first_name) === w || fold(fullName(p)) === w);
+      if (hit.length !== 1 || !hit[0]) return null;
+      out.add(hit[0].uuid);
+    }
+  }
+  return [...out];
+}
+
+/** Who gave it, as one key: the same people, or the same typed name. */
+export function giverKey(g: GiftCard): string {
+  if (g.givers.length) {
+    const uuids = g.givers.map((p) => p.uuid).sort();
+    return `p:${uuids.join(',')}`;
+  }
+  if (g.giver_name) return `n:${normalName(g.giver_name)}`;
+  return 'none';
+}
+
+/** The giver as the note shows them: as typed, or the people's names. */
+export function giverLabel(g: GiftCard): string {
+  return g.giver_name || membersName(g.givers) || t('gifts.planner.got.unknownGiver');
+}
+
+/** Which family members got it, as one key. */
+export function toKey(g: GiftCard, family: readonly GiftFamilyPerson[]): string {
+  const ours = new Set(family.map((p) => p.uuid));
+  return `r:${g.recipients
+    .filter((p) => ours.has(p.uuid))
+    .map((p) => p.uuid)
+    .sort()
+    .join(',')}`;
+}
+
+export type NoteLine = { key: string; label: string; gifts: GiftCard[]; linked: boolean };
+export type NoteSection = {
+  key: string;
+  title: string;
+  /** Per mottaker: who the field's gifts are for. Per giver: the giver's first gift. */
+  to: string[];
+  from: GiftCard | null;
+  lines: NoteLine[];
+};
+
+function linesBy(
+  gifts: readonly GiftCard[],
+  key: (g: GiftCard) => string,
+  label: (g: GiftCard) => string,
+  linked: (g: GiftCard) => boolean
+) {
+  const lines = new Map<string, NoteLine>();
+  for (const g of gifts) {
+    const k = key(g);
+    let line = lines.get(k);
+    if (!line) lines.set(k, (line = { key: k, label: label(g), gifts: [], linked: linked(g) }));
+    line.gifts.push(g);
+  }
+  return [...lines.values()];
+}
+
+/** The family members a key stands for, as names: «Kari og Ola». */
+function namesFor(key: string, family: readonly GiftFamilyPerson[]): string {
+  const uuids = key.slice(2).split(',').filter(Boolean);
+  const names = uuids.flatMap((u) => family.find((p) => p.uuid === u)?.first_name ?? []);
+  return names.length ? formatList(names) : t('gifts.planner.got.nobody');
+}
+
+/**
+ * «Per mottaker»: a heading per family member (and one for the grown-ups together), then a
+ * line per giver. Oldest first, so a new gift lands at the bottom, by the field.
+ */
+export function byRecipient(
+  received: readonly GiftCard[],
+  family: readonly GiftFamilyPerson[]
+): NoteSection[] {
+  const oldest = [...received].reverse();
+  const adults = family
+    .filter((p) => p.adult)
+    .map((p) => p.uuid)
+    .sort();
+  const keys = [
+    ...(adults.length > 1 ? [`r:${adults.join(',')}`] : []),
+    ...family.map((p) => `r:${p.uuid}`)
+  ];
+  for (const g of oldest) {
+    const k = toKey(g, family);
+    if (!keys.includes(k)) keys.push(k);
+  }
+  return keys.map((key) => {
+    const gifts = oldest.filter((g) => toKey(g, family) === key);
+    return {
+      key,
+      title: namesFor(key, family),
+      to: key.slice(2).split(',').filter(Boolean),
+      from: null,
+      lines: linesBy(gifts, giverKey, giverLabel, (g) => g.givers.length > 0)
+    };
+  });
+}
+
+/** «Per giver»: a heading per giver, then a line per family member (or members) who got something. */
+export function byGiver(
+  received: readonly GiftCard[],
+  family: readonly GiftFamilyPerson[]
+): NoteSection[] {
+  const oldest = [...received].reverse();
+  const sections = new Map<string, NoteSection>();
+  for (const g of oldest) {
+    const k = giverKey(g);
+    let section = sections.get(k);
+    if (!section) {
+      section = { key: k, title: giverLabel(g), to: [], from: g, lines: [] };
+      sections.set(k, section);
+    }
+  }
+  for (const section of sections.values()) {
+    const gifts = oldest.filter((g) => giverKey(g) === section.key);
+    section.lines = linesBy(
+      gifts,
+      (g) => toKey(g, family),
+      (g) => namesFor(toKey(g, family), family),
+      () => true
+    );
+  }
+  return [...sections.values()];
+}
+
+/** A gift in a line: its title, or «Bilde» when it is only a photo. */
+export function giftTitle(g: GiftCard): string {
+  return g.title || t('gifts.planner.got.photoOnly');
+}

@@ -1,0 +1,691 @@
+<!--
+  An open recipient on the gift plan (draft 03c, C): the ideas with the picked ones marked
+  (more than one may be picked), a field for a new idea or a shop link, «Fra felles idéer…»,
+  the note about them («Gjelder alle anledninger»: the person's own note), and «Tidligere år»
+  folded to one line. In the row on a large screen, in a sheet on a phone.
+-->
+<script lang="ts">
+  import { tick } from 'svelte';
+  import { createMutation } from '@tanstack/svelte-query';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Circle from '@lucide/svelte/icons/circle';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import Info from '@lucide/svelte/icons/info';
+  import Lightbulb from '@lucide/svelte/icons/lightbulb';
+  import Plus from '@lucide/svelte/icons/plus';
+  import X from '@lucide/svelte/icons/x';
+  import type { GiftCard, PlanRecipient, RecipientMember } from '#contracts';
+  import {
+    deleteGift,
+    saveGift,
+    saveGiftNote,
+    saveProduct,
+    scrapeProduct,
+    type GiftValues
+  } from '#lib/api/queries/gifts.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import { formatList } from '#lib/ui/format.ts';
+  import Menu from '#lib/ui/Menu.svelte';
+  import type { MenuItem } from '#lib/ui/menu.ts';
+  import Status from '#lib/ui/Status.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
+  import {
+    firstNames,
+    formatNumber,
+    giftValuesFor,
+    kroner,
+    stepLabel,
+    stepTone
+  } from './gift-plan.ts';
+  import { isUrl, priceOf } from './gifts.ts';
+
+  let {
+    r,
+    event,
+    shared,
+    inSheet = false
+  }: {
+    r: PlanRecipient;
+    /** The occasion's uuid. */
+    event: string;
+    /** The occasion's shared ideas. */
+    shared: readonly GiftCard[];
+    /** In a sheet: menus open as popovers. */
+    inSheet?: boolean;
+  } = $props();
+
+  const save = createMutation(() => saveGift);
+  const remove = createMutation(() => deleteGift);
+  const note = createMutation(() => saveGiftNote);
+  const product = createMutation(() => saveProduct);
+
+  const ideas = $derived([...r.gifts].sort((a, b) => Number(b.chosen) - Number(a.chosen)));
+  const who = $derived(firstNames(r));
+
+  /** Who a new idea is for: the row, and its people and groups (so v1 and history see it). */
+  const forThem = (): GiftValues => giftValuesFor(r, event);
+
+  function choose(g: GiftCard, on: boolean) {
+    save.mutate({
+      uuid: g.uuid,
+      values: on
+        ? { is_chosen: true, event_uuid: event, ...(r.uuid ? { plan_recipient_uuid: r.uuid } : {}) }
+        : { is_chosen: false, status: 'idea' }
+    });
+  }
+
+  async function removeIdea(g: GiftCard) {
+    const ok = await confirmDialog({
+      title: t('gifts.planner.removeIdea', { title: g.title }),
+      confirmLabel: t('common.delete'),
+      danger: true
+    });
+    if (!ok) return;
+    remove.mutate(
+      { uuid: g.uuid },
+      { onSuccess: () => toast(t('gifts.planner.ideaRemoved', { title: g.title }), { tone: 'ok' }) }
+    );
+  }
+
+  // ── A new idea: text, or a shop's link (its page gives the name, picture and price) ──
+  let text = $state('');
+  let adding = $state(false);
+  async function add(e: SubmitEvent) {
+    e.preventDefault();
+    const typed = text.trim();
+    if (!typed || adding) return;
+    adding = true;
+    try {
+      if (isUrl(typed)) {
+        const page = await scrapeProduct(typed).catch(() => null);
+        if (page?.blocked) toast(t('gifts.scrapeBlocked'), { tone: 'info' });
+        const found = page && !page.blocked ? page : null;
+        const name = found?.title.trim() || new URL(typed).hostname;
+        const price = priceOf(found?.price);
+        const uuid = await product.mutateAsync({
+          values: { name, url: typed, image_url: found?.image_url || null, default_price: price }
+        });
+        await save.mutateAsync({
+          values: { ...forThem(), title: name, product_uuid: uuid, price }
+        });
+      } else {
+        await save.mutateAsync({ values: { ...forThem(), title: typed } });
+      }
+      text = '';
+    } catch (err) {
+      toast(t('ui.failed', { message: err instanceof Error ? err.message : '' }), { tone: 'bad' });
+    } finally {
+      adding = false;
+    }
+  }
+
+  /** Shared ideas they do not have yet (the same product, or the same title). */
+  const free = $derived(
+    shared.filter(
+      (s) =>
+        !r.gifts.some(
+          (g) => (s.product_uuid && g.product_uuid === s.product_uuid) || g.title === s.title
+        )
+    )
+  );
+  const sharedItems: MenuItem[] = $derived(
+    free.map((s) => ({
+      label: s.title,
+      hint: s.price
+        ? t('gifts.planner.about', { amount: formatNumber(Number(s.price)) })
+        : undefined,
+      icon: Plus,
+      onselect: () =>
+        save.mutate({
+          values: {
+            ...forThem(),
+            title: s.title,
+            product_uuid: s.product_uuid,
+            price: kroner(s.price)
+          }
+        })
+    }))
+  );
+
+  // ── Price, right in the line ──
+  let pricing = $state<string | null>(null);
+  let priceDraft = $state('');
+  let priceInput = $state<HTMLInputElement>();
+  async function editPrice(g: GiftCard) {
+    pricing = g.uuid;
+    priceDraft = g.price ? String(Math.round(Number(g.price))) : '';
+    await tick();
+    priceInput?.select();
+  }
+  function savePrice(g: GiftCard, keep: boolean) {
+    if (pricing !== g.uuid) return;
+    pricing = null;
+    if (!keep) return;
+    const next = priceOf(priceDraft);
+    if (next !== kroner(g.price)) save.mutate({ uuid: g.uuid, values: { price: next } });
+  }
+
+  // ── The note: the person's own (contacts.notes), for every occasion ──
+  const notes = $state<Record<string, string>>({});
+  $effect.pre(() => {
+    for (const m of r.members) if (!(m.uuid in notes)) notes[m.uuid] = m.notes ?? '';
+  });
+  function saveNote(m: RecipientMember) {
+    const value = (notes[m.uuid] ?? '').trim();
+    if (value === (m.notes ?? '').trim()) return;
+    note.mutate(
+      { type: m.type, uuid: m.uuid, notes: value || null },
+      { onSuccess: () => toast(t('gifts.planner.noteSaved'), { tone: 'ok' }) }
+    );
+  }
+  const memberName = (m: RecipientMember) => (m.type === 'contact' ? m.first_name : m.name);
+
+  // ── Earlier years, folded to one line ──
+  let pastOpen = $state(false);
+  const lastGave = $derived(r.past.find((o) => o.gave.length));
+</script>
+
+<div class="detail" class:sheet={inSheet}>
+  <section class="ideas">
+    <h4>{t('gifts.planner.ideas')}</h4>
+    {#if ideas.length}
+      <ul class="list">
+        {#each ideas as g (g.uuid)}
+          <li class:chosen={g.chosen}>
+            <button
+              type="button"
+              class="pick"
+              aria-pressed={g.chosen}
+              aria-label={g.chosen
+                ? t('gifts.planner.unchoose', { title: g.title })
+                : t('gifts.planner.choose', { title: g.title })}
+              title={g.chosen
+                ? t('gifts.planner.unchoose', { title: g.title })
+                : t('gifts.planner.choose', { title: g.title })}
+              onclick={() => choose(g, !g.chosen)}
+            >
+              {#if g.chosen}<CircleCheck />{:else}<Circle />{/if}
+            </button>
+            <span class="title">
+              {g.title}{#if g.shop}<span class="shop"> · {g.shop}</span>{/if}
+            </span>
+            {#if pricing === g.uuid}
+              <input
+                bind:this={priceInput}
+                bind:value={priceDraft}
+                class="price-edit"
+                inputmode="numeric"
+                aria-label={t('gifts.planner.editPrice', { title: g.title })}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter') savePrice(g, true);
+                  if (e.key === 'Escape') savePrice(g, false);
+                }}
+                onblur={() => savePrice(g, true)}
+              />
+            {:else}
+              <button
+                type="button"
+                class="price"
+                class:faint={!g.price}
+                title={t('gifts.planner.editPrice', { title: g.title })}
+                onclick={() => editPrice(g)}
+              >
+                {g.price
+                  ? g.chosen && g.status !== 'idea'
+                    ? formatNumber(Number(g.price))
+                    : t('gifts.planner.about', { amount: formatNumber(Number(g.price)) })
+                  : t('gifts.planner.priceUnknown')}
+              </button>
+            {/if}
+            {#if g.chosen}
+              <Status tone={stepTone(g.status === 'cancelled' ? 'idea' : g.status)}>
+                {stepLabel(g.status === 'cancelled' ? 'idea' : g.status)}
+              </Status>
+            {:else}
+              <button
+                type="button"
+                class="remove"
+                aria-label={t('gifts.planner.removeIdea', { title: g.title })}
+                title={t('gifts.planner.removeIdea', { title: g.title })}
+                onclick={() => removeIdea(g)}
+              >
+                <X />
+              </button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="none">{t('gifts.planner.noIdeas')}</p>
+    {/if}
+    <form class="add" onsubmit={add}>
+      <Plus />
+      <input
+        bind:value={text}
+        placeholder={t('gifts.planner.newIdea')}
+        aria-label={t('gifts.planner.newIdea')}
+        autocomplete="off"
+        enterkeyhint="done"
+        disabled={adding}
+      />
+    </form>
+    {#if sharedItems.length}
+      <Menu label={t('gifts.planner.fromShared')} items={sharedItems} align="start" {inSheet}>
+        {#snippet trigger(props)}
+          <button type="button" class="from-shared" {...props}>
+            <Lightbulb />{t('gifts.planner.fromShared')}
+          </button>
+        {/snippet}
+      </Menu>
+    {/if}
+  </section>
+
+  <section class="side">
+    {#if r.members.length}
+      <h4>
+        {t('gifts.planner.note', { name: who })}
+        <span
+          class="info"
+          title={t('gifts.planner.noteInfo')}
+          aria-label={t('gifts.planner.noteInfo')}
+        >
+          <Info />
+        </span>
+      </h4>
+      {#each r.members as m (m.uuid)}
+        <label class="note">
+          {#if r.members.length > 1}<span class="whose">{memberName(m)}</span>{/if}
+          <textarea
+            bind:value={notes[m.uuid]}
+            rows="2"
+            placeholder={t('gifts.planner.notePlaceholder')}
+            aria-label={t('gifts.planner.note', { name: memberName(m) })}
+            onblur={() => saveNote(m)}></textarea>
+        </label>
+      {/each}
+    {/if}
+
+    {#if r.past.length}
+      <button
+        type="button"
+        class="past-toggle"
+        aria-expanded={pastOpen}
+        onclick={() => (pastOpen = !pastOpen)}
+      >
+        {#if pastOpen}<ChevronDown />{:else}<ChevronRight />{/if}
+        {t('gifts.planner.past')}
+        {#if !pastOpen && lastGave}
+          <span class="faint">· {lastGave.name}: {lastGave.gave[0]?.title}</span>
+        {/if}
+      </button>
+      {#if pastOpen}
+        <dl class="past">
+          {#each r.past as o (o.name + o.date)}
+            <dt>{o.name}</dt>
+            <dd>
+              {#if o.gave.length}
+                <span class="faint">{t('gifts.planner.pastGave')}</span>
+                {o.gave
+                  .map((g) => (g.price ? `${g.title} (${formatNumber(Number(g.price))})` : g.title))
+                  .join(', ')}
+              {/if}
+              {#if o.gave.length && o.got.length}<br />{/if}
+              {#if o.got.length}
+                <span class="faint">{t('gifts.planner.pastGot')}</span>
+                {o.got
+                  .map((g) =>
+                    g.to.length
+                      ? `${g.title} (${t('gifts.planner.pastTo', { names: formatList(g.to) })})`
+                      : g.title
+                  )
+                  .join(', ')}
+              {/if}
+            </dd>
+          {/each}
+        </dl>
+      {/if}
+    {:else}
+      <p class="none">{t('gifts.planner.pastNone')}</p>
+    {/if}
+  </section>
+</div>
+
+<style>
+  .detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    border-top: var(--hairline) solid var(--border);
+    background: color-mix(in sRGB, var(--surface-2) 40%, var(--surface));
+  }
+
+  .detail.sheet {
+    grid-template-columns: minmax(0, 1fr);
+    border-top: 0;
+    background: none;
+  }
+
+  section {
+    min-width: 0;
+    padding: var(--s3) var(--card-pad) var(--s4);
+  }
+
+  .detail.sheet section {
+    padding: var(--s2) 0 var(--s4);
+  }
+
+  .detail:not(.sheet) section + section {
+    border-left: var(--hairline) solid var(--border);
+  }
+
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    margin-bottom: var(--s2);
+    color: var(--text-3);
+    font-size: var(--t-xs);
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .info {
+    display: inline-grid;
+    place-items: center;
+    color: var(--text-3);
+    cursor: help;
+  }
+
+  .info :global(.lucide) {
+    width: 14px;
+    height: 14px;
+  }
+
+  .list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 38px;
+    font-size: var(--t-sm);
+  }
+
+  li + li {
+    border-top: var(--hairline) solid var(--border);
+  }
+
+  .pick {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    margin-left: calc(var(--s2) * -1);
+    border-radius: 50%;
+    color: var(--text-3);
+  }
+
+  .pick:hover {
+    background: var(--ok-subtle);
+    color: var(--ok);
+  }
+
+  .chosen .pick {
+    color: var(--ok);
+  }
+
+  .pick :global(.lucide) {
+    width: 19px;
+    height: 19px;
+  }
+
+  .title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chosen .title {
+    font-weight: 600;
+  }
+
+  .shop {
+    color: var(--text-3);
+    font-weight: 400;
+  }
+
+  .price {
+    flex-shrink: 0;
+    padding: var(--s1);
+    border-radius: var(--radius-sm);
+    color: var(--text-2);
+    font-size: var(--t-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .price:hover {
+    background: var(--surface-2);
+  }
+
+  .faint {
+    color: var(--text-3);
+  }
+
+  .price-edit {
+    width: 80px;
+    height: 28px;
+    padding: 0 var(--s2);
+    border: var(--hairline) solid var(--primary);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--t-xs);
+  }
+
+  .remove {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-sm);
+    color: var(--text-3);
+    opacity: 0;
+  }
+
+  .remove:hover {
+    background: var(--surface-2);
+    color: var(--bad);
+  }
+
+  .remove:focus-visible,
+  li:hover .remove {
+    opacity: 1;
+  }
+
+  .remove :global(.lucide) {
+    width: 14px;
+    height: 14px;
+  }
+
+  @media (hover: none) {
+    .remove {
+      opacity: 0.6;
+    }
+  }
+
+  .none {
+    color: var(--text-3);
+    font-size: var(--t-sm);
+  }
+
+  .add {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 38px;
+    margin-top: var(--s2);
+    padding: 0 var(--s3) 0 var(--s2);
+    border: var(--hairline) dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    color: var(--text-3);
+  }
+
+  .add:focus-within {
+    border-style: solid;
+    border-color: var(--primary);
+    background: var(--surface);
+  }
+
+  .add :global(.lucide) {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+  }
+
+  .add input {
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--t-sm);
+  }
+
+  .from-shared {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    margin: var(--s2) 0 0 calc(var(--s2) * -1);
+    padding: var(--s1) var(--s2);
+    border-radius: var(--radius-sm);
+    color: var(--primary);
+    font-size: var(--t-xs);
+    font-weight: 600;
+  }
+
+  .from-shared:hover {
+    background: var(--primary-subtle);
+  }
+
+  .from-shared :global(.lucide) {
+    width: 14px;
+    height: 14px;
+  }
+
+  .note {
+    display: block;
+    margin-bottom: var(--s2);
+  }
+
+  .whose {
+    display: block;
+    margin-bottom: var(--s1);
+    color: var(--text-2);
+    font-size: var(--t-xs);
+    font-weight: 600;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 3.2em;
+    padding: var(--s2) var(--s3);
+    border: var(--hairline) solid transparent;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--t-sm);
+    line-height: 1.5;
+    field-sizing: content;
+    resize: none;
+  }
+
+  textarea:hover {
+    border-color: var(--border-strong);
+  }
+
+  textarea:focus {
+    border-color: var(--primary);
+    outline: none;
+    background: var(--surface);
+  }
+
+  .past-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    max-width: 100%;
+    margin: var(--s2) 0 0 calc(var(--s1) * -1);
+    padding: var(--s1);
+    border-radius: var(--radius-sm);
+    color: var(--text-2);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .past-toggle:hover {
+    background: var(--surface-2);
+  }
+
+  .past-toggle :global(.lucide) {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+  }
+
+  .past-toggle .faint {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 400;
+    text-overflow: ellipsis;
+  }
+
+  .past {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s2) var(--s3);
+    margin: var(--s2) 0 0;
+    color: var(--text-2);
+    font-size: var(--t-xs);
+    line-height: 1.5;
+  }
+
+  .past dt {
+    color: var(--text-3);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .past dd {
+    margin: 0;
+  }
+
+  @media (width <= 767px) {
+    .detail {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* At least 16 px, so the phone does not zoom in on the field */
+    .add input,
+    textarea {
+      font-size: var(--t-lg);
+    }
+  }
+</style>

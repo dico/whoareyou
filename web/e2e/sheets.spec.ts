@@ -37,8 +37,8 @@ const SHEETS: [string, (page: Page) => Promise<void>][] = [
   ['life event', fromPersonMenu('Legg til livshendelse')],
   ['reminder', fromPersonMenu('Legg til påminnelse')],
   ['labels', fromPersonMenu('Merkelapper')],
-  ['gift', fromButton('/v2/gifts', 'Legg til gave til Mats Berg')],
-  ['occasion', fromButton('/v2/gifts/events', 'Ny hendelse')],
+  ['gift', (page) => page.goto('/v2/gifts/events/e-jul26?add=gift').then(() => undefined)],
+  ['occasion', fromButton('/v2/gifts/events', 'Ny anledning')],
   ['wish', fromButton('/v2/gifts/wishlists', 'Legg til ønske for Ola Nordby')],
   ['wishlist link', fromButton('/v2/gifts/wishlists', 'Del')],
   ['product', fromButton('/v2/gifts/products', 'Nytt produkt')]
