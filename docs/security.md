@@ -11,7 +11,7 @@ POST /api/auth/login (email + password)
   → If no 2FA + not trusted IP + trusted ranges configured:
       → email + SMTP available → send one-time email code, return challengeToken (email step)
       → otherwise → requires_2fa_setup (login cannot complete)
-  → Else → create session + return JWT + refresh token
+  → Else → create session: access JWT in the body, refresh token in an httpOnly cookie
 ```
 - An unknown (or deactivated) e-mail is compared against a dummy bcrypt hash of the same cost, so the answer takes as long as a wrong password and the time does not tell who has an account (8 Dec 2026).
 
@@ -27,9 +27,22 @@ POST /api/auth/login (email + password)
   "exp": 1234568790
 }
 ```
-- Access token: 15-minute expiry
-- Refresh token: 30 days (365 days on trusted IPs), stored as SHA-256 hash in `sessions` table
+- Access token: 15-minute expiry. v2 keeps it in memory only, never in localStorage or sessionStorage.
+- Refresh token: 30 days (365 days on trusted IPs), stored as SHA-256 hash in `sessions` table, and given to the browser only as the httpOnly cookie below
 - A session created on a trusted IP keeps working when the device leaves the network. On the first refresh from an untrusted IP it is downgraded: `is_trusted_ip = false` and `expires_at` capped to now + 30 days (never extended). Logged as `session.left_trusted_network`. Rationale: 2FA protects the *login* (stolen/guessed password); a session proven by password + presence on the home network is no weaker than one proven by password + TOTP, and a stolen refresh token is equally usable in both cases. Before 2026-12 such sessions were revoked, which locked out household members without 2FA as soon as they left home.
+
+### Session cookie
+The refresh token is the cookie `way_refresh` (`http/refresh-cookie.ts`), never in a JSON body (8 Dec 2026, docs/v2-plan.md §10). Before, it was in the body and both apps kept it in localStorage, where any script on the page (XSS) could read it.
+- **Attributes:** `HttpOnly`, `SameSite=Strict`, `Path=/api/auth` (sent to nothing else, wherever the app is mounted), `Max-Age` = what is left of the session. `Secure` when the browser is on https: decided by the request's `Origin` (what the browser sees), since behind the external TLS proxy and the container's nginx node sees plain http; without an `Origin`, by `req.secure` or production. Plain-http dev (an IP address) gets a cookie without `Secure`.
+- **Set** by every way in: `/login`, `/2fa/verify`, `/2fa/email/verify`, `/passkey/login`, `/invitation/accept` and `/register`. The body has the access token and who signed in (contract `SignedIn`).
+- **`POST /refresh`** reads the cookie and answers `{ token }`. The refresh token is swapped on every refresh (`domain/auth/sessions.ts`); the one before stays good until the new one has been used once, so a lost answer or two tabs refreshing at once sign nobody out. Within a minute of a swap the old token gets an access token but no new cookie (the other answer carries it); later it gets a new one. A token older than that is refused. An unknown token clears the cookie (401).
+- **`POST /logout`** ends the cookie's session (or, without a cookie, the access token's) and always clears the cookie, also when the session is already gone.
+- **Revoking** (another device, all others, a new password, a password reset, an admin ending a member's session) sets `is_active = false`; the cookie of that session can no longer refresh, and its access token stops at once (`authenticate` checks the session).
+- **CSRF:** `/refresh` and `/logout` are POST, need the header `X-Requested-With` (a form or a link cannot send it; cross-site `fetch` with it needs a CORS preflight) and refuse an `Origin` that is neither in `CORS_ORIGIN` nor the host the request was sent to (any port, as nginx's `$host` drops it); the ways in refuse such an `Origin` too. In dev (`CORS_ORIGIN` unset, `*`) the `Origin` is not checked, as with CORS. `SameSite=Strict` keeps the cookie off every cross-site request anyway.
+- **Household:** switching household (`/switch-tenant`) is stored on the session (`sessions.active_tenant_id`, migration 118), and a refresh gives an access token for it while the user is still a member there, otherwise for their own.
+- **v2** (`web/src/lib/api/auth.ts`) asks `/refresh` on every page load (the layout shows nothing until it answers; the public pages `/w/` and `/signage/` do not ask) and on a 401, one request at a time: callers in a tab share one, and tabs take turns through the Web Locks API. Signing in or out and switching household is told to the other tabs over a `BroadcastChannel`: signed out there, a tab forgets its token and data and shows the sign-in screen; a tab that misses it finds out at its next call. Pictures under `/uploads` still carry the access token in `?token=` (15 minutes), as before.
+- **From localStorage:** a refresh token left there by the apps before the cookie is sent once in the body of `/refresh`, which moves the session into the cookie (a swap), and the old keys are deleted. The body is accepted only for that and can go once nobody has signed in since before the switch.
+- **Not changed:** API tokens (`way_…`), the family portal's tokens, `/w/` links and signage tokens.
 
 ### Session Management
 - Max 10 sessions per user
@@ -293,7 +306,7 @@ The threat model is **physical proximity, short window**. The implementation is 
 
 ## File Access Control
 - `/uploads/` route requires authentication (main app OR portal tokens)
-- Token can be passed as `?token=` query param (for embedded images)
+- Token can be passed as `?token=` query param (for embedded images): the 15-minute access token, never the refresh token
 - **Every folder is checked, unknown ones refused** (`middleware/uploads-access.js`, 8 Dec 2026). A file is `<kind>/<uuid>/<file>`, and the thing it belongs to must be in the caller's household: `contacts/` (contact), `posts/` (post, and visible to the caller: `filterVisiblePosts`), `products/` (gift product), `books/` (the book's owner only, never portal guests), `gifts/` (gift order, and visible to the caller through `visibleOrders`, so a surprise's photo is not served to the person it is for; never portal guests) and `companies/` (group). Any other folder (`temp/`, a new one nobody listed, a loose file) is 403, as is a path with `.` or `..`. Before, `gifts/`, `companies/`, `temp/` and anything else were served to every signed-in user of any household.
 - **Portal guests**: additional check that file belongs to an accessible contact
 - **Portal thumbnail exception**: Thumbnail avatars (`photo_*_thumb.*`) are accessible to all portal guests within the same tenant — needed for comment/reaction avatars from users outside the guest's contactIds. Full-size contact photos remain restricted to contactIds.
@@ -430,7 +443,7 @@ Only the household's members sign in. An invitation from an admin of the househo
 
 - **v2's sign-in screen** (`web/src/lib/domain/SignIn.svelte`) is shown on every page while nobody is signed in, and at `/v2/login`. It has e-mail and password, passkeys, the code from the app or by e-mail, «Glemt passordet?» (only when `password_reset_enabled` is on) and a new password when the first came by e-mail. It never offers registration, whatever the setting says. It calls v1's login routes unchanged; `backend/test/api/signin.test.ts` pins their answers to the contracts (`SignedIn`, `LoginStep`).
 - **The invitation page** (`/v2/invite#<token>`) reads the token after `#` and sends it in POST bodies only.
-- **Tokens stay in localStorage** (`token`, `refreshToken`) while v1 and v2 share the login. The refresh token moves to an httpOnly cookie (`Path=/api/auth`, `Secure`, `SameSite=Strict`) at the switch, when v1's client is gone (docs/v2-plan.md §10, 2026-12-08).
+- **No tokens in the page's storage:** the refresh token is an httpOnly cookie and the access token is kept in memory (Session cookie, above).
 
 - **Open registration is off by default.** `POST /api/auth/register` and `GET /api/system/registration-status` read the system setting through one helper, `domain/auth/registration.ts`: a missing `registration_enabled` means off. The very first user of a fresh install may always register (or nobody could). A system admin can still turn registration on. API tests turn it on for the test database (`createFamily`), and a test checks that register is refused when the setting is missing.
 
@@ -474,7 +487,7 @@ Security-relevant events are persisted to the `audit_log` table via [utils/audit
 |--------|---------|
 | `login.success` | Signed in, with `details.method`: `password`, `password+totp`, `password+backup_code`, `password+email_code` or `passkey` |
 | `login.fail` | Wrong email (user_id null) or wrong password; a wrong, reused or locked code from the app (`bad_totp`, `bad_totp_locked`, `totp_reused`, `totp_locked`), a wrong e-mail code, a passkey that did not verify |
-| `logout` | A session signed out with its refresh token |
+| `logout` | A session signed out with its cookie (or, without one, its access token) |
 | `access.blocked` | `accessControl` middleware rejected by IP or country whitelist |
 | `session.revoke` | Admin revoked a tenant member's session; a user ended one of their own sessions, or all their others |
 | `password.reset.request` / `password.reset.apply` | «Glemt passordet?» asked for (with the address and whether it has an account) and used |
