@@ -13,6 +13,7 @@
   import Button from '#lib/ui/Button.svelte';
   import FormError from '#lib/ui/FormError.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import FieldRow from '#lib/ui/FieldRow.svelte';
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
@@ -124,7 +125,7 @@
       autocomplete="street-address"
       autofocus
     />
-    <div class="place">
+    <FieldRow columns={[1, 2]}>
       <Input
         label={t('people.edit.postalCode')}
         bind:value={postalCode}
@@ -138,7 +139,7 @@
         error={errors.city}
         autocomplete="address-level2"
       />
-    </div>
+    </FieldRow>
     <Input
       label={t('people.edit.country')}
       bind:value={country}
@@ -167,12 +168,6 @@
   .form {
     display: grid;
     gap: var(--s4);
-  }
-
-  .place {
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-    gap: var(--s3);
   }
 
   .leave {

@@ -68,8 +68,11 @@
 </div>
 
 <style>
+  /* The column may shrink below the control's own width (an <input> is about 20 characters
+     wide), so fields side by side share the row instead of overflowing each other. */
   .field {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
     min-width: 0;
   }

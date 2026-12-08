@@ -16,6 +16,7 @@
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import DateInput from '#lib/ui/DateInput.svelte';
   import FormError from '#lib/ui/FormError.svelte';
+  import FieldRow from '#lib/ui/FieldRow.svelte';
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
@@ -112,7 +113,7 @@
       error={errors.title}
       required
     />
-    <div class="when">
+    <FieldRow columns={[3, 2]}>
       <DateInput label={t('groupDates.date')} bind:value={day} error={errors.date} required />
       <Input
         type="time"
@@ -122,7 +123,7 @@
         error={errors.time}
         optional
       />
-    </div>
+    </FieldRow>
     <Input label={t('groupDates.note')} bind:value={note} error={errors.note} optional />
     {#if event}
       <div class="danger">
@@ -144,13 +145,6 @@
   .form {
     display: grid;
     gap: var(--s4);
-  }
-
-  .when {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    align-items: start;
-    gap: var(--s3);
   }
 
   .danger {

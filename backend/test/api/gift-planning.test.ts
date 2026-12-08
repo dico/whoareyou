@@ -136,7 +136,7 @@ describe('the plan', () => {
     await as(ola).delete(`/api/gifts/orders/${loose}`).expect(200);
   });
 
-  it('an occasion has a budget once set; v1 leaves it alone, and a blank clears it', async () => {
+  it('an occasion has a budget once set; v1 leaves it alone, and a blank or 0 clears it', async () => {
     const put = (body: object) => as(ola).put(`/api/gifts/events/${events.now}`).send(body).expect(200);
     expect((await planning()).occasion?.budget).toBeNull();
     await put({ budget: '9000' });
@@ -144,6 +144,9 @@ describe('the plan', () => {
     await put({ name: 'Jul i år', event_type: 'christmas' }); // v1's form has no budget
     expect((await planning()).occasion?.budget).toBe('9000.00');
     await put({ budget: '' });
+    expect((await planning()).occasion?.budget).toBeNull();
+    await put({ budget: 500 });
+    await put({ budget: 0 });
     expect((await planning()).occasion?.budget).toBeNull();
     await as(ola).put(`/api/gifts/events/${events.now}`).send({ budget: -5 }).expect(400);
 

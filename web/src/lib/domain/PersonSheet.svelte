@@ -31,6 +31,7 @@
   import FormError from '#lib/ui/FormError.svelte';
   import DateInput from '#lib/ui/DateInput.svelte';
   import { monthNames } from '#lib/ui/format.ts';
+  import FieldRow from '#lib/ui/FieldRow.svelte';
   import Input from '#lib/ui/Input.svelte';
   import Select from '#lib/ui/Select.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
@@ -143,7 +144,7 @@
 >
   <form id="person-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
-    <div class="pair">
+    <FieldRow>
       <Input
         label={t('people.edit.firstName')}
         bind:value={first}
@@ -158,7 +159,7 @@
         error={errors.last_name}
         autocomplete="off"
       />
-    </div>
+    </FieldRow>
     <Input
       label={t('people.edit.nickname')}
       bind:value={nickname}
@@ -166,8 +167,7 @@
       optional
       autocomplete="off"
     />
-    <fieldset class="birthday">
-      <legend>{t('people.edit.birthday')}</legend>
+    <FieldRow legend={t('people.edit.birthday')} columns={[1, 2, 1.4]} stackBelow="16rem">
       <Input
         label={t('people.edit.day')}
         bind:value={day}
@@ -188,7 +188,7 @@
         inputmode="numeric"
         maxlength={4}
       />
-    </fieldset>
+    </FieldRow>
     <DateInput
       label={t('people.edit.deceased')}
       bind:value={deceased}
@@ -229,34 +229,5 @@
   .form {
     display: grid;
     gap: var(--s4);
-  }
-
-  .pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--s3);
-  }
-
-  .birthday {
-    display: grid;
-    grid-template-columns: 1fr 2fr 1.4fr;
-    gap: var(--s3);
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .birthday legend {
-    margin-bottom: var(--s2);
-    padding: 0;
-    color: var(--text);
-    font-size: var(--t-sm);
-    font-weight: 600;
-  }
-
-  @media (width <= 479px) {
-    .pair {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 </style>

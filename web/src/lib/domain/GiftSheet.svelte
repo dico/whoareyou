@@ -21,6 +21,7 @@
   import Chip from '#lib/ui/Chip.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import FormError from '#lib/ui/FormError.svelte';
+  import FieldRow from '#lib/ui/FieldRow.svelte';
   import Input from '#lib/ui/Input.svelte';
   import Segmented from '#lib/ui/Segmented.svelte';
   import Select from '#lib/ui/Select.svelte';
@@ -349,7 +350,7 @@
     </fieldset>
 
     <Select label={t('gifts.sheet.occasion')} bind:value={event} options={occasionOptions} />
-    <div class="pair">
+    <FieldRow>
       <Select label={t('gifts.status')} bind:value={status} options={statusOptions} />
       <Input
         label={t('gifts.price')}
@@ -358,7 +359,7 @@
         optional
         error={errors.price}
       />
-    </div>
+    </FieldRow>
     <Textarea label={t('gifts.notes')} bind:value={notes} optional rows={2} />
     {#if status !== 'given'}
       <Toggle
@@ -417,19 +418,7 @@
     gap: var(--s2);
   }
 
-  .pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--s3);
-  }
-
   .danger {
     display: flex;
-  }
-
-  @media (width <= 479px) {
-    .pair {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

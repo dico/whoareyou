@@ -621,7 +621,7 @@ test('the plan shows what is spent of the budget, set on the occasion', async ({
   ]);
 });
 
-test('an occasion without a budget offers to set one', async ({ page }) => {
+test('an occasion without a budget offers to set one, and 0 means none', async ({ page }) => {
   await page.goto('/v2/gifts?event=e-ella26');
   await page.getByRole('button', { name: 'Sett budsjett' }).click(FIRST);
   const sheet = page.getByRole('dialog', { name: 'Rediger hendelse' });
@@ -630,4 +630,11 @@ test('an occasion without a budget offers to set one', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Lagre' }).click();
   await expect(sheet.getByText('Skriv et beløp, for eksempel 9000.')).toBeVisible();
   expect(sentTo('PUT', '/api/gifts/events/e-ella26')).toEqual([]);
+  // 0 means no budget, as an empty field does.
+  await sheet.getByLabel('Budsjett').fill('0');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet).toBeHidden();
+  expect(sentTo('PUT', '/api/gifts/events/e-ella26')).toEqual([
+    expect.objectContaining({ budget: null })
+  ]);
 });

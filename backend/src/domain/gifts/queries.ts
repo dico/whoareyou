@@ -289,13 +289,16 @@ export async function listEvents(
   const events = (await query) as ({ id: number } & Record<string, unknown>)[];
 
   const ids = events.map((e) => e.id);
+  // Only the gifts this member may see: the count alone would give away someone else's
+  // private idea, or a surprise for the member.
+  const selfId = ids.length ? await selfContactId(ctx) : null;
   const [counts, honorees] = await Promise.all([
     ids.length
       ? (db('gift_orders')
-          .whereIn('event_id', ids)
-          .where('tenant_id', ctx.tenantId)
-          .groupBy('event_id')
-          .select('event_id', db.raw('COUNT(*) as gift_count')) as Promise<
+          .modify(visibleOrders(ctx, selfId))
+          .whereIn('gift_orders.event_id', ids)
+          .groupBy('gift_orders.event_id')
+          .select('gift_orders.event_id', db.raw('COUNT(*) as gift_count')) as Promise<
           { event_id: number; gift_count: number }[]
         >)
       : [],
