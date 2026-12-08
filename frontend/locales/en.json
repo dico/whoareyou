@@ -3054,7 +3054,7 @@
   },
   "cleanup": {
     "title": "Clean-up",
-    "cardDesc": "People and addresses stored twice, missing family links and relationships that don't add up",
+    "cardDesc": "People, addresses and posts stored twice, missing family links and relationships that don't add up",
     "intro": "What may be stored twice or wrongly. Nothing changes until you have seen exactly what will happen and said yes.",
     "and": "{list} and {last}",
     "relation": "{a} is {b}'s {type}",
@@ -3070,7 +3070,8 @@
       "people": "People",
       "addresses": "Addresses",
       "family": "Family",
-      "relations": "Relationships"
+      "relations": "Relationships",
+      "posts": "Same posts"
     },
     "people": {
       "title": "May be the same person",
@@ -3215,6 +3216,31 @@
       "removeText": "The relationship disappears from both person pages and from the family tree. The people are not deleted.",
       "swapped": "The relationship was turned around",
       "removed": "The relationship was deleted"
+    },
+    "posts": {
+      "title": "The same post more than once",
+      "none": "No post is stored more than once.",
+      "copies": "{n} copies",
+      "sameMediaOne": "1 identical photo",
+      "sameMedia": "{n} identical photos",
+      "commentsOne": "1 comment",
+      "comments": "{n} comments",
+      "reactionsOne": "1 reaction",
+      "reactions": "{n} reactions",
+      "merge": "Merge",
+      "mergeAll": "Merge all",
+      "question": "Merge {n} identical posts into one?",
+      "kept": "The oldest post is kept.",
+      "keptWith": "The oldest post is kept, and is about {names}.",
+      "moved": "Comments, reactions and photos that are not identical move there.",
+      "sameGoOne": "1 identical photo goes to the bin with its copy.",
+      "sameGo": "{n} identical photos go to the bin with their copies.",
+      "binOne": "The copy goes to the bin.",
+      "bin": "The {n} copies go to the bin.",
+      "allQuestion": "Merge all {n} posts stored more than once?",
+      "allText": "The oldest of each post is kept and gets the people, comments, reactions and photos that are not identical. {copies} copies go to the bin.",
+      "doneOne": "The posts were merged",
+      "done": "{n} posts were merged"
     }
   }
 }

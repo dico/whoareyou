@@ -88,6 +88,7 @@ export function keysFor(event: AppEvent): QueryKey[] {
     case 'post.created':
     case 'post.updated':
     case 'post.deleted':
+    case 'post.merged':
       return [['posts'], ['contacts']];
     case 'comment.created':
     case 'post.reactions.changed':

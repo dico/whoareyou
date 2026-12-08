@@ -72,6 +72,11 @@ export type EventMap = {
   'post.updated': { uuid: string; audienceChanged: boolean };
   /** An Infoskjerm screen was made, changed, given a new link or deleted (domain/signage). */
   'signage.changed': { uuid: string };
+  /**
+   * Copies of the same moment became one post: `kept` has their people, comments and
+   * photos now, and `removed` went to the bin (Opprydding, domain/posts/duplicates.ts).
+   */
+  'post.merged': { kept: string; removed: readonly string[] };
   /** A post went to the bin or was deleted for good. */
   'post.deleted': { uuid: string };
   /** Someone commented on a post. */

@@ -1,8 +1,9 @@
 <!--
-  Opprydding (admins): v1's clean-up tools in four tabs (?tab=). Personer: people who may be
+  Opprydding (admins): v1's clean-up tools in five tabs (?tab=). Personer: people who may be
   the same, merged in a sheet that shows what the merge will do. Adresser: the same address
   stored more than once. Familie: family links that seem to be missing. Relasjoner: rows
-  that do not add up, turned around or deleted. Every change asks first and says exactly
+  that do not add up, turned around or deleted. Like innlegg: the same moment stored once per
+  child (the MomentGarden import), merged into the oldest post. Every change asks first and says exactly
   what it changes; «not the same» and «not right» set a pair aside at once, with «Angre»,
   until it is brought back.
 -->
@@ -29,7 +30,9 @@
     dismissedSuggestionsQuery,
     familySuggestionsQuery,
     mergeAddresses,
+    mergePosts,
     peopleDuplicatesQuery,
+    postDuplicatesQuery,
     setDuplicateAside,
     setSuggestionAside,
     swapRelation
@@ -40,8 +43,12 @@
     addressMergePlan,
     addressMergeQuestion,
     allAddressesQuestion,
+    allPostsQuestion,
     copyText,
     issueReason,
+    postGroupText,
+    postMergeQuestion,
+    postsMergedText,
     reasonsText,
     relationSentence,
     suggestionReason,
@@ -52,6 +59,7 @@
   import MergeSheet from '#lib/domain/MergeSheet.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
   import { fullName } from '#lib/domain/people.ts';
+  import { plainText } from '#lib/domain/posts.ts';
   import { isAdmin } from '#lib/domain/settings.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
@@ -59,6 +67,7 @@
   import Card from '#lib/ui/Card.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
+  import { formatDateTime } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -75,6 +84,7 @@
   const addresses = createQuery(() => ({ ...addressDuplicatesQuery(), enabled: admin }));
   const family = createQuery(() => ({ ...familySuggestionsQuery(), enabled: admin }));
   const relations = createQuery(() => ({ ...consistencyQuery(), enabled: admin }));
+  const posts = createQuery(() => ({ ...postDuplicatesQuery(), enabled: admin }));
 
   let showAside = $state(false);
   const asidePeople = createQuery(() => ({
@@ -92,13 +102,15 @@
   const setSuggestion = createMutation(() => setSuggestionAside);
   const swap = createMutation(() => swapRelation);
   const remove = createMutation(() => removeRelation);
+  const mergePostGroups = createMutation(() => mergePosts);
 
   const tabs = $derived(
     [
       { tab: 'people' as const, count: people.data?.duplicates.length },
       { tab: 'addresses' as const, count: addresses.data?.total },
       { tab: 'family' as const, count: family.data?.suggestions.length },
-      { tab: 'relations' as const, count: relations.data?.issues.length }
+      { tab: 'relations' as const, count: relations.data?.issues.length },
+      { tab: 'posts' as const, count: posts.data?.groups.length }
     ].map(({ tab: to, count }) => ({
       href: to === 'people' ? base : `${base}?tab=${to}`,
       label: t(`cleanup.tabs.${to}`),
@@ -199,6 +211,37 @@
       mergingAll = false;
     }
     if (merged) toast(t('cleanup.addresses.doneAll', { n: merged }), { tone: 'ok' });
+  }
+
+  // ---- The same post more than once ----
+
+  async function mergePostGroup(index: number) {
+    const group = posts.data?.groups[index];
+    const first = group?.posts[0];
+    if (!group || !first) return;
+    const ok = await confirmDialog({
+      ...postMergeQuestion(group),
+      confirmLabel: t('cleanup.posts.merge')
+    });
+    if (!ok) return;
+    mergePostGroups.mutate(
+      { uuids: [first.uuid] },
+      { onSuccess: (report) => toast(postsMergedText(report), { tone: 'ok' }) }
+    );
+  }
+
+  async function mergeAllPosts() {
+    const groups = posts.data?.groups ?? [];
+    if (!groups.length) return;
+    const ok = await confirmDialog({
+      ...allPostsQuestion(groups),
+      confirmLabel: t('cleanup.posts.mergeAll')
+    });
+    if (!ok) return;
+    mergePostGroups.mutate(
+      { uuids: groups.flatMap((g) => g.posts.slice(0, 1).map((p) => p.uuid)) },
+      { onSuccess: (report) => toast(postsMergedText(report), { tone: 'ok' }) }
+    );
   }
 
   // ---- Family ----
@@ -537,6 +580,53 @@
           {/if}
         </Card>
       {/if}
+    {:else if tab === 'posts'}
+      <Card title={t('cleanup.posts.title')} count={posts.data?.groups.length}>
+        {#snippet action()}
+          {#if (posts.data?.groups.length ?? 0) > 1}
+            <Button size="sm" loading={mergePostGroups.isPending} onclick={mergeAllPosts}>
+              {t('cleanup.posts.mergeAll')}
+            </Button>
+          {/if}
+        {/snippet}
+        {#if posts.data}
+          <ul class="rows">
+            {#each posts.data.groups as group, index (group.posts.map((p) => p.uuid).join('-'))}
+              <li class="row">
+                <span class="what">
+                  <span class="title excerpt">{plainText(group.body)}</span>
+                  <span class="sub">
+                    {formatDateTime(group.post_date)} · {postGroupText(group)}
+                  </span>
+                  {#if group.people.length}
+                    <span class="pair">
+                      {#each group.people as p (p.uuid)}
+                        {@render who(p)}
+                      {/each}
+                    </span>
+                  {/if}
+                </span>
+                <span class="actions">
+                  <Button
+                    size="sm"
+                    icon={Merge}
+                    disabled={mergePostGroups.isPending}
+                    onclick={() => mergePostGroup(index)}
+                  >
+                    {t('cleanup.posts.merge')}
+                  </Button>
+                </span>
+              </li>
+            {:else}
+              <li class="none">{t('cleanup.posts.none')}</li>
+            {/each}
+          </ul>
+        {:else if posts.isError}
+          <EmptyState compact title={t('ui.failed', { message: posts.error.message })} />
+        {:else}
+          {@render loading()}
+        {/if}
+      </Card>
     {:else}
       <Card title={t('cleanup.relations.title')} count={relations.data?.issues.length}>
         {#if relations.data}
@@ -688,6 +778,14 @@
   .title {
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+
+  .excerpt {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
   }
 
   .sub {

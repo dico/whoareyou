@@ -9,13 +9,21 @@ import type {
   MergeArea,
   MergeField,
   MergeReport,
+  PostDuplicateGroup,
+  PostsMerged,
   SuggestionReason
 } from '#contracts';
 import { hasMessage, t, type MessageKey } from '#lib/i18n/i18n.svelte.ts';
 import { fullName, relationLabel } from './people.ts';
 
-export type CleanupTab = 'people' | 'addresses' | 'family' | 'relations';
-export const CLEANUP_TABS: readonly CleanupTab[] = ['people', 'addresses', 'family', 'relations'];
+export type CleanupTab = 'people' | 'addresses' | 'family' | 'relations' | 'posts';
+export const CLEANUP_TABS: readonly CleanupTab[] = [
+  'people',
+  'addresses',
+  'family',
+  'relations',
+  'posts'
+];
 
 export function tabFrom(value: string | null): CleanupTab {
   return CLEANUP_TABS.find((tab) => tab === value) ?? 'people';
@@ -173,6 +181,57 @@ export function allAddressesQuestion(groups: readonly AddressDuplicateGroup[]): 
     title: t('cleanup.addresses.allQuestion', { n: groups.length }),
     text: t('cleanup.addresses.allText', { copies, links })
   };
+}
+
+// ---- The same post more than once ----
+
+/** «3 kopier · 2 like bilder · 4 kommentarer»: what a group holds. */
+export function postGroupText(group: PostDuplicateGroup): string {
+  const sum = (key: 'comments' | 'reactions') => group.posts.reduce((n, p) => n + p[key], 0);
+  const counted = (n: number, one: MessageKey, many: MessageKey) =>
+    n === 1 ? [t(one)] : n > 1 ? [t(many, { n })] : [];
+  return [
+    t('cleanup.posts.copies', { n: group.posts.length }),
+    ...counted(group.same_media, 'cleanup.posts.sameMediaOne', 'cleanup.posts.sameMedia'),
+    ...counted(sum('comments'), 'cleanup.posts.commentsOne', 'cleanup.posts.comments'),
+    ...counted(sum('reactions'), 'cleanup.posts.reactionsOne', 'cleanup.posts.reactions')
+  ].join(' · ');
+}
+
+/** The question before merging one group: the oldest copy is kept. */
+export function postMergeQuestion(group: PostDuplicateGroup): { title: string; text: string } {
+  const names = group.people.map((p) => fullName(p));
+  const others = group.posts.length - 1;
+  const lines = [
+    names.length ? t('cleanup.posts.keptWith', { names: listText(names) }) : t('cleanup.posts.kept')
+  ];
+  lines.push(t('cleanup.posts.moved'));
+  if (group.same_media === 1) lines.push(t('cleanup.posts.sameGoOne'));
+  else if (group.same_media > 1) lines.push(t('cleanup.posts.sameGo', { n: group.same_media }));
+  lines.push(others === 1 ? t('cleanup.posts.binOne') : t('cleanup.posts.bin', { n: others }));
+  return {
+    title: t('cleanup.posts.question', { n: group.posts.length }),
+    text: lines.join(' ')
+  };
+}
+
+/** The question before merging every group. */
+export function allPostsQuestion(groups: readonly PostDuplicateGroup[]): {
+  title: string;
+  text: string;
+} {
+  const copies = groups.reduce((n, g) => n + g.posts.length - 1, 0);
+  return {
+    title: t('cleanup.posts.allQuestion', { n: groups.length }),
+    text: t('cleanup.posts.allText', { copies })
+  };
+}
+
+/** The toast after merging: «2 innlegg er slått sammen». */
+export function postsMergedText(report: PostsMerged): string {
+  return report.groups === 1
+    ? t('cleanup.posts.doneOne')
+    : t('cleanup.posts.done', { n: report.groups });
 }
 
 // ---- Relationships ----

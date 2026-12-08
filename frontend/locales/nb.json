@@ -3054,7 +3054,7 @@
   },
   "cleanup": {
     "title": "Opprydding",
-    "cardDesc": "Like personer og adresser, manglende familiekoblinger og relasjoner som ikke stemmer",
+    "cardDesc": "Like personer, adresser og innlegg, manglende familiekoblinger og relasjoner som ikke stemmer",
     "intro": "Det som kan være lagret dobbelt eller feil. Ingenting endres før du har sett nøyaktig hva som skjer, og sagt ja.",
     "and": "{list} og {last}",
     "relation": "{a} er {type} til {b}",
@@ -3070,7 +3070,8 @@
       "people": "Personer",
       "addresses": "Adresser",
       "family": "Familie",
-      "relations": "Relasjoner"
+      "relations": "Relasjoner",
+      "posts": "Like innlegg"
     },
     "people": {
       "title": "Kan være samme person",
@@ -3215,6 +3216,31 @@
       "removeText": "Relasjonen forsvinner fra begge personsidene og fra slektstreet. Personene blir ikke slettet.",
       "swapped": "Relasjonen er snudd",
       "removed": "Relasjonen er slettet"
+    },
+    "posts": {
+      "title": "Samme innlegg flere ganger",
+      "none": "Ingen innlegg er lagret flere ganger.",
+      "copies": "{n} kopier",
+      "sameMediaOne": "1 likt bilde",
+      "sameMedia": "{n} like bilder",
+      "commentsOne": "1 kommentar",
+      "comments": "{n} kommentarer",
+      "reactionsOne": "1 reaksjon",
+      "reactions": "{n} reaksjoner",
+      "merge": "Slå sammen",
+      "mergeAll": "Slå sammen alle",
+      "question": "Slå sammen {n} like innlegg til ett?",
+      "kept": "Det eldste innlegget beholdes.",
+      "keptWith": "Det eldste innlegget beholdes og handler om {names}.",
+      "moved": "Kommentarer, reaksjoner og bilder som ikke er like, flyttes dit.",
+      "sameGoOne": "1 bilde som er likt, blir med kopien i papirkurven.",
+      "sameGo": "{n} bilder som er like, blir med kopiene i papirkurven.",
+      "binOne": "Kopien legges i papirkurven.",
+      "bin": "De {n} kopiene legges i papirkurven.",
+      "allQuestion": "Slå sammen alle {n} innleggene som er lagret flere ganger?",
+      "allText": "Det eldste av hvert innlegg beholdes og får personene, kommentarene, reaksjonene og bildene som ikke er like. {copies} kopier legges i papirkurven.",
+      "doneOne": "Innleggene er slått sammen",
+      "done": "{n} innlegg er slått sammen"
     }
   }
 }

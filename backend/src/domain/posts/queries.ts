@@ -22,6 +22,7 @@ import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle, toIso } from '../contacts/queries.ts';
 import { postsInBin, visiblePosts } from './access.ts';
+import { notHiddenTwin, sameFile, twinOf, twinsOf, type Twin } from './duplicates.ts';
 import {
   addDays,
   anniversaries,
@@ -81,6 +82,34 @@ async function tagsOf(postIds: readonly number[]): Promise<Map<number, number[]>
 }
 
 /**
+ * Tagged people per post, with everyone its copies are about or tag: a moment the
+ * MomentGarden import stored once per child shows as one post about all of them
+ * (duplicates.ts). Also the copies, for their photos.
+ */
+async function peopleTags(
+  ctx: MemberCtx,
+  rows: readonly Pick<Row, 'id' | 'contact_id'>[]
+): Promise<{ tags: Map<number, number[]>; twins: Map<number, Twin[]> }> {
+  const twins = await twinsOf(
+    ctx,
+    rows.map((r) => r.id)
+  );
+  const twinIds = [...twins.values()].flat().map((t) => t.id);
+  const own = await tagsOf([...new Set([...rows.map((r) => r.id), ...twinIds])]);
+  const tags = new Map<number, number[]>();
+  for (const r of rows) {
+    const ids = [...(own.get(r.id) ?? [])];
+    for (const t of twins.get(r.id) ?? []) {
+      for (const id of [t.contact_id, ...(own.get(t.id) ?? [])]) {
+        if (id !== null && id !== r.contact_id && !ids.includes(id)) ids.push(id);
+      }
+    }
+    tags.set(r.id, ids);
+  }
+  return { tags, twins };
+}
+
+/**
  * Shown under «Nære»: about or tagging someone close, in a group you follow,
  * or about nobody in particular (a note, a photo of the day). Who wrote it does
  * not matter: Kari's post about her colleague is about her colleague.
@@ -115,13 +144,23 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
   const guestIds = [...new Set(rows.map((r) => r.portal_guest_id).filter((id) => id !== null))];
   const userIds = [...new Set(rows.map((r) => r.created_by).filter((id) => id !== null))];
   const groupIds = [...new Set(rows.map((r) => r.company_id).filter((id) => id !== null))];
+  const { tags, twins } = await peopleTags(ctx, rows);
+  const twinIds = [...twins.values()].flat().map((t) => t.id);
 
-  const [tags, media, links, comments, reactions, authors, guests, users, groups] = await Promise.all([
-    tagsOf(ids),
+  const [media, links, comments, reactions, authors, guests, users, groups] = await Promise.all([
     db('post_media')
-      .whereIn('post_id', ids)
+      .whereIn('post_id', [...new Set([...ids, ...twinIds])])
       .orderBy(['sort_order', 'id'])
-      .select('id', 'post_id', 'file_path', 'medium_path', 'thumbnail_path', 'file_type', 'original_name') as Promise<
+      .select(
+        'id',
+        'post_id',
+        'file_path',
+        'medium_path',
+        'thumbnail_path',
+        'file_type',
+        'original_name',
+        'file_size'
+      ) as Promise<
       {
         id: number;
         post_id: number;
@@ -130,6 +169,7 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
         thumbnail_path: string | null;
         file_type: string;
         original_name: string | null;
+        file_size: number;
       }[]
     >,
     db('post_link_previews')
@@ -206,8 +246,27 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
       : []
   ]);
 
+  const ownMedia = new Map<number, typeof media>();
+  for (const m of media) ownMedia.set(m.post_id, [...(ownMedia.get(m.post_id) ?? []), m]);
+  // The post's own files, then its copies' files that are not copies of one already shown
   const mediaOf = new Map<number, TimelinePost['media']>();
-  for (const { post_id, ...m } of media) mediaOf.set(post_id, [...(mediaOf.get(post_id) ?? []), m]);
+  for (const r of rows) {
+    const shown = [...(ownMedia.get(r.id) ?? [])];
+    for (const twin of twins.get(r.id) ?? []) {
+      for (const m of ownMedia.get(twin.id) ?? []) if (!shown.some((s) => sameFile(s, m))) shown.push(m);
+    }
+    mediaOf.set(
+      r.id,
+      shown.map((m) => ({
+        id: m.id,
+        file_path: m.file_path,
+        medium_path: m.medium_path,
+        thumbnail_path: m.thumbnail_path,
+        file_type: m.file_type,
+        original_name: m.original_name
+      }))
+    );
+  }
   const linkOf = new Map<number, TimelinePost['link_preview']>();
   for (const { post_id, ...l } of links) if (!linkOf.has(post_id)) linkOf.set(post_id, l);
   const commentsOf = new Map(comments.map((c) => [c.post_id, Number(c.n)]));
@@ -300,13 +359,27 @@ function after(cursor: Cursor | null) {
   };
 }
 
-/** About or tagging the person. */
-function aboutPerson(contactId: number) {
+/** About or tagging the person, or a copy of it is (one moment stored once per child). */
+function aboutPerson(ctx: MemberCtx, contactId: number) {
   return (q: Knex.QueryBuilder) => {
     q.where((w) => {
-      w.where('posts.contact_id', contactId).orWhereExists(
-        db('post_contacts').whereRaw('post_contacts.post_id = posts.id').where('post_contacts.contact_id', contactId)
-      );
+      w.where('posts.contact_id', contactId)
+        .orWhereExists(
+          db('post_contacts').whereRaw('post_contacts.post_id = posts.id').where('post_contacts.contact_id', contactId)
+        )
+        .orWhereExists(
+          db('posts as twin')
+            .modify(visiblePosts(ctx, 'twin'))
+            .modify(twinOf('twin', 'posts'))
+            .where((t) => {
+              t.where('twin.contact_id', contactId).orWhereExists(
+                db('post_contacts as twin_tag')
+                  .whereRaw('twin_tag.post_id = twin.id')
+                  .where('twin_tag.contact_id', contactId)
+              );
+            })
+            .select(db.raw('1'))
+        );
     });
   };
 }
@@ -333,6 +406,7 @@ export async function groupPostCount(ctx: MemberCtx, groupIds: readonly number[]
   if (!groupIds.length) return 0;
   const [row] = (await db('posts')
     .modify(visiblePosts(ctx))
+    .modify(notHiddenTwin(ctx))
     .modify(inGroups(groupIds))
     .count('posts.id as n')) as { n: number | string }[];
   return Number(row?.n ?? 0);
@@ -362,8 +436,9 @@ export async function timeline(anyCtx: Ctx, query: TimelineQuery): Promise<Timel
   scan: for (;;) {
     const rows = (await db('posts')
       .modify(visiblePosts(ctx))
+      .modify(notHiddenTwin(ctx))
       .modify((q) => {
-        if (person) q.modify(aboutPerson(person.id));
+        if (person) q.modify(aboutPerson(ctx, person.id));
         if (groupIds) q.modify(inGroups(groupIds));
       })
       .modify(after(cursor))
@@ -373,7 +448,7 @@ export async function timeline(anyCtx: Ctx, query: TimelineQuery): Promise<Timel
       ])
       .limit(batch)
       .select(COLUMNS)) as Row[];
-    const tags = onlyClose ? await tagsOf(rows.map((r) => r.id)) : new Map<number, number[]>();
+    const tags = onlyClose ? (await peopleTags(ctx, rows)).tags : new Map<number, number[]>();
     for (const row of rows) {
       const rowTags = tags.get(row.id) ?? [];
       if (onlyClose && !isClosePost(circle, row, rowTags)) {
@@ -428,6 +503,7 @@ const MEMORY_MAX = 300;
 function onDays(ctx: MemberCtx, days: readonly Anniversary[]) {
   return db('posts')
     .modify(visiblePosts(ctx))
+    .modify(notHiddenTwin(ctx))
     .whereNotExists(
       db('memory_hidden').whereRaw('memory_hidden.post_id = posts.id').where('memory_hidden.user_id', ctx.userId)
     )
@@ -461,7 +537,7 @@ async function yesterdaysPick(ctx: MemberCtx, circle: Circle, date: Date) {
     .limit(MEMORY_MAX)
     .select(COLUMNS)) as Row[];
   const ids = rows.map((r) => r.id);
-  const [tags, photos] = await Promise.all([tagsOf(ids), photoCounts(ids)]);
+  const [{ tags }, photos] = await Promise.all([peopleTags(ctx, rows), photoCounts(ids)]);
   const candidates = rows.map(
     (r): Candidate => ({
       uuid: r.uuid,
@@ -569,6 +645,8 @@ type PhotoRow = Row & {
   latitude: string | number;
   longitude: string | number;
   taken_at: string | null;
+  file_type: string;
+  file_size: number;
 };
 
 /**
@@ -599,17 +677,33 @@ export async function photoMap(anyCtx: Ctx): Promise<PhotoMap> {
       'post_media.thumbnail_path',
       'post_media.latitude',
       'post_media.longitude',
+      'post_media.file_type',
+      'post_media.file_size',
       db.raw("DATE_FORMAT(post_media.taken_at, '%Y-%m-%d') as taken_at")
     )) as PhotoRow[];
   if (!rows.length) return { photos: [] };
 
-  const [circle, tags] = await Promise.all([loadCircle(ctx), tagsOf([...new Set(rows.map((r) => r.id))])]);
+  const [circle, { tags, twins }] = await Promise.all([loadCircle(ctx), peopleTags(ctx, rows)]);
+
+  // A moment stored once per child: its photos belong to the oldest copy, the post shown
+  // for it, and a photo every copy has shows once
+  const shownOf = (r: PhotoRow) => {
+    const oldest = twins.get(r.id)?.[0];
+    return oldest && oldest.id < r.id ? oldest : { id: r.id, uuid: r.uuid, contact_id: r.contact_id };
+  };
+  const sameAs = (r: PhotoRow) => `${shownOf(r).id}|${r.file_type}|${Number(r.file_size)}`;
+  const firstPost = new Map<string, number>();
+  for (const r of rows) firstPost.set(sameAs(r), Math.min(r.id, firstPost.get(sameAs(r)) ?? r.id));
+
   return {
-    photos: rows.map((r) => {
-      const tagged = tags.get(r.id) ?? [];
+    photos: rows.filter((r) => firstPost.get(sameAs(r)) === r.id).map((r) => {
+      const shown = shownOf(r);
+      const tagged = [r.contact_id, ...(tags.get(r.id) ?? [])].filter(
+        (id, i, all): id is number => id !== null && id !== shown.contact_id && all.indexOf(id) === i
+      );
       return {
         id: r.media_id,
-        post_uuid: r.uuid,
+        post_uuid: shown.uuid,
         latitude: Number(r.latitude),
         longitude: Number(r.longitude),
         file_path: r.file_path,
@@ -619,12 +713,9 @@ export async function photoMap(anyCtx: Ctx): Promise<PhotoMap> {
         post_date: toIso(r.post_date),
         body: r.body ?? '',
         place: r.place,
-        about: personOf(circle, r.contact_id),
-        people: tagged
-          .filter((id) => id !== r.contact_id)
-          .map((id) => personOf(circle, id))
-          .filter((person) => person !== null),
-        close: isClosePost(circle, r, tagged)
+        about: personOf(circle, shown.contact_id),
+        people: tagged.map((id) => personOf(circle, id)).filter((person) => person !== null),
+        close: isClosePost(circle, { ...r, contact_id: shown.contact_id }, tagged)
       };
     })
   };

@@ -284,3 +284,59 @@ export type ConsistencyIssue = z.infer<typeof ConsistencyIssue>;
 /** GET /api/relationships/consistency: the most serious first. */
 export const ConsistencyIssues = z.object({ issues: z.array(ConsistencyIssue) });
 export type ConsistencyIssues = z.infer<typeof ConsistencyIssues>;
+
+// ---- The same post more than once ----
+
+/** One copy of a moment stored more than once (domain/posts/duplicates.ts). */
+export const DuplicatePostCopy = z.object({
+  uuid: z.string(),
+  /** Who the copy is about, when it is someone the caller may see. */
+  about: CleanupPerson.nullable(),
+  /** Photos and files on it. */
+  media: z.number().int(),
+  comments: z.number().int(),
+  reactions: z.number().int(),
+  created_at: Timestamp
+});
+export type DuplicatePostCopy = z.infer<typeof DuplicatePostCopy>;
+
+/**
+ * Posts with the same text at the same second (the MomentGarden import wrote one per
+ * child). The first copy is the oldest, and the one that is kept.
+ */
+export const PostDuplicateGroup = z.object({
+  post_date: Timestamp,
+  body: z.string(),
+  /** Everyone the copies are about or tag, whom the caller may see. */
+  people: z.array(CleanupPerson),
+  posts: z.array(DuplicatePostCopy),
+  /** Files on the other copies that look the same as one the kept post has (same type and size). */
+  same_media: z.number().int()
+});
+export type PostDuplicateGroup = z.infer<typeof PostDuplicateGroup>;
+
+/** GET /api/posts/duplicates (cleanup): the newest first. */
+export const PostDuplicates = z.object({ groups: z.array(PostDuplicateGroup) });
+export type PostDuplicates = z.infer<typeof PostDuplicates>;
+
+/** POST /api/posts/duplicates/merge: one post of each group to merge (any copy; the oldest is kept). */
+export const PostMergeInput = z.object({ uuids: z.array(z.string().min(1)).min(1).max(1000) });
+export type PostMergeInput = z.infer<typeof PostMergeInput>;
+
+/**
+ * What merging did. `removed` posts went to the bin; `people` were added to the kept posts;
+ * `*_moved` now belong to the kept post, and `*_same` were the same as one it had, so they
+ * stay with their copy in the bin.
+ */
+export const PostsMerged = z.object({
+  groups: z.number().int(),
+  removed: z.number().int(),
+  people: z.number().int(),
+  media_moved: z.number().int(),
+  media_same: z.number().int(),
+  comments_moved: z.number().int(),
+  comments_same: z.number().int(),
+  reactions_moved: z.number().int(),
+  reactions_same: z.number().int()
+});
+export type PostsMerged = z.infer<typeof PostsMerged>;

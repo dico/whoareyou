@@ -2,8 +2,9 @@
 // call the domain, answer. Mounted in app.js before v1's post routes, under
 // authenticate + tenantScope.
 import type { RequestHandler } from 'express';
-import { MemoryDayQuery, TimelineQuery, UpcomingQuery } from '../../contracts.ts';
+import { MemoryDayQuery, PostMergeInput, TimelineQuery, UpcomingQuery } from '../../contracts.ts';
 import { upcoming } from '../../domain/calendar/upcoming.ts';
+import { listPostDuplicates, mergePostDuplicates } from '../../domain/posts/duplicates.ts';
 import { memoryDay, photoMap, postView, timeline } from '../../domain/posts/queries.ts';
 import { hideMemory } from '../../domain/posts/service.ts';
 import { ctxFromRequest } from '../../platform/ctx.ts';
@@ -50,6 +51,25 @@ export const hideMemoryRoute: RequestHandler<{ uuid: string }> = async (req, res
   try {
     await hideMemory(ctxFromRequest(req), req.params.uuid, req.method === 'POST');
     res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/posts/duplicates: the same moment stored more than once (Opprydding) */
+export const postDuplicatesRoute: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await listPostDuplicates(ctxFromRequest(req)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /api/posts/duplicates/merge */
+export const mergePostDuplicatesRoute: RequestHandler = async (req, res, next) => {
+  try {
+    const { uuids } = parse(PostMergeInput, req.body);
+    res.json(await mergePostDuplicates(ctxFromRequest(req), uuids));
   } catch (err) {
     next(err);
   }

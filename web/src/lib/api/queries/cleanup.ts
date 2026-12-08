@@ -13,6 +13,8 @@ import {
   FamilySuggestions,
   MergeReport,
   PeopleDuplicates,
+  PostDuplicates,
+  PostsMerged,
   SuggestionDone,
   type DuplicateDismissal,
   type SuggestionDismissal
@@ -70,6 +72,13 @@ export const dismissedSuggestionsQuery = () =>
       apiGet('/relationships/suggestions/dismissed', DismissedSuggestions, { signal })
   });
 
+/** The same moment stored more than once. Under ['contacts'] too, so post events refresh it. */
+export const postDuplicatesQuery = () =>
+  queryOptions({
+    queryKey: ['contacts', 'cleanup', 'posts'] as const,
+    queryFn: ({ signal }) => apiGet('/posts/duplicates', PostDuplicates, { signal })
+  });
+
 export const consistencyQuery = () =>
   queryOptions({
     queryKey: ['contacts', 'cleanup', 'relations'] as const,
@@ -113,6 +122,13 @@ export const mergeAddresses = mutation({
   fn: (v: { keep: number; merge: number[] }) =>
     apiSend('POST', '/addresses/merge', { keep_id: v.keep, merge_ids: v.merge }, AddressMerged),
   invalidates: () => [['contacts'], ['addresses']]
+});
+
+/** Each group named (by any of its posts) becomes its oldest post; the copies go to the bin. */
+export const mergePosts = mutation({
+  fn: (v: { uuids: string[] }) =>
+    apiSend('POST', '/posts/duplicates/merge', { uuids: v.uuids }, PostsMerged),
+  invalidates: () => [['posts'], ['contacts']]
 });
 
 /** A suggestion not wanted, or back in the list. */
