@@ -13,6 +13,7 @@ POST /api/auth/login (email + password)
       → otherwise → requires_2fa_setup (login cannot complete)
   → Else → create session + return JWT + refresh token
 ```
+- An unknown (or deactivated) e-mail is compared against a dummy bcrypt hash of the same cost, so the answer takes as long as a wrong password and the time does not tell who has an account (8 Dec 2026).
 
 ### JWT Structure
 ```json
@@ -63,7 +64,7 @@ Enforcement happens in the `accessControl` middleware ([backend/src/middleware/a
 - ISO country codes (e.g., `NO, SE, DK`)
 - Results cached in `ip_geo_cache` table for 30 days
 - Only checked if IP whitelist is NOT configured
-- Local IPs (RFC 1918 / loopback) always pass — ensures the admin can recover from the same-server console if geolocation breaks
+- Local IPs always pass — ensures the admin can recover from the same-server console if geolocation breaks. Local is exactly 10/8, 172.16/12, 192.168/16, 127/8, `::1`, `fc00::/7` and `fe80::/10`, also written as IPv4-mapped IPv6 (`isLocalIp` in `services/geolocation.js`). A missing or unparseable address is not local and gets no lookup, so it is refused (fail closed). Before 8 Dec 2026 every `172.x` address (most of them public) and an empty address counted as local.
 - **Fail-closed**: if the country whitelist is configured but the lookup fails (no API key, quota exceeded, network error), the request is **DENIED** with `reason: geo_lookup_failed`. The admin explicitly restricted access; silently allowing everyone would defeat the intent. The admin UI shows a warning before saving when an API key is missing.
 - Stored in `system_settings.login_country_whitelist` (name retained for backwards compatibility)
 
@@ -93,7 +94,7 @@ Lets the user hand an AI agent (e.g. Claude Code) temporary access to register c
 - **Deny by default** ([api-token-policy.js](../backend/src/utils/api-token-policy.js)), checked in `authenticate` before any route runs:
   - Only `/api/contacts`, `/api/companies`, `/api/addresses`, `/api/relationships`, `/api/life-events`, `/api/labels`, `/api/gifts`.
   - `read` scope → GET only; `write` → GET/POST/PUT/PATCH. **DELETE is never allowed.**
-  - Blocked even with `write`: contacts tools (trash, merge, duplicates), group tools (same-name groups, merge), address merge, label batch-remove, group import-from-label, logo/photo/product-image uploads, public wishlist share links (`/api/gifts/wishlist-shares` — outward-facing).
+  - Blocked even with `write`: contacts tools (trash, merge, duplicates), group tools (same-name groups, merge), address merge, label batch-remove, group import-from-label, logo/photo/product-image uploads, public wishlist share links (`/api/gifts/wishlist-shares` — outward-facing), merging gift products (`POST /api/gifts/products/:uuid/merge`, which deletes the other product) and setting relationship suggestions aside (`POST /api/relationships/suggestions/dismiss`).
   - The path is normalised before the check (decoded, lower-cased, duplicate slashes collapsed, `.`/`..` rejected) because Express matches routes case-insensitively.
 - **No sensitive data:** `req.showSensitive` is always false; `isSystemAdmin` is always false for token requests.
 - **Audit:** every request is logged (`api_token.read` / `api_token.write` with method, path, status; `api_token.denied` with reason). The user sees the log per token. Create/revoke are logged too.
@@ -104,7 +105,10 @@ Lets the user hand an AI agent (e.g. Claude Code) temporary access to register c
 - TOTP with QR code setup (Google Authenticator, Authy, etc.)
 - 8 backup codes (SHA-256 hashed, single use)
 - Required for external login when trusted IPs are configured — users without TOTP get an email code instead (below)
-- Disable requires password confirmation
+- Disable requires password confirmation, and `POST /api/auth/2fa/disable` is behind the login rate limiter
+- **Wrong codes lock the account's codes:** after 5 wrong codes (backup codes included) `POST /api/auth/2fa/verify` answers 429 for that account for 15 minutes, whatever challenge or address the next try comes with. A right code clears the count (`utils/totp-guard.js`).
+- **A code works once:** the time step of the last code that let someone in is remembered, and the same code (or an older one in the ±30 s window) is refused.
+- Both are kept in memory in the one API process; a restart forgets them.
 
 ### Email login code (fallback second factor)
 For users without TOTP logging in from outside the trusted network. Implemented in [utils/email-login-code.js](../backend/src/utils/email-login-code.js), endpoints `POST /api/auth/2fa/email/verify` and `/2fa/email/resend` (both behind the login rate limiter).
@@ -287,9 +291,11 @@ The threat model is **physical proximity, short window**. The implementation is 
 ## File Access Control
 - `/uploads/` route requires authentication (main app OR portal tokens)
 - Token can be passed as `?token=` query param (for embedded images)
-- File paths validated against tenant ownership (contact UUID or post UUID)
+- **Every folder is checked, unknown ones refused** (`middleware/uploads-access.js`, 8 Dec 2026). A file is `<kind>/<uuid>/<file>`, and the thing it belongs to must be in the caller's household: `contacts/` (contact), `posts/` (post, and visible to the caller: `filterVisiblePosts`), `products/` (gift product), `books/` (the book's owner only, never portal guests), `gifts/` (gift order, and visible to the caller through `visibleOrders`, so a surprise's photo is not served to the person it is for; never portal guests) and `companies/` (group). Any other folder (`temp/`, a new one nobody listed, a loose file) is 403, as is a path with `.` or `..`. Before, `gifts/`, `companies/`, `temp/` and anything else were served to every signed-in user of any household.
 - **Portal guests**: additional check that file belongs to an accessible contact
 - **Portal thumbnail exception**: Thumbnail avatars (`photo_*_thumb.*`) are accessible to all portal guests within the same tenant — needed for comment/reaction avatars from users outside the guest's contactIds. Full-size contact photos remain restricted to contactIds.
+- **Never a page on the app's origin** (`utils/upload-types.js`): a video or document is stored under the extension of its allowed type (`video/mp4` → `.mp4`, `text/plain` → `.txt` …), never the file name the client sent, in v1 (`routes/uploads.js`) and the portal. Files are served with `X-Content-Type-Options: nosniff`, and by their extension on disk: pictures, videos, PDFs and plain text inline (v1 previews PDFs and text in a frame); Word, Excel and CSV as downloads (`Content-Disposition: attachment`); anything else (`.html`, `.svg`, `.js` …, from before this or another way in) as a download of `application/octet-stream`.
+- Served from `config.uploads.dir`, the folder they are written to.
 
 ## Wishlist Share Links
 
@@ -298,7 +304,7 @@ Public read-only links (`/w/{token}`) so relatives without an account can see wh
 - Token: 24 bytes `crypto.randomBytes` (base64url). Lookup by SHA-256 in `wishlist_shares.token_hash`; plaintext kept in `token` so members can copy the link again (same trade-off as signage).
 - Revoke (`DELETE /api/gifts/wishlist-shares/:uuid`) deletes the row — the link stops working at once. Any member who can see the link may stop it, not only its creator or an admin (owner's decision, 8 Dec 2026; a link is easy to make again). Editing the people keeps the URL.
 - Exposure: first/last name and avatar per person, plus title, description, price, product URL and image for **open** items on each person's default wishlist. Fulfilled items are hidden so the link can't reveal what has been bought, and so are wishes marked «Bare hjemme» (`on_shared_links` false, migration 114), in the list and in the image proxy. No UUIDs, no tenant data, no orders.
-- Image proxy only serves avatars of the shared people (by position) or the uploaded image of an open item on their lists (by item id) — never an arbitrary path.
+- Image proxy only serves avatars of the shared people (by position) or the uploaded image of an open item on their lists (by item id) — never an arbitrary path. The item's picture must be in its product's own folder (`/uploads/products/<that product's uuid>/…`) and an avatar in the folder of a contact in the same household; `image_url` is text a member can set, so before 8 Dec 2026 it could point the link at any upload (a private post's picture). A merged product whose picture still sits in the removed product's folder shows none.
 - Rate limit 120 req/min per IP. Subject to the global IP/country whitelist: with a whitelist active, recipients outside it cannot open the link.
 
 ## Links from users
@@ -309,6 +315,15 @@ Addresses that someone typed or a scraped page gave us are only opened when they
 - **Server, on read:** link cards stored before the check go through `safeLinkPreview` (`shared/contracts/src/posts.ts`) in v1's post routes and v2's timeline: no card when the link is not http(s), no picture when the picture is not.
 - **v2:** every href or image from user data goes through `safeHref()` (`web/src/lib/safe-href.ts`): http(s) only, plus `mailto:`, `tel:` and `sms:` where a field is meant to be one (contact fields). Control characters anywhere make it no link, since browsers drop them inside a scheme (`java\tscript:`).
 - **v1:** the post list escapes `& < > " '` in everything it puts into HTML, attributes included (link card, file names and types, initials, names, error text), and shows a link card only when its link is http(s). The old `escapeHtml` (via `textContent`/`innerHTML`) did not escape quotes, so a value in an attribute could break out of it.
+
+## HTTP headers on the pages
+
+nginx sends these with v1's pages (`/`, and every `.html`/`.js`/`.css`/`.json` there) and v2's (`/v2/`), since 8 Dec 2026 (`nginx.conf`, `nginx.v2.conf`, and `nginx.v2-dev.conf` in dev):
+
+- `X-Frame-Options: DENY` (and for v2 also `Content-Security-Policy: frame-ancestors 'none'`): the app is never shown in someone else's frame (clickjacking). The display page `/signage.html` is left out, as it may be shown in a dashboard.
+- `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
+- v2's CSP also has `base-uri 'self'` and `object-src 'none'`. **No CSP for scripts yet**: v1 has inline handlers, and v2's `200.html` has two inline scripts (the theme script in `app.html` and SvelteKit's start script), so a `script-src` needs SvelteKit's `csp` setting (hashes) plus the theme script's hash, and a test of the built app on every page. That is a task for the switch (docs/v2-plan.md phase 7), when v1 is gone.
+- The API's own answers (and `/uploads`) get helmet's headers from Express.
 
 ## Signage Security
 
@@ -338,16 +353,19 @@ Token-based, read-only display for TVs — conceptually similar to portal share 
 - Delete removes the screen row entirely — token becomes permanently invalid.
 
 ## URL Scraping (SSRF Protection)
-- Link preview and product scrape endpoints fetch external URLs server-side
-- **Protocol whitelist**: only `http:` and `https:` allowed
-- **Host blocklist**: localhost, 127.0.0.1, ::1, 169.254.169.254, *.local, *.internal
-- **Private IP ranges blocked**: 10.x, 172.16-31.x, 192.168.x
-- **Timeout**: 8 seconds with AbortController
+- The link preview (`GET /api/posts/link-preview`), the shop page reader (`GET /api/gifts/products/scrape`) and the remote picture for v2 (`GET /api/media/remote-image`) fetch external URLs server-side, all through `platform/remote-image.ts` (`fetchPublicPage`, `fetchRemoteImage`; the scrapers since 8 Dec 2026, before which they used `fetch` with a host blocklist that a DNS name or a redirect got around)
+- **Only http(s) on ports 80 and 443**, no user:password in the URL, no single-label or `.local`/`.internal`/`.localhost` names
+- **Public addresses only, checked on every connection**: the DNS answer itself is checked (`publicLookup`), so a name that points inside, or changes to after a first check, is refused. Not public: 0/8, 10/8, 100.64/10, 127/8, 169.254/16, 172.16/12, 192.0.0/24, documentation and benchmark ranges, 192.168/16, multicast and reserved; `::`, IPv4-mapped (checked as the IPv4 address), NAT64 (`64:ff9b::/96`, `64:ff9b:1::/48`), `100::/64`, `2001::/23`, `2001:db8::/32`, 6to4 (`2002::/16`), `fc00::/7`, `fe80::/10`, `ff00::/8`
+- **Redirects** are followed by hand (at most 4), each new address checked the same way
+- **Size and time**: a page is read up to 1 MB, a picture up to 10 MB; 10 seconds in all
+- A refused address is a 400; other failures leave the scrapers' answer empty
 - **Bot-detection**: discards results from Cloudflare/captcha pages
+- Tests (`backend/test/api/scrape-ssrf.test.ts`) replace DNS and the HTTP client, so nothing goes out
 
 ## Rate Limiting
 - All API: 1000 req/15 min
-- Auth endpoints: 20 req/15 min (login, register, 2FA, forgot-password, invite, member-edit, invitation lookup, accept and resend)
+- Auth endpoints: 20 req/15 min (login, register, 2FA, forgot-password, invite, member-edit (where an admin turns off a member's two-factor), invitation lookup, accept and resend, and the routes that check your own password: `/2fa/disable` and `/change-password`)
+- The codes from the authenticator app have a limit per account as well (Two-Factor Authentication above)
 - Portal API: 200 req/15 min
 - Portal auth: 20 req/15 min (login, link validation)
 
@@ -401,7 +419,7 @@ For users with `users.is_system_admin` only, whatever their role in a household,
 - **Who may reach the app:** see IP Security above.
 
 ## Forgotten password
-Only when a system admin has turned `password_reset_enabled` on. `POST /api/auth/forgot-password` answers the same whether the address has an account; if it has, the user gets a link to `/v2/reset-password#<token>` (the `/v2` goes at the switch, phase 7) that lasts an hour. The token is 32 random bytes, stored as its SHA-256 hash, sent after `#` so it never reaches a server log, and posted back in the body of `POST /api/auth/reset-password`. Using it sets the password, clears the token and «must change password», and ends every session of the account (`domain/auth/password-reset.ts`).
+Only when a system admin has turned `password_reset_enabled` on. `POST /api/auth/forgot-password` answers the same whether the address has an account; if it has, the user gets a link to `/v2/reset-password#<token>` (the `/v2` goes at the switch, phase 7) that lasts an hour. The token is 32 random bytes, stored as its SHA-256 hash, sent after `#` so it never reaches a server log, and posted back in the body of `POST /api/auth/reset-password`. Using it sets the password, clears the token and «must change password», and ends every session of the account (`domain/auth/password-reset.ts`). Both are audited (`password.reset.request` with the address and whether it has an account, `password.reset.apply`). For an address with an account the request also writes the token (one indexed UPDATE) before answering, a few milliseconds more than for an unknown one; accepted, as moving it off the request would delay the e-mail's link.
 
 ## Who can sign in
 Only the household's members sign in. An invitation from an admin of the household is the only way in; the public pages that are shared out (such as a wish list) work without signing in.
@@ -434,6 +452,8 @@ Admins add members in v2 (Innstillinger → Husstand og medlemmer) or v1, throug
 **Checks on members** (`PUT /api/auth/members/:uuid`): only admins of the household; nobody deactivates themselves; e-mail validated and unique; names cannot be emptied; a new password signs the member out everywhere and they are told by e-mail; turning off their two-factor needs the admin's own password; the linked person must be one the admin can see and not linked to another member (404, 409).
 
 ## Trusted networks and the household's sessions
+**No taking over an account that opens more** (8 Dec 2026, `mayTakeOver` in `domain/auth/members.ts`): a member's sign-in (a new password, a changed e-mail, two-factor turned off, login turned off or on) opens every household they are in. An admin may change it for a member at home in their household only when that gives the admin nothing they do not have: for a system admin only when the admin is a system admin too, and for a member who is admin in another household only when the admin is admin there too (or a system admin). Otherwise 403. Their name, role here and linked person can still be changed, and an unchanged e-mail or login state (as a form sends them) is no change.
+
 - `PUT /api/auth/tenant/security` checks every entry: an IPv4 address, an IPv4 range (CIDR, /0–32) or a single IPv6 address. An IPv6 range is refused: `utils/ip.js` cannot match it, and it would have counted every IPv6 address as trusted.
 - `DELETE /api/auth/tenant-sessions/:uuid` (an admin signs a member out of one device) only finds sessions of members of the active household. Before the move to `domain/auth/household.ts` it always answered 500.
 
@@ -448,10 +468,14 @@ Security-relevant events are persisted to the `audit_log` table via [utils/audit
 
 | Action | Trigger |
 |--------|---------|
-| `login.success` | User completed password auth (2FA-complete path logs separately if needed) |
-| `login.fail` | Wrong email (user_id null) or wrong password |
+| `login.success` | Signed in, with `details.method`: `password`, `password+totp`, `password+backup_code`, `password+email_code` or `passkey` |
+| `login.fail` | Wrong email (user_id null) or wrong password; a wrong, reused or locked code from the app (`bad_totp`, `bad_totp_locked`, `totp_reused`, `totp_locked`), a wrong e-mail code, a passkey that did not verify |
+| `logout` | A session signed out with its refresh token |
 | `access.blocked` | `accessControl` middleware rejected by IP or country whitelist |
-| `session.revoke` | Admin revoked a tenant member's session |
+| `session.revoke` | Admin revoked a tenant member's session; a user ended one of their own sessions, or all their others |
+| `password.reset.request` / `password.reset.apply` | «Glemt passordet?» asked for (with the address and whether it has an account) and used |
+| `password.change` | A user changed their own password |
+| `twofa.enable` / `twofa.disable` | A user turned their own two-factor on or off |
 | `tenant.switch` | User switched active tenant |
 | `member.invite` | Admin added a new member (stores role, email, login_enabled) |
 | `member.update` | Admin changed another member's fields (stores the list of changed keys, never the new password) |
@@ -464,8 +488,7 @@ Security-relevant events are persisted to the `audit_log` table via [utils/audit
 Rows capture `tenant_id`, `user_id`, `portal_guest_id`, `action`, `entity_type`, `entity_id`, structured `details` (JSON), `ip_address`, and `user_agent`. Pre-auth events (blocked IPs, failed logins without a matched user) have null `tenant_id` and `user_id` — migration 081 relaxed the schema so this works.
 
 ### Not logged yet (planned)
-- 2FA enable/disable, passkey register/remove
-- Password change (self-service via `/auth/change-password`)
+- Passkey register/remove
 - Tenant-IP-security setting changes
 - Export start/download
 - Portal guest actions
@@ -474,6 +497,14 @@ Rows capture `tenant_id`, `user_id`, `portal_guest_id`, `action`, `entity_type`,
 Guidance for future code: prefer a single `logAuditFromReq(req, { action, ... })` call at the point where the event completes; do NOT wrap it in `await` (fire-and-forget). Action names are in [utils/audit.js](../backend/src/utils/audit.js) — extend that vocabulary rather than inventing ad-hoc strings.
 
 ## Security Audit History
+## Accepted (by design)
+
+Found in the review of 8 Dec 2026 and kept as they are:
+
+- **Address ids are numbers** that can be read within the household: addresses belong to the household, and every member may see them.
+- **One system admin can act on another** through system administration (a new password, for example): system admins are trusted with the whole installation. A household admin cannot (Member Invitation above).
+- **The wish «oracle»**: what a recipient can tell about surprises from their own wish list (a wish that is taken or marked as bought). Hiding it would make the list lie to its owner.
+
 - Round 1: Initial implementation review
 - Round 2: Route-by-route review — fixed HIGH/MEDIUM issues (label-tenant injection, file-tenant bypass, type-validation)
 - Round 3: Admin security — password validation, session revocation, rate limiting on admin routes, 2FA reset requires password
