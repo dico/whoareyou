@@ -20,6 +20,7 @@
   import type { ContactField, ContactFieldType } from '#contracts';
   import { fieldTypesQuery, saveField } from '#lib/api/queries/contacts.ts';
   import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
+  import Button from '#lib/ui/Button.svelte';
   import Chip from '#lib/ui/Chip.svelte';
   import { copyText } from '#lib/ui/clipboard.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
@@ -92,6 +93,13 @@
     ];
   }
 
+  // The quick field hides behind «+ Legg til» until it is wanted, as in v1.
+  let adding = $state(false);
+  let input = $state<HTMLInputElement>();
+  $effect(() => {
+    if (adding) input?.focus();
+  });
+
   // The quick field: the type follows the text until someone picks one.
   let text = $state('');
   let picked = $state<string | null>(null);
@@ -124,6 +132,7 @@
         onSuccess: () => {
           text = '';
           picked = null;
+          adding = false;
         },
         onError: (error) => (failure = t('people.edit.failed', { message: error.message }))
       }
@@ -134,7 +143,22 @@
     if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault();
       add();
+    } else if (event.key === 'Escape') {
+      close();
     }
+  }
+
+  function close() {
+    text = '';
+    picked = null;
+    failure = '';
+    adding = false;
+  }
+
+  // Leaving an empty field folds it away again; typed text stays until saved or Esc.
+  function onfocusout(event: FocusEvent) {
+    const next = event.relatedTarget as Node | null;
+    if (!text.trim() && !(next && (event.currentTarget as Node).contains(next))) adding = false;
   }
 </script>
 
@@ -183,43 +207,59 @@
       {/each}
     </ul>
   {/if}
-  <Input
-    label={t('people.info.add')}
-    hideLabel
-    icon={Plus}
-    placeholder={t('people.info.placeholder')}
-    bind:value={text}
-    error={failure || undefined}
-    autocomplete="off"
-    spellcheck="false"
-    enterkeyhint="done"
-    oninput={() => {
-      failure = '';
-      if (!text.trim()) picked = null;
-    }}
-    {onkeydown}
-  >
-    {#snippet end()}
-      {#if text.trim()}
-        <Menu label={t('people.edit.fieldType')} items={kindMenu}>
-          {#snippet trigger(props)}
-            <Chip
-              label={kindType ? typeName(kindType.name) : t('people.info.type')}
-              iconEnd={ChevronDown}
-              active={picked !== null}
-              {...props}
-            />
-          {/snippet}
-        </Menu>
-      {/if}
-    {/snippet}
-  </Input>
+  {#if !adding}
+    <div class="add">
+      <Button size="sm" variant="ghost" icon={Plus} onclick={() => (adding = true)}>
+        {t('people.info.add')}
+      </Button>
+    </div>
+  {:else}
+    <div class="quick" {onfocusout}>
+      <Input
+        bind:element={input}
+        label={t('people.info.add')}
+        hideLabel
+        icon={Plus}
+        placeholder={t('people.info.placeholder')}
+        bind:value={text}
+        error={failure || undefined}
+        autocomplete="off"
+        spellcheck="false"
+        enterkeyhint="done"
+        oninput={() => {
+          failure = '';
+          if (!text.trim()) picked = null;
+        }}
+        {onkeydown}
+      >
+        {#snippet end()}
+          {#if text.trim()}
+            <Menu label={t('people.edit.fieldType')} items={kindMenu}>
+              {#snippet trigger(props)}
+                <Chip
+                  label={kindType ? typeName(kindType.name) : t('people.info.type')}
+                  iconEnd={ChevronDown}
+                  active={picked !== null}
+                  {...props}
+                />
+              {/snippet}
+            </Menu>
+          {/if}
+        {/snippet}
+      </Input>
+    </div>
+  {/if}
 </div>
 
 <style>
   .info {
     display: grid;
     gap: var(--s2);
+  }
+
+  /* The ghost button's padding would push «+ Legg til» off the column's left edge. */
+  .add {
+    margin-left: calc(-1 * var(--s2));
   }
 
   .items {
