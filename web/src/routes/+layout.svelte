@@ -2,7 +2,7 @@
   import '@fontsource-variable/inter';
   import '#lib/ui/tokens.css';
   import '#lib/ui/base.css';
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import { QueryClientProvider, createQuery } from '@tanstack/svelte-query';
   import { page } from '$app/state';
   import { asset, resolve } from '$app/paths';
@@ -75,8 +75,9 @@
     if (isLocale(language)) void setLocale(language);
   });
 
-  // Signed in or out (also in another tab), asked before the first render; public pages don't ask
-  const stopSession = watchSession(queryClient, { check: !publicPage });
+  // Signed in or out (also in another tab), asked once before the first render (the page it
+  // opens on); public pages don't ask
+  const stopSession = watchSession(queryClient, { check: !untrack(() => publicPage) });
   // Failed writes are reported here, unless the screen shows the error itself
   // A write the role does not allow (403) says so in words (lib/domain/permissions.ts).
   onMutationError((error) =>
