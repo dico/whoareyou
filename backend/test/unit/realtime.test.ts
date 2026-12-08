@@ -118,12 +118,13 @@ describe('v1 bridge', () => {
     expect(areaOf('/api/gifts/orders/1')).toBe('gifts');
   });
 
-  it('ignores sessions, guests and public links', () => {
+  it('ignores sessions, guests, public links and reports (POST to read)', () => {
     for (const url of [
       '/api/auth/refresh',
       '/api/portal/x',
       '/api/public/wishlists/t',
-      '/api/events'
+      '/api/events',
+      '/api/reports/contacts'
     ]) {
       expect(areaOf(url)).toBeNull();
     }

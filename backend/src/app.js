@@ -27,7 +27,6 @@ import giftRoutes from './routes/gifts.js';
 import importRoutes from './routes/import.js';
 import exportRoutes from './routes/export.js';
 import bookRoutes from './routes/books.js';
-import contactReportRoutes from './routes/contact-report.js';
 import portalRoutes from './routes/portal.js';
 import portalAdminRoutes from './routes/portal-admin.js';
 import signageRoutes from './routes/signage.js';
@@ -36,7 +35,12 @@ import publicWishlistRoutes from './routes/public-wishlists.js';
 import apiTokenRoutes from './routes/api-tokens.js';
 import { filterVisiblePosts } from './utils/visibility.js';
 import { eventsRoute } from './http/routes/events.ts';
-import { contactDirectoryRoute, contactProfileRoute, relationshipGraphRoute } from './http/routes/contacts.ts';
+import {
+  contactDirectoryRoute,
+  contactProfileRoute,
+  contactReportRoute,
+  relationshipGraphRoute
+} from './http/routes/contacts.ts';
 import {
   addGroupDateRoute,
   deleteGroupDateRoute,
@@ -175,6 +179,7 @@ app.get('/api/events', authenticate, tenantScope, eventsRoute);
 app.get('/api/contacts/directory', authenticate, tenantScope, contactDirectoryRoute);
 app.get('/api/contacts/:uuid/profile', authenticate, tenantScope, contactProfileRoute);
 app.get('/api/relationships/graph', authenticate, tenantScope, relationshipGraphRoute);
+app.post('/api/reports/contacts', authenticate, tenantScope, contactReportRoute);
 app.get('/api/companies/directory', authenticate, tenantScope, groupDirectoryRoute);
 app.get('/api/companies/:uuid/page', authenticate, tenantScope, groupPageRoute);
 app.post('/api/companies/:uuid/dates', authenticate, tenantScope, addGroupDateRoute);
@@ -237,7 +242,6 @@ const exportLimiter = rateLimit({
 });
 app.use('/api/export', exportLimiter, authenticate, tenantScope, exportRoutes);
 app.use('/api/books', authenticate, tenantScope, bookRoutes);
-app.use('/api/reports', authenticate, tenantScope, contactReportRoutes);
 app.use('/api', authenticate, tenantScope, uploadRoutes);
 
 // Protected file serving — auth check + tenant validation

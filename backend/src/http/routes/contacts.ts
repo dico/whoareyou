@@ -1,19 +1,30 @@
 // v2's routes for people and their relationships. Thin: read the request, call the domain, answer.
 // Mounted in app.js before v1's contact routes, under authenticate + tenantScope.
 import type { RequestHandler } from 'express';
-import type { ContactSaved } from '../../contracts.ts';
+import { ContactReportRequest, type ContactSaved } from '../../contracts.ts';
 import { requireMember } from '../../domain/contacts/access.ts';
 import { contactDetail, type ContactRow } from '../../domain/contacts/detail.ts';
 import { contactProfile } from '../../domain/contacts/profile.ts';
+import { contactReport } from '../../domain/contacts/report.ts';
 import { directory } from '../../domain/contacts/queries.ts';
 import { recordView } from '../../domain/contacts/service.ts';
 import { relationshipGraph } from '../../domain/relationships/queries.ts';
 import { ctxFromRequest } from '../../platform/ctx.ts';
+import { parse } from '../parse.ts';
 
 /** GET /api/contacts/directory */
 export const contactDirectoryRoute: RequestHandler = async (req, res, next) => {
   try {
     res.json(await directory(ctxFromRequest(req)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /api/reports/contacts: the contact overview (v1's /contacts/overview, v2's table). */
+export const contactReportRoute: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await contactReport(ctxFromRequest(req), parse(ContactReportRequest, req.body)));
   } catch (err) {
     next(err);
   }
