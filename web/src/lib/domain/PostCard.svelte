@@ -30,6 +30,7 @@
   import PhotoGrid from '#lib/ui/PhotoGrid.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import DocumentRow from './DocumentRow.svelte';
+  import LinkCard from './LinkCard.svelte';
   import { allowed, deniedText } from './permissions.ts';
   import { fileName, headline, isDocument, isImage, nameOf, parseBody } from './posts.ts';
 
@@ -171,15 +172,7 @@
   {/if}
 
   {#if post.link_preview}
-    {@const link = post.link_preview}
-    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- another site -->
-    <a class="link" href={link.url} target="_blank" rel="noopener noreferrer">
-      {#if link.image_url}<img src={link.image_url} alt="" loading="lazy" />{/if}
-      <span class="link-text">
-        <small>{link.site_name ?? new URL(link.url).hostname}</small>
-        <b>{link.title ?? link.url}</b>
-      </span>
-    </a>
+    <div class="link"><LinkCard link={post.link_preview} /></div>
   {/if}
 
   <footer class="foot">
@@ -286,41 +279,7 @@
   }
 
   .link {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    overflow: hidden;
     margin-top: var(--s3);
-    border: var(--hairline) solid var(--border);
-    border-radius: var(--radius-md);
-    color: inherit;
-  }
-
-  .link img {
-    width: var(--s16);
-    height: 100%;
-    min-height: var(--s16);
-    object-fit: cover;
-  }
-
-  .link-text {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: var(--s1);
-    padding: var(--s3) var(--s4);
-  }
-
-  .link small {
-    color: var(--text-3);
-    font-size: var(--t-xs);
-    font-weight: 550;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .link b {
-    font-weight: 600;
-    line-height: var(--leading-tight);
   }
 
   .foot {

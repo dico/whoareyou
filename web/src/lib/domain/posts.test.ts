@@ -12,6 +12,7 @@ import {
   documentOf,
   everyoneToTag,
   fileName,
+  firstUrl,
   groupMembers,
   greeting,
   groupByYear,
@@ -22,6 +23,7 @@ import {
   peopleOnPost,
   plainText,
   restOf,
+  siteOf,
   soonTitle,
   sortFiles,
   suggestPeople,
@@ -172,6 +174,24 @@ describe('documents', () => {
     expect(documentOf('Innkalling.pdf')).toEqual({ ext: 'PDF', kind: 'text' });
     expect(documentOf('liste.CSV')).toEqual({ ext: 'CSV', kind: 'sheet' });
     expect(documentOf('notat')).toEqual({ ext: '', kind: 'file' });
+  });
+});
+
+describe('links', () => {
+  it('finds the first web address, without the punctuation after it', () => {
+    expect(firstUrl('Se https://nrk.no/sport/a-1.123, og så')).toBe('https://nrk.no/sport/a-1.123');
+    expect(firstUrl('(les http://example.com/side)')).toBe('http://example.com/side');
+    expect(firstUrl('https://en.wikipedia.org/wiki/Oslo_(by).')).toBe(
+      'https://en.wikipedia.org/wiki/Oslo_(by)'
+    );
+    expect(firstUrl('første https://a.no så https://b.no')).toBe('https://a.no');
+    expect(firstUrl('ingen lenke her, bare www.nrk.no')).toBeNull();
+    expect(firstUrl('https://')).toBeNull();
+  });
+
+  it('names the site, or its host without www', () => {
+    expect(siteOf({ url: 'https://www.nrk.no/x', site_name: 'NRK' })).toBe('NRK');
+    expect(siteOf({ url: 'https://www.nrk.no/x', site_name: null })).toBe('nrk.no');
   });
 });
 

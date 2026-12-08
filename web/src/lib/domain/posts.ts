@@ -244,6 +244,34 @@ export function documentOf(name: string): { ext: string; kind: DocumentKind } {
   return { ext: ext.toUpperCase(), kind };
 }
 
+// ── Links ───────────────────────────────────────────────────────────────────
+
+const URL_IN_TEXT = /https?:\/\/[^\s<>"]+/i;
+
+/**
+ * The first web address in the text, for the composer's link card (v1 took the first too).
+ * Punctuation after it is the sentence's, and so is a closing bracket it did not open.
+ */
+export function firstUrl(text: string): string | null {
+  const found = URL_IN_TEXT.exec(text)?.[0];
+  if (!found) return null;
+  let url = found.replace(/[.,;:!?'"»”)]+$/u, (tail) =>
+    found.includes('(') && tail.startsWith(')') ? ')' : ''
+  );
+  if (!/^https?:\/\/[^/?#]+\.[^/?#]/i.test(url)) url = '';
+  return url || null;
+}
+
+/** The site a link card names: what the page calls itself, or its host without «www.». */
+export function siteOf(link: { url: string; site_name: string | null }): string {
+  if (link.site_name) return link.site_name;
+  try {
+    return new URL(link.url).hostname.replace(/^www\./, '');
+  } catch {
+    return link.url;
+  }
+}
+
 // ── Memories ────────────────────────────────────────────────────────────────
 
 const TITLE_MAX = 70;

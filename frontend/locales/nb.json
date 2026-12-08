@@ -863,7 +863,8 @@
       "documents": "Dokumenter",
       "removeDocument": "Fjern {name}",
       "refused": "Kan ikke legges ved: {names}. Et dokument kan være PDF, Word, Excel, tekst eller CSV, og filen kan ikke være tom.",
-      "attachmentsFailed": "Innlegget er delt, men vedleggene kom ikke med: {message}"
+      "attachmentsFailed": "Innlegget er delt, men vedleggene kom ikke med: {message}",
+      "linkRemove": "Fjern lenkekortet"
     },
     "tabs": {
       "label": "Om {name}",

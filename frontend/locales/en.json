@@ -863,7 +863,8 @@
       "documents": "Documents",
       "removeDocument": "Remove {name}",
       "refused": "Cannot be attached: {names}. A document can be PDF, Word, Excel, text or CSV, and the file cannot be empty.",
-      "attachmentsFailed": "The post is shared, but the attachments did not come along: {message}"
+      "attachmentsFailed": "The post is shared, but the attachments did not come along: {message}",
+      "linkRemove": "Remove the link card"
     },
     "tabs": {
       "label": "About {name}",

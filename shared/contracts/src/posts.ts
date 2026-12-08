@@ -30,6 +30,25 @@ export const LinkPreview = z.object({
 });
 export type LinkPreview = z.infer<typeof LinkPreview>;
 
+/** Scraped text: v1 sends '' for what the page did not have. */
+const Scraped = z
+  .string()
+  .nullish()
+  .transform((s) => s?.trim() || null);
+
+/**
+ * GET /api/posts/link-preview?url= (v1's route): what the page says about itself, for the
+ * card the composer shows while writing. Nothing found is all null but the url.
+ */
+export const LinkPreviewFound = z.object({
+  url: z.string(),
+  title: Scraped,
+  description: Scraped,
+  image_url: Scraped,
+  site_name: Scraped
+});
+export type LinkPreviewFound = z.infer<typeof LinkPreviewFound>;
+
 /** One post in v2's timeline, memories and a person's Tidslinje tab. */
 export const TimelinePost = z.object({
   uuid: z.string(),

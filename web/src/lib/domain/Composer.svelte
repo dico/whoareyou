@@ -1,11 +1,12 @@
 <!--
   Writing a post, laid out like v1's composer in v2's look: you and who it is for («Kari
-  Nordby → Ella»), who sees it and the day as chips, a big text field where «@» suggests
-  people (close people first), the photos and people on it, and a toolbar for photos, people
-  and place with «Del». A dialog on a desktop; on a phone the whole screen, with «Del» at the
-  top where the keyboard cannot cover it. Opened from Hjem, the + sheet, a person's page
-  (about them) and a group's page (in the group). Mentions are saved as v1's @[uuid:Name], so
-  v1 shows them too.
+  Nordby → Ella»), who sees it and the day as chips (and «Sensitivt» when it is), a big text
+  field where «@» suggests people (close people first), a card for the first link in the text,
+  the photos, documents and people on it, and a toolbar for photos, documents, people, the
+  group's members (in a group), place and «Sensitivt», with «Del». A dialog on a desktop; on
+  a phone the whole screen, with «Del» at the top where the keyboard cannot cover it. Opened
+  from Hjem, the + sheet, a person's page (about them) and a group's page (in the group).
+  Mentions are saved as v1's @[uuid:Name], so v1 shows them too.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -32,7 +33,7 @@
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { myCirclesQuery } from '#lib/api/queries/circles.ts';
   import { groupPageQuery } from '#lib/api/queries/groups.ts';
-  import { sharePost, type NewPost } from '#lib/api/queries/posts.ts';
+  import { linkPreviewQuery, sharePost, type NewPost } from '#lib/api/queries/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -50,12 +51,14 @@
   import Textarea from '#lib/ui/Textarea.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import DocumentRow from './DocumentRow.svelte';
+  import LinkCard from './LinkCard.svelte';
   import { isoToday } from './groups.ts';
   import { contextText, fold, fullName } from './people.ts';
   import {
     DOCUMENT_ACCEPT,
     dayLabel,
     everyoneToTag,
+    firstUrl,
     groupMembers,
     mentionAt,
     mentionsIn,
@@ -93,6 +96,13 @@
     ...groupPageQuery(group?.uuid ?? ''),
     enabled: open && Boolean(group)
   }));
+  // A card for the first link in the text, as v1 showed while writing; it can be removed
+  const wantLink = $derived(open && linkUrl !== null && !linkRemoved.includes(linkUrl));
+  const linkCard = createQuery(() => ({
+    ...linkPreviewQuery(linkUrl ?? ''),
+    enabled: wantLink
+  }));
+  const link = $derived(wantLink && linkCard.data?.title ? linkCard.data : null);
   const people: DirectoryPerson[] = $derived(directory.data?.people ?? []);
   const user = $derived(me.data?.user);
   const myName = $derived(user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '');
@@ -112,6 +122,9 @@
   let tagOpen = $state(false);
   let tagQuery = $state('');
   let membersOpen = $state(false);
+  /** The link the card is for, a moment after typing stops; and the cards taken away. */
+  let linkUrl = $state<string | null>(null);
+  let linkRemoved = $state<string[]>([]);
   let memberQuery = $state('');
   let audience = $state<Audience>({ visibility: 'shared' });
   /** Hidden unless sensitive content is on (v1's «Sensitivt»). */
@@ -151,6 +164,8 @@
       tagQuery = '';
       membersOpen = false;
       memberQuery = '';
+      linkUrl = null;
+      linkRemoved = [];
       audience = { visibility: 'shared' };
       sensitive = false;
       day = '';
@@ -165,6 +180,13 @@
         else area?.focus();
       });
     });
+  });
+
+  // The address is looked up when typing pauses, not at every letter of it
+  $effect(() => {
+    const found = firstUrl(text);
+    const wait = setTimeout(() => (linkUrl = found), 600);
+    return () => clearTimeout(wait);
   });
 
   const named = $derived(mentionsIn(text, mentions));
@@ -428,6 +450,7 @@
     if (group) post.company_uuid = group.uuid;
     if (day && day !== today) post.post_date = day;
     if (sensitive) post.is_sensitive = true;
+    if (link) post.link_preview = link;
     const withDocuments = documents.length > 0;
     share.mutate(
       { post, files: [...files, ...documents] },
@@ -575,6 +598,10 @@
         bare={!photosFirst}
       />
     </div>
+
+    {#if link}
+      <LinkCard {link} onremove={() => (linkRemoved = [...linkRemoved, link.url])} />
+    {/if}
 
     {#if documents.length}
       <List inset label={t('timeline.composer.documents')}>
