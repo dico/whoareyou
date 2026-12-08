@@ -207,8 +207,8 @@ export function occasionIcon(type: GiftEventType): Component {
 }
 
 /**
- * The address to send for a share link: `/w/<token>` at the site's root, like v1's links, so
- * it stays the same when v2 moves to /. Until then nginx sends /w/ on to /v2/w/.
+ * The address to send for a share link: `/w/<token>` at the site's root, the same as v1's
+ * links, so links shared before the switch still work (routes/(public)/w).
  */
 export function shareUrl(token: string, origin: string = location.origin): string {
   return `${origin}/w/${encodeURIComponent(token)}`;

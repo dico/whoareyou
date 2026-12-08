@@ -13,7 +13,6 @@
     STYLE_GUIDE_PATH,
     v2Path
   } from '#lib/domain/nav.ts';
-  import V1Link from '#lib/domain/V1Link.svelte';
   import ConnectionStatus from '#lib/domain/ConnectionStatus.svelte';
   import List from '#lib/ui/List.svelte';
   import Row from '#lib/ui/Row.svelte';
@@ -66,7 +65,6 @@
   </List>
 
   <div class="links">
-    <V1Link path="/" />
     <a class="guide" href={resolve(STYLE_GUIDE_PATH)}>Stilguide</a>
   </div>
 
@@ -83,7 +81,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: var(--s2);
   }
 

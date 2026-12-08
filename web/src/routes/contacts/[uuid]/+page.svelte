@@ -22,7 +22,6 @@
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import House from '@lucide/svelte/icons/house';
   import ImageIcon from '@lucide/svelte/icons/image';
-  import Link2 from '@lucide/svelte/icons/link-2';
   import Lock from '@lucide/svelte/icons/lock';
   import Mail from '@lucide/svelte/icons/mail';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
@@ -115,7 +114,6 @@
   const mayRelate = $derived(allowed(me.data?.permissions, 'contacts.edit'));
   const mayDelete = $derived(allowed(me.data?.permissions, 'contacts.delete', person?.mine));
   const name = $derived(person ? fullName(person) : '');
-  const v1Page = $derived(`/contacts/${uuid}`);
   const back = $derived({ href: resolve('/contacts'), label: t('people.title') });
   const notFound = $derived(profile.error instanceof ApiError && profile.error.status === 404);
 
@@ -475,11 +473,10 @@
                   onselect: () => (notifyOpen = true)
                 }
               ]),
-          { separator: true },
-          { label: t('shell.v1.open'), icon: Link2, href: v1Page },
           ...(person.is_self
             ? []
             : [
+                { separator: true },
                 {
                   label: t('people.profile.delete'),
                   icon: Trash,

@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ADD_ACTIONS,
-  NAV,
-  inBottomBar,
-  isCurrent,
-  isPublicPath,
-  v1Href,
-  v2Href,
-  v2Path
-} from './nav.ts';
+import { ADD_ACTIONS, NAV, inBottomBar, isCurrent, isPublicPath, v2Href, v2Path } from './nav.ts';
 
 const item = (path: string) => {
   const found = NAV.find((n) => n.path === path);
@@ -48,28 +39,11 @@ describe('the bottom bar', () => {
   });
 });
 
-describe('v1Href', () => {
-  it('keeps paths v1 also has', () => {
-    expect(v1Href('/contacts/0b5e')).toBe('/contacts/0b5e');
-    expect(v1Href('/')).toBe('/');
-  });
-
-  it('sends v2-only pages to the nearest v1 page', () => {
-    expect(v1Href('/tree')).toBe('/contacts');
-    expect(v1Href('/more')).toBe('/');
-    expect(v1Href('/settings/security')).toBe('/profile');
-    expect(v1Href('/settings/household')).toBe('/admin/tenant');
-    expect(v1Href('/settings/trash')).toBe('/admin/trash');
-    expect(v1Href('/settings/ai-access')).toBe('/settings/ai-access');
-    expect(v1Href('/settings/signage')).toBe('/admin/signage');
-    expect(v1Href('/settings/system')).toBe('/settings');
-  });
-});
-
 describe('v2Href', () => {
-  it('keeps the query after the base path', () => {
-    expect(v2Href('/?compose=post')).toBe(`${v2Path('/')}?compose=post`);
-    expect(v2Href('/contacts')).toBe(v2Path('/contacts'));
+  it('keeps the query after the path, at the root (no /v2 any more)', () => {
+    expect(v2Href('/?compose=post')).toBe('/?compose=post');
+    expect(v2Href('/contacts')).toBe('/contacts');
+    expect(v2Path('/contacts/0b5e')).toBe('/contacts/0b5e');
   });
 
   it('opens the composer from the + sheet for posts and photos', () => {

@@ -16,7 +16,7 @@ import CalendarHeart from '@lucide/svelte/icons/calendar-heart';
 import type { MessageKey } from '#lib/i18n/i18n.svelte.ts';
 
 export type NavItem = {
-  /** Path without the /v2 base. v2 keeps v1's paths so links survive the switch. */
+  /** The app's path. It keeps v1's paths, so old links still work (lib/domain/redirects.ts). */
   path: string;
   label: MessageKey;
   icon: Component;
@@ -105,40 +105,15 @@ export function isCurrent(item: { path: string }, path: string): boolean {
   return path === item.path || path.startsWith(item.path + '/');
 }
 
-/** v1 has no page for these v2 paths; the "open in v1" link goes here instead. */
-const V1_FALLBACK: Record<string, string> = {
-  '/tree': '/contacts',
-  '/more': '/',
-  '/notifications': '/',
-  '/settings/security': '/profile',
-  '/settings/household': '/admin/tenant',
-  '/settings/household/security': '/admin/tenant',
-  '/settings/trash': '/admin/trash',
-  '/settings/cleanup': '/admin/duplicates',
-  '/settings/signage': '/admin/signage',
-  '/settings/circles': '/admin/tenant',
-  '/settings/labels': '/admin/labels',
-  '/settings/export': '/admin/export-data',
-  // v1's /admin/system and /admin/security send people here; its settings page has the tile.
-  '/settings/system': '/settings',
-  '/_ui': '/'
-};
-
-/** Same page in v1. Only works while v1 is at / (until the switch in phase 7). */
-export function v1Href(path: string): string {
-  const first = '/' + (path.split('/')[1] ?? '');
-  return V1_FALLBACK[path] ?? V1_FALLBACK[first] ?? path;
-}
-
 /**
- * A v2 path with the base, for paths SvelteKit's typed resolve() does not know yet: until a
- * page exists, [...rest] catches it and links to the same page in v1.
+ * A path built from a string, for paths SvelteKit's typed resolve() does not know (a page
+ * with a parameter, a path from data). A path without a page shows «Fant ikke siden».
  */
 export function v2Path(path: string): string {
   return resolve(path);
 }
 
-/** v2Path for a path that may have a query: `/?compose=post` → `/v2/?compose=post`. */
+/** v2Path for a path that may have a query: `/?compose=post`. */
 export function v2Href(target: string): string {
   const at = target.indexOf('?');
   return at < 0 ? v2Path(target) : v2Path(target.slice(0, at)) + target.slice(at);
@@ -146,7 +121,7 @@ export function v2Href(target: string): string {
 
 const BASE = resolve('/').replace(/\/$/, '');
 
-/** `/v2/contacts/abc` → `/contacts/abc`. */
+/** The path without the base, if one is ever set: `/contacts/abc`. */
 export function withoutBase(pathname: string): string {
   const rest = pathname.startsWith(BASE) ? pathname.slice(BASE.length) : pathname;
   return rest === '' ? '/' : rest;

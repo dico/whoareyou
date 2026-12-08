@@ -148,7 +148,7 @@ describe('gift rules on the page', () => {
 });
 
 describe('share links', () => {
-  it('are /w/<token> at the root, like v1, so they survive v2 moving to /', () => {
+  it('are /w/<token> at the root, like v1’s, so old links still work', () => {
     expect(shareUrl('ab12', 'https://whoareyou.example')).toBe('https://whoareyou.example/w/ab12');
   });
 

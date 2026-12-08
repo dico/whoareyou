@@ -1,7 +1,6 @@
 <!--
-  Whether the shared login and realtime work, and the last messages from the server, so it
-  can be checked on a phone while v2 is built (plan §4.4). Was the placeholder home page
-  until phase 4; now at the bottom of «Mer».
+  Whether the login and realtime work, and the last messages from the server, so it can be
+  checked on a phone (plan §4.4), e.g. behind the proxy in prod. At the bottom of «Mer».
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';

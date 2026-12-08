@@ -1,6 +1,6 @@
 // Push notifications on this device: the browser's subscription, saved on the server so
-// domain/notifications can send to it. The service worker is v1's /sw.js (push only, no
-// caching), registered at the root so v1 and v2 share one subscription.
+// domain/notifications can send to it. The service worker is static/sw.js (push only, no
+// caching), registered at the root at the same address as v1's, so older subscriptions stay.
 import { VapidKey } from '#contracts';
 import { apiGet, apiSend } from './client.ts';
 

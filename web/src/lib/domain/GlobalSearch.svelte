@@ -1,6 +1,6 @@
 <!--
   The search behind Ctrl K and the search icon: v1's search (people, groups, posts) shown in
-  SearchPalette. Results open the v2 path; pages v2 does not have yet link on to v1.
+  SearchPalette. Results open the page in the app.
 -->
 <script lang="ts">
   import { createQuery, keepPreviousData } from '@tanstack/svelte-query';

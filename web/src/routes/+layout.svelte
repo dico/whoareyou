@@ -37,7 +37,6 @@
     type NavItem,
     type QuickAddSheet
   } from '#lib/domain/nav.ts';
-  import V1Link from '#lib/domain/V1Link.svelte';
   import GlobalSearch from '#lib/domain/GlobalSearch.svelte';
   import PersonPeek from '#lib/domain/PersonPeek.svelte';
   import PostSheets from '#lib/domain/PostSheets.svelte';
@@ -59,7 +58,7 @@
   // needs the login (who you are, the bell, realtime).
   const publicPage = $derived(isPublicPath(path));
 
-  // Language: v1's saved choice first, then the user's setting once it is known.
+  // Language: the choice saved on this device first, then the user's setting once it is known.
   void setLocale(initialLocale());
   const me = createQuery(
     () => ({ ...meQuery(), enabled: !publicPage }),
@@ -107,7 +106,7 @@
       window.removeEventListener('vite:preloadError', reload);
     };
   });
-  // Refetch what changed on the server (another device, v1, another user)
+  // Refetch what changed on the server (another device, another user, an AI key)
   $effect(() => {
     if (publicPage) return;
     return startRealtime(queryClient);
@@ -214,9 +213,6 @@
       bleed={pageMeta.bleed}
       onsearch={() => (searching = true)}
     >
-      {#snippet footer()}
-        <V1Link {path} />
-      {/snippet}
       {@render children()}
     </AppShell>
     <GlobalSearch bind:open={searching} />

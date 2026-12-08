@@ -1,0 +1,39 @@
+// v1's addresses that the app has under another path. Links in old e-mails and notifications,
+// bookmarks and the home screen open the same page. routes/[...rest] asks here first, so only
+// paths without a page of their own come here; the rest of v1's paths are the same in the app.
+
+/** v1's path → the app's path (which may have a query of its own). */
+const MOVED: Record<string, string> = {
+  '/timeline': '/',
+  '/gifts/planning': '/gifts',
+  '/admin/tenant': '/settings/household',
+  '/admin/security': '/settings/household/security',
+  '/admin/system': '/settings/system',
+  '/admin/trash': '/settings/trash',
+  '/admin/labels': '/settings/labels',
+  '/admin/signage': '/settings/signage',
+  '/admin/export-data': '/settings/export',
+  '/admin/duplicates': '/settings/cleanup',
+  '/admin/consistency': '/settings/cleanup?tab=relations',
+  '/admin/addresses': '/settings/cleanup?tab=addresses',
+  '/admin/relationships': '/settings/cleanup?tab=family'
+};
+
+/** A person's posts had a page of their own in v1; in the app they are a tab on the person. */
+const PERSON_POSTS = /^\/contacts\/([^/]+)\/posts$/;
+
+/**
+ * Where an old address goes now, with its query (`?post=…`) kept, or null when it is not one.
+ * The target's own query wins over the old one (`tab`).
+ */
+export function redirectFor(pathname: string, search = ''): string | null {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  const posts = PERSON_POSTS.exec(path);
+  const target = posts ? `/contacts/${posts[1]}?tab=timeline` : MOVED[path];
+  if (!target) return null;
+  const [to = '/', own = ''] = target.split('?');
+  const query = new URLSearchParams(search);
+  for (const [key, value] of new URLSearchParams(own)) query.set(key, value);
+  const rest = query.toString();
+  return rest ? `${to}?${rest}` : to;
+}

@@ -467,7 +467,6 @@
       "groupsDelete": "Slette grupper",
       "labelsManage": "Merkelapper",
       "circlesManage": "Kretser",
-      "export": "Eksport",
       "cleanup": "Opprydding"
     },
     "hints": {
@@ -479,7 +478,6 @@
       "groupsDelete": "Hele grupper",
       "labelsManage": "Lage, endre og slette merkelapper, og sette personer på dem",
       "circlesManage": "Hvem som ser et innlegg",
-      "export": "Last ned husstandens data og sikkerhetskopi",
       "cleanup": "Papirkurven, duplikater og å slå sammen personer og grupper"
     }
   },
@@ -3155,20 +3153,16 @@
       "failed": "Søket feilet. Prøv igjen.",
       "keys": "↑↓ velger, Enter åpner, Esc lukker"
     },
-    "v1": {
-      "open": "Åpne i gamle versjonen",
-      "goTo": "Gå til den gamle versjonen"
-    },
-    "notBuilt": {
-      "title": "Ikke laget ennå",
-      "text": "Denne siden finnes bare i den gamle versjonen så langt."
+    "notFound": {
+      "title": "Fant ikke siden",
+      "text": "Adressen finnes ikke. Den kan være skrevet feil, eller siden er flyttet.",
+      "home": "Til Hjem"
     },
     "signedOut": {
       "title": "Du er logget ut"
     },
     "preview": {
-      "title": "WhoareYou v2",
-      "intro": "Den nye versjonen bygges her, side for side. Til den er klar, bruker du den gamle.",
+      "title": "Tilkobling",
       "login": "Innlogging",
       "fetching": "Henter …",
       "loginError": "Får ikke kontakt med serveren: {message}",
@@ -3178,7 +3172,7 @@
       "retrying": "Mistet forbindelsen, prøver igjen …",
       "signedOut": "Ikke innlogget",
       "recent": "Siste meldinger fra serveren",
-      "hint": "Endre noe i den gamle versjonen i en annen fane eller på en annen enhet. Da dukker det opp her uten at du laster siden på nytt."
+      "hint": "Endre noe i en annen fane eller på en annen enhet. Da dukker det opp her uten at du laster siden på nytt."
     }
   },
   "ui": {

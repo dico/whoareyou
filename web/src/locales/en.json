@@ -467,7 +467,6 @@
       "groupsDelete": "Delete groups",
       "labelsManage": "Labels",
       "circlesManage": "Circles",
-      "export": "Export",
       "cleanup": "Clean-up"
     },
     "hints": {
@@ -479,7 +478,6 @@
       "groupsDelete": "Whole groups",
       "labelsManage": "Make, change and delete labels, and put people on them",
       "circlesManage": "Who sees a post",
-      "export": "Download the household's data and backups",
       "cleanup": "The bin, duplicates and merging people and groups"
     }
   },
@@ -3155,20 +3153,16 @@
       "failed": "Search failed. Try again.",
       "keys": "↑↓ to choose, Enter to open, Esc to close"
     },
-    "v1": {
-      "open": "Open in the old version",
-      "goTo": "Go to the old version"
-    },
-    "notBuilt": {
-      "title": "Not built yet",
-      "text": "This page only exists in the old version so far."
+    "notFound": {
+      "title": "Page not found",
+      "text": "This address does not exist. It may be mistyped, or the page has moved.",
+      "home": "Go to Home"
     },
     "signedOut": {
       "title": "You are signed out"
     },
     "preview": {
-      "title": "WhoareYou v2",
-      "intro": "The new version is being built here, page by page. Until it is ready, use the old one.",
+      "title": "Connection",
       "login": "Login",
       "fetching": "Loading …",
       "loginError": "Cannot reach the server: {message}",
@@ -3178,7 +3172,7 @@
       "retrying": "Connection lost, retrying …",
       "signedOut": "Not signed in",
       "recent": "Latest messages from the server",
-      "hint": "Change something in the old version in another tab or on another device. It shows up here without reloading the page."
+      "hint": "Change something in another tab or on another device. It shows up here without reloading the page."
     }
   },
   "ui": {

@@ -27,7 +27,6 @@
   import Globe from '@lucide/svelte/icons/globe';
   import Hash from '@lucide/svelte/icons/hash';
   import ImageIcon from '@lucide/svelte/icons/image';
-  import Link2 from '@lucide/svelte/icons/link-2';
   import LogOut from '@lucide/svelte/icons/log-out';
   import Mail from '@lucide/svelte/icons/mail';
   import MapPin from '@lucide/svelte/icons/map-pin';
@@ -482,7 +481,6 @@
       ])
     },
     { separator: true },
-    { label: t('shell.v1.open'), icon: Link2, href: `/groups/${uuid}` },
     // Groups do not record who made them: all or nothing (lib/domain/permissions.ts)
     allowed(me.data?.permissions, 'groups.delete')
       ? { label: t('groups.page.delete'), icon: Trash2, danger: true, onselect: removeGroup }
