@@ -1,6 +1,8 @@
 <!--
   A small square picture of a thing (a product, a gift), or a quiet placeholder icon when
-  there is none or it does not load. `xs` sits inside a line of text.
+  there is none or it does not load. `xs` sits inside a line of text, `sm` in a row.
+  `fill` is a square as wide as its box (a product card): the whole picture is shown
+  (contain) on a light ground, so product shots of every shape line up.
   Design: _design/a-oversikt/03-gaver.html ".thumb" and ".mini-thumb".
 -->
 <script lang="ts">
@@ -16,7 +18,7 @@
     src?: string | null;
     /** Leave empty when the name is already next to it. */
     alt?: string;
-    size?: 'xs' | 'md' | 'lg';
+    size?: 'xs' | 'sm' | 'md' | 'lg' | 'fill';
     icon?: Component;
   } = $props();
 
@@ -53,6 +55,12 @@
     border-radius: 5px;
   }
 
+  .sm {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+  }
+
   .md {
     width: 40px;
     height: 40px;
@@ -63,10 +71,24 @@
     height: 72px;
   }
 
+  .fill {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+  }
+
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .fill img {
+    box-sizing: border-box;
+    padding: 8%;
+    background: var(--product-mat);
+    object-fit: contain;
   }
 
   .xs :global(svg) {
@@ -74,9 +96,19 @@
     height: 12px;
   }
 
+  .sm :global(svg) {
+    width: 15px;
+    height: 15px;
+  }
+
   .md :global(svg) {
     width: 18px;
     height: 18px;
+  }
+
+  .fill :global(svg) {
+    width: 32px;
+    height: 32px;
   }
 
   .lg :global(svg) {

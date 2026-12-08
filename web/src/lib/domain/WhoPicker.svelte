@@ -1,9 +1,11 @@
 <!--
   Pick who: people and groups by name (built on Combobox, the standard search-dropdown), one
-  or several («Marte» and «Thomas» together are a couple). `allowNew` puts «Legg til «tekst»»
-  last: a name that is nobody yet («Naboen», «Tante Berit»), kept as typed. Used on the gift
-  pages for recipients, givers and linking a typed giver. `first` is offered before the rest
-  (the household, the occasion's list) and `names` are names typed before.
+  or several («Ailo» and «Teo» gave it together; «Marte» and «Thomas» are one recipient).
+  What is picked stands as chips inside the field, which stays open for one more. `allowNew`
+  puts «Legg til «tekst»» last: a name that is nobody yet («Naboen», «Tante Berit»), kept as
+  typed. Used for every recipient and giver on the gift pages, and for linking a typed giver.
+  `first` is offered before the rest (the household, the occasion's list) and `names` are
+  names typed before. With `multiple` off a new pick takes the old one's place.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -13,8 +15,8 @@
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
-  import Chip from '#lib/ui/Chip.svelte';
   import Combobox from '#lib/ui/Combobox.svelte';
+  import type { ComboChip } from '#lib/ui/combobox.ts';
   import type { Who } from './gift-plan.ts';
   import { fold, fullName } from './people.ts';
 
@@ -30,6 +32,7 @@
     names = [],
     exclude = [],
     hint,
+    error,
     onpick,
     onkeydown,
     input = $bindable(),
@@ -47,6 +50,7 @@
     names?: readonly string[];
     exclude?: readonly string[];
     hint?: string;
+    error?: string;
     onpick?: (who: Who) => void;
     onkeydown?: (event: KeyboardEvent) => void;
     input?: HTMLInputElement;
@@ -104,87 +108,56 @@
     pick({ type: 'name', uuid: `n:${text}`, name: text, avatar: null });
   }
 
-  function keys(e: KeyboardEvent) {
-    if (e.key === 'Backspace' && !query && value.length) value = value.slice(0, -1);
-    onkeydown?.(e);
-  }
+  // What is picked stands as chips in the field, which stays open for one more.
+  const chips: ComboChip[] = $derived(
+    value.map((w) => ({
+      key: w.uuid,
+      label: w.name,
+      ...(w.type === 'contact'
+        ? { avatar: { name: w.name, src: mediaUrl(w.avatar) } }
+        : { icon: w.type === 'company' ? Users : UserRound })
+    }))
+  );
 </script>
 
 <div class="who">
-  {#if !multiple && value[0]}
-    {@const w = value[0]}
-    <!-- One picked: the chip stands where the field was, under the same label. -->
-    {#if !hideLabel}<span class="label">{label}</span>{/if}
-    <div class="one">
-      <Chip
-        label={w.name}
-        onremove={() => {
-          value = [];
-          requestAnimationFrame(() => input?.focus());
-        }}
-      />
-    </div>
-  {:else if value.length}
-    <div class="chips">
-      {#each value as w (w.uuid)}
-        <Chip label={w.name} onremove={() => (value = value.filter((x) => x.uuid !== w.uuid))} />
-      {/each}
-    </div>
-  {/if}
-  {#if multiple || !value.length}
-    <Combobox
-      {label}
-      {hideLabel}
-      {hint}
-      placeholder={value.length ? t('gifts.planner.addMore') : placeholder}
-      bind:query
-      bind:input
-      items={options}
-      key={(w: Who) => w.uuid}
-      text={(w: Who) => w.name}
-      onselect={pick}
-      onadd={allowNew ? addTyped : undefined}
-      onkeydown={keys}
-    >
-      {#snippet item(w: Who)}
-        {#if w.type === 'contact'}
-          <Avatar name={w.name} src={mediaUrl(w.avatar)} size="sm" />
-        {:else}
-          <span class="icon">
-            {#if w.type === 'company'}<Users />{:else}<UserRound />{/if}
-          </span>
-        {/if}
-        <span class="text">
-          <span>{w.name}</span>
-          {#if w.sub}<span class="sub">{w.sub}</span>{/if}
+  <Combobox
+    {label}
+    {hideLabel}
+    {hint}
+    {error}
+    {placeholder}
+    bind:query
+    bind:input
+    items={options}
+    key={(w: Who) => w.uuid}
+    text={(w: Who) => w.name}
+    onselect={pick}
+    onadd={allowNew ? addTyped : undefined}
+    {chips}
+    onremove={(key: string) => (value = value.filter((x) => x.uuid !== key))}
+    {onkeydown}
+  >
+    {#snippet item(w: Who)}
+      {#if w.type === 'contact'}
+        <Avatar name={w.name} src={mediaUrl(w.avatar)} size="sm" />
+      {:else}
+        <span class="icon">
+          {#if w.type === 'company'}<Users />{:else}<UserRound />{/if}
         </span>
-      {/snippet}
-    </Combobox>
-  {/if}
+      {/if}
+      <span class="text">
+        <span>{w.name}</span>
+        {#if w.sub}<span class="sub">{w.sub}</span>{/if}
+      </span>
+    {/snippet}
+  </Combobox>
 </div>
 
 <style>
   .who {
     display: grid;
-    gap: var(--s2);
     min-width: 0;
-  }
-
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s1);
-  }
-
-  .label {
-    font-size: var(--t-sm);
-    font-weight: 550;
-  }
-
-  .one {
-    display: flex;
-    align-items: center;
-    min-height: var(--control-h);
   }
 
   .icon {

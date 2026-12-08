@@ -1,19 +1,18 @@
 <!--
   Ønskelister: what the family wishes for, then the wishlists kept for others (a nephew's
-  list from his mother), in one column. A wish can be a shop link, which becomes a product with picture and
-  price. «Del» (on the page or on a list) makes a link that shows the lists without a login,
-  for grandparents; the links that are shared are listed last, with one tap to copy.
+  list from his mother), in one column as wide as the page. A wish can be a shop link, which
+  becomes a product with picture and price. «Del» (on the page or on a list) makes a link
+  that shows the lists without a login, for grandparents; how many links there are stands on
+  «Del», and the links themselves (copy, change, stop) are in its sheet.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import Copy from '@lucide/svelte/icons/copy';
-  import Link from '@lucide/svelte/icons/link';
   import Plus from '@lucide/svelte/icons/plus';
   import Share from '@lucide/svelte/icons/share-2';
   import type { WishlistItem, WishlistShareList } from '#contracts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { familyQuery, sharesQuery, wishlistsQuery } from '#lib/api/queries/gifts.ts';
-  import { shareFor, shareUrl } from '#lib/domain/gifts.ts';
+  import { shareFor } from '#lib/domain/gifts.ts';
   import GiftsNav from '#lib/domain/GiftsNav.svelte';
   import PersonPicker from '#lib/domain/PersonPicker.svelte';
   import type { Picked } from '#lib/domain/people.ts';
@@ -22,16 +21,9 @@
   import WishSheet from '#lib/domain/WishSheet.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
-  import Card from '#lib/ui/Card.svelte';
-  import { copyText } from '#lib/ui/clipboard.ts';
-  import { formatList, formatLongDate } from '#lib/ui/format.ts';
-  import IconButton from '#lib/ui/IconButton.svelte';
-  import List from '#lib/ui/List.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
-  import Row from '#lib/ui/Row.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
-  import { toast } from '#lib/ui/toast.svelte.ts';
 
   type Person = {
     uuid: string;
@@ -120,11 +112,6 @@
     shareOpen = true;
   }
 
-  async function copy(link: ShareLink) {
-    if (await copyText(shareUrl(link.token))) toast(t('gifts.sharing.copied'), { tone: 'ok' });
-    else toast(t('gifts.sharing.copyFailed'), { tone: 'bad' });
-  }
-
   $effect(() => {
     if (!picked) return;
     const choice = picked;
@@ -136,7 +123,9 @@
 <GiftsNav current="wishlists" />
 <PageHeader title={t('gifts.wishlists')} phoneTitle={t('gifts.title')} showOnPhone>
   {#snippet actions()}
-    <Button icon={Share} onclick={() => openShare(null)}>{t('gifts.sharing.button')}</Button>
+    <Button icon={Share} badge={links.length || undefined} onclick={() => openShare(null)}>
+      {t('gifts.sharing.button')}
+    </Button>
     <Button icon={Plus} onclick={() => (pickOpen = true)}>{t('gifts.plan.newList')}</Button>
   {/snippet}
 </PageHeader>
@@ -144,10 +133,17 @@
 {#if !family.data || !lists.data}
   <Skeleton lines={6} />
 {:else}
+  {@render section(t('gifts.plan.ourWishes'), ours)}
+  {#if others.length}
+    {@render section(t('gifts.plan.otherWishes'), others)}
+  {/if}
+{/if}
+
+{#snippet section(title: string, people: Person[])}
   <section class="section">
-    <h2>{t('gifts.plan.ourWishes')}</h2>
+    <h2>{title}</h2>
     <div class="grid">
-      {#each ours as person (person.uuid)}
+      {#each people as person (person.uuid)}
         <WishlistCard
           {person}
           list={listOf.get(person.uuid) ?? null}
@@ -159,52 +155,7 @@
       {/each}
     </div>
   </section>
-
-  {#if others.length}
-    <section class="section">
-      <h2>{t('gifts.plan.otherWishes')}</h2>
-      <div class="grid">
-        {#each others as person (person.uuid)}
-          <WishlistCard
-            {person}
-            list={listOf.get(person.uuid) ?? null}
-            shared={Boolean(shareFor(person.uuid, links))}
-            onadd={() => addWish(person)}
-            onedit={(wish: WishlistItem) => editWish(person, wish)}
-            onshare={() => openShare(shareFor(person.uuid, links) ?? null, [person.uuid])}
-          />
-        {/each}
-      </div>
-    </section>
-  {/if}
-
-  {#if links.length}
-    <section class="section">
-      <Card title={t('gifts.sharing.links')} icon={Link} flush>
-        <List>
-          {#each links as link (link.uuid)}
-            <Row
-              title={formatList(link.contacts.map((c) => c.first_name))}
-              sub={t('gifts.sharing.since', { date: formatLongDate(new Date(link.created_at)) })}
-            >
-              {#snippet end()}
-                <IconButton
-                  icon={Copy}
-                  size="sm"
-                  label={t('gifts.sharing.copy')}
-                  onclick={() => void copy(link)}
-                />
-                <Button size="sm" variant="ghost" onclick={() => openShare(link)}>
-                  {t('gifts.sharing.change')}
-                </Button>
-              {/snippet}
-            </Row>
-          {/each}
-        </List>
-      </Card>
-    </section>
-  {/if}
-{/if}
+{/snippet}
 
 <WishSheet
   bind:open={wishOpen}
@@ -217,6 +168,7 @@
   bind:open={shareOpen}
   people={[...ours, ...others]}
   share={shareEdit}
+  {links}
   preselect={sharePeople}
 />
 
@@ -242,10 +194,9 @@
     letter-spacing: var(--display-tracking);
   }
 
-  /* One column, a list going down (the owner's note, 8 Dec, as for «Fått»). */
+  /* One column, a list going down, as wide as the page (the owner's notes, 8 Dec). */
   .grid {
     display: grid;
     gap: var(--s4);
-    max-width: 44rem;
   }
 </style>

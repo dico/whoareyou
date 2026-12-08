@@ -42,6 +42,13 @@
 
   // The same extra attributes (aria-*, data-*, onclick) also fit a link.
   const linkRest = $derived(rest as HTMLAnchorAttributes);
+
+  /**
+   * A ghost button with only text would read as plain text (WCAG: what can be clicked must
+   * show it, docs/v2-design.md §5), so it keeps a thin border: «quiet». With an icon it is
+   * a real ghost.
+   */
+  const look = $derived(variant === 'ghost' && !Icon && !IconEnd ? 'ghost quiet' : variant);
 </script>
 
 {#snippet content()}
@@ -56,13 +63,13 @@
 {/snippet}
 
 {#if href && !disabled}
-  <a {href} class="btn {variant} {size}" class:full {...linkRest}>
+  <a {href} class="btn {look} {size}" class:full {...linkRest}>
     {@render content()}
   </a>
 {:else}
   <button
     {type}
-    class="btn {variant} {size}"
+    class="btn {look} {size}"
     class:full
     aria-pressed={pressed}
     aria-busy={loading || undefined}
@@ -187,6 +194,15 @@
     background: var(--surface-2);
     border-color: transparent;
     color: var(--text);
+  }
+
+  .ghost.quiet {
+    border-color: var(--border);
+    color: var(--text);
+  }
+
+  .ghost.quiet:hover {
+    border-color: var(--border-strong);
   }
 
   .danger {

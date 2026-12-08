@@ -3,13 +3,18 @@
   The base for PersonPicker, ProductPicker and GroupPicker (lib/domain). The caller owns the
   search: it reads `query` and passes the matching `items` (filtered locally or from the API).
   ARIA combobox pattern with a listbox in the top layer, so it is never clipped inside a Sheet.
-  `onadd` puts «Legg til «tekst»» last in the list: what was typed, as something new.
+  `onadd` puts «Legg til «tekst»» last in the list (or first, `addFirst`, where Enter should
+  take what was typed: the gift field). `chips` makes it a multi-select: what is picked stands
+  as chips inside the same frame, before the text, and Backspace in an empty field takes the
+  last one away (WhoPicker: recipients and givers).
 -->
 <script lang="ts" generics="T">
   import type { Component, Snippet } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
-  import Field from './Field.svelte';
+  import Chip from './Chip.svelte';
+  import type { ComboChip } from './combobox.ts';
+  import Field, { type ControlProps } from './Field.svelte';
   import { placeBelow } from './position.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
@@ -30,6 +35,11 @@
     empty,
     onadd,
     addText = (q) => t('ui.addTyped', { text: q }),
+    addFirst = false,
+    addIcon: AddIcon = Plus,
+    chips,
+    onremove,
+    disabled = false,
     onkeydown: keydown,
     input = $bindable()
   }: {
@@ -53,6 +63,13 @@
     /** «Legg til «tekst»» as the last option: what was typed, as something new. */
     onadd?: (text: string) => void;
     addText?: (text: string) => string;
+    /** «Legg til» first, so Enter takes what was typed and the arrows reach the matches. */
+    addFirst?: boolean;
+    addIcon?: Component;
+    /** Multi-select: what is picked, as chips in the frame. */
+    chips?: readonly ComboChip[];
+    onremove?: (key: string) => void;
+    disabled?: boolean;
     /** Keys the list does not use (Enter with the list closed, Backspace). */
     onkeydown?: (event: KeyboardEvent) => void;
     input?: HTMLInputElement;
@@ -65,8 +82,12 @@
   let style = $state('');
 
   const showList = $derived(open && query.trim() !== '');
-  /** The options and «Legg til» after them. */
-  const count = $derived(items.length + (onadd && query.trim() ? 1 : 0));
+  const adding = $derived(Boolean(onadd && query.trim()));
+  /** The options and «Legg til» after them (or before, `addFirst`). */
+  const count = $derived(items.length + (adding ? 1 : 0));
+  /** Where «Legg til» and the first match stand in the list. */
+  const addAt = $derived(addFirst ? 0 : items.length);
+  const shift = $derived(addFirst && adding ? 1 : 0);
 
   // Keep the active option inside the list as the results change.
   $effect(() => {
@@ -125,12 +146,14 @@
       const step = event.key === 'ArrowDown' ? 1 : -1;
       active = (active + step + count) % count;
       document.getElementById(`${uid}-opt-${active}`)?.scrollIntoView({ block: 'nearest' });
-    } else if (event.key === 'Enter' && showList && items[active] !== undefined) {
-      event.preventDefault();
-      select(items[active]);
-    } else if (event.key === 'Enter' && showList && onadd && active === items.length) {
+    } else if (event.key === 'Enter' && showList && adding && active === addAt) {
       event.preventDefault();
       add();
+    } else if (event.key === 'Enter' && showList && items[active - shift] !== undefined) {
+      event.preventDefault();
+      select(items[active - shift]);
+    } else if (event.key === 'Backspace' && chips?.length && onremove && !input?.value) {
+      onremove(chips[chips.length - 1].key);
     } else if (event.key === 'Escape' && showList) {
       // Close the list, not the Sheet around it.
       event.preventDefault();
@@ -142,41 +165,79 @@
   }
 </script>
 
-<Field {label} {hint} {error} {hideLabel} {icon}>
-  {#snippet children(control)}
-    <input
-      bind:this={input}
-      bind:value={query}
-      type="text"
-      role="combobox"
-      autocomplete="off"
-      aria-autocomplete="list"
-      aria-expanded={showList}
-      aria-controls="{uid}-list"
-      aria-activedescendant={showList && active >= 0 ? `${uid}-opt-${active}` : undefined}
-      {placeholder}
-      {...control}
-      oninput={() => (open = true)}
-      onfocus={() => (open = true)}
-      onblur={() => (open = false)}
-      {onkeydown}
-    />
+{#snippet control(props: ControlProps)}
+  <input
+    bind:this={input}
+    bind:value={query}
+    type="text"
+    role="combobox"
+    autocomplete="off"
+    aria-autocomplete="list"
+    aria-expanded={showList}
+    aria-controls="{uid}-list"
+    aria-activedescendant={showList && active >= 0 ? `${uid}-opt-${active}` : undefined}
+    placeholder={chips?.length ? undefined : placeholder}
+    {disabled}
+    {...props}
+    oninput={() => (open = true)}
+    onfocus={() => (open = true)}
+    onblur={() => (open = false)}
+    {onkeydown}
+  />
+{/snippet}
+
+<Field {label} {hint} {error} {hideLabel} icon={chips?.length ? undefined : icon}>
+  {#snippet children(props)}
+    {#if chips}
+      <!-- The picked ones and the text share the frame, and wrap inside it. -->
+      <span class="tokens" class:some={chips.length}>
+        {#each chips as c (c.key)}
+          <Chip
+            label={c.label}
+            avatar={c.avatar}
+            icon={c.icon}
+            onremove={onremove ? () => onremove(c.key) : undefined}
+          />
+        {/each}
+        {@render control(props)}
+      </span>
+    {:else}
+      {@render control(props)}
+    {/if}
   {/snippet}
 </Field>
 
+{#snippet addOption()}
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <div
+    id="{uid}-opt-{addAt}"
+    class="option add"
+    role="option"
+    tabindex="-1"
+    aria-selected={active === addAt}
+    onpointerdown={(event) => event.preventDefault()}
+    onpointermove={() => (active = addAt)}
+    onclick={add}
+  >
+    <span class="plus"><AddIcon /></span>
+    <span class="add-text">{addText(query.trim())}</span>
+  </div>
+{/snippet}
+
 <div bind:this={list} id="{uid}-list" class="list" popover="manual" role="listbox" {style}>
+  {#if adding && addFirst}{@render addOption()}{/if}
   {#each items as option, i (key(option))}
     <!-- The input keeps focus and handles the keys (aria-activedescendant); options take pointers. -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
-      id="{uid}-opt-{i}"
+      id="{uid}-opt-{i + shift}"
       class="option"
       role="option"
       tabindex="-1"
-      aria-selected={i === active}
+      aria-selected={i + shift === active}
       aria-label={text(option)}
       onpointerdown={(event) => event.preventDefault()}
-      onpointermove={() => (active = i)}
+      onpointermove={() => (active = i + shift)}
       onclick={() => select(option)}
     >
       {#if item}{@render item(option)}{:else}{text(option)}{/if}
@@ -188,25 +249,37 @@
       </div>
     {/if}
   {/each}
-  {#if onadd && query.trim()}
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div
-      id="{uid}-opt-{items.length}"
-      class="option add"
-      role="option"
-      tabindex="-1"
-      aria-selected={active === items.length}
-      onpointerdown={(event) => event.preventDefault()}
-      onpointermove={() => (active = items.length)}
-      onclick={add}
-    >
-      <span class="plus"><Plus /></span>
-      {addText(query.trim())}
-    </div>
-  {/if}
+  {#if adding && !addFirst}{@render addOption()}{/if}
 </div>
 
 <style>
+  .tokens {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s1);
+    min-width: 0;
+  }
+
+  .tokens.some {
+    margin-left: calc(-1 * var(--s2));
+    padding: 5px 0;
+  }
+
+  /* The text keeps room for a name beside the chips, and is no taller than they are. */
+  .tokens.some > :global(input) {
+    flex: 1 1 6rem;
+    min-height: 28px;
+  }
+
+  .add-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .list {
     position: fixed;
     inset: auto;

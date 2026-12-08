@@ -225,6 +225,8 @@ export type ReceivedValues = {
   giver_text?: string | null;
   giver_uuids?: string[];
   giver_company_uuids?: string[];
+  /** The gift is this product (picked in «Gave»). */
+  product_uuid?: string;
 };
 
 /** What the family got, one gift per title. Answers with the new uuids and whether the giver was found. */

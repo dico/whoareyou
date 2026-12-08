@@ -2092,6 +2092,10 @@
       },
       "stepNext": "Klikk: {step}",
       "stepGroup": "Status for {name}",
+      "stepsOf": "{count} av {total} {step}",
+      "stepsSeveral": "Hver gave har sin egen status. Klikk for å endre dem i raden.",
+      "stepFor": "Status for {title}",
+      "toNext": "Gaver: neste anledning",
       "addIdea": "Legg til idé",
       "pickIdea": "Velg idé",
       "budgetOf": "av {budget}",
@@ -2111,6 +2115,10 @@
       "colBudget": "Budsjett",
       "colStatus": "Status",
       "addRecipient": "Legg til mottaker",
+      "secret": "Skjult gave til {name}",
+      "secretCell": "Skjult",
+      "showAll": "Vis alle gavene",
+      "hideAll": "Skjul gavene igjen",
       "addHint": "Velg flere for et par eller en familie. Et navn som ikke er noen ennå, legges til som det er.",
       "newRecipient": "Ny: «{name}»",
       "peopleAndGroups": "Personer og grupper",
@@ -2203,7 +2211,6 @@
       "addGift": "Gave/idé",
       "addGiftFor": "Ny gave eller idé til {name}",
       "group": "Gruppe",
-      "addMore": "Legg til flere …",
       "got": {
         "summary": "{count} gaver fra {givers} givere",
         "perRecipient": "Per mottaker",
@@ -2254,9 +2261,35 @@
         "mergeConfirm": "Slå sammen «{from}» med «{into}»?",
         "mergeText": "Alle gaver og ønsker med «{from}» får «{into}», og «{from}» slettes.",
         "merged": "Produktene er slått sammen",
-        "empty": "Ingenting ennå. Trykk «Legg til gave» ved den som fikk noe, eller ta et bilde av gaven."
+        "none": "Ingen gaver ennå",
+        "countOne": "1 gave",
+        "linkShort": "Koble",
+        "more": "Mer for {title}",
+        "addGiver": "Legg til giver",
+        "with": "{names} (med {others})",
+        "help": "Trykk «Legg til gave» ved den som fikk noe. Skriv eller søk etter gaven, lim inn en lenke, eller ta et bilde."
       }
     },
+    "productPage": {
+      "edit": "Endre",
+      "history": "Historikk",
+      "given": "Gitt",
+      "got": "Fått",
+      "unknown": "Ukjent",
+      "us": "Oss",
+      "noHistory": "Ingen har gitt eller fått dette ennå",
+      "noLinks": "Ingen butikklenker ennå.",
+      "addLink": "Legg til lenke",
+      "wishedBy": "Ønsket av",
+      "noWishes": "Ingen har dette på ønskelisten.",
+      "used": "Brukt i {count} gaver",
+      "usedOne": "Brukt i 1 gave",
+      "openImage": "Vis bildet",
+      "addImage": "Legg til bilde",
+      "changeImage": "Bytt bilde",
+      "imageSaved": "Bildet er lagret"
+    },
+    "lastPaid": "Sist betalt {price} ({name})",
     "plan": {
       "spentOf": "av {budget}",
       "budgetLeft": "{amount} igjen",
@@ -2339,6 +2372,7 @@
     },
     "pick": {
       "useTitle": "Bruk «{title}»",
+      "typed": "Ny: «{title}»",
       "fromLink": "Hent produktet fra lenken",
       "noProduct": "Uten produkt"
     },
@@ -2394,7 +2428,8 @@
       "done": "Ferdig",
       "change": "Endre",
       "links": "Delte lenker",
-      "listOf": "Ønskelisten til {names}"
+      "listOf": "Ønskelisten til {names}",
+      "newLink": "Ny lenke"
     },
     "public": {
       "titleOne": "Ønskelisten til {name}",

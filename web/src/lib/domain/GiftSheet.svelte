@@ -9,17 +9,13 @@
   import { untrack } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
-  import Trash from '@lucide/svelte/icons/trash-2';
-  import Users from '@lucide/svelte/icons/users';
   import type { GiftCard, GiftDirection, GiftOccasion, GiftStatus } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
-  import { mediaUrl } from '#lib/api/media.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { deleteGift, familyQuery, saveGift } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
-  import Chip from '#lib/ui/Chip.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import FormError from '#lib/ui/FormError.svelte';
   import FieldRow from '#lib/ui/FieldRow.svelte';
@@ -29,8 +25,9 @@
   import Sheet from '#lib/ui/Sheet.svelte';
   import Textarea from '#lib/ui/Textarea.svelte';
   import Toggle from '#lib/ui/Toggle.svelte';
-  import PersonPicker from './PersonPicker.svelte';
   import ProductPicker from './ProductPicker.svelte';
+  import WhoPicker from './WhoPicker.svelte';
+  import type { Who } from './gift-plan.ts';
   import {
     occasionLabel,
     priceOf,
@@ -39,8 +36,8 @@
     thingTitle,
     type PickedThing
   } from './gifts.ts';
-  import { fullName, type PickPerson, type Picked } from './people.ts';
-  import { allowed, deniedText } from './permissions.ts';
+  import { fullName, type PickPerson } from './people.ts';
+  import { allowed } from './permissions.ts';
 
   type Company = { uuid: string; name: string; avatar: string | null };
 
@@ -107,8 +104,6 @@
   let price = $state('');
   let notes = $state('');
   let shared = $state(false);
-  let addRecipient = $state<Picked | null>(null);
-  let addGiver = $state<Picked | null>(null);
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
   // Givers were set by hand (or come with the gift): the family default stays out of it.
@@ -175,24 +170,34 @@
     }
   });
 
-  function add(list: PickPerson[], picked: Picked | null): PickPerson[] {
-    if (!picked || !('person' in picked)) return list;
-    const person = picked.person;
-    return list.some((p) => p.uuid === person.uuid) ? list : [...list, person];
+  // The pickers (WhoPicker) speak Who; the form keeps people and groups apart.
+  function whoOf(list: readonly PickPerson[], groups: readonly Company[]): Who[] {
+    return [
+      ...list.map((p): Who => ({
+        type: 'contact',
+        uuid: p.uuid,
+        name: fullName(p),
+        avatar: p.avatar
+      })),
+      ...groups.map((g): Who => ({ type: 'company', uuid: g.uuid, name: g.name, avatar: g.avatar }))
+    ];
   }
-
-  $effect(() => {
-    if (!addRecipient) return;
-    recipients = add(recipients, addRecipient);
-    addRecipient = null;
-  });
-
-  $effect(() => {
-    if (!addGiver) return;
-    givers = add(givers, addGiver);
-    giversTouched = true;
-    addGiver = null;
-  });
+  const peopleOf = (list: readonly Who[]): PickPerson[] =>
+    list
+      .filter((w) => w.type === 'contact')
+      .map(
+        (w) =>
+          people.find((p) => p.uuid === w.uuid) ?? {
+            uuid: w.uuid,
+            first_name: w.name,
+            last_name: null,
+            avatar: w.avatar
+          }
+      );
+  const groupsOf = (list: readonly Who[]): Company[] =>
+    list
+      .filter((w) => w.type === 'company')
+      .map((w) => ({ uuid: w.uuid, name: w.name, avatar: w.avatar }));
 
   function swapDirection(next: GiftDirection) {
     // «Vi får»: the family is who gets it. Swap the sides when they are the family's.
@@ -271,7 +276,13 @@
   }
 </script>
 
-<Sheet bind:open title={gift ? t('gifts.editGift') : t('gifts.newGift')}>
+<Sheet
+  bind:open
+  title={gift ? t('gifts.editGift') : t('gifts.newGift')}
+  remove={gift && mayDelete
+    ? { label: t('gifts.deleteGift'), onclick: () => void drop(), loading: remove.isPending }
+    : undefined}
+>
   <form id="gift-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
     <Segmented
@@ -292,67 +303,33 @@
       </div>
     {/if}
 
-    <fieldset class="people">
-      <legend>{t('gifts.to')}</legend>
-      {#if recipients.length || recipientGroups.length}
-        <div class="chips">
-          {#each recipients as p (p.uuid)}
-            <Chip
-              label={fullName(p)}
-              avatar={{ name: fullName(p), src: mediaUrl(p.avatar) }}
-              onremove={() => (recipients = recipients.filter((r) => r.uuid !== p.uuid))}
-            />
-          {/each}
-          {#each recipientGroups as g (g.uuid)}
-            <Chip
-              label={g.name}
-              icon={Users}
-              onremove={() => (recipientGroups = recipientGroups.filter((r) => r.uuid !== g.uuid))}
-            />
-          {/each}
-        </div>
-      {/if}
-      <PersonPicker
-        label={t('gifts.sheet.addRecipient')}
-        {people}
-        exclude={recipients.map((p) => p.uuid)}
-        allowNew={false}
-        bind:value={addRecipient}
-        error={errors.recipient_uuids}
-      />
-    </fieldset>
-
-    <fieldset class="people">
-      <legend>{t('gifts.from')}</legend>
-      {#if givers.length || giverGroups.length}
-        <div class="chips">
-          {#each givers as p (p.uuid)}
-            <Chip
-              label={fullName(p)}
-              avatar={{ name: fullName(p), src: mediaUrl(p.avatar) }}
-              onremove={() => {
-                givers = givers.filter((r) => r.uuid !== p.uuid);
-                giversTouched = true;
-              }}
-            />
-          {/each}
-          {#each giverGroups as g (g.uuid)}
-            <Chip
-              label={g.name}
-              icon={Users}
-              onremove={() => (giverGroups = giverGroups.filter((r) => r.uuid !== g.uuid))}
-            />
-          {/each}
-        </div>
-      {/if}
-      <PersonPicker
-        label={t('gifts.sheet.addGiver')}
-        {people}
-        exclude={givers.map((p) => p.uuid)}
-        allowNew={false}
-        bind:value={addGiver}
-      />
-    </fieldset>
+    <!-- One or several each way, as chips in the field («Ailo og Teo» gave it together). -->
+    <WhoPicker
+      label={t('gifts.to')}
+      placeholder={t('gifts.sheet.addRecipient')}
+      first={whoOf(familyPeople, [])}
+      bind:value={
+        () => whoOf(recipients, recipientGroups),
+        (list: Who[]) => {
+          recipients = peopleOf(list);
+          recipientGroups = groupsOf(list);
+        }
+      }
+      error={errors.recipient_uuids}
+    />
+    <WhoPicker
+      label={t('gifts.from')}
+      placeholder={t('gifts.sheet.addGiver')}
+      first={whoOf(familyPeople, [])}
+      bind:value={
+        () => whoOf(givers, giverGroups),
+        (list: Who[]) => {
+          givers = peopleOf(list);
+          giverGroups = groupsOf(list);
+          giversTouched = true;
+        }
+      }
+    />
 
     <Select label={t('gifts.sheet.occasion')} bind:value={event} options={occasionOptions} />
     <FieldRow>
@@ -375,20 +352,6 @@
         bind:checked={shared}
       />
     {/if}
-    {#if gift}
-      <div class="danger">
-        <Button
-          variant="ghost"
-          icon={Trash}
-          onclick={drop}
-          loading={remove.isPending}
-          disabled={!mayDelete}
-          title={mayDelete ? undefined : deniedText()}
-        >
-          {t('gifts.deleteGift')}
-        </Button>
-      </div>
-    {/if}
   </form>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
@@ -406,31 +369,5 @@
 
   .swap {
     margin-top: calc(-1 * var(--s2));
-  }
-
-  .people {
-    display: grid;
-    gap: var(--s2);
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  legend {
-    margin-bottom: var(--s2);
-    padding: 0;
-    font-size: var(--t-sm);
-    font-weight: 600;
-  }
-
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2);
-  }
-
-  .danger {
-    display: flex;
   }
 </style>

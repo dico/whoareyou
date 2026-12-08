@@ -174,20 +174,33 @@ export async function findWishlist(ctx: MemberCtx, uuid: string): Promise<Row & 
 
 // ── Products ────────────────────────────────────────────────────────────────
 
-/** GET /api/gifts/products?search&limit */
+/** GET /api/gifts/products?search&limit. gift_count: the gifts (that you may see) that are it. */
 export async function listProducts(
   anyCtx: Ctx,
   q: { search?: string; limit?: string }
 ): Promise<{ products: GiftProduct[] }> {
   const ctx = requireMember(anyCtx);
   const limit = Math.min(Number.parseInt(q.limit ?? '') || 50, 200);
+  const selfId = await selfContactId(ctx);
   const query = db('gift_products')
-    .modify(visibleProducts(ctx, await selfContactId(ctx)))
-    .select('uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code', 'created_at')
+    .modify(visibleProducts(ctx, selfId))
+    .select('id', 'uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code', 'created_at')
     .orderBy('name')
     .limit(limit);
   if (q.search) query.where('name', 'like', `%${q.search}%`);
-  return { products: (await query) as GiftProduct[] };
+  const rows = (await query) as (GiftProduct & { id: number })[];
+  if (!rows.length) return { products: [] };
+  const counts = (await db('gift_orders')
+    .modify(visibleOrders(ctx, selfId))
+    .whereIn(
+      'gift_orders.product_id',
+      rows.map((r) => r.id)
+    )
+    .groupBy('gift_orders.product_id')
+    .select('gift_orders.product_id')
+    .count({ n: 'gift_orders.id' })) as { product_id: number; n: number | string }[];
+  const byId = new Map(counts.map((c) => [c.product_id, Number(c.n)]));
+  return { products: rows.map(({ id, ...p }) => ({ ...p, gift_count: byId.get(id) ?? 0 })) };
 }
 
 function linksOf(productId: number): Promise<GiftProductLink[]> {
@@ -237,6 +250,9 @@ export async function productDetail(anyCtx: Ctx, uuid: string): Promise<GiftProd
     db('gift_wishlist_items')
       .join('gift_wishlists', 'gift_wishlist_items.wishlist_id', 'gift_wishlists.id')
       .join('contacts', 'gift_wishlists.contact_id', 'contacts.id')
+      .leftJoin('contact_photos', function () {
+        this.on('contact_photos.contact_id', 'contacts.id').andOn('contact_photos.is_primary', db.raw('true'));
+      })
       .where({ 'gift_wishlist_items.product_id': product.id, 'gift_wishlists.tenant_id': ctx.tenantId })
       .select(
         'gift_wishlist_items.id',
@@ -245,7 +261,8 @@ export async function productDetail(anyCtx: Ctx, uuid: string): Promise<GiftProd
         'gift_wishlist_items.is_fulfilled',
         'contacts.uuid as contact_uuid',
         'contacts.first_name',
-        'contacts.last_name'
+        'contacts.last_name',
+        'contact_photos.thumbnail_path as avatar'
       ) as Promise<({ id: number; is_fulfilled: unknown } & Record<string, unknown>)[]>,
     secretWishIds(ctx, selfId)
   ]);

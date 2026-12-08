@@ -68,6 +68,9 @@
   --photo-scrim: rgb(20 16 10 / 55%);
   --on-photo: #fff;
 
+  /* Behind product pictures (Thumb fill): white in both themes, as shop photos are cut out on white */
+  --product-mat: #fff;
+
   /* Infoskjerm (/signage): black like a TV in both themes, with text over the pictures */
   --screen-bg: #000;
   --screen-well: #111;

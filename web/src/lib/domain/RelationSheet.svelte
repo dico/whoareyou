@@ -180,7 +180,18 @@
   }
 </script>
 
-<Sheet bind:open {title}>
+<Sheet
+  bind:open
+  {title}
+  remove={relation
+    ? {
+        label: t('people.relation.remove'),
+        icon: Unlink,
+        onclick: () => void unlink(),
+        loading: remove.isPending
+      }
+    : undefined}
+>
   <form id="relation-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
     {#if relation && other}
@@ -215,12 +226,6 @@
     {/if}
   </form>
   {#snippet footer()}
-    {#if relation}
-      <Button variant="danger" icon={Unlink} onclick={unlink} loading={remove.isPending}>
-        {t('people.relation.remove')}
-      </Button>
-      <span class="grow"></span>
-    {/if}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
     <Button variant="primary" type="submit" form="relation-form" loading={busy}>
       {relation ? t('people.edit.save') : t('tree.add')}
@@ -239,9 +244,5 @@
     align-items: center;
     gap: var(--s3);
     font-weight: 600;
-  }
-
-  .grow {
-    flex: 1;
   }
 </style>

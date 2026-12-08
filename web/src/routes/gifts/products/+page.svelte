@@ -1,8 +1,10 @@
 <!--
   Produkter: the things gifts and wishes are, with picture, price and where to buy them.
-  Search by name; a product opens with its shop links, who got it and who wishes for it.
+  Search by name; a card shows the picture, price and how many gifts it has been, and opens
+  the product's page (/gifts/products/<uuid>: shop links, who got it, who wishes for it).
 -->
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
   import Package from '@lucide/svelte/icons/package';
   import Plus from '@lucide/svelte/icons/plus';
@@ -36,18 +38,12 @@
   }));
 
   let sheetOpen = $state(false);
-  let editing = $state<string | null>(null);
-
-  function open(uuid: string | null) {
-    editing = uuid;
-    sheetOpen = true;
-  }
 </script>
 
 <GiftsNav current="products" />
 <PageHeader title={t('gifts.products')} phoneTitle={t('gifts.title')} showOnPhone>
   {#snippet actions()}
-    <Button variant="primary" icon={Plus} onclick={() => open(null)}>
+    <Button variant="primary" icon={Plus} onclick={() => (sheetOpen = true)}>
       {t('gifts.newProduct')}
     </Button>
   {/snippet}
@@ -78,19 +74,28 @@
   <ul class="grid">
     {#each products.data.products as product (product.uuid)}
       <li>
-        <button type="button" class="product" onclick={() => open(product.uuid)}>
-          <Thumb size="lg" src={mediaUrl(product.image_url)} />
-          <span class="name">{product.name}</span>
-          {#if product.default_price}
-            <span class="price">{formatKroner(product.default_price)}</span>
-          {/if}
-        </button>
+        <a class="product" href={resolve('/gifts/products/[uuid]', { uuid: product.uuid })}>
+          <Thumb size="fill" src={mediaUrl(product.image_url)} />
+          <span class="name" title={product.name}>{product.name}</span>
+          <span class="meta">
+            {#if product.default_price}
+              <span class="price">{formatKroner(product.default_price)}</span>
+            {/if}
+            {#if product.gift_count}
+              <span class="used">
+                {product.gift_count === 1
+                  ? t('gifts.productPage.usedOne')
+                  : t('gifts.productPage.used', { count: product.gift_count })}
+              </span>
+            {/if}
+          </span>
+        </a>
       </li>
     {/each}
   </ul>
 {/if}
 
-<ProductSheet bind:open={sheetOpen} uuid={editing} />
+<ProductSheet bind:open={sheetOpen} />
 
 <style>
   .search {
@@ -107,43 +112,66 @@
     list-style: none;
   }
 
+  /* A card: the picture as a square the width of the card, the name on two lines, then
+     price and how many gifts it has been. Every card has the same shape. */
   .product {
     display: grid;
+    grid-template-rows: auto auto 1fr;
     gap: var(--s2);
-    align-content: start;
-    justify-items: start;
-    width: 100%;
     height: 100%;
-    padding: var(--s3);
+    padding: var(--s2) var(--s2) var(--s3);
     border: var(--hairline) solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface);
+    color: var(--text);
     text-align: left;
-    transition: background var(--fast);
+    transition:
+      background var(--fast),
+      border-color var(--fast);
   }
 
   .product:hover {
+    border-color: var(--border-strong);
     background: var(--surface-hover);
   }
 
   .name {
     display: -webkit-box;
+    min-height: 2.6em;
+    padding: 0 var(--s1);
     overflow: hidden;
+    font-size: var(--t-sm);
     font-weight: 550;
+    line-height: 1.3;
     line-clamp: 2;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
 
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 0 var(--s2);
+    padding: 0 var(--s1);
+    font-size: var(--t-xs);
+  }
+
   .price {
-    color: var(--text-2);
-    font-size: var(--t-sm);
+    color: var(--text);
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+
+  .used {
+    color: var(--text-3);
   }
 
   @media (width <= 767px) {
     .grid {
-      grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--s2);
     }
   }
 </style>

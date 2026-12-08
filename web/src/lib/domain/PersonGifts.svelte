@@ -13,10 +13,11 @@
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import type { GiftCard } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
-  import { historyQuery } from '#lib/api/queries/gifts.ts';
+  import { familyQuery, historyQuery } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Card from '#lib/ui/Card.svelte';
   import { formatKroner } from '#lib/ui/format.ts';
+  import Secret from '#lib/ui/Secret.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Tag from '#lib/ui/Tag.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
@@ -38,6 +39,10 @@
     return null;
   });
   const insight = $derived(data ? insightHtml(data.insight) : null);
+
+  // Someone in the household: what is planned for them is blurred until «Vis» (Secret).
+  const family = createQuery(() => familyQuery());
+  const member = $derived(family.data?.members.find((m) => m.linked_contact_uuid === uuid));
 </script>
 
 <Card>
@@ -59,13 +64,19 @@
           <li>
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
             <a class="row" {href}>
-              <Thumb src={mediaUrl(gift.image)} />
-              <span class="main">
-                <span class="title">{gift.title}</span>
-                {#if gift.from_wishlist}
-                  <span class="sub">{t('gifts.card.fromWishlist')}</span>
-                {/if}
-              </span>
+              <Secret
+                key="person:{uuid}"
+                hidden={Boolean(member)}
+                label={t('gifts.planner.secret', { name: member?.first_name ?? '' })}
+              >
+                <Thumb src={mediaUrl(gift.image)} />
+                <span class="main">
+                  <span class="title">{gift.title}</span>
+                  {#if gift.from_wishlist}
+                    <span class="sub">{t('gifts.card.fromWishlist')}</span>
+                  {/if}
+                </span>
+              </Secret>
               <GiftStatus status={gift.status} />
             </a>
           </li>

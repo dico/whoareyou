@@ -24,6 +24,7 @@
   import type { Column, TableSort } from '#lib/ui/data-table.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
+  import { isShown } from '#lib/ui/secret.svelte.ts';
   import { STEPS, formatNumber, giftTitle, kroner, recipientName, stepLabel } from './gift-plan.ts';
   import { fold } from './people.ts';
 
@@ -110,17 +111,23 @@
       (r) =>
         inChip(r, chip) &&
         (!q ||
-          [recipientName(r), r.comment ?? '', ...r.gifts.map((g) => g.title)].some((v) =>
-            fold(v).includes(q)
-          ))
+          [
+            recipientName(r),
+            r.comment ?? '',
+            ...(r.hidden_from && !isShown(r.key) ? [] : r.gifts.map((g) => g.title))
+          ].some((v) => fold(v).includes(q)))
     );
   });
 
-  const chosenTitles = (r: PlanRecipient) =>
-    r.gifts
+  // A gift for someone in the household stays hidden here too, until «Vis» (Secret) in the
+  // row above or «Vis alle» in ⋯.
+  const chosenTitles = (r: PlanRecipient) => {
+    const titles = r.gifts
       .filter((g) => g.chosen)
       .map(giftTitle)
       .join(', ');
+    return titles && r.hidden_from && !isShown(r.key) ? t('gifts.planner.secretCell') : titles;
+  };
   const lastGot = (r: PlanRecipient) =>
     r.past
       .find((o) => o.got.length)
@@ -215,6 +222,8 @@
     aria-label={t('gifts.planner.grid')}
   >
     {#if dock === 'open'}
+      <!-- A focusable separator is a splitter: it takes the arrow keys (ARIA window splitter). -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div
         class="handle"
         role="separator"

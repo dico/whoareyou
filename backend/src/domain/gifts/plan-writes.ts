@@ -251,7 +251,7 @@ export async function matchGiver(ctx: MemberCtx, eventId: number, text: string):
 export async function addReceived(anyCtx: Ctx, eventUuid: string, input: ReceivedInput) {
   const ctx = requireMember(anyCtx);
   const event = await findEvent(ctx, eventUuid);
-  const [recipients, picked] = await Promise.all([
+  const [recipients, picked, product] = await Promise.all([
     contactIds(ctx, input.recipient_uuids),
     (async (): Promise<Givers | null> => {
       if (input.giver_uuids?.length || input.giver_company_uuids?.length) {
@@ -262,7 +262,8 @@ export async function addReceived(anyCtx: Ctx, eventUuid: string, input: Receive
         return { contacts, groups };
       }
       return input.giver_text ? matchGiver(ctx, event.id, input.giver_text) : null;
-    })()
+    })(),
+    input.product_uuid ? findProduct(ctx, input.product_uuid) : null
   ]);
   const giverName = input.giver_text?.trim() || null;
   return withTx(ctx, async (tx, emit) => {
@@ -279,6 +280,7 @@ export async function addReceived(anyCtx: Ctx, eventUuid: string, input: Receive
         order_type: 'incoming',
         visibility: 'shared',
         giver_name: giverName,
+        product_id: product ? (product.id as number) : null,
         created_by: ctx.userId
       })) as [number];
       const rows = [

@@ -1,8 +1,10 @@
 <!--
   Add or change a product, in a Sheet: name, price, a picture (PhotoInput: a file, the phone's
-  camera, or dropped on the box), where to buy it (a shop link fills in what the page says),
-  and for one you have, who got it and who wishes for it. The picture it has shows beside
-  the name until a new one is picked.
+  camera, or dropped on the box), and where to buy it (a shop link fills in what the page
+  says). Only what is edited: who got it and who wishes for it are on the product's page
+  (/gifts/products/<uuid>). Without a price of its own, the price is what the last gift
+  cost, and says so. The picture it has shows beside the name until a new one is picked.
+  «Slett produkt» is the red button in the footer (Sheet `remove`).
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -10,7 +12,6 @@
   import Download from '@lucide/svelte/icons/download';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import Plus from '@lucide/svelte/icons/plus';
-  import Trash from '@lucide/svelte/icons/trash-2';
   import X from '@lucide/svelte/icons/x';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
@@ -36,16 +37,19 @@
   import Textarea from '#lib/ui/Textarea.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
-  import { isUrl, namesOf, priceOf } from './gifts.ts';
-  import { allowed, deniedText } from './permissions.ts';
+  import { isUrl, priceOf } from './gifts.ts';
+  import { allowed } from './permissions.ts';
 
   let {
     open = $bindable(false),
-    uuid = null
+    uuid = null,
+    ondeleted
   }: {
     open: boolean;
     /** null: a new product. */
     uuid?: string | null;
+    /** After «Slett produkt» (the product's page goes back to the list). */
+    ondeleted?: () => void;
   } = $props();
 
   const detail = createQuery(() => ({
@@ -99,7 +103,12 @@
     if (!uuid || !p || filled === uuid) return;
     filled = uuid;
     name = p.name;
-    price = p.default_price ? String(Number(p.default_price)) : '';
+    // Without a price of its own, what the last gift cost (said under the field).
+    price = p.default_price
+      ? String(Number(p.default_price))
+      : lastPaid
+        ? String(lastPaid.price)
+        : '';
     url = p.url ?? '';
     description = p.description ?? '';
     imageUrl = p.image_url;
@@ -189,14 +198,36 @@
       confirmLabel: t('gifts.sheet.delete'),
       danger: true
     });
-    if (ok) remove.mutate({ uuid }, { onSuccess: () => (open = false) });
+    if (ok)
+      remove.mutate(
+        { uuid },
+        {
+          onSuccess: () => {
+            open = false;
+            ondeleted?.();
+          }
+        }
+      );
   }
+
+  /** The newest gift with a price: what was paid last, and at which occasion. */
+  const lastPaid = $derived.by(() => {
+    const o = detail.data?.orders.find((x) => x.price && Number(x.price) > 0);
+    return o ? { price: Math.round(Number(o.price)), name: o.event_name ?? o.title } : null;
+  });
 
   // The picture it has (or one read from the shop), until a new one is picked.
   const picture = $derived(photo ? null : mediaUrl(imageUrl));
 </script>
 
-<Sheet bind:open title={uuid ? t('gifts.editProduct') : t('gifts.newProduct')} size="lg">
+<Sheet
+  bind:open
+  title={uuid ? t('gifts.editProduct') : t('gifts.newProduct')}
+  size="lg"
+  remove={uuid && mayDelete
+    ? { label: t('gifts.deleteProduct'), onclick: () => void drop(), loading: remove.isPending }
+    : undefined}
+>
   <form id="product-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
     <div class="top" class:pictured={Boolean(picture)}>
@@ -215,6 +246,12 @@
           bind:value={price}
           inputmode="decimal"
           optional
+          hint={lastPaid && priceOf(price) === lastPaid.price
+            ? t('gifts.lastPaid', {
+                price: formatKroner(String(lastPaid.price)),
+                name: lastPaid.name
+              })
+            : undefined}
           error={errors.default_price}
         />
       </div>
@@ -225,7 +262,7 @@
         type="url"
         bind:value={url}
         optional
-        hint={t('gifts.pasteUrl')}
+        placeholder={t('gifts.pasteUrl')}
         error={errors.url}
       />
       <Button icon={Download} onclick={fetchFromLink} loading={fetching} disabled={!isUrl(url)}>
@@ -274,56 +311,6 @@
           />
         </div>
       </section>
-
-      {#if detail.data.orders.length}
-        <section>
-          <h3>{t('gifts.history')}</h3>
-          <ul class="list">
-            {#each detail.data.orders as order (order.uuid)}
-              <li class="order">
-                <span class="what">
-                  <span>{order.event_name ?? order.title}</span>
-                  <span class="sub">
-                    {#if order.givers.length}{t('gifts.from')} {namesOf(order.givers)}{/if}
-                    {#if order.recipients.length}
-                      · {t('gifts.to')} {namesOf(order.recipients)}{/if}
-                  </span>
-                </span>
-                {#if order.price}<span class="price">{formatKroner(order.price)}</span>{/if}
-              </li>
-            {/each}
-          </ul>
-        </section>
-      {/if}
-
-      {#if detail.data.wishlist_items.length}
-        <section>
-          <h3>{t('gifts.wishlists')}</h3>
-          <ul class="list">
-            {#each detail.data.wishlist_items as item, i (i)}
-              <li class="order">
-                <span class="what">
-                  <span>{item.first_name} {item.last_name ?? ''}</span>
-                  {#if item.notes}<span class="sub">{item.notes}</span>{/if}
-                </span>
-              </li>
-            {/each}
-          </ul>
-        </section>
-      {/if}
-
-      <div class="danger">
-        <Button
-          variant="ghost"
-          icon={Trash}
-          onclick={drop}
-          loading={remove.isPending}
-          disabled={!mayDelete}
-          title={mayDelete ? undefined : deniedText()}
-        >
-          {t('gifts.deleteProduct')}
-        </Button>
-      </div>
     {/if}
   </form>
   {#snippet footer()}
@@ -414,26 +401,10 @@
     height: var(--icon-sm);
   }
 
-  .what {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    padding: var(--s2) 0;
-  }
-
-  .sub {
-    color: var(--text-2);
-    font-size: var(--t-sm);
-  }
-
   .price {
     color: var(--text-2);
     font-size: var(--t-sm);
     font-variant-numeric: tabular-nums;
-  }
-
-  .danger {
-    display: flex;
   }
 
   @media (width <= 479px) {

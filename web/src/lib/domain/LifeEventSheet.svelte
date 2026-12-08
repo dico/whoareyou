@@ -6,7 +6,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import Trash from '@lucide/svelte/icons/trash-2';
   import type { ProfileLifeEvent } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
@@ -123,7 +122,13 @@
   }
 </script>
 
-<Sheet bind:open title={event ? t('people.life.edit') : t('lifeEvents.add')}>
+<Sheet
+  bind:open
+  title={event ? t('people.life.edit') : t('lifeEvents.add')}
+  remove={event
+    ? { label: t('people.edit.remove'), onclick: () => void drop(), loading: remove.isPending }
+    : undefined}
+>
   <form id="life-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
     <!-- The kinds as a grid of coloured icons, one tap each (as v1). -->
@@ -171,12 +176,6 @@
     <Toggle label={t('lifeEvents.remindAnnually')} bind:checked={annually} />
   </form>
   {#snippet footer()}
-    {#if event}
-      <Button variant="danger" icon={Trash} onclick={drop} loading={remove.isPending}>
-        {t('people.edit.remove')}
-      </Button>
-      <span class="grow"></span>
-    {/if}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
     <Button variant="primary" type="submit" form="life-form" loading={save.isPending}>
       {t('people.edit.save')}
@@ -195,13 +194,6 @@
     margin: 0;
     padding: 0;
     border: 0;
-  }
-
-  .kinds legend {
-    margin-bottom: var(--s2);
-    padding: 0;
-    font-size: var(--t-sm);
-    font-weight: 600;
   }
 
   .kind-grid {
@@ -273,9 +265,5 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
-  }
-
-  .grow {
-    flex: 1;
   }
 </style>

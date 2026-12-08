@@ -174,12 +174,13 @@ Fra konsept A i `_design/a-oversikt`. **Før du lager en ny komponent:** sjekk d
 | `TreeCanvas` | Slektstreet: noder, linjer, panorering og zoom, høyreklikk, pluss-håndtak, tomme plasser og oversiktskart | Slektstre-modalen i `contact-detail.js` |
 | `Toast` | Kvittering og angre | Diverse |
 | `Field`, `Input`, `Textarea`, `Select`, `DateInput`, `Toggle` | Alle skjemaer, med etikett, hint og feil | Skjema-HTML per side |
-| `Combobox` | Søkbar velger, grunnlaget for `PersonPicker`, `ProductPicker` og `GroupPicker` | `contact-search.js`, `product-picker.js`, `group-picker.js` |
+| `Combobox` | Søkbar velger, grunnlaget for `PersonPicker`, `ProductPicker`, `GroupPicker` og `WhoPicker`. Med `chips` velger den flere, som brikker inne i feltet; `addFirst` setter «Legg til» først (hurtigfeltet for gaver) | `contact-search.js`, `product-picker.js`, `group-picker.js` |
 | `PhotoInput` | Kamera eller filvalg, slipp filer, forhåndsvisning og fjerning (beskjæring kommer når et skjema trenger det) | `media-picker.js`, `image-cropper.js` og fotofeltet i `swap-product.js` |
 | `Photo`, `PhotoGrid` | Ett bilde som fyller boksen, med merkelapp («For 4 år siden»), antall og «+5». Innleggsbilder som 1, 2 eller 3+ | Bildegalleriene i innlegg og minner |
 | `Tile` | Kort som er én lenke: bilde over og tekst under, eller bare tekst. Minner og «Snart» (`roomy`). Med `icon` blir det en rad med farget `IconTile`, tittel, undertekst og pil: seksjonene i Innstillinger. | `memories.js`-kortene, listen på v1 sin innstillingsside |
 | `Status`, `Tag`, `Chip` | Status med prikk og tekst, merkelapper og personbrikker | Badges |
-| `Thumb` | Lite kvadratisk bilde av en ting (produkt, gave), eller et stille ikon når det mangler | `thumb`-CSS på gavesidene |
+| `Thumb` | Lite kvadratisk bilde av en ting (produkt, gave), eller et stille ikon når det mangler; `fill` er like bredt som kortet (produktkort) | `thumb`-CSS på gavesidene |
+| `Secret` | Uskarpt innhold med en liten «Vis» (øye): gaver til noen i husstanden. Vises for denne sidevisningen, skjules igjen når fanen skjules eller etter noen minutter (`secret.svelte.ts`) | Ny i v2 |
 | `Progress`, `EmptyState`, `Skeleton` | Fremdrift, tom tilstand og lasting | Spinnere og ulike tomtekster |
 | `MapView` | Leaflet-kart med nåler (ansikt eller initialer, antall, bilde), samling av nåler som ligger tett (en bunke bilder viser det første), zoomknapper, og et lite stillbilde (`interactive={false}`) | `map.js`, minikartene i `contact-detail.js` og `company-detail.js` |
 | `IconTile` | Ikon på myk flate (gruppens type) eller logo, sm / md / lg / xl. Tonene `primary`, `grey` og seks farger (`blue`, `green`, `purple`, `orange`, `pink`, `teal`, tokenene `--tile-*`) som skiller seksjoner fra hverandre | `.icon-tile` |

@@ -5,7 +5,6 @@
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
   import LogOut from '@lucide/svelte/icons/log-out';
-  import Trash from '@lucide/svelte/icons/trash-2';
   import type { ContactAddress } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { leaveAddress, saveAddress } from '#lib/api/queries/contacts.ts';
@@ -114,6 +113,7 @@
   bind:open
   title={address ? t('people.edit.addressEdit') : t('people.edit.addressNew')}
   description={address && shared ? t('people.edit.addressShared') : undefined}
+  remove={address ? { label: t('people.edit.remove'), onclick: () => void drop() } : undefined}
 >
   <form id="address-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
@@ -152,7 +152,6 @@
         <Button icon={LogOut} onclick={movedOut} loading={leave.isPending}>
           {t('people.edit.movedOut')}
         </Button>
-        <Button variant="ghost" icon={Trash} onclick={drop}>{t('people.edit.remove')}</Button>
       </div>
     {/if}
   </form>

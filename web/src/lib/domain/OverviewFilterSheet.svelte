@@ -5,7 +5,6 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Trash from '@lucide/svelte/icons/trash-2';
   import type { GroupSummary } from '#contracts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
@@ -163,7 +162,19 @@
   }
 </script>
 
-<Sheet bind:open title={filter ? t('people.table.sheet.edit') : t('people.table.sheet.add')}>
+<Sheet
+  bind:open
+  title={filter ? t('people.table.sheet.edit') : t('people.table.sheet.add')}
+  remove={filter && onremove
+    ? {
+        label: t('people.table.sheet.remove'),
+        onclick: () => {
+          onremove();
+          open = false;
+        }
+      }
+    : undefined}
+>
   <form id="overview-filter-form" class="form" onsubmit={submit} novalidate>
     <Select label={t('people.table.sheet.kind')} bind:value={kind} options={kindOptions} />
 
@@ -241,21 +252,6 @@
     {:else if kind === 'city' || kind === 'last_name' || kind === 'name'}
       <Input label={t('people.table.sheet.value')} bind:value />
     {/if}
-
-    {#if filter && onremove}
-      <div class="danger">
-        <Button
-          variant="ghost"
-          icon={Trash}
-          onclick={() => {
-            onremove();
-            open = false;
-          }}
-        >
-          {t('people.table.sheet.remove')}
-        </Button>
-      </div>
-    {/if}
   </form>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
@@ -289,9 +285,5 @@
   .none {
     color: var(--text-2);
     font-size: var(--t-xs);
-  }
-
-  .danger {
-    display: flex;
   }
 </style>

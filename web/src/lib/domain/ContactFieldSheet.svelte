@@ -1,7 +1,6 @@
 <!-- Add, change or remove one way to reach a person (phone, e-mail, website …) in a Sheet. -->
 <script lang="ts">
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import Trash from '@lucide/svelte/icons/trash-2';
   import type { ContactField } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { fieldTypesQuery, removeField, saveField } from '#lib/api/queries/contacts.ts';
@@ -81,7 +80,13 @@
   }
 </script>
 
-<Sheet bind:open title={field ? t('people.edit.fieldEdit') : t('people.edit.fieldNew')}>
+<Sheet
+  bind:open
+  title={field ? t('people.edit.fieldEdit') : t('people.edit.fieldNew')}
+  remove={field
+    ? { label: t('people.edit.remove'), onclick: () => void drop(), loading: remove.isPending }
+    : undefined}
+>
   <form id="field-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
     <Select
@@ -108,12 +113,6 @@
     />
   </form>
   {#snippet footer()}
-    {#if field}
-      <Button variant="danger" icon={Trash} onclick={drop} loading={remove.isPending}>
-        {t('people.edit.remove')}
-      </Button>
-      <span class="grow"></span>
-    {/if}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
     <Button variant="primary" type="submit" form="field-form" loading={save.isPending}>
       {t('people.edit.save')}
@@ -125,9 +124,5 @@
   .form {
     display: grid;
     gap: var(--s4);
-  }
-
-  .grow {
-    flex: 1;
   }
 </style>

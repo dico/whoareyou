@@ -2092,6 +2092,10 @@
       },
       "stepNext": "Click: {step}",
       "stepGroup": "Status for {name}",
+      "stepsOf": "{count} of {total} {step}",
+      "stepsSeveral": "Each gift has its own status. Click to change them in the row.",
+      "stepFor": "Status of {title}",
+      "toNext": "Gifts: the next occasion",
       "addIdea": "Add idea",
       "pickIdea": "Pick idea",
       "budgetOf": "of {budget}",
@@ -2111,6 +2115,10 @@
       "colBudget": "Budget",
       "colStatus": "Status",
       "addRecipient": "Add recipient",
+      "secret": "Hidden gift for {name}",
+      "secretCell": "Hidden",
+      "showAll": "Show all gifts",
+      "hideAll": "Hide the gifts again",
       "addHint": "Pick several for a couple or a family. A name that is nobody yet is added as typed.",
       "newRecipient": "New: «{name}»",
       "peopleAndGroups": "People and groups",
@@ -2203,7 +2211,6 @@
       "addGift": "Gift/idea",
       "addGiftFor": "New gift or idea for {name}",
       "group": "Group",
-      "addMore": "Add more …",
       "got": {
         "summary": "{count} gifts from {givers} givers",
         "perRecipient": "By recipient",
@@ -2254,9 +2261,35 @@
         "mergeConfirm": "Merge «{from}» with «{into}»?",
         "mergeText": "All gifts and wishes with «{from}» get «{into}», and «{from}» is deleted.",
         "merged": "The products are merged",
-        "empty": "Nothing yet. Press «Add gift» by whoever got something, or take a photo of the gift."
+        "none": "No gifts yet",
+        "countOne": "1 gift",
+        "linkShort": "Link",
+        "more": "More for {title}",
+        "addGiver": "Add giver",
+        "with": "{names} (with {others})",
+        "help": "Press «Add gift» by whoever got something. Type or search for the gift, paste a link, or take a photo."
       }
     },
+    "productPage": {
+      "edit": "Edit",
+      "history": "History",
+      "given": "Given",
+      "got": "Received",
+      "unknown": "Unknown",
+      "us": "Us",
+      "noHistory": "Nobody has given or received this yet",
+      "noLinks": "No shop links yet.",
+      "addLink": "Add link",
+      "wishedBy": "Wished for by",
+      "noWishes": "Nobody has this on a wishlist.",
+      "used": "Used in {count} gifts",
+      "usedOne": "Used in 1 gift",
+      "openImage": "Show the picture",
+      "addImage": "Add picture",
+      "changeImage": "Change picture",
+      "imageSaved": "The picture is saved"
+    },
+    "lastPaid": "Last paid {price} ({name})",
     "plan": {
       "spentOf": "of {budget}",
       "budgetLeft": "{amount} left",
@@ -2339,6 +2372,7 @@
     },
     "pick": {
       "useTitle": "Use “{title}”",
+      "typed": "New: “{title}”",
       "fromLink": "Get the product from the link",
       "noProduct": "No product"
     },
@@ -2394,7 +2428,8 @@
       "done": "Done",
       "change": "Change",
       "links": "Shared links",
-      "listOf": "{names}’s wishlist"
+      "listOf": "{names}’s wishlist",
+      "newLink": "New link"
     },
     "public": {
       "titleOne": "{name}’s wishlist",

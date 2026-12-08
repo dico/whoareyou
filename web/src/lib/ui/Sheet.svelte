@@ -3,6 +3,8 @@
   dialog on larger screens. Built on <dialog>, so focus stays inside, Escape closes, and the
   page behind is inert. Only one sheet is open at a time: opening one closes the one before.
   On a phone it can be dragged down to close, or it fills the screen (`full`, for writing).
+  `remove` is an edit sheet's «Slett …»: one red button at the left of the footer, with
+  Avbryt/Lagre on the right (docs/v2-design.md §5); on a phone it gets a row of its own.
   Design: _design/a-oversikt app.css ".sheet".
 -->
 <script lang="ts" module>
@@ -10,8 +12,10 @@
 </script>
 
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import type { Component, Snippet } from 'svelte';
+  import Trash from '@lucide/svelte/icons/trash-2';
   import X from '@lucide/svelte/icons/x';
+  import Button from './Button.svelte';
   import IconButton from './IconButton.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
@@ -25,6 +29,7 @@
     beforeClose,
     action,
     footer,
+    remove,
     children
   }: {
     open: boolean;
@@ -40,6 +45,15 @@
     action?: Snippet;
     /** Buttons at the bottom, kept in view while the content scrolls. */
     footer?: Snippet;
+    /** «Slett …» at the left of the footer, red. Left out for something new. */
+    remove?: {
+      label: string;
+      onclick: () => void;
+      loading?: boolean;
+      disabled?: boolean;
+      /** Another icon than the bin (Unlink for «Stopp deling»). */
+      icon?: Component;
+    };
     children: Snippet;
   } = $props();
 
@@ -159,7 +173,24 @@
     </header>
     {#if description}<p class="desc" id="{uid}-desc">{description}</p>{/if}
     <div class="content">{@render children()}</div>
-    {#if footer}<footer class="foot">{@render footer()}</footer>{/if}
+    {#if footer || remove}
+      <footer class="foot">
+        {#if remove}
+          <span class="remove">
+            <Button
+              variant="danger"
+              icon={remove.icon ?? Trash}
+              loading={remove.loading}
+              disabled={remove.disabled}
+              onclick={remove.onclick}
+            >
+              {remove.label}
+            </Button>
+          </span>
+        {/if}
+        {@render footer?.()}
+      </footer>
+    {/if}
   </div>
 </dialog>
 
@@ -267,6 +298,11 @@
     border-top: var(--hairline) solid var(--border);
   }
 
+  .remove {
+    display: flex;
+    margin-right: auto;
+  }
+
   @media (width <= 767px) {
     .sheet {
       width: 100%;
@@ -313,7 +349,22 @@
       transform: translateX(-50%);
     }
 
+    .foot {
+      flex-wrap: wrap;
+    }
+
     .foot > :global(*) {
+      flex: 1;
+    }
+
+    /* «Slett …» on a row of its own, under Avbryt/Lagre */
+    .remove {
+      order: 1;
+      flex-basis: 100%;
+      margin-right: 0;
+    }
+
+    .remove > :global(.btn) {
       flex: 1;
     }
 

@@ -2,6 +2,9 @@
   The picked gift's status in five steps (draft 03c): Idé → Bestilt → Kjøpt → Pakket → Levert.
   A dot sets that step; the word moves one step on. Before a gift is picked it is a button
   that opens the row's ideas («Velg idé», or «Legg til idé» when there are none).
+  With more than one gift picked (`several`), each has its own status: the dots show the
+  lowest, the word says how far they are («1 av 2 bestilt»), and a click opens the row,
+  where each gift's step is changed by itself.
 -->
 <script lang="ts">
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
@@ -14,6 +17,8 @@
   let {
     step,
     name,
+    several = false,
+    label = null,
     onset,
     onadvance,
     onpick
@@ -21,6 +26,10 @@
     step: PlanStep;
     /** Whose gift, for the label. */
     name: string;
+    /** More than one gift picked: a click opens the row instead of changing them all. */
+    several?: boolean;
+    /** The word, when the picked gifts are at different steps («1 av 2 bestilt»). */
+    label?: string | null;
     /** A dot: this step for every picked gift. */
     onset: (step: Step) => void;
     /** The word: one step on. */
@@ -61,20 +70,24 @@
         type="button"
         class="dot"
         class:on={i <= at}
-        title={stepLabel(s)}
+        title={several ? t('gifts.planner.stepsSeveral') : stepLabel(s)}
         aria-label={stepLabel(s)}
         aria-pressed={i === at}
-        onclick={() => onset(s)}
+        onclick={() => (several ? onpick() : onset(s))}
       ></button>
     {/each}
     <button
       type="button"
       class="word"
-      title={next ? t('gifts.planner.stepNext', { step: stepLabel(next) }) : stepLabel(step)}
-      disabled={!next}
-      onclick={() => next && onadvance(next)}
+      title={several
+        ? t('gifts.planner.stepsSeveral')
+        : next
+          ? t('gifts.planner.stepNext', { step: stepLabel(next) })
+          : stepLabel(step)}
+      disabled={!next && !several}
+      onclick={() => (several ? onpick() : next && onadvance(next))}
     >
-      {stepLabel(step)}
+      {label ?? stepLabel(step)}
     </button>
   </div>
 {/if}

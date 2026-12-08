@@ -21,6 +21,7 @@
   import IconButton from '#lib/ui/IconButton.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
+  import Secret from '#lib/ui/Secret.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import PlanBudget from './PlanBudget.svelte';
   import PlanDetail from './PlanDetail.svelte';
@@ -32,6 +33,7 @@
     kroner,
     recipientName,
     shortName,
+    stepSummary,
     type Step
   } from './gift-plan.ts';
   import { contextText } from './people.ts';
@@ -64,17 +66,22 @@
 
   const name = $derived(recipientName(r));
   const short = $derived(shortName(r));
+  /** A gift for someone in the household (the lock): blurred until «Vis». */
+  const secret = $derived(Boolean(r.hidden_from));
 
   /** «+ Gave/idé»: open the row and go to its field for a new idea. */
   function addGift(e: MouseEvent) {
     e.stopPropagation();
     if (!open) ontoggle();
     requestAnimationFrame(() =>
-      requestAnimationFrame(() => document.getElementById(`new-idea-${r.key}`)?.focus())
+      requestAnimationFrame(() =>
+        document.getElementById(`new-idea-${r.key}`)?.querySelector('input')?.focus()
+      )
     );
   }
   const sub = $derived(contextText(r.context));
   const summary = $derived(giftSummary(r));
+  const steps = $derived(stepSummary(r));
   const avatars = $derived(r.members.slice(0, 2));
   const idx = (s: string) => (STEPS as readonly string[]).indexOf(s);
 
@@ -146,20 +153,24 @@
     </span>
     <span class="gift">
       {#if summary.first}
-        <Thumb size="xs" src={mediaUrl(summary.first.image)} />
-        <span class="t">{giftTitle(summary.first)}</span>
+        <Secret key={r.key} hidden={secret} label={t('gifts.planner.secret', { name: short })}>
+          <Thumb size="xs" src={mediaUrl(summary.first.image)} />
+          <span class="t">{giftTitle(summary.first)}</span>
+        </Secret>
         {#if summary.more}<span class="tag">+{summary.more}</span>{/if}
         {#if summary.ideas.length}
           <span class="more">{t('gifts.planner.moreIdeas', { count: summary.ideas.length })}</span>
         {/if}
       {:else if summary.ideas.length}
         <span class="idea-icon"><Lightbulb /></span>
-        <span class="t quiet">
-          {t(summary.ideas.length === 1 ? 'gifts.planner.ideaOne' : 'gifts.planner.ideaCount', {
-            count: summary.ideas.length,
-            titles: summary.ideas.map(giftTitle).join(', ')
-          })}
-        </span>
+        <Secret key={r.key} hidden={secret} label={t('gifts.planner.secret', { name: short })}>
+          <span class="t quiet">
+            {t(summary.ideas.length === 1 ? 'gifts.planner.ideaOne' : 'gifts.planner.ideaCount', {
+              count: summary.ideas.length,
+              titles: summary.ideas.map(giftTitle).join(', ')
+            })}
+          </span>
+        </Secret>
       {:else}
         <span class="t quiet">{t('gifts.planner.noIdea')}</span>
       {/if}
@@ -186,6 +197,8 @@
       <PlanSteps
         step={r.status}
         {name}
+        several={steps.several}
+        label={steps.label}
         onset={(s: Step) => setStep(s, false)}
         onadvance={(s: Step) => setStep(s, true)}
         onpick={() => {

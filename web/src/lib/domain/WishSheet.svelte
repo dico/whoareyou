@@ -6,7 +6,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { createMutation } from '@tanstack/svelte-query';
-  import Trash from '@lucide/svelte/icons/trash-2';
   import type { WishlistItem } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { createWishlist, deleteWish, saveWish } from '#lib/api/queries/gifts.ts';
@@ -116,6 +115,9 @@
   bind:open
   title={wish ? t('gifts.editWish') : t('gifts.addWish')}
   description={t('gifts.wishlistFor', { name: person.first_name })}
+  remove={wish
+    ? { label: t('gifts.sheet.deleteWish'), onclick: () => void drop(), loading: remove.isPending }
+    : undefined}
 >
   <form id="wish-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
@@ -129,11 +131,6 @@
     />
     {#if wish}
       <Toggle label={t('gifts.sheet.fulfilled')} bind:checked={fulfilled} />
-      <div class="danger">
-        <Button variant="ghost" icon={Trash} onclick={drop} loading={remove.isPending}>
-          {t('gifts.sheet.deleteWish')}
-        </Button>
-      </div>
     {/if}
   </form>
   {#snippet footer()}
@@ -153,9 +150,5 @@
   .form {
     display: grid;
     gap: var(--s4);
-  }
-
-  .danger {
-    display: flex;
   }
 </style>

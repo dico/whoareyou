@@ -1,8 +1,9 @@
 <!--
   Brukt av budsjett for one recipient (draft 03c): «449 av 500» over a bar. The bar is the
   budget; filled is ordered or bought («Brukt»), striped is picked but not ordered yet. Over
-  the budget it turns red with a mark where the budget ends. Click «av 500» to change the
-  budget right there (Enter saves, Escape leaves it).
+  the budget the number and the bar turn amber: visible, not an alarm. Click «av 500» to
+  change the budget right there (Enter saves, Escape leaves it). «+ budsjett» is a small
+  dashed pill, so it reads as something to click.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -107,9 +108,6 @@
     <span class="bar" class:over aria-hidden="true">
       <span class="fill" style:width="{(spent / max) * 100}%"></span>
       <span class="planned" style:width="{(planned / max) * 100}%"></span>
-      {#if over && budget !== null}
-        <span class="mark" style:left="{(budget / max) * 100}%"></span>
-      {/if}
     </span>
   {/if}
 </div>
@@ -135,7 +133,7 @@
   }
 
   .over .spent {
-    color: var(--bad);
+    color: var(--warn);
   }
 
   .of {
@@ -143,20 +141,28 @@
   }
 
   .set {
-    color: var(--text-3);
+    padding: var(--hairline) var(--s2);
+    border: var(--hairline) dashed var(--border-strong);
+    border-radius: var(--radius-full);
+    color: var(--text-2);
     font-size: var(--t-xs);
   }
 
-  button.of,
-  .set {
+  button.of {
     padding: 0 var(--s1);
     border-radius: var(--radius-sm);
+    text-decoration: underline dotted var(--border-strong);
+    text-underline-offset: 3px;
   }
 
   button.of:hover,
   .set:hover {
     background: var(--surface-2);
     color: var(--text);
+  }
+
+  .set:hover {
+    border-color: var(--primary);
   }
 
   .bar {
@@ -173,7 +179,7 @@
   }
 
   .bar.over .fill {
-    background: var(--bad);
+    background: var(--warn);
   }
 
   .planned {
@@ -182,14 +188,6 @@
       color-mix(in sRGB, var(--primary) 55%, transparent) 0 3px,
       transparent 3px 6px
     );
-  }
-
-  .mark {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: var(--surface);
   }
 
   .edit {

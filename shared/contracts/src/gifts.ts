@@ -128,14 +128,16 @@ export type RecipientsCreated = z.infer<typeof RecipientsCreated>;
  * POST /api/gifts/events/:uuid/received: what the family got, written fast while presents are
  * opened. One gift per title, from one giver to the family members in recipient_uuids. A title
  * may be empty when a photo follows. The giver is people or groups, or `giver_text`, which the
- * server matches to someone (or keeps as a name to link later).
+ * server matches to someone (or keeps as a name to link later). `product_uuid`: the gift is
+ * that product (picked in the «Gave» field).
  */
 export const ReceivedInput = z.object({
   titles: z.array(z.string().trim().max(300)).min(1).max(50),
   recipient_uuids: z.array(z.string().min(1).max(36)).max(50),
   giver_text: OptionalText(200).optional(),
   giver_uuids: Uuids.optional(),
-  giver_company_uuids: Uuids.optional()
+  giver_company_uuids: Uuids.optional(),
+  product_uuid: z.string().min(1).max(36).optional()
 });
 export type ReceivedInput = z.infer<typeof ReceivedInput>;
 
@@ -355,7 +357,9 @@ export const GiftProduct = z.object({
   image_url: z.string().nullable(),
   default_price: Money.nullable(),
   currency_code: z.string(),
-  created_at: Timestamp
+  created_at: Timestamp,
+  /** In the list: how many gifts (that you may see) are this product. */
+  gift_count: z.number().int().optional()
 });
 export type GiftProduct = z.infer<typeof GiftProduct>;
 
@@ -403,7 +407,8 @@ export const GiftProductDetail = z.object({
       is_fulfilled: Flag,
       contact_uuid: z.string(),
       first_name: z.string(),
-      last_name: z.string().nullable()
+      last_name: z.string().nullable(),
+      avatar: z.string().nullable().optional()
     })
   )
 });

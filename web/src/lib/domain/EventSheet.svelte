@@ -7,7 +7,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import Trash from '@lucide/svelte/icons/trash-2';
   import type { GiftEventDirections, GiftEventType, GiftOccasion } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
@@ -26,7 +25,7 @@
   import PersonPicker from './PersonPicker.svelte';
   import { nextChristmas, priceOf } from './gifts.ts';
   import { fullName, type PickPerson, type Picked } from './people.ts';
-  import { allowed, deniedText } from './permissions.ts';
+  import { allowed } from './permissions.ts';
 
   let {
     open = $bindable(false),
@@ -188,7 +187,13 @@
   }
 </script>
 
-<Sheet bind:open title={event ? t('gifts.editEvent') : t('gifts.newEvent')}>
+<Sheet
+  bind:open
+  title={event ? t('gifts.editEvent') : t('gifts.newEvent')}
+  remove={event && mayDelete
+    ? { label: t('gifts.deleteEvent'), onclick: () => void drop(), loading: remove.isPending }
+    : undefined}
+>
   <form id="event-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
     <Select
@@ -238,20 +243,6 @@
       optional
       error={errors.budget}
     />
-    {#if event}
-      <div class="danger">
-        <Button
-          variant="ghost"
-          icon={Trash}
-          onclick={drop}
-          loading={remove.isPending}
-          disabled={!mayDelete}
-          title={mayDelete ? undefined : deniedText()}
-        >
-          {t('gifts.deleteEvent')}
-        </Button>
-      </div>
-    {/if}
   </form>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
@@ -287,9 +278,5 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
-  }
-
-  .danger {
-    display: flex;
   }
 </style>

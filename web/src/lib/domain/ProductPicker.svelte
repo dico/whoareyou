@@ -3,6 +3,10 @@
   on the server), a shop link pasted in (its page is read and a product made from it), or
   just what was typed, as a title without a product. Once picked it shows the thing with its
   picture and a way to undo.
+  With `onpick` it is the quick gift field instead (Fått's «Gave», Gitt's «Ny idé eller
+  lenke»): what was typed comes first («Ny: «ull»», so Enter keeps it as free text), the
+  products under it, and a link offers to fetch the product; the field empties when the
+  caller is done.
 -->
 <script lang="ts">
   import { createMutation, createQuery, keepPreviousData } from '@tanstack/svelte-query';
@@ -26,7 +30,14 @@
     exclude,
     newText = (title) => t('gifts.pick.useTitle', { title }),
     hint,
-    error
+    error,
+    onpick,
+    query = $bindable(''),
+    input = $bindable(),
+    hideLabel = false,
+    placeholder,
+    disabled = false,
+    onkeydown
   }: {
     label: string;
     value?: PickedThing | null;
@@ -36,9 +47,16 @@
     newText?: (title: string) => string;
     hint?: string;
     error?: string;
+    /** The quick field: each pick goes here, and nothing stays picked in the field. */
+    onpick?: (thing: PickedThing) => void;
+    query?: string;
+    input?: HTMLInputElement;
+    hideLabel?: boolean;
+    placeholder?: string;
+    disabled?: boolean;
+    onkeydown?: (event: KeyboardEvent) => void;
   } = $props();
 
-  let query = $state('');
   let settled = $state('');
   const trimmed = $derived(query.trim());
   const link = $derived(isUrl(trimmed));
@@ -105,10 +123,12 @@
       const uuid = await create.mutateAsync({
         values: { name, url, image_url: image, default_price: price }
       });
-      value = {
-        product: { uuid, name, image_url: image, default_price: price ? String(price) : null }
-      };
-      query = '';
+      const product = { uuid, name, image_url: image, default_price: price ? String(price) : null };
+      if (onpick) onpick({ product });
+      else {
+        value = { product };
+        query = '';
+      }
     } catch (err) {
       toast(t('ui.failed', { message: err instanceof Error ? err.message : '' }), { tone: 'bad' });
     } finally {
@@ -121,12 +141,58 @@
       void fromLink(o.url);
       return;
     }
-    value = o.kind === 'product' ? { product: refOf(o.product) } : { title: o.title };
-    query = '';
+    const thing = o.kind === 'product' ? { product: refOf(o.product) } : { title: o.title };
+    if (onpick) onpick(thing);
+    else {
+      value = thing;
+      query = '';
+    }
   }
+
+  // The quick field: the typed text is «Legg til» (first), the products and a link follow.
+  const found = $derived(options.filter((o) => o.kind !== 'title'));
 </script>
 
-{#if value}
+{#snippet option(o: Option)}
+  {#if o.kind === 'product'}
+    <Thumb size="xs" src={mediaUrl(o.product.image_url)} />
+    <span class="option-text">
+      <span>{o.product.name}</span>
+      {#if o.product.default_price}
+        <span class="sub">{formatKroner(o.product.default_price)}</span>
+      {/if}
+    </span>
+  {:else}
+    <span class="icon">
+      {#if o.kind === 'link'}<Link />{:else}<PencilLine />{/if}
+    </span>
+    <span class="option-text">{textOf(o)}</span>
+  {/if}
+{/snippet}
+
+{#if onpick}
+  <Combobox
+    {label}
+    {hideLabel}
+    bind:query
+    bind:input
+    items={found}
+    key={keyOf}
+    text={textOf}
+    onselect={pick}
+    onadd={link ? undefined : (title: string) => onpick({ title })}
+    addFirst
+    addIcon={PencilLine}
+    addText={newText}
+    loading={fetching}
+    {placeholder}
+    {hint}
+    {error}
+    {disabled}
+    {onkeydown}
+    item={option}
+  />
+{:else if value}
   <div class="picked">
     <span class="label">{label}</span>
     <div class="chosen">
@@ -160,24 +226,8 @@
     placeholder={t('gifts.swapPickerPlaceholder')}
     hint={hint ?? t('gifts.swapPickerHint')}
     {error}
-  >
-    {#snippet item(o: Option)}
-      {#if o.kind === 'product'}
-        <Thumb size="xs" src={mediaUrl(o.product.image_url)} />
-        <span class="option-text">
-          <span>{o.product.name}</span>
-          {#if o.product.default_price}
-            <span class="sub">{formatKroner(o.product.default_price)}</span>
-          {/if}
-        </span>
-      {:else}
-        <span class="icon">
-          {#if o.kind === 'link'}<Link />{:else}<PencilLine />{/if}
-        </span>
-        <span class="option-text">{textOf(o)}</span>
-      {/if}
-    {/snippet}
-  </Combobox>
+    item={option}
+  />
 {/if}
 
 <style>

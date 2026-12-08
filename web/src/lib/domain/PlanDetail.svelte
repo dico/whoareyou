@@ -20,12 +20,10 @@
     deleteGift,
     saveGift,
     saveGiftNote,
-    saveProduct,
-    scrapeProduct,
+    setGiftStatus,
     type GiftValues
   } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
-  import Button from '#lib/ui/Button.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import { formatList } from '#lib/ui/format.ts';
   import Menu from '#lib/ui/Menu.svelte';
@@ -33,15 +31,19 @@
   import Status from '#lib/ui/Status.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import {
+    STEPS,
     firstNames,
     formatNumber,
     giftTitle,
     giftValuesFor,
     kroner,
+    shortName,
     stepLabel,
     stepTone
   } from './gift-plan.ts';
-  import { isUrl, priceOf } from './gifts.ts';
+  import ProductPicker from './ProductPicker.svelte';
+  import Secret from '#lib/ui/Secret.svelte';
+  import { priceOf, type PickedThing } from './gifts.ts';
 
   let {
     r,
@@ -59,9 +61,9 @@
   } = $props();
 
   const save = createMutation(() => saveGift);
+  const status = createMutation(() => setGiftStatus);
   const remove = createMutation(() => deleteGift);
   const note = createMutation(() => saveGiftNote);
-  const product = createMutation(() => saveProduct);
 
   const ideas = $derived([...r.gifts].sort((a, b) => Number(b.chosen) - Number(a.chosen)));
   const who = $derived(firstNames(r));
@@ -78,6 +80,20 @@
     });
   }
 
+  /** Each picked gift has its own step: the TV ordered, the watch still an idea. */
+  function stepItems(g: GiftCard): MenuItem[] {
+    return STEPS.map((s) => ({
+      label: stepLabel(s),
+      selected: g.status === s || (s === 'idea' && g.status === 'cancelled'),
+      onselect: () => {
+        if (g.status === s) return;
+        if (s === 'idea')
+          save.mutate({ uuid: g.uuid, values: { status: 'idea', is_chosen: true } });
+        else status.mutate({ uuid: g.uuid, status: s });
+      }
+    }));
+  }
+
   async function removeIdea(g: GiftCard) {
     const ok = await confirmDialog({
       title: t('gifts.planner.removeIdea', { title: g.title }),
@@ -91,29 +107,26 @@
     );
   }
 
-  // ── A new idea: text, or a shop's link (its page gives the name, picture and price) ──
+  // ── A new idea (ProductPicker's quick field): what was typed, a product, or a shop's link
+  // (the picker reads its page and makes the product) ──
   let text = $state('');
   let adding = $state(false);
-  async function add(e: SubmitEvent) {
-    e.preventDefault();
-    const typed = text.trim();
-    if (!typed || adding) return;
+  async function add(thing: PickedThing) {
+    if (adding) return;
     adding = true;
     try {
-      if (isUrl(typed)) {
-        const page = await scrapeProduct(typed).catch(() => null);
-        if (page?.blocked) toast(t('gifts.scrapeBlocked'), { tone: 'info' });
-        const found = page && !page.blocked ? page : null;
-        const name = found?.title.trim() || new URL(typed).hostname;
-        const price = priceOf(found?.price);
-        const uuid = await product.mutateAsync({
-          values: { name, url: typed, image_url: found?.image_url || null, default_price: price }
-        });
+      if ('product' in thing) {
+        const p = thing.product;
         await save.mutateAsync({
-          values: { ...forThem(), title: name, product_uuid: uuid, price }
+          values: {
+            ...forThem(),
+            title: p.name,
+            product_uuid: p.uuid,
+            price: p.default_price ? priceOf(p.default_price) : null
+          }
         });
       } else {
-        await save.mutateAsync({ values: { ...forThem(), title: typed } });
+        await save.mutateAsync({ values: { ...forThem(), title: thing.title } });
       }
       text = '';
     } catch (err) {
@@ -193,92 +206,108 @@
   <section class="ideas">
     <h4>{t('gifts.planner.ideas')}</h4>
     {#if ideas.length}
-      <ul class="list">
-        {#each ideas as g (g.uuid)}
-          <li class:chosen={g.chosen}>
-            <button
-              type="button"
-              class="pick"
-              aria-pressed={g.chosen}
-              aria-label={g.chosen
-                ? t('gifts.planner.unchoose', { title: g.title })
-                : t('gifts.planner.choose', { title: g.title })}
-              title={g.chosen
-                ? t('gifts.planner.unchoose', { title: g.title })
-                : t('gifts.planner.choose', { title: g.title })}
-              onclick={() => choose(g, !g.chosen)}
-            >
-              {#if g.chosen}<CircleCheck />{:else}<Circle />{/if}
-            </button>
-            <span class="title">
-              {giftTitle(g)}{#if g.shop}<span class="shop"> · {g.shop}</span>{/if}
-            </span>
-            {#if pricing === g.uuid}
-              <input
-                bind:this={priceInput}
-                bind:value={priceDraft}
-                class="price-edit"
-                inputmode="numeric"
-                aria-label={t('gifts.planner.editPrice', { title: g.title })}
-                onkeydown={(e) => {
-                  if (e.key === 'Enter') savePrice(g, true);
-                  if (e.key === 'Escape') savePrice(g, false);
-                }}
-                onblur={() => savePrice(g, true)}
-              />
-            {:else}
+      <Secret
+        key={r.key}
+        hidden={Boolean(r.hidden_from)}
+        label={t('gifts.planner.secret', { name: shortName(r) })}
+        block
+      >
+        <ul class="list">
+          {#each ideas as g (g.uuid)}
+            <li class:chosen={g.chosen}>
               <button
                 type="button"
-                class="price"
-                class:faint={!g.price}
-                title={t('gifts.planner.editPrice', { title: g.title })}
-                onclick={() => editPrice(g)}
+                class="pick"
+                aria-pressed={g.chosen}
+                aria-label={g.chosen
+                  ? t('gifts.planner.unchoose', { title: g.title })
+                  : t('gifts.planner.choose', { title: g.title })}
+                title={g.chosen
+                  ? t('gifts.planner.unchoose', { title: g.title })
+                  : t('gifts.planner.choose', { title: g.title })}
+                onclick={() => choose(g, !g.chosen)}
               >
-                {g.price
-                  ? g.chosen && g.status !== 'idea'
-                    ? formatNumber(Number(g.price))
-                    : t('gifts.planner.about', { amount: formatNumber(Number(g.price)) })
-                  : t('gifts.planner.priceUnknown')}
+                {#if g.chosen}<CircleCheck />{:else}<Circle />{/if}
               </button>
-            {/if}
-            {#if g.chosen}
-              <Status tone={stepTone(g.status === 'cancelled' ? 'idea' : g.status)}>
-                {stepLabel(g.status === 'cancelled' ? 'idea' : g.status)}
-              </Status>
-            {:else}
-              <button
-                type="button"
-                class="remove"
-                aria-label={t('gifts.planner.removeIdea', { title: g.title })}
-                title={t('gifts.planner.removeIdea', { title: g.title })}
-                onclick={() => removeIdea(g)}
-              >
-                <X />
-              </button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
+              <span class="title">
+                {giftTitle(g)}{#if g.shop}<span class="shop">&nbsp;· {g.shop}</span>{/if}
+              </span>
+              {#if pricing === g.uuid}
+                <input
+                  bind:this={priceInput}
+                  bind:value={priceDraft}
+                  class="price-edit"
+                  inputmode="numeric"
+                  aria-label={t('gifts.planner.editPrice', { title: g.title })}
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter') savePrice(g, true);
+                    if (e.key === 'Escape') savePrice(g, false);
+                  }}
+                  onblur={() => savePrice(g, true)}
+                />
+              {:else}
+                <button
+                  type="button"
+                  class="price"
+                  class:faint={!g.price}
+                  title={t('gifts.planner.editPrice', { title: g.title })}
+                  onclick={() => editPrice(g)}
+                >
+                  {g.price
+                    ? g.chosen && g.status !== 'idea'
+                      ? formatNumber(Number(g.price))
+                      : t('gifts.planner.about', { amount: formatNumber(Number(g.price)) })
+                    : t('gifts.planner.priceUnknown')}
+                </button>
+              {/if}
+              {#if g.chosen}
+                {@const at = g.status === 'cancelled' ? 'idea' : g.status}
+                <Menu
+                  label={t('gifts.planner.stepFor', { title: giftTitle(g) })}
+                  items={stepItems(g)}
+                  align="end"
+                  {inSheet}
+                >
+                  {#snippet trigger(props)}
+                    <Status
+                      button
+                      tone={stepTone(at)}
+                      title={t('gifts.planner.stepFor', { title: giftTitle(g) })}
+                      {...props}
+                    >
+                      {stepLabel(at)}
+                    </Status>
+                  {/snippet}
+                </Menu>
+              {:else}
+                <button
+                  type="button"
+                  class="remove"
+                  aria-label={t('gifts.planner.removeIdea', { title: g.title })}
+                  title={t('gifts.planner.removeIdea', { title: g.title })}
+                  onclick={() => removeIdea(g)}
+                >
+                  <X />
+                </button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </Secret>
     {:else}
       <p class="none">{t('gifts.planner.noIdeas')}</p>
     {/if}
-    <form class="add" onsubmit={add}>
-      <Plus />
-      <input
-        id="new-idea-{r.key}"
-        bind:value={text}
+    <div class="add" id="new-idea-{r.key}">
+      <ProductPicker
+        label={t('gifts.planner.newIdea')}
+        hideLabel
         placeholder={t('gifts.planner.newIdea')}
-        aria-label={t('gifts.planner.newIdea')}
-        autocomplete="off"
-        enterkeyhint="done"
+        newText={(title: string) => t('gifts.pick.typed', { title })}
+        bind:query={text}
         disabled={adding}
+        onpick={(thing: PickedThing) => void add(thing)}
       />
-      {#if text.trim()}
-        <Button size="sm" variant="primary" type="submit" loading={adding}>
-          {t('common.add')}
-        </Button>
-      {/if}
-    </form>
+    </div>
     {#if sharedItems.length}
       <Menu label={t('gifts.planner.fromShared')} items={sharedItems} align="start" {inSheet}>
         {#snippet trigger(props)}
@@ -539,39 +568,7 @@
   }
 
   .add {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    min-height: 38px;
     margin-top: var(--s2);
-    padding: 0 var(--s1) 0 var(--s2);
-    border: var(--hairline) dashed var(--border-strong);
-    border-radius: var(--radius-md);
-    color: var(--text-3);
-  }
-
-  .add:focus-within {
-    border-style: solid;
-    border-color: var(--primary);
-    background: var(--surface);
-  }
-
-  .add :global(.lucide) {
-    flex-shrink: 0;
-    width: 16px;
-    height: 16px;
-  }
-
-  .add input {
-    flex: 1;
-    min-width: 0;
-    min-height: 36px;
-    border: 0;
-    outline: none;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: var(--t-sm);
   }
 
   .from-shared {
@@ -691,7 +688,6 @@
     }
 
     /* At least 16 px, so the phone does not zoom in on the field */
-    .add input,
     textarea {
       font-size: var(--t-lg);
     }

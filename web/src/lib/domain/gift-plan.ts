@@ -77,6 +77,33 @@ export function giftSummary(r: Pick<PlanRecipient, 'gifts'>) {
   return { first: chosen[0] ?? null, more: Math.max(0, chosen.length - 1), ideas };
 }
 
+/**
+ * The row's steps when more than one gift is picked: each gift has its own status, so the
+ * row shows the lowest and does not change them all at once (`several`). When they differ,
+ * `label` says how far they are: «1 av 2 bestilt» (how many have reached the step after
+ * the lowest).
+ */
+export function stepSummary(r: Pick<PlanRecipient, 'gifts' | 'status'>): {
+  several: boolean;
+  label: string | null;
+} {
+  const chosen = r.gifts.filter((g) => g.chosen && g.status !== 'cancelled');
+  if (chosen.length < 2) return { several: false, label: null };
+  const at = (s: string) => (STEPS as readonly string[]).indexOf(s);
+  if (new Set(chosen.map((g) => g.status)).size === 1) return { several: true, label: null };
+  const next = nextStep(r.status);
+  if (!next) return { several: true, label: null };
+  const count = chosen.filter((g) => at(g.status) >= at(next)).length;
+  return {
+    several: true,
+    label: t('gifts.planner.stepsOf', {
+      count,
+      total: chosen.length,
+      step: stepLabel(next).toLocaleLowerCase(intlLocale())
+    })
+  };
+}
+
 /** «1 990», without «kr»: the plan's numbers sit under a heading that says kroner. */
 export function formatNumber(n: number): string {
   return new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 0 }).format(n);
@@ -174,16 +201,20 @@ export function giverLabel(g: GiftCard): string {
 
 /** Which family members got it, as one key (someone else, «+ Mottaker»: those people). */
 export function toKey(g: GiftCard, family: readonly GiftFamilyPerson[]): string {
-  const ours = new Set(family.map((p) => p.uuid));
-  const people = g.recipients.filter((p) => p.type === 'contact');
-  const mine = people.filter((p) => ours.has(p.uuid));
-  return `r:${(mine.length ? mine : people)
-    .map((p) => p.uuid)
-    .sort()
-    .join(',')}`;
+  return setKey(
+    g.recipients.filter((p) => p.type === 'contact').map((p) => p.uuid),
+    family
+  );
 }
 
-/** Someone outside the family who got something here: their uuid and name. */
+/** The key of some people who got something together: the family members among them, if any. */
+export function setKey(uuids: readonly string[], family: readonly GiftFamilyPerson[]): string {
+  const ours = new Set(family.map((p) => p.uuid));
+  const mine = uuids.filter((u) => ours.has(u));
+  return `r:${[...(mine.length ? mine : uuids)].sort().join(',')}`;
+}
+
+/** Someone who got something here, added by hand («Legg til mottaker»): uuid and name. */
 export type OtherRecipient = { uuid: string; name: string };
 
 /** Someone picked in WhoPicker: a person, a group, or a name that is nobody yet. */
@@ -211,6 +242,8 @@ export type NoteSection = {
   /** Per mottaker: who the field's gifts are for. Per giver: the giver's first gift. */
   to: string[];
   from: GiftCard | null;
+  /** Per giver: the one giver the card is about (a gift from two is on both their cards). */
+  giver?: GiftParticipant;
   lines: NoteLine[];
 };
 
@@ -251,10 +284,11 @@ function namesFor(
 export function byRecipient(
   received: readonly GiftCard[],
   family: readonly GiftFamilyPerson[],
-  extra: readonly OtherRecipient[] = []
+  /** Added by hand: one or several people who got something together. */
+  extra: readonly (readonly OtherRecipient[])[] = []
 ): NoteSection[] {
   const oldest = [...received].reverse();
-  const others = othersOf(received, extra);
+  const others = othersOf(received, extra.flat());
   const adults = family
     .filter((p) => p.adult)
     .map((p) => p.uuid)
@@ -267,7 +301,13 @@ export function byRecipient(
     const k = toKey(g, family);
     if (!keys.includes(k)) keys.push(k);
   }
-  for (const o of extra) if (!keys.includes(`r:${o.uuid}`)) keys.push(`r:${o.uuid}`);
+  for (const set of extra) {
+    const k = setKey(
+      set.map((o) => o.uuid),
+      family
+    );
+    if (!keys.includes(k)) keys.push(k);
+  }
   return keys.map((key) => {
     const gifts = oldest.filter((g) => toKey(g, family) === key);
     return {
@@ -288,25 +328,41 @@ export function byGiver(
   const oldest = [...received].reverse();
   const others = othersOf(received, []);
   const sections = new Map<string, NoteSection>();
+  const gifts = new Map<string, GiftCard[]>();
   for (const g of oldest) {
-    const k = giverKey(g);
-    let section = sections.get(k);
-    if (!section) {
-      section = { key: k, title: giverLabel(g), to: [], from: g, lines: [] };
-      sections.set(k, section);
+    // A gift from two («Ailo og Teo») is on each giver's card.
+    const keys: [string, GiftParticipant | undefined][] = g.givers.length
+      ? g.givers.map((p) => [`p:${p.uuid}`, p])
+      : [[giverKey(g), undefined]];
+    for (const [k, giver] of keys) {
+      if (!sections.has(k)) {
+        const title = giver ? participantName(giver) : giverLabel(g);
+        sections.set(k, { key: k, title, to: [], from: g, giver, lines: [] });
+        gifts.set(k, []);
+      }
+      gifts.get(k)?.push(g);
     }
   }
   for (const section of sections.values()) {
-    const gifts = oldest.filter((g) => giverKey(g) === section.key);
+    // The others who gave it with this giver, after who got it: «Ailo (med Teo)».
+    const together = (g: GiftCard) =>
+      g.givers.filter((p) => p.uuid !== section.giver?.uuid).map(participantFirst);
     section.lines = linesBy(
-      gifts,
-      (g) => toKey(g, family),
-      (g) => namesFor(toKey(g, family), family, others),
+      gifts.get(section.key) ?? [],
+      (g) => `${toKey(g, family)}|${together(g).join(',')}`,
+      (g) => {
+        const names = namesFor(toKey(g, family), family, others);
+        const co = together(g);
+        return co.length ? t('gifts.planner.got.with', { names, others: formatList(co) }) : names;
+      },
       () => true
     );
   }
   return [...sections.values()];
 }
+
+const participantName = (p: GiftParticipant) => (p.type === 'contact' ? fullName(p) : p.name);
+const participantFirst = (p: GiftParticipant) => (p.type === 'contact' ? p.first_name : p.name);
 
 /** A gift in a line: its title, or «Bilde» when it is only a photo. */
 export function giftTitle(g: Pick<GiftCard, 'title' | 'image'>): string {

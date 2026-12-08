@@ -53,6 +53,7 @@
   import PhotoGrid from '#lib/ui/PhotoGrid.svelte';
   import PhotoInput from '#lib/ui/PhotoInput.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
+  import Secret from '#lib/ui/Secret.svelte';
   import Tile from '#lib/ui/Tile.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Menu from '#lib/ui/Menu.svelte';
@@ -537,6 +538,7 @@
       <Status tone="bad">Mangler</Status>
       <Status tone="idea">Idé</Status>
       <Status>Ikke startet</Status>
+      <Status button tone="warn" onclick={() => toast('En meny med stegene')}>Bestilt</Status>
     </div>
     <div class="row-wrap">
       <Tag>3B</Tag>
@@ -978,7 +980,18 @@
           <Thumb size="lg" src={sunset} alt="Produktbilde" />
           <Thumb src={forest} />
           <Thumb />
+          <Thumb size="sm" src={snow} />
           <span class="muted"><Thumb size="xs" src={snow} /> Thumb i en tekstlinje</span>
+          <span class="fill-demo"><Thumb size="fill" src={sunset} /></span>
+        </div>
+        <div class="row-wrap">
+          <Secret key="demo" label="Skjult gave til Ailo">
+            <Thumb size="xs" src={snow} />
+            <span>Lego Technic 42143</span>
+          </Secret>
+          <Secret key="demo-2" label="Skjult gave til Ailo" compact>
+            <span>7 990</span>
+          </Secret>
         </div>
         <PhotoInput
           label="Bilder"
@@ -1049,7 +1062,12 @@
   ]}
 />
 
-<Sheet bind:open={sheetOpen} title="Rediger Kari" description="Endringene vises for hele familien.">
+<Sheet
+  bind:open={sheetOpen}
+  title="Rediger Kari"
+  description="Endringene vises for hele familien."
+  remove={{ label: 'Slett Kari', onclick: () => toast('Spør først med confirmDialog') }}
+>
   <div class="stack">
     <Input label="Fornavn" bind:value={name} />
     <Combobox
@@ -1088,6 +1106,11 @@
     display: grid;
     gap: var(--s4);
     align-content: start;
+  }
+
+  .fill-demo {
+    display: block;
+    width: 8rem;
   }
 
   h2 {

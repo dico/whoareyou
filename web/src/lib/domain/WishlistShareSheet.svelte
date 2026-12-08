@@ -1,6 +1,7 @@
 <!--
-  Share wishlists with a link (grandparents and others without a login), in a Sheet. A new
-  link: pick whose lists it shows, then «Lag lenke». Then, or for a link that exists: copy it
+  Share wishlists with a link (grandparents and others without a login), in a Sheet. «Del» on
+  the page lists the links there are first (copy, «Endre»), so they are not on the page all
+  the time (the owner's notes, 8 Dec). A new link: pick whose lists it shows, then «Lag lenke». Then, or for a link that exists: copy it
   with one tap, send it with the phone's share sheet, change whose lists it shows (the link
   stays the same), or stop sharing so the link no longer works. Writes go through
   domain/gifts/service.ts (/api/gifts/wishlist-shares).
@@ -10,6 +11,7 @@
   import { createMutation } from '@tanstack/svelte-query';
   import Copy from '@lucide/svelte/icons/copy';
   import Link from '@lucide/svelte/icons/link';
+  import PenLine from '@lucide/svelte/icons/pen-line';
   import Share from '@lucide/svelte/icons/share-2';
   import Unlink from '@lucide/svelte/icons/unlink';
   import type { WishlistShareList } from '#contracts';
@@ -18,8 +20,11 @@
   import Button from '#lib/ui/Button.svelte';
   import { canShare, copyText, shareLink } from '#lib/ui/clipboard.ts';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
-  import { formatLongDate } from '#lib/ui/format.ts';
+  import { formatList, formatLongDate } from '#lib/ui/format.ts';
   import FormError from '#lib/ui/FormError.svelte';
+  import IconButton from '#lib/ui/IconButton.svelte';
+  import List from '#lib/ui/List.svelte';
+  import Row from '#lib/ui/Row.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import Toggle from '#lib/ui/Toggle.svelte';
@@ -32,7 +37,8 @@
   let {
     open = $bindable(false),
     people,
-    share = null,
+    share: initial = null,
+    links = [],
     preselect = []
   }: {
     open: boolean;
@@ -40,6 +46,8 @@
     people: readonly Person[];
     /** A link that exists; null for a new one. */
     share?: ShareLink | null;
+    /** The links there are: listed over a new one, each to copy or open («Del» on the page). */
+    links?: readonly ShareLink[];
     /** A new link's people. */
     preselect?: readonly string[];
   } = $props();
@@ -48,6 +56,8 @@
   const update = createMutation(() => updateShare);
   const remove = createMutation(() => deleteShare);
 
+  /** The link the sheet is about (one from the list, once «Endre» is pressed). */
+  let share = $state<ShareLink | null>(null);
   let chosen = $state<string[]>([]);
   /** The link made in this sheet. */
   let made = $state<{ uuid: string; token: string } | null>(null);
@@ -55,12 +65,20 @@
 
   $effect.pre(() => {
     if (!open) return;
-    untrack(() => {
-      chosen = share ? share.contacts.map((c) => c.uuid) : [...preselect];
-      made = null;
-      failure = '';
-    });
+    untrack(() => edit(initial));
   });
+
+  function edit(link: ShareLink | null) {
+    share = link;
+    chosen = link ? link.contacts.map((c) => c.uuid) : [...preselect];
+    made = null;
+    failure = '';
+  }
+
+  async function copyLink(link: ShareLink) {
+    if (await copyText(shareUrl(link.token))) toast(t('gifts.sharing.copied'), { tone: 'ok' });
+    else toast(t('gifts.sharing.copyFailed'), { tone: 'bad' });
+  }
 
   function choose(uuid: string, on: boolean) {
     chosen = on ? [...chosen, uuid] : chosen.filter((c) => c !== uuid);
@@ -135,9 +153,43 @@
   bind:open
   title={token ? t('gifts.sharing.titleShared') : t('gifts.sharing.title')}
   description={t('gifts.sharing.about')}
+  remove={token
+    ? {
+        label: t('gifts.sharing.stop'),
+        icon: Unlink,
+        onclick: () => void stop(),
+        loading: remove.isPending
+      }
+    : undefined}
 >
   <div class="form">
     <FormError message={failure} />
+    {#if !token && links.length}
+      <section class="links" aria-label={t('gifts.sharing.links')}>
+        <h3>{t('gifts.sharing.links')}</h3>
+        <List>
+          {#each links as link (link.uuid)}
+            <Row
+              title={formatList(link.contacts.map((c) => c.first_name))}
+              sub={t('gifts.sharing.since', { date: formatLongDate(new Date(link.created_at)) })}
+            >
+              {#snippet end()}
+                <IconButton
+                  icon={Copy}
+                  size="sm"
+                  label={t('gifts.sharing.copy')}
+                  onclick={() => void copyLink(link)}
+                />
+                <Button size="sm" icon={PenLine} onclick={() => edit(link)}>
+                  {t('gifts.sharing.change')}
+                </Button>
+              {/snippet}
+            </Row>
+          {/each}
+        </List>
+        <h3>{t('gifts.sharing.newLink')}</h3>
+      </section>
+    {/if}
     {#if token}
       <div class="link">
         <span class="url"><Link /><span>{url}</span></span>
@@ -173,14 +225,6 @@
         {/each}
       </fieldset>
     {/if}
-
-    {#if token}
-      <div class="stop">
-        <Button variant="ghost" icon={Unlink} onclick={stop} loading={remove.isPending}>
-          {t('gifts.sharing.stop')}
-        </Button>
-      </div>
-    {/if}
   </div>
   {#snippet footer()}
     {#if token}
@@ -203,6 +247,16 @@
   .form {
     display: grid;
     gap: var(--s4);
+  }
+
+  .links {
+    display: grid;
+    gap: var(--s2);
+  }
+
+  h3 {
+    font-size: var(--t-sm);
+    font-weight: 600;
   }
 
   .link {
@@ -258,9 +312,5 @@
     padding: 0;
     font-size: var(--t-sm);
     font-weight: 600;
-  }
-
-  .stop {
-    display: flex;
   }
 </style>

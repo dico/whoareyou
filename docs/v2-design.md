@@ -63,12 +63,16 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 - **Status hører til tingen, ikke raden.** Har en mottaker to valgte gaver, har hver gave sin egen status (en `Status button` med meny i den åpne raden). Raden viser den laveste og «1 av 2 bestilt», og et klikk åpner raden i stedet for å endre alle i stillhet.
 - **Kort med bilde** (produkter) har samme form: et kvadratisk bilde like bredt som kortet (`Thumb size="fill"`, hele bildet på lys bunn), navnet på to linjer, og tall nederst.
 - **Over budsjett** er gult (`--warn`), synlig men ikke alarm. Rødt er for feil og sletting.
+- **En oppsummeringslinje** («9 gaver fra 5 givere», budsjettlinjen) har tall og valg, aldri en forklaring i setninger. Tomt er «Ingen gaver ennå»; hvordan man gjør det, står i (i). **Ingenting ser ut som et felt uten å være et.**
+- **Gaver til noen i husstanden er skjult** (`Secret`): navnet, bildet og prisen er uskarpe, med en liten «Vis» (øye). «Vis» gjelder den mottakeren til man forlater siden; «Vis alle gavene» står i anledningens ⋯. Alt skjules igjen når fanen skjules eller skjermen står urørt noen minutter. Antall, budsjett og steg kan stå synlige. Innholdet er skjult for skjermlesere også (`aria-hidden`, og «Skjult gave til Ailo» på knappen).
 
 ## 7. Velgere og skjema
 
 | Behov | Komponent |
 |---|---|
 | Velg person, gruppe eller produkt med søk | `Combobox` / `PersonPicker` (stylet liste, piltaster, «Legg til "…"»). **Aldri** en `<datalist>` fra nettleseren. |
+| Mottakere og givere (én eller flere) | `WhoPicker`: `Combobox` med `chips`. De valgte står som brikker inne i feltet, som har samme høyde og ramme, og feltet står åpent for én til. Backspace tar bort den siste. «Ailo og Veronica» er én mottaker; «Ailo og Teo» ga den sammen. |
+| Gave eller idé | `ProductPicker` med `onpick` (hurtigfeltet): det som er skrevet kommer først («Ny: «ull»», så Enter lagrer fritekst), så produktene med bilde og pris, og en lenke gir «Hent produktet fra lenken». Gjelder «Gave» i Fått og «Ny idé eller lenke» i Gitt; gavearket bruker samme `ProductPicker`, med det valgte vist under. |
 | To eller tre gjensidig utelukkende valg | `Segmented` |
 | Mange faste valg | `Select` |
 | Velg type blant ikoner (livshendelse) | Rutenett av `IconTile`-ruter, som v1 |
@@ -77,6 +81,7 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 | Flere av/på side om side | `ToggleGroup` |
 
 - **En nedtrekksliste med ett meningsfullt valg** er feil komponent.
+- **«Ingen treff» er aldri en blindvei.** En velger som kan finne folk, tilbyr alltid «Legg til "…"» for det som er skrevet (en ny person, eller et navn som kobles senere), og skjuler ingen bare fordi de allerede står et annet sted (Ailo alene og Ailo i «Ailo og Veronica» er to mottakere).
 - **Enter lagrer og Esc avbryter** i hurtigfelt. Rask registrering («Mormor: ullgenser» + Enter) er en snarvei i tillegg til tydelige felt, ikke i stedet for dem.
 
 ## 8. Bilder og media

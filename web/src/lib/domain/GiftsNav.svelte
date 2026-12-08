@@ -3,11 +3,14 @@
   Ønskelister and Produkter. It sits over the heading so it reads as where you are in the
   app, not as a switch inside an occasion (the owner's note, 8 Dec). Wish lists and products
   are the family's, not an occasion's. An occasion's page has «Anledninger» marked.
-  Scrolls sideways on a phone, where the top bar already says «Gaver».
+  «Gaver» is the section's title, with its icon and a line after it, so it does not look like
+  one of the tabs; it is a link to /gifts (the next occasion). Scrolls sideways on a phone,
+  where the top bar already says «Gaver».
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import Gift from '@lucide/svelte/icons/gift';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
   type Section = 'events' | 'wishlists' | 'products';
@@ -21,9 +24,12 @@
 </script>
 
 <nav class="section" aria-label={t('gifts.title')}>
-  <span class="name">{t('gifts.title')}</span>
+  <a class="name" href={resolve('/gifts')} title={t('gifts.planner.toNext')}>
+    <span class="icon"><Gift /></span>{t('gifts.title')}
+  </a>
   {#each items as item (item.value)}
     <a
+      class="tab"
       href={item.href}
       aria-current={item.value === current
         ? page.url.pathname === item.href
@@ -47,14 +53,41 @@
     scrollbar-width: none;
   }
 
+  /* The title: an icon tile and the name, then a line; not a tab (no underline, no hover box). */
   .name {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
     margin-right: var(--s3);
+    padding-right: var(--s4);
+    border-right: var(--hairline) solid var(--border);
     color: var(--text);
-    font-size: var(--t-sm);
-    font-weight: 650;
+    font-size: var(--t-md);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
   }
 
-  a {
+  .name:hover {
+    color: var(--primary);
+  }
+
+  .icon {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-sm);
+    background: var(--primary-subtle);
+    color: var(--primary);
+  }
+
+  .icon :global(.lucide) {
+    width: 15px;
+    height: 15px;
+  }
+
+  .tab {
     display: flex;
     align-items: center;
     min-height: var(--tap);
@@ -67,11 +100,11 @@
     white-space: nowrap;
   }
 
-  a:hover {
+  .tab:hover {
     color: var(--text);
   }
 
-  a[aria-current] {
+  .tab[aria-current] {
     border-color: var(--primary);
     color: var(--text);
   }

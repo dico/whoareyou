@@ -7,7 +7,6 @@
   import { untrack } from 'svelte';
   import { createMutation } from '@tanstack/svelte-query';
   import Check from '@lucide/svelte/icons/check';
-  import Trash from '@lucide/svelte/icons/trash-2';
   import type { ProfileReminder } from '#contracts';
   import { completeReminder, deleteReminder, saveReminder } from '#lib/api/queries/reminders.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -15,7 +14,6 @@
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import DateInput from '#lib/ui/DateInput.svelte';
   import FormError from '#lib/ui/FormError.svelte';
-  import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Toggle from '#lib/ui/Toggle.svelte';
@@ -91,6 +89,9 @@
   bind:open
   title={reminder ? t('people.reminder.edit') : t('people.reminder.add')}
   description={t('people.reminder.about', { name: person.first_name })}
+  remove={reminder
+    ? { label: t('people.reminder.delete'), onclick: () => void drop(), loading: remove.isPending }
+    : undefined}
 >
   <form id="reminder-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
@@ -113,16 +114,9 @@
   </form>
   {#snippet footer()}
     {#if reminder}
-      <IconButton
-        icon={Trash}
-        label={t('people.reminder.delete')}
-        onclick={drop}
-        disabled={remove.isPending}
-      />
       <Button icon={Check} onclick={done} loading={complete.isPending}>
         {t('reminders.complete')}
       </Button>
-      <span class="grow"></span>
     {:else}
       <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
     {/if}
@@ -136,9 +130,5 @@
   .form {
     display: grid;
     gap: var(--s4);
-  }
-
-  .grow {
-    flex: 1;
   }
 </style>

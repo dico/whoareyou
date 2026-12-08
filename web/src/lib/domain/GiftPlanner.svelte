@@ -4,7 +4,8 @@
   budget, or what the family got. «Gitt» is the recipients, a row each: the picked gift, the
   budget (changed right in the row) and the status in five steps; a row opens in place, on a
   phone in a sheet. Under them «Legg til mottaker», and the grid for everyone at once.
-  «Fått» is a note, one column (ReceivedNotes).
+  «Fått» has the same shape: a card per family member with a row per gift (ReceivedNotes),
+  and the bar says how many gifts from how many givers, with «Per mottaker | Per giver».
   The occasion's page under Gaver › Anledninger (/gifts/events/<uuid>; /gifts leads here for
   the next one). The occasion is the heading, and its ⌄ switches to another. ?modus=fatt opens
   «Fått» (the default from the occasion's day on), ?add=gift (the + sheet) the gift sheet.
@@ -18,6 +19,8 @@
   import { MediaQuery, SvelteSet } from 'svelte/reactivity';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Eye from '@lucide/svelte/icons/eye';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import Gift from '@lucide/svelte/icons/gift';
   import Info from '@lucide/svelte/icons/info';
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
@@ -49,6 +52,7 @@
   import type { MenuItem } from '#lib/ui/menu.ts';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Popover from '#lib/ui/Popover.svelte';
+  import { allShown, hideAll, revealAll } from '#lib/ui/secret.svelte.ts';
   import Segmented from '#lib/ui/Segmented.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
@@ -71,10 +75,12 @@
   import {
     STEPS,
     formatNumber,
+    giverKey,
     isReady,
     kroner,
     membersOf,
     recipientName,
+    stepSummary,
     type Step
   } from './gift-plan.ts';
   import { nextChristmas, occasionIcon, occasionLabel, occasionLine } from './gifts.ts';
@@ -134,6 +140,14 @@
       label: `${t('gifts.planner.received')} ${data?.received.length ?? 0}`
     }
   ]);
+
+  /** «Fått»: per family member, or per giver. */
+  let gotView = $state<'to' | 'from'>('to');
+  const gotViews = $derived([
+    { value: 'to' as const, label: t('gifts.planner.got.perRecipient') },
+    { value: 'from' as const, label: t('gifts.planner.got.perGiver') }
+  ]);
+  const givers = $derived(new Set((data?.received ?? []).map(giverKey)).size);
 
   // ── Money ───────────────────────────────────────────────────────────────
   const money = $derived(data?.money ?? { budget: 0, spent: 0, planned: 0 });
@@ -330,6 +344,14 @@
       icon: Wallet,
       onselect: editEvent
     },
+    // Gifts for the household are blurred (Secret); this shows them all for now.
+    ...(recipients.some((r) => r.hidden_from)
+      ? [
+          allShown()
+            ? { label: t('gifts.planner.hideAll'), icon: EyeOff, onselect: hideAll }
+            : { label: t('gifts.planner.showAll'), icon: Eye, onselect: () => revealAll(true) }
+        ]
+      : []),
     { separator: true } as const,
     { label: t('gifts.planner.editOccasion'), icon: Settings2, onselect: editEvent },
     { label: t('gifts.planner.newOccasion'), icon: Plus, onselect: newEvent }
@@ -457,6 +479,27 @@
       <Button variant="primary" icon={Plus} onclick={() => (addOpen = true)}>
         {t('gifts.planner.recipient')}
       </Button>
+    {:else}
+      <div class="sum">
+        <span class="b" class:muted={!data.received.length}>
+          {data.received.length
+            ? t('gifts.planner.got.summary', { count: data.received.length, givers })
+            : t('gifts.planner.got.none')}
+        </span>
+        <Popover label={t('gifts.planner.received')} align="start" width="20rem">
+          {#snippet trigger(props)}
+            <IconButton icon={Info} label={t('gifts.planner.received')} size="sm" {...props} />
+          {/snippet}
+          <p class="tip">{t('gifts.planner.got.help')}</p>
+        </Popover>
+        <span class="spacer"></span>
+        <Segmented
+          label={t('gifts.planner.received')}
+          options={gotViews}
+          bind:value={gotView}
+          size="sm"
+        />
+      </div>
     {/if}
   </div>
 
@@ -465,6 +508,7 @@
       event={occasion.uuid}
       received={data.received}
       family={data.family}
+      view={gotView}
       {recipients}
       onedit={editGift}
       onswap={swapProduct}
@@ -537,13 +581,15 @@
           name={recipientName(sheetRow)}
           onsave={(b: number | null) => setBudget(sheetRow, b)}
         />
-        <PlanSteps
-          step={sheetRow.status}
-          name={recipientName(sheetRow)}
-          onset={(s: Step) => setStep(sheetRow, s, false)}
-          onadvance={(s: Step) => setStep(sheetRow, s, true)}
-          onpick={() => {}}
-        />
+        {#if !stepSummary(sheetRow).several}
+          <PlanSteps
+            step={sheetRow.status}
+            name={recipientName(sheetRow)}
+            onset={(s: Step) => setStep(sheetRow, s, false)}
+            onadvance={(s: Step) => setStep(sheetRow, s, true)}
+            onpick={() => {}}
+          />
+        {/if}
       </div>
       <PlanDetail r={sheetRow} event={occasion.uuid} shared={data?.shared_ideas ?? []} inSheet />
     {/if}
@@ -638,9 +684,10 @@
     font-weight: 650;
   }
 
+  /* Over the budget: amber, visible without alarm (the owner's note, 8 Dec) */
   .sum.over .b:first-child b,
   .bad {
-    color: var(--bad);
+    color: var(--warn);
   }
 
   .muted {
@@ -663,7 +710,7 @@
   }
 
   .bar.over .fill {
-    background: var(--bad);
+    background: var(--warn);
   }
 
   .planned {

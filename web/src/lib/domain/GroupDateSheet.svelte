@@ -7,7 +7,6 @@
   import { untrack } from 'svelte';
   import { createMutation } from '@tanstack/svelte-query';
   import Clock from '@lucide/svelte/icons/clock';
-  import Trash from '@lucide/svelte/icons/trash-2';
   import type { GroupDate } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { deleteGroupDate, saveGroupDate } from '#lib/api/queries/groups.ts';
@@ -103,7 +102,13 @@
   }
 </script>
 
-<Sheet bind:open title={event ? t('groupDates.edit') : t('groupDates.new')}>
+<Sheet
+  bind:open
+  title={event ? t('groupDates.edit') : t('groupDates.new')}
+  remove={event
+    ? { label: t('groupDates.delete'), onclick: () => void drop(), loading: remove.isPending }
+    : undefined}
+>
   <form id="group-date-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
     <Input
@@ -125,13 +130,6 @@
       />
     </FieldRow>
     <Input label={t('groupDates.note')} bind:value={note} error={errors.note} optional />
-    {#if event}
-      <div class="danger">
-        <Button variant="ghost" icon={Trash} onclick={drop} loading={remove.isPending}>
-          {t('groupDates.delete')}
-        </Button>
-      </div>
-    {/if}
   </form>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
@@ -145,9 +143,5 @@
   .form {
     display: grid;
     gap: var(--s4);
-  }
-
-  .danger {
-    display: flex;
   }
 </style>
