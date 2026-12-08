@@ -1,6 +1,5 @@
-// The map's photo layer (GET /api/posts/map), v1's map reading the same photos
-// (GET /api/posts/geo), and one post as the timeline shows it (GET
-// /api/posts/:uuid/view). Strict contracts, so a field the API adds but the
+// The map's photo layer (GET /api/posts/map), and one post as the timeline shows
+// it (GET /api/posts/:uuid/view). Strict contracts, so a field the API adds but the
 // contract lacks fails here.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -140,21 +139,6 @@ describe('GET /api/posts/map', () => {
     const { photos } = strictPhotos.parse((await as(kari).get('/api/posts/map').expect(200)).body);
     expect(photos.map((p) => p.id)).toContain(media.private);
     expect(photos.find((p) => p.id === media.secretPerson)?.about?.uuid).toBe(ids.Hemmelig);
-  });
-
-  it('gives v1’s map the same photos in v1’s shape', async () => {
-    const res = await as(ola).get('/api/posts/geo').expect(200);
-    expect(res.body.photos.map((p: { post_uuid: string }) => p.post_uuid)).toEqual([ids.ski, ids['secret-person'], ids.marte]);
-    expect(res.body.photos[0]).toEqual({
-      thumbnail_path: `/uploads/posts/${ids.ski}/ski_thumb.webp`,
-      file_path: `/uploads/posts/${ids.ski}/ski.webp`,
-      latitude: 62.5945,
-      longitude: 9.6912,
-      taken_at: '2026-01-31',
-      post_uuid: ids.ski,
-      post_body: `Jonas og @[${ids.Marte}:Marte] på ski`,
-      contact: { uuid: ids.Jonas, first_name: 'Jonas', last_name: 'Nordby' }
-    });
   });
 });
 

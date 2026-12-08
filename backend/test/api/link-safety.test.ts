@@ -52,7 +52,7 @@ describe('a link card on a post', () => {
     expect(view.body.post.link_preview).toMatchObject({ url: 'https://example.com/a' });
   });
 
-  it('stored before the check, is left out when read (v1 and v2)', async () => {
+  it('stored before the check, is left out when read (the post and the timeline)', async () => {
     const res = await as(ola)
       .post('/api/posts')
       .send({ body: 'Gammel', link_preview: card('https://example.com/b', 'https://example.com/b.jpg') })
@@ -69,8 +69,8 @@ describe('a link card on a post', () => {
     await db('post_link_previews').where({ post_id: post.id }).update({ url: 'javascript:alert(1)' });
     view = await as(ola).get(`/api/posts/${uuid}/view`).expect(200);
     expect(view.body.post.link_preview).toBeNull();
-    const v1 = await as(ola).get('/api/posts').expect(200);
-    const listed = (v1.body.posts as { uuid: string; link_preview: unknown }[]).find((p) => p.uuid === uuid);
+    const timeline = await as(ola).get('/api/posts/timeline?scope=all').expect(200);
+    const listed = (timeline.body.posts as { uuid: string; link_preview: unknown }[]).find((p) => p.uuid === uuid);
     expect(listed?.link_preview).toBeNull();
   });
 });
