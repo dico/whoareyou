@@ -358,6 +358,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 - [ ] v2 på `/` i én deploy, og `frontend/` og døde ruter slettes i samme commit
 - [ ] Fornyelsestokenet i en httpOnly-cookie, og tilgangstokenet bare i minnet (§10, 2026-12-08)
 - [ ] Oppdater `docs/` (architecture, frontend, design-guidelines)
+- [ ] Sikkerhetsgjennomgang før byttet (eieren, 8. desember), av alt fra prod (`40a73d7`) til main og av byttet selv. Det gjelder innlogging og cookie, tilgang per husstand, roller og «Bare egne», hemmelige gaver, offentlige innganger (`/w/`, infoskjerm, invitasjon), opplasting og mediefiler, SSE, eksport og sikkerhetskopi, systemadministrasjon (IP-lister) og XSS (`{@html}`). Funnene rettes med tester før deploy.
 
 ### Fase 8: Senere (ikke nå)
 Brukeren vil ha disse, men ikke nå (5. desember). De kommer etter byttet i fase 7. v1-sidene for dem forsvinner ved byttet, men dataene og API-et blir stående til de er laget i v2.
