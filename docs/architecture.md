@@ -4,132 +4,176 @@
 
 | Layer | Technology | Notes |
 |-------|-----------|-------|
-| Frontend | Vanilla ES6+, Bootstrap 5, Leaflet | No build step, no framework |
-| Backend | Node.js 22, Express 5, Knex.js | ES modules (`"type": "module"`) |
+| App | SvelteKit 3 (Svelte 5, TypeScript), TanStack Query, Leaflet | A static single-page app in `web/`, built with Vite, served at `/` |
+| API contracts | zod schemas in `shared/contracts` | Used by both the app and the backend |
+| Backend | Node.js 24, Express 5, Knex.js | ES modules; `.js` and `.ts` (Node strips the types) |
 | Database | MySQL 8+ | External server, Knex migrations |
 | Images | sharp | WebP conversion, thumbnails, EXIF stripping |
-| Auth | bcrypt + JWT + TOTP + Passkeys | 15-min access + 30-day refresh |
-| Email | nodemailer | SMTP config stored in system_settings |
+| Auth | bcrypt + JWT + TOTP + Passkeys | 15-min access token kept in memory, 30-day refresh token in an httpOnly cookie |
+| Email | nodemailer | SMTP config stored in `system_settings` |
+| Push | web-push | VAPID keys in `system_settings` |
 | Maps | Leaflet + OpenStreetMap/Nominatim | No API key required |
-| Deployment | Docker (Alpine + Nginx) | Single container: Nginx + Node.js |
+| Deployment | Docker (Alpine + nginx) | Single container: nginx + Node.js |
 | Dev tools | FastAPI bridge | AI-assisted debugging (port 7601) |
 
-## Backend Architecture
+## Project Structure
+
+```
+whoareyou/
+├── web/                      # The app (SvelteKit SPA). See web/README.md
+│   ├── src/lib/ui/           # Design system: tokens and components
+│   ├── src/lib/domain/       # App pieces built from ui, and their logic
+│   ├── src/lib/api/          # API client, login, live updates, queries
+│   ├── src/lib/i18n/         # t() and the language
+│   ├── src/locales/          # nb.json, en.json
+│   ├── src/routes/           # Pages
+│   ├── static/               # sw.js, manifest.json, icons
+│   └── e2e/                  # Playwright tests and screenshots
+├── shared/contracts/         # zod schemas for every API answer and request
+├── backend/
+│   ├── src/app.js            # Express app: middleware and routes
+│   ├── src/index.js          # Starts the server and the timed jobs
+│   ├── src/jobs.ts           # Timed jobs
+│   ├── src/http/             # Typed routes, error handler, refresh cookie
+│   ├── src/routes/           # The older Express routers
+│   ├── src/domain/           # Services and queries per area
+│   ├── src/events/           # Event bus and subscribers
+│   ├── src/platform/         # ctx, errors, transactions, scheduler, safe fetch
+│   ├── src/middleware/       # Auth, tenant, access control, portal, uploads
+│   ├── src/services/         # Email, images, geocoding, notifications
+│   ├── src/utils/            # Helpers (visibility, sensitive, IP, audit …)
+│   ├── src/migrations/       # Knex migrations
+│   └── test/                 # unit/ and api/ (Vitest)
+├── docs/                     # This documentation
+├── dev-tools/                # AI-assisted debugging tools
+├── scripts/                  # isolated-test.sh
+├── nginx.conf                # nginx in the container: /api, /uploads, includes v2.conf
+├── nginx.v2.conf             # The app from the built files (prod)
+├── nginx.v2-dev.conf         # The app from the Vite dev server (dev)
+├── Dockerfile                # Checks, builds the app, runtime image
+├── docker-compose.yml        # Development and tests
+└── docker-compose.prod.yml   # Production
+```
+
+## Backend
 
 ### Request Flow
 ```
-Client → Nginx → Express
-                    ├── Rate limiter (300 req/15min, 20 for auth)
-                    ├── IP security check (login routes only)
-                    ├── authenticate middleware (JWT verification)
-                    ├── tenantScope middleware (sets req.tenantId)
-                    └── Route handler
+Client → nginx → Express
+                   ├── Helmet, CORS, JSON body
+                   ├── accessControl (IP and country whitelist, every /api and /uploads request)
+                   ├── Rate limits (20 req/15 min on login routes, 1000 req/15 min on the API)
+                   ├── authenticate (JWT or API token, checks the session)
+                   ├── tenantScope (sets req.tenantId)
+                   └── Route handler
 ```
 
-### Middleware Chain
-1. **Helmet** — security headers (CSP, X-Frame-Options, etc.)
-2. **CORS** — configurable via `CORS_ORIGIN` env var
-3. **Rate limiting** — `express-rate-limit` on all API routes
-4. **authenticate** (`middleware/auth.js`) — verifies JWT, loads user, checks `is_active`
-5. **tenantScope** (`middleware/tenant.js`) — sets `req.tenantId` from JWT
-6. **portalAuthenticate** (`middleware/portal-auth.js`) — separate chain for portal guests
+### Middleware
+1. **Helmet**: security headers on the API's answers
+2. **CORS**: configurable via `CORS_ORIGIN`
+3. **accessControl** (`middleware/access-control.js`): system-wide IP and country whitelist
+4. **Rate limiting**: `express-rate-limit`, with own limits for login, portal, signage, public wishlists and export
+5. **authenticate** (`middleware/auth.js`): verifies the JWT, checks that the session is still active, loads the user. API tokens (`way_…`) go through `utils/api-token-policy.js`
+6. **tenantScope** (`middleware/tenant.js`): sets `req.tenantId`
+7. **portalAuthenticate** (`middleware/portal-auth.js`): a separate chain for portal guests
 
-### Route Modules (18 files)
-| File | Prefix | Description |
-|------|--------|-------------|
-| `auth.js` | `/api/auth` | Login, register, 2FA, passkeys, sessions, members |
-| `contacts.js` | `/api/contacts` | Contact CRUD, search, fields, birthdays |
-| `posts.js` | `/api/posts` | Timeline posts, comments, reactions, gallery |
-| `relationships.js` | `/api/relationships` | Relationship CRUD, tree, suggestions |
-| `addresses.js` | `/api/addresses` | Address CRUD, geocoding, map, merge |
-| `labels.js` | `/api/labels` | Label CRUD, batch assign/remove |
-| `companies.js` | `/api/companies` | Company CRUD, employees |
-| `life-events.js` | `/api/life-events` | Life event CRUD |
-| `reminders.js` | `/api/reminders` | Reminder CRUD |
-| `notifications.js` | `/api/notifications` | Notification list, generate, mark-read |
-| `gifts.js` | `/api/gifts` | Products, events, orders, wishlists |
-| `uploads.js` | `/api` | Photo/media upload + processing |
-| `import.js` | `/api/import` | MomentGarden ZIP import + sync |
-| `export.js` | `/api/export` | Data + media export (JSON ZIP, full backup) |
-| `system.js` | `/api/system` | System admin, SMTP, IP security, tenants |
-| `portal.js` | `/api/portal` | Portal guest timeline, comments, reactions |
-| `portal-admin.js` | `/api/portal-admin` | Portal guest/link management |
-| `signage.js` | `/api/signage` | Signage screen CRUD + public feed/media endpoints |
+### Layers
+- **`http/routes/*.ts`**: thin typed routes for the app. They parse the request with the contracts, call `domain/`, and answer.
+- **`routes/*.js`**: the older Express routers. The app still writes through many of them, and AI tokens use them.
+- **`domain/<area>/`**: `service.ts` writes, `queries.ts` reads. Only the owner of a table writes to it (`domain/ownership.ts`, an ESLint rule warns).
+- **`platform/`**: `ctx` (who is asking), errors, transactions, the scheduler, and the safe fetch for remote pages and pictures (`remote-image.ts`).
+- **`events/`**: a typed event bus. The subscribers send notifications (`notifications.ts`) and tell open screens what changed (`realtime.ts`, over `/api/events`). `v1-bridge.ts` turns each successful write through the older routers into a `v1.changed` event for that area, so the app updates for those writes too.
+- **`jobs.ts`**: timed jobs, run by `platform/scheduler.ts`: session cleanup and the hourly notifications (birthdays, reminders, anniversaries, memories, then the e-mail digest). Run one by hand with `node src/run-job.ts <name>`.
+
+### Route Modules
+| Prefix | Files | Description |
+|--------|-------|-------------|
+| `/api/auth` | `routes/auth.js` | Login, refresh cookie, 2FA, passkeys, sessions, household, members, invitations, permissions |
+| `/api/contacts` | `routes/contacts.js`, `http/routes/contacts.ts` | Contacts, fields, search, directory, person page, tools |
+| `/api/reports` | `http/routes/contacts.ts` | The contact overview (table) |
+| `/api/posts` | `routes/posts.js`, `http/routes/posts.ts` | Write posts, comments, reactions; timeline, memories, photo map, duplicates |
+| `/api/calendar` | `http/routes/posts.ts` | «Snart» (upcoming dates) |
+| `/api/relationships` | `routes/relationships.js`, `http/routes/contacts.ts` | Relationships, family graph, suggestions, consistency |
+| `/api/addresses` | `routes/addresses.js` | Addresses, geocoding, map, merge |
+| `/api/labels` | `routes/labels.js` | Labels, batch add and remove |
+| `/api/companies` | `routes/companies.js`, `http/routes/groups.ts` | Groups: CRUD, members, group page, dates, duplicates |
+| `/api/life-events` | `routes/life-events.js` | Life events |
+| `/api/reminders` | `routes/reminders.js` | Reminders |
+| `/api/notifications` | `http/routes/notifications.ts` | Notification feed, read marks, rules, push devices |
+| `/api/gifts` | `routes/gifts.js`, `http/routes/gifts.ts` | Products, events, orders, wishlists, gift plan, share links |
+| `/api/public/wishlists` | `routes/public-wishlists.js` | Shared wishlist (no auth) |
+| `/api/circles` | `routes/circles.js` | Visibility circles |
+| `/api/api-tokens` | `routes/api-tokens.js` | Short-lived tokens for AI agents |
+| `/api/media` | `http/routes/media.ts` | Remote pictures through the safe fetch |
+| `/api/events` | `http/routes/events.ts` | Server-Sent Events for the app |
+| `/api` | `routes/uploads.js` | Photo and media upload |
+| `/api/import` | `routes/import.js` | MomentGarden ZIP import |
+| `/api/export` | `routes/export.js` | Data and full backup (admins) |
+| `/api/books` | `routes/books.js` | Photo books |
+| `/api/system` | `routes/system.js` | System admin: households, settings, SMTP, IP security |
+| `/api/portal` | `routes/portal.js` | Portal guests: login, timeline, comments, reactions |
+| `/api/portal-admin` | `routes/portal-admin.js` | Portal guests and share links |
+| `/api/signage` | `routes/signage.js` | Info screens: settings and the public feed |
+
+The app has no pages yet for the family portal, the photo book or the MomentGarden import. Their data and API are still there; the pages come in phase 8 of [v2-plan.md](v2-plan.md).
 
 ### Services
 | Service | File | Purpose |
 |---------|------|---------|
-| Image processing | `services/image.js` | `processImage()` — resize, WebP, thumbnail, EXIF strip |
+| Image processing | `services/image.js` | `processImage()`: resize, WebP, medium size, thumbnail, EXIF strip |
 | Email | `services/email.js` | `sendEmail()`, `sendLoginNotification()` via nodemailer |
 | Geocoding | `services/geocoding.js` | Address → lat/lng via Nominatim |
-| Geolocation | `services/geolocation.js` | IP → country via ipgeolocation.io, DB-cached 30 days |
+| Geolocation | `services/geolocation.js` | IP → country via ipgeolocation.io, cached 30 days |
+| Notifications | `services/notification-*.js` | Generate, e-mail digest, push, texts |
 
 ### Configuration
-All config in `config/index.js`, sourced from environment variables:
-- `JWT_SECRET` — token signing key
-- `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` — database
-- `CORS_ORIGIN` — allowed origins
-- `UPLOADS_DIR` — file storage path
-- `TRUSTED_IP_RANGES` — fallback trusted IPs
-- `MAX_FILE_SIZE` — upload limit (default 100MB)
+All config is in `config/index.js`, from environment variables:
+- `JWT_SECRET`: token signing key (required in production)
+- `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`: database
+- `CORS_ORIGIN`: allowed origins (required in production)
+- `UPLOADS_DIR`: file storage path
+- `TRUSTED_IP_RANGES`: fallback trusted IPs
+- `MAX_FILE_SIZE`: upload limit (default 100MB)
+- `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_NAME`, `WEBAUTHN_ORIGIN`: passkeys
 
-## Frontend Architecture
+## The App (`web/`)
 
-### SPA Routing (`app.js`)
-Client-side router matching URL paths to page renderers:
-```javascript
-const routes = {
-  '/': () => renderTimeline(),
-  '/contacts': () => renderContacts(),
-  '/contacts/:uuid': (params) => renderContactDetail(params.uuid),
-  // ... 30+ routes
-};
-```
+A SvelteKit single-page app, built to static files (`adapter-static`, with `200.html` as the fallback for every path). Folders, components and build rules are in [web/README.md](../web/README.md). UI rules are in [v2-design.md](v2-design.md), and every component is shown at `/_ui`.
 
-Navigation uses `history.pushState` — all links with `data-link` attribute are intercepted.
-
-### Auth Flow
-1. On load: check `localStorage.token`
-2. If token exists: call `GET /api/auth/me` to validate
-3. If invalid: clear storage, redirect to `/login`
-4. Token auto-refresh via `401` interceptor in `api/client.js`
-
-### State Management
-Minimal global state in `app.js`:
-```javascript
-export const state = {
-  user: null,       // Current user object from /auth/me
-  token: localStorage.getItem('token'),
-};
-```
-
-### File Organization Convention
-- **Pages** (`pages/*.js`) — one file per route, exports `renderPageName()`
-- **Components** (`components/*.js`) — reusable UI, exports functions
-- **Utils** (`utils/*.js`) — pure helpers (i18n, auth-url, etc.)
-- **API** (`api/client.js`) — single fetch wrapper
+- **API calls** only go through `src/lib/api`. Reads are TanStack queries in `lib/api/queries/<area>.ts`; answers are parsed with the contracts.
+- **Live updates:** `lib/api/realtime.svelte.ts` listens on `/api/events`. Each message names the query keys that changed, and those queries are fetched again.
+- **Sign-in** (`lib/api/auth.ts`): on every page load the app calls `POST /api/auth/refresh`, which reads the httpOnly cookie and returns an access token. The access token is kept in memory only. A 401 renews it once. Tabs take turns renewing (Web Locks) and tell each other about sign-in, sign-out and household switches (`BroadcastChannel`). Details in [security.md](security.md#session-cookie).
+- **Public pages** (`/w/<token>` for a shared wishlist, `/signage/<token>` for an info screen) work without sign-in.
+- **Old addresses** (v1's paths, and `/v2/…` from before the switch) are sent on to the same page by `lib/domain/redirects.ts`. Other unknown paths show «Fant ikke siden».
+- **Push:** `static/sw.js` shows pushes and opens the link on a tap. `manifest.json` and the icons make it installable.
+- **Texts:** `t('area.key')` with keys from `src/locales/nb.json` and `en.json`.
 
 ## Multi-Tenancy
 
 Every data table includes `tenant_id`. The middleware chain ensures:
-1. JWT contains `tenantId` (set at login)
-2. `tenantScope` middleware sets `req.tenantId`
+1. The JWT contains `tenantId` (set at login)
+2. `tenantScope` sets `req.tenantId`
 3. Every query filters `WHERE tenant_id = req.tenantId`
 
-Users can be members of multiple tenants via `tenant_members` table. Switching requires explicit membership — system admins cannot bypass this. Auth middleware validates membership on every request for non-home tenants.
+Users can be members of several tenants (households) through `tenant_members`. Switching needs membership; system admins cannot bypass it. The auth middleware checks the membership on every request for a non-home tenant. The household a user switched to is stored on the session (`sessions.active_tenant_id`), so a refresh keeps it.
 
 ## Deployment
 
 ### Docker (Single Container)
 ```
-Dockerfile → node:22-alpine
-  ├── Backend: Node.js on port 3000
-  ├── Frontend: static files in /app/frontend
-  ├── Nginx: port 80 (reverse proxy + static)
-  └── entrypoint.sh: runs migrations → starts Nginx → starts Node
+Dockerfile
+  ├── Stage 1 (web): npm run check + build of web/ and shared/contracts
+  ├── Stage 2 (backend-check): tsc, lint and unit tests of backend/
+  └── Stage 3 (runtime, node:24-alpine):
+        ├── Backend: Node.js on port 3000
+        ├── The app: built files in /app/web
+        ├── nginx: port 80 (the app, /api and /uploads proxied to Node)
+        └── entrypoint.sh: migrations → nginx → Node
 ```
 
+If a check fails, the image is not built.
+
 ### Environment
-- **Development**: `docker-compose.yml` with bind mounts for hot-reload
-- **Production**: `docker-compose.prod.yml` with image from registry
-- Migrations run automatically on container start
+- **Development**: `docker-compose.yml`. The `app` service mounts `backend/src` (Node runs with `--watch`), and the `web` service runs Vite with hot reload. nginx in `app` sends the app's paths to Vite (`nginx.v2-dev.conf`).
+- **Production**: `docker-compose.prod.yml` with the image from Docker Hub.
+- Migrations run on every container start.
