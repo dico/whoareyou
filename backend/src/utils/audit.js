@@ -13,7 +13,8 @@ import { getClientIp } from './ip.js';
  *   login.fail             — credentials rejected (email/password, 2FA, passkey)
  *   login.blocked          — IP or country whitelist blocked the request
  *   access.blocked         — accessControl middleware rejected a non-login request
- *   session.revoke         — admin or user killed a session
+ *   logout                 — a session was signed out with its refresh token
+ *   session.revoke         — admin or user killed a session (or all their others)
  *   session.left_trusted_network — a session made on the trusted network was
  *                            used from outside and downgraded to a normal one
  *   tenant.switch          — user switched active tenant

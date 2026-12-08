@@ -31,22 +31,27 @@ export function resetLink(token: string): string {
 
 const escape = (s: string) => s.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Whose account a reset was for, for the audit log. */
+export type ResetAccount = { userId: number; tenantId: number };
+
 /**
  * POST /api/auth/forgot-password: sends the link when the address belongs to an active
- * account. The answer is the same either way, so nobody learns who has an account.
+ * account. The answer is the same either way, so nobody learns who has an account; the
+ * account (or null) is only for the audit log.
  */
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(email: string): Promise<ResetAccount | null> {
   if ((await getSetting('password_reset_enabled', 'false')) !== 'true') {
     throw new ForbiddenError('Password reset is disabled');
   }
   if (!email.trim()) throw new AppError('Email is required', 400);
   const user = (await db('users').where({ email: email.trim().toLowerCase(), is_active: true }).first(
     'id',
+    'tenant_id',
     'email',
     'first_name',
     'language'
-  )) as { id: number; email: string; first_name: string; language: string | null } | undefined;
-  if (!user) return;
+  )) as { id: number; tenant_id: number; email: string; first_name: string; language: string | null } | undefined;
+  if (!user) return null;
 
   const token = crypto.randomBytes(32).toString('hex');
   await db('users')
@@ -80,19 +85,20 @@ export async function requestPasswordReset(email: string): Promise<void> {
       `<p style="color:#8E8E93">${escape(lines.note)}</p>`,
     attachments: undefined
   }).catch(() => {});
+  return { userId: user.id, tenantId: user.tenant_id };
 }
 
 /**
  * POST /api/auth/reset-password: the new password, for the account the link was sent to.
  * An unknown, used or expired link is a 400 with the field `token`.
  */
-export async function resetPassword(input: PasswordResetInput): Promise<void> {
+export async function resetPassword(input: PasswordResetInput): Promise<ResetAccount> {
   validatePassword(input.password);
   const user = (await db('users')
     .where({ reset_token_hash: hashOf(input.token), is_active: true })
     // Compared with a Date, written the same way as the expiry (not NOW(), whose zone may differ)
     .where('reset_token_expires', '>', new Date())
-    .first('id')) as { id: number } | undefined;
+    .first('id', 'tenant_id')) as { id: number; tenant_id: number } | undefined;
   if (!user) {
     throw new AppError('Invalid or expired reset link', 400, {
       fields: { token: 'Invalid or expired reset link' }
@@ -105,4 +111,5 @@ export async function resetPassword(input: PasswordResetInput): Promise<void> {
       .update({ password_hash: passwordHash, must_change_password: false, reset_token_hash: null, reset_token_expires: null });
     await tx('sessions').where({ user_id: user.id, is_active: true }).update({ is_active: false });
   });
+  return { userId: user.id, tenantId: user.tenant_id };
 }

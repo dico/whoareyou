@@ -173,6 +173,9 @@ app.post('/api/auth/register', loginLimiter);
 app.post('/api/auth/2fa/verify', loginLimiter);
 app.post('/api/auth/2fa/email/verify', loginLimiter);
 app.post('/api/auth/2fa/email/resend', loginLimiter);
+// These check the password too (a member's two-factor is reset with PUT /members/:uuid, below)
+app.post('/api/auth/2fa/disable', loginLimiter);
+app.post('/api/auth/change-password', loginLimiter);
 app.post('/api/auth/passkey/login', loginLimiter);
 app.post('/api/auth/forgot-password', loginLimiter);
 app.post('/api/auth/reset-password', loginLimiter);

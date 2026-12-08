@@ -15,6 +15,7 @@ import { sendEmail } from '../services/email.js';
 import { isTrustedIp, hasTrustedIpConfig, getClientIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
+import { totpAccepted, totpBackupUsed, totpLocked, totpWrong } from '../utils/totp-guard.js';
 import {
   HouseholdInvite, HouseholdMemberPatch, HouseholdRename, HouseholdSecurityPatch, InvitationAccept, InvitationLookup,
   InvitationResend, LanguageInput, PasswordResetInput, PasswordResetRequest, PermissionChange, ProfilePatch,
@@ -43,6 +44,9 @@ import {
 
 const router = Router();
 const SALT_ROUNDS = 12;
+// A hash of nothing anyone knows, with the same cost as real ones: /login compares against
+// it when there is no such account, so the time taken does not tell who has one.
+const DUMMY_HASH = bcrypt.hash(crypto.randomBytes(16).toString('hex'), SALT_ROUNDS);
 
 // These routes run without tenantScope; the services take a Ctx like everywhere else.
 function ctxOf(req) {
@@ -136,7 +140,14 @@ router.post('/register', async (req, res, next) => {
 router.post('/forgot-password', async (req, res, next) => {
   try {
     // Unknown addresses get the same answer (prevent user enumeration)
-    await requestPasswordReset(parse(PasswordResetRequest, req.body).email);
+    const { email } = parse(PasswordResetRequest, req.body);
+    const account = await requestPasswordReset(email);
+    logAuditFromReq(req, {
+      action: 'password.reset.request',
+      userId: account?.userId ?? null,
+      tenantId: account?.tenantId ?? null,
+      details: { email: email.trim().toLowerCase(), known: Boolean(account) },
+    });
     res.json({ message: 'If an account with that email exists, a reset link has been sent.' });
   } catch (err) {
     next(err);
@@ -146,7 +157,8 @@ router.post('/forgot-password', async (req, res, next) => {
 // POST /api/auth/reset-password — set new password with the token from the link
 router.post('/reset-password', async (req, res, next) => {
   try {
-    await resetPassword(parse(PasswordResetInput, req.body));
+    const account = await resetPassword(parse(PasswordResetInput, req.body));
+    logAuditFromReq(req, { action: 'password.reset.apply', userId: account.userId, tenantId: account.tenantId });
     res.json({ message: 'Password has been reset. You can now log in.' });
   } catch (err) {
     next(err);
@@ -161,6 +173,8 @@ router.post('/login', async (req, res, next) => {
 
     const user = await db('users').where({ email, is_active: true }).first();
     if (!user) {
+      // Compare all the same, so an unknown address takes as long as a wrong password.
+      await bcrypt.compare(String(req.body.password), await DUMMY_HASH);
       logAuditFromReq(req, { action: 'login.fail', details: { email, reason: 'no_user' } });
       throw new AppError('Invalid email or password', 401);
     }
@@ -302,7 +316,20 @@ router.post('/logout', async (req, res, next) => {
     if (refreshToken) {
       // Revoke by refresh token
       const tokenHash = hashToken(refreshToken);
-      await db('sessions').where({ refresh_token_hash: tokenHash }).update({ is_active: false });
+      const session = await db('sessions')
+        .join('users', 'users.id', 'sessions.user_id')
+        .where({ 'sessions.refresh_token_hash': tokenHash, 'sessions.is_active': true })
+        .first('sessions.id', 'sessions.uuid', 'sessions.user_id', 'users.tenant_id');
+      if (session) {
+        await db('sessions').where({ id: session.id }).update({ is_active: false });
+        logAuditFromReq(req, {
+          action: 'logout',
+          userId: session.user_id,
+          tenantId: session.tenant_id,
+          entityType: 'session',
+          details: { session: session.uuid },
+        });
+      }
     }
 
     res.json({ message: 'Logged out' });
@@ -333,24 +360,51 @@ router.post('/2fa/verify', async (req, res, next) => {
       throw new AppError('2FA not configured', 400);
     }
 
-    const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(user.totp_secret), digits: 6, period: 30 });
-    const delta = totp.validate({ token: code, window: 1 });
+    const failed = (reason) => {
+      logAuditFromReq(req, { action: 'login.fail', userId: user.id, tenantId: user.tenant_id, details: { reason } });
+    };
+    // Five wrong codes lock the account's codes for a while, whatever challenge they come with.
+    if (totpLocked(user.id)) {
+      failed('totp_locked');
+      throw new AppError('Too many wrong codes. Try again later.', 429);
+    }
 
-    if (delta === null) {
+    const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(user.totp_secret), digits: 6, period: 30 });
+    const delta = totp.validate({ token: String(code), window: 1 });
+    let method = 'password+totp';
+
+    if (delta !== null) {
+      // The same code again (within its window) is not let in twice.
+      if (!totpAccepted(user.id, totp.counter() + delta)) {
+        failed('totp_reused');
+        throw new AppError('Invalid code', 401);
+      }
+    } else {
       // Try backup codes
       let backupCodes = [];
       try { backupCodes = JSON.parse(user.totp_backup_codes || '[]'); } catch {}
-      const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+      const codeHash = crypto.createHash('sha256').update(String(code)).digest('hex');
       const idx = backupCodes.indexOf(codeHash);
-      if (idx === -1) throw new AppError('Invalid code', 401);
+      if (idx === -1) {
+        failed(totpWrong(user.id) ? 'bad_totp_locked' : 'bad_totp');
+        throw new AppError('Invalid code', 401);
+      }
 
       // Remove used backup code
       backupCodes.splice(idx, 1);
       await db('users').where({ id: user.id }).update({ totp_backup_codes: JSON.stringify(backupCodes) });
+      totpBackupUsed(user.id);
+      method = 'password+backup_code';
     }
 
     await db('users').where({ id: user.id }).update({ last_login_at: db.fn.now() });
     const { accessToken, refreshToken } = await createSession(user, req);
+    logAuditFromReq(req, {
+      action: 'login.success',
+      userId: user.id,
+      tenantId: user.tenant_id,
+      details: { method, trusted: false },
+    });
 
     res.json({
       token: accessToken,
@@ -473,6 +527,7 @@ router.post('/2fa/enable', authenticate, async (req, res, next) => {
       totp_backup_codes: JSON.stringify(backupCodes),
     });
 
+    logAuditFromReq(req, { action: 'twofa.enable', userId: user.id, tenantId: req.user.tenantId });
     res.json({ enabled: true, backupCodes: backupCodesPlain });
   } catch (err) {
     next(err);
@@ -495,6 +550,7 @@ router.post('/2fa/disable', authenticate, async (req, res, next) => {
       totp_backup_codes: null,
     });
 
+    logAuditFromReq(req, { action: 'twofa.disable', userId: user.id, tenantId: req.user.tenantId });
     res.json({ disabled: true });
   } catch (err) {
     next(err);
@@ -674,7 +730,12 @@ router.post('/passkey/login', async (req, res, next) => {
 
     challengeStore.delete(`auth_${req.body.challenge}`);
 
-    if (!verification.verified) throw new AppError('Verification failed', 401);
+    if (!verification.verified) {
+      logAuditFromReq(req, {
+        action: 'login.fail', userId: user.id, tenantId: user.tenant_id, details: { reason: 'bad_passkey' },
+      });
+      throw new AppError('Verification failed', 401);
+    }
 
     // Update counter and last used
     await db('passkeys').where({ id: passkey.id }).update({
@@ -686,6 +747,12 @@ router.post('/passkey/login', async (req, res, next) => {
 
     // Passkey login bypasses 2FA (passkey IS the second factor)
     const { accessToken, refreshToken } = await createSession(user, req);
+    logAuditFromReq(req, {
+      action: 'login.success',
+      userId: user.id,
+      tenantId: user.tenant_id,
+      details: { method: 'passkey', trusted: false },
+    });
 
     res.json({
       token: accessToken,
@@ -860,6 +927,13 @@ router.delete('/sessions/:uuid', authenticate, async (req, res, next) => {
 
     const revoked = await revokeSession(req.params.uuid, req.user.id);
     if (!revoked) throw new AppError('Session not found', 404);
+    logAuditFromReq(req, {
+      action: 'session.revoke',
+      userId: req.user.id,
+      tenantId: req.user.tenantId,
+      entityType: 'session',
+      details: { revoked_session_uuid: req.params.uuid },
+    });
 
     res.json({ message: 'Session revoked' });
   } catch (err) {
@@ -870,10 +944,17 @@ router.delete('/sessions/:uuid', authenticate, async (req, res, next) => {
 // DELETE /api/auth/sessions — revoke all sessions except current
 router.delete('/sessions', authenticate, async (req, res, next) => {
   try {
-    await db('sessions')
+    const count = await db('sessions')
       .where({ user_id: req.user.id, is_active: true })
       .whereNot({ uuid: req.user.sessionId })
       .update({ is_active: false });
+    logAuditFromReq(req, {
+      action: 'session.revoke',
+      userId: req.user.id,
+      tenantId: req.user.tenantId,
+      entityType: 'session',
+      details: { all_others: true, count },
+    });
 
     res.json({ message: 'All other sessions revoked' });
   } catch (err) {
