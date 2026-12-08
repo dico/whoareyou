@@ -13,6 +13,7 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
+  import Table2 from '@lucide/svelte/icons/table-2';
   import Tags from '@lucide/svelte/icons/tags';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import UsersRound from '@lucide/svelte/icons/users-round';
@@ -33,6 +34,7 @@
   import LabelSheet from '#lib/domain/LabelSheet.svelte';
   import LabelTransferSheet from '#lib/domain/LabelTransferSheet.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
+  import { overviewHref } from '#lib/domain/overview.ts';
   import { fullName, type Picked } from '#lib/domain/people.ts';
   import PersonPicker from '#lib/domain/PersonPicker.svelte';
   import { isAdmin } from '#lib/domain/settings.ts';
@@ -130,6 +132,11 @@
   const menu: MenuItem[] = $derived(
     chosen
       ? [
+          {
+            label: t('people.table.showAsTable'),
+            icon: Table2,
+            href: overviewHref([{ type: 'label', id: chosen.id }])
+          },
           {
             label: t('labels.transfer'),
             icon: ArrowLeftRight,

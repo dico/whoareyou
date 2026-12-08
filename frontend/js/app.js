@@ -8,7 +8,6 @@ import { renderTimeline } from './pages/timeline.js';
 import { renderMap, destroyMap } from './pages/map.js';
 import { renderProfile } from './pages/profile.js';
 import { renderSettings } from './pages/settings.js';
-import { renderContactOverview } from './pages/contact-overview.js';
 import { renderTenantAdmin } from './pages/admin-tenant.js';
 import { renderSecurityAdmin } from './pages/admin-security.js';
 import { renderSystemAdmin } from './pages/admin-system.js';
@@ -45,7 +44,8 @@ const routes = {
   '/': () => renderTimeline(),
   '/timeline': () => renderTimeline(),
   '/contacts': () => renderContacts(),
-  '/contacts/overview': () => renderContactOverview(), // before /contacts/:uuid
+  // The overview lives in v2 now; the same view (?v=… or v1's plain params) opens there.
+  '/contacts/overview': () => window.location.replace(`/v2/contacts/overview${window.location.search}`), // before /contacts/:uuid
   '/contacts/:uuid': (params) => renderContactDetail(params.uuid),
   '/contacts/:uuid/posts': (params) => renderTimeline(params.uuid),
   '/map': () => renderMap(),

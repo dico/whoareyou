@@ -16,6 +16,7 @@
   import Network from '@lucide/svelte/icons/network';
   import Search from '@lucide/svelte/icons/search';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import Table2 from '@lucide/svelte/icons/table-2';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import Users from '@lucide/svelte/icons/users';
   import type { Component } from 'svelte';
@@ -23,6 +24,7 @@
   import { directoryQuery, followPerson } from '#lib/api/queries/contacts.ts';
   import { groupIcon } from '#lib/domain/groups.ts';
   import { ADD_ACTIONS, v2Path } from '#lib/domain/nav.ts';
+  import { overviewHref, type OverviewFilter } from '#lib/domain/overview.ts';
   import {
     countFacets,
     filterPeople,
@@ -130,6 +132,20 @@
   ];
   const sortItems = $derived(sortChoices());
 
+  /** The same people as a table: the group, the search and «mangler» carry over. */
+  const tableHref = $derived.by(() => {
+    const out: OverviewFilter[] = [];
+    if (active.group && active.group !== 'none') {
+      const name = groupNames.get(active.group);
+      out.push({ type: 'group', uuid: active.group, ...(name && { name }), subgroups: true });
+    }
+    if (active.q.trim()) out.push({ type: 'name', value: active.q.trim() });
+    if (active.missing === 'birthday' || active.missing === 'photo') {
+      out.push({ type: 'field', field: active.missing, mode: 'missing' });
+    }
+    return overviewHref(out);
+  });
+
   /** Sorting, groups and «mangler» in one menu, for screens without the side column. */
   const filterItems: MenuItem[] = $derived([
     { heading: t('people.sort.label') },
@@ -150,7 +166,10 @@
       label: `${missingLabel(m.value)} (${counts?.missing[m.value] ?? 0})`,
       icon: m.icon,
       href: hrefWith({ missing: filters.missing === m.value ? null : m.value })
-    }))
+    })),
+    // The header with «Tabell» is hidden on a phone
+    { separator: true },
+    { label: t('people.table.open'), icon: Table2, href: tableHref }
   ]);
 
   const newPerson = ADD_ACTIONS.find((a) => a.label === 'shell.add.person');
@@ -179,6 +198,9 @@
     : undefined}
 >
   {#snippet actions()}
+    <Button href={tableHref} icon={Table2} title={t('people.table.openHint')}>
+      {t('people.table.open')}
+    </Button>
     <Button href={v2Path('/tree')} icon={Network}>{t('people.tree')}</Button>
     {#if newPerson}
       <Button variant="primary" href={newPerson.v1} icon={UserPlus} data-sveltekit-reload>

@@ -1,6 +1,7 @@
-import { queryOptions } from '@tanstack/svelte-query';
+import { keepPreviousData, queryOptions } from '@tanstack/svelte-query';
 import {
   ContactCreated,
+  ContactReport,
   ContactDirectory,
   ContactFieldSaved,
   ContactFieldTypes,
@@ -8,6 +9,7 @@ import {
   ContactUpdated,
   type ContactFieldInput,
   type ContactPatch,
+  type ContactReportQuery,
   type DirectoryPerson
 } from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
@@ -54,6 +56,19 @@ export const followPerson = mutation({
       }
   }
 });
+
+/**
+ * Kontaktoversikt: the people who match the filters, with the columns asked for. A read sent
+ * as POST (the filters are JSON). Under ['contacts'], so a saved cell refreshes it; the last
+ * answer stays while a new filter or column loads.
+ */
+export const contactReportQuery = (request: ContactReportQuery) =>
+  queryOptions({
+    queryKey: ['contacts', 'report', request] as const,
+    queryFn: () => apiSend('POST', '/reports/contacts', request, ContactReport),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000
+  });
 
 /** Phone, e-mail, website … They seldom change. */
 export const fieldTypesQuery = () =>
