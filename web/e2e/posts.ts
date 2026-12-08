@@ -60,6 +60,8 @@ type Post = {
   reacted: boolean;
   reaction_names: string[];
   close: boolean;
+  can_edit?: boolean;
+  can_change_visibility?: boolean;
 };
 
 const post = (fields: Partial<Post> & Pick<Post, 'uuid' | 'post_date'>): Post => ({
@@ -78,6 +80,8 @@ const post = (fields: Partial<Post> & Pick<Post, 'uuid' | 'post_date'>): Post =>
   reacted: false,
   reaction_names: [],
   close: true,
+  can_edit: true,
+  can_change_visibility: true,
   ...fields
 });
 

@@ -102,7 +102,14 @@ export const TimelinePost = z.object({
    */
   close: z.boolean(),
   /** Written by the signed-in user (created_by): «egne» in the role's permissions. */
-  mine: z.boolean().default(false)
+  mine: z.boolean().default(false),
+  /**
+   * The user may change it: text, people, place, where it is and its photos. Their own, or
+   * anyone's with «Slette innlegg» for all (admins).
+   */
+  can_edit: z.boolean().default(false),
+  /** The user may change who sees it: their own, or an admin. */
+  can_change_visibility: z.boolean().default(false)
 });
 export type TimelinePost = z.infer<typeof TimelinePost>;
 

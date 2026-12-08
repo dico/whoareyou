@@ -177,27 +177,37 @@
     );
   }
 
+  // Changing, moving and who sees it are left out for someone else's post unless the role
+  // allows it (can_edit, can_change_visibility; domain/posts/access.ts on the server).
   const menu: MenuItem[] = $derived([
-    { label: t('timeline.post.edit'), icon: Pencil, onselect: () => editPost(post) },
-    { separator: true },
-    { heading: t('timeline.move.heading') },
-    {
-      label: t('timeline.move.toPersonShort'),
-      icon: User,
-      onselect: () => movePost(post, 'person')
-    },
-    {
-      label: t('timeline.move.toGroupShort'),
-      icon: Users,
-      onselect: () => movePost(post, 'group')
-    },
-    ...(post.about || post.group
-      ? [{ label: t('timeline.move.toTimeline'), icon: House, onselect: toTimeline }]
+    ...(post.can_edit
+      ? [
+          { label: t('timeline.post.edit'), icon: Pencil, onselect: () => editPost(post) },
+          { separator: true as const },
+          { heading: t('timeline.move.heading') },
+          {
+            label: t('timeline.move.toPersonShort'),
+            icon: User,
+            onselect: () => movePost(post, 'person')
+          },
+          {
+            label: t('timeline.move.toGroupShort'),
+            icon: Users,
+            onselect: () => movePost(post, 'group')
+          },
+          ...(post.about || post.group
+            ? [{ label: t('timeline.move.toTimeline'), icon: House, onselect: toTimeline }]
+            : []),
+          { separator: true as const }
+        ]
       : []),
-    { separator: true },
-    { heading: t('timeline.post.audience') },
-    ...audienceItems(audience, circleList.data?.circles ?? [], setAudience),
-    { separator: true },
+    ...(post.can_change_visibility
+      ? [
+          { heading: t('timeline.post.audience') },
+          ...audienceItems(audience, circleList.data?.circles ?? [], setAudience),
+          { separator: true as const }
+        ]
+      : []),
     mayDelete
       ? { label: t('timeline.post.delete'), icon: Trash2, danger: true, onselect: askDelete }
       : { label: t('timeline.post.delete'), icon: Trash2, disabled: true, hint: deniedText() }
@@ -225,7 +235,7 @@
 
 {#snippet photoActions(at: number)}
   {@const media = shownMedia[at]}
-  {#if media && isImage(media)}
+  {#if media && isImage(media) && post.can_edit}
     <Button
       icon={RotateCw}
       loading={rotate.isPending}

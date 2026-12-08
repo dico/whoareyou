@@ -27,7 +27,7 @@ import { roleIn } from '../auth/household.ts';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle, toIso } from '../contacts/queries.ts';
-import { findVisiblePost, postsInBin, visiblePosts } from './access.ts';
+import { findVisiblePost, mayChangeAudience, mayEditPost, postRights, postsInBin, visiblePosts } from './access.ts';
 import { notHiddenTwin, sameFile, twinOf, twinsOf, type Twin } from './duplicates.ts';
 import {
   addDays,
@@ -169,6 +169,7 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
   const guestIds = [...new Set(rows.map((r) => r.portal_guest_id).filter((id) => id !== null))];
   const userIds = [...new Set(rows.map((r) => r.created_by).filter((id) => id !== null))];
   const groupIds = [...new Set(rows.map((r) => r.company_id).filter((id) => id !== null))];
+  const rights = await postRights(ctx);
   const { tags, twins } = await peopleTags(ctx, rows);
   const twinIds = [...twins.values()].flat().map((t) => t.id);
 
@@ -366,7 +367,9 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
       reacted: reaction?.reacted ?? false,
       reaction_names: reaction?.names ?? [],
       close: isClosePost(circle, p, people),
-      mine: p.created_by !== null && p.created_by === ctx.userId
+      mine: p.created_by !== null && p.created_by === ctx.userId,
+      can_edit: mayEditPost(ctx, rights, p),
+      can_change_visibility: mayChangeAudience(ctx, rights, p)
     };
   });
 }

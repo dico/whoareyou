@@ -15,7 +15,7 @@ import { config } from '../../config/index.js';
 import { db } from '../../db.js';
 import type { PostInput, PostPatch } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
-import { AppError, NotFoundError } from '../../platform/errors.ts';
+import { AppError, ForbiddenError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { rotateImageAs } from '../../services/image.js';
 import { getLinkedContactId } from '../../utils/tenant.js';
@@ -29,6 +29,8 @@ import {
   guestContactIds,
   postsInBin,
   loadGuest,
+  mayChangeAudience,
+  requireEditPost,
   requireGuest,
   resolveAudience,
   type GuestCtx,
@@ -271,7 +273,10 @@ async function createGuestPost(ctx: GuestCtx, input: NewPost): Promise<Created> 
   });
 }
 
-/** PUT /api/posts/:uuid, and a guest changing their own post (text and date only). */
+/**
+ * PUT /api/posts/:uuid, and a guest changing their own post (text and date only). A member
+ * needs mayEditPost, and mayChangeAudience to change who sees it (domain/posts/access.ts).
+ */
 export async function updatePost(anyCtx: Ctx, uuid: string, patch: PostPatch): Promise<PostRow> {
   if (anyCtx.actor === 'portalGuest') {
     const ctx = requireGuest(anyCtx);
@@ -288,8 +293,18 @@ export async function updatePost(anyCtx: Ctx, uuid: string, patch: PostPatch): P
 
   const ctx = requireMember(anyCtx);
   const post = await findVisiblePost(ctx, uuid);
-  const audience =
+  const rights = await requireEditPost(ctx, post);
+  let audience =
     patch.visibility !== undefined ? await resolveAudience(ctx, patch.visibility, patch.circle_uuid) : null;
+  // The same audience sent again (v1 sends the whole form) is no change
+  if (
+    audience &&
+    audience.visibility === post.visibility &&
+    (audience.visibility !== 'circle' || audience.circle_id === post.circle_id)
+  ) {
+    audience = null;
+  }
+  if (audience && !mayChangeAudience(ctx, rights, post)) throw new ForbiddenError('No access: posts.audience');
 
   await withTx(ctx, async (tx, emit) => {
     const updates: Record<string, unknown> = {};
@@ -509,7 +524,7 @@ export async function addMedia(anyCtx: Ctx, uuid: string, items: readonly MediaI
   const post =
     anyCtx.actor === 'portalGuest'
       ? await findGuestPost(requireGuest(anyCtx), uuid, 'own', { withDeleted: true })
-      : await findVisiblePost(requireMember(anyCtx), uuid);
+      : await findEditablePost(requireMember(anyCtx), uuid);
   return addMediaTo(anyCtx, post, items);
 }
 
@@ -521,10 +536,17 @@ async function addMediaTo(ctx: Ctx, post: Pick<PostRow, 'id' | 'uuid'>, items: r
   });
 }
 
+/** A post the caller sees and may change (mayEditPost), or 404/403. */
+async function findEditablePost(ctx: MemberCtx, uuid: string): Promise<PostRow> {
+  const post = await findVisiblePost(ctx, uuid);
+  await requireEditPost(ctx, post);
+  return post;
+}
+
 /** DELETE /api/posts/:uuid/media/:mediaId */
 export async function removeMedia(anyCtx: Ctx, uuid: string, mediaId: number): Promise<void> {
   const ctx = requireMember(anyCtx);
-  const post = await findVisiblePost(ctx, uuid);
+  const post = await findEditablePost(ctx, uuid);
   const media = (await db('post_media').where({ id: mediaId, post_id: post.id }).first()) as
     | { id: number; file_path: string; thumbnail_path: string | null }
     | undefined;
@@ -537,10 +559,10 @@ export async function removeMedia(anyCtx: Ctx, uuid: string, mediaId: number): P
 }
 
 /**
- * POST /api/posts/:uuid/media/:mediaId/rotate: a photo turned 90° clockwise, for anyone who
- * sees the post (v1). The turned picture is written under new names and the old files go, so
- * no browser shows the old one from its cache; 'post.updated' brings the new paths to every
- * open screen.
+ * POST /api/posts/:uuid/media/:mediaId/rotate: a photo turned 90° clockwise, by whoever may
+ * change the post (mayEditPost). The turned picture is written under new names and the old
+ * files go, so no browser shows the old one from its cache; 'post.updated' brings the new
+ * paths to every open screen.
  */
 export async function rotateMedia(
   anyCtx: Ctx,
@@ -548,7 +570,7 @@ export async function rotateMedia(
   mediaId: number
 ): Promise<{ id: number; file_path: string; medium_path: string | null; thumbnail_path: string | null }> {
   const ctx = requireMember(anyCtx);
-  const post = await findVisiblePost(ctx, uuid);
+  const post = await findEditablePost(ctx, uuid);
   const media = (await db('post_media').where({ id: mediaId, post_id: post.id }).first()) as
     | { id: number; file_path: string; medium_path: string | null; thumbnail_path: string | null; file_type: string }
     | undefined;

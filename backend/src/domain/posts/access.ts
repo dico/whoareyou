@@ -9,6 +9,8 @@ import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, ForbiddenError, NotFoundError } from '../../platform/errors.ts';
 import { filterSensitivePosts } from '../../utils/sensitive.js';
 import { filterVisiblePosts, userCircleIds } from '../../utils/visibility.js';
+import { roleIn } from '../auth/household.ts';
+import { permissionsOf } from '../auth/permissions.ts';
 import type { MemberCtx } from '../contacts/access.ts';
 
 /** The columns of a post row the services use. */
@@ -45,6 +47,45 @@ export function visiblePosts(ctx: MemberCtx, table = 'posts') {
     query.where(`${table}.tenant_id`, ctx.tenantId).whereNull(`${table}.deleted_at`);
     query.modify(filterVisiblePosts(req, table)).modify(filterSensitivePosts(req, table));
   };
+}
+
+// ── Changing a post ─────────────────────────────────────────────────────────
+
+/** What the caller's role lets them do with other people's posts. */
+export type PostRights = { readonly editAll: boolean; readonly admin: boolean };
+
+/**
+ * Changing someone else's post (text, people, place, where it is, photos) needs
+ * «Slette innlegg» for all posts, which admins always have; changing who sees it needs
+ * an admin. The one who wrote a post may do both (docs/security.md «Changing a post»).
+ */
+export async function postRights(ctx: MemberCtx): Promise<PostRights> {
+  const [permissions, role] = await Promise.all([permissionsOf(ctx), roleIn(ctx.userId, ctx.tenantId)]);
+  return { editAll: permissions['posts.delete'] === 'all', admin: role === 'admin' };
+}
+
+const wrote = (ctx: MemberCtx, post: Pick<PostRow, 'created_by'>) =>
+  post.created_by !== null && post.created_by === ctx.userId;
+
+/** Whether the caller may change the post. */
+export function mayEditPost(ctx: MemberCtx, rights: PostRights, post: Pick<PostRow, 'created_by'>): boolean {
+  return wrote(ctx, post) || rights.editAll;
+}
+
+/** Whether the caller may change who sees the post (visibility and circle). */
+export function mayChangeAudience(
+  ctx: MemberCtx,
+  rights: PostRights,
+  post: Pick<PostRow, 'created_by'>
+): boolean {
+  return wrote(ctx, post) || rights.admin;
+}
+
+/** mayEditPost, or 403. */
+export async function requireEditPost(ctx: MemberCtx, post: Pick<PostRow, 'created_by'>): Promise<PostRights> {
+  const rights = await postRights(ctx);
+  if (!mayEditPost(ctx, rights, post)) throw new ForbiddenError('No access: posts.edit');
+  return rights;
 }
 
 /**

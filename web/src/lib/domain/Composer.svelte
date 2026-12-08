@@ -722,18 +722,34 @@
           {/if}
         </p>
         <div class="settings">
-          <Menu label={t('timeline.composer.audience')} items={audienceItems} align="start" inSheet>
-            {#snippet trigger(props)}
-              <Chip
-                label={shown.label}
-                icon={shown.icon}
-                iconEnd={ChevronDown}
-                active={audience.visibility !== 'shared'}
-                aria-label={t('timeline.composer.audienceNow', { who: shown.label })}
-                {...props}
-              />
-            {/snippet}
-          </Menu>
+          {#if edit && !edit.can_change_visibility}
+            <!-- Who sees someone else's post is theirs (or an admin's) to change -->
+            <Chip
+              label={shown.label}
+              icon={shown.icon}
+              active={audience.visibility !== 'shared'}
+              title={t('timeline.composer.audienceLocked')}
+              aria-label={t('timeline.composer.audienceNow', { who: shown.label })}
+            />
+          {:else}
+            <Menu
+              label={t('timeline.composer.audience')}
+              items={audienceItems}
+              align="start"
+              inSheet
+            >
+              {#snippet trigger(props)}
+                <Chip
+                  label={shown.label}
+                  icon={shown.icon}
+                  iconEnd={ChevronDown}
+                  active={audience.visibility !== 'shared'}
+                  aria-label={t('timeline.composer.audienceNow', { who: shown.label })}
+                  {...props}
+                />
+              {/snippet}
+            </Menu>
+          {/if}
           <span class="day">
             <Chip
               label={dayText}
