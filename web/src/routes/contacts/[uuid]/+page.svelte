@@ -476,7 +476,7 @@
           ...(person.is_self
             ? []
             : [
-                { separator: true },
+                { separator: true as const },
                 {
                   label: t('people.profile.delete'),
                   icon: Trash,
