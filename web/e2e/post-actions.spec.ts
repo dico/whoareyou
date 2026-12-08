@@ -129,12 +129,16 @@ test('«Flytt» to a person, and back to the timeline', async ({ page }) => {
   // The sheet closes first (slow under load): a click while it closes doesn't reach the menu
   await expect(sheet).toBeHidden();
 
-  // Now about Leif: «Til tidslinjen» is offered
-  await (
-    await openMenu(page, 't-dinner')
-  )
-    .getByRole('menuitem', { name: 'Til tidslinjen' })
-    .click();
+  // Now about Leif: «Til tidslinjen» is offered. Under load the sheet hands focus back to
+  // t-snow's ⋯ late, which can close a menu opened just before: open it again then.
+  const menu = page.getByRole('menu', { name: 'Valg for innlegget' });
+  await expect(async () => {
+    if (!(await menu.isVisible())) await openMenu(page, 't-dinner');
+    await expect(menu.getByRole('menuitem', { name: 'Til tidslinjen' })).toBeVisible({
+      timeout: 2000
+    });
+  }).toPass({ timeout: 20000 });
+  await menu.getByRole('menuitem', { name: 'Til tidslinjen' }).click();
   await expect(page.getByText('Flyttet til tidslinjen')).toBeVisible();
   expect(store(page).changes[1]).toEqual({
     uuid: 't-dinner',
