@@ -77,18 +77,17 @@ import {
   upcomingRoute
 } from './http/routes/posts.ts';
 import { remoteImageRoute } from './http/routes/media.ts';
+import { trustProxy } from './http/client-ip.ts';
 import { startSubscribers } from './events/subscribers/index.ts';
 import { v1Bridge } from './events/v1-bridge.ts';
 
 const app = express();
 startSubscribers();
 
-// Trust any proxy on a loopback / link-local / private network. The real
-// chain is: external reverse proxy → in-container nginx → node, so a fixed
-// hop count (e.g. 1) lands on the external proxy IP for every session.
-// Trusting all private-range proxies makes Express peel the whole internal
-// chain off X-Forwarded-For and surface the actual client IP via req.ip.
-app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+// req.ip is the address the external proxy saw: nginx in the container on loopback, then the
+// external proxy (TRUSTED_PROXIES), and nothing further left of X-Forwarded-For
+// (http/client-ip.ts, docs/security.md «Client IP»).
+app.set('trust proxy', trustProxy(config.trustedProxies));
 
 // Security
 app.use(helmet());

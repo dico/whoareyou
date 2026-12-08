@@ -4,10 +4,9 @@ import { getSetting } from './settings.js';
 import { getCountryForIp } from '../services/geolocation.js';
 
 /**
- * Resolve the real client IP from a request. Express's `req.ip` is
- * authoritative as long as `trust proxy` is configured to walk the entire
- * internal proxy chain (see backend/src/index.js). Strip the IPv6-mapped
- * IPv4 prefix so downstream code works with bare dotted-quad strings.
+ * The client's IP address: Express's `req.ip`, which `trust proxy` makes the address the
+ * external proxy saw (http/client-ip.ts, set in app.js). Strip the IPv6-mapped IPv4 prefix
+ * so downstream code works with bare dotted-quad strings.
  */
 export function getClientIp(req) {
   return (req?.ip || '').replace(/^::ffff:/, '');

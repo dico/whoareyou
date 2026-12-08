@@ -69,6 +69,18 @@ export const config = {
   // Comma-separated CIDR or single IPs: "192.168.1.0/24,10.0.0.0/8"
   trustedIpRanges: process.env.TRUSTED_IP_RANGES || '',
 
+  // The external reverse proxy's address as the container sees it (addresses or CIDR,
+  // comma-separated): only the client address it reports counts (http/client-ip.ts).
+  // Unset: any private address.
+  trustedProxies: process.env.TRUSTED_PROXIES || '',
+
+  // The family portal for guests (/api/portal, the portal's fallback on /uploads, the
+  // guests' digest e-mails). Off until the app has portal pages again (docs/portal.md,
+  // v2-plan phase 8); PORTAL_ENABLED=true turns it on. The data and /api/portal-admin stay.
+  portal: {
+    enabled: process.env.PORTAL_ENABLED === 'true',
+  },
+
   uploads: {
     dir: process.env.UPLOADS_DIR || '/app/uploads',
     maxFileSize: parseInt(process.env.MAX_FILE_SIZE) || 100 * 1024 * 1024, // 100 MB (videos)

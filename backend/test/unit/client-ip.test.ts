@@ -1,0 +1,71 @@
+// req.ip is the address the external proxy saw (http/client-ip.ts): nginx in the container on
+// loopback, then the external proxy, and never anything further left in X-Forwarded-For, which
+// the client can write itself. supertest connects on loopback, as nginx does, and the header
+// is what nginx would pass on: what came in, then the address nginx saw.
+import express from 'express';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { trustProxy } from '../../src/http/client-ip.ts';
+
+function appWith(trustedProxies?: string) {
+  const app = express();
+  app.set('trust proxy', trustProxy(trustedProxies));
+  app.get('/', (req, res) => {
+    res.json({ ip: req.ip });
+  });
+  return app;
+}
+const ipOf = async (app: express.Express, forwardedFor?: string) => {
+  const r = request(app).get('/');
+  if (forwardedFor) void r.set('X-Forwarded-For', forwardedFor);
+  return ((await r.expect(200)).body as { ip: string }).ip.replace(/^::ffff:/, '');
+};
+
+describe('with the external proxy named (TRUSTED_PROXIES)', () => {
+  const app = appWith('192.168.1.210');
+
+  it('is the address the external proxy saw', async () => {
+    expect(await ipOf(app, '84.210.1.2, 192.168.1.210')).toBe('84.210.1.2');
+    expect(await ipOf(app, '192.168.1.212, 192.168.1.210')).toBe('192.168.1.212');
+  });
+
+  it('never reads what the client put in X-Forwarded-For itself', async () => {
+    expect(await ipOf(app, '192.168.1.50, 84.210.1.2, 192.168.1.210')).toBe('84.210.1.2');
+    // A client on a private network, through the proxy, naming the home network
+    expect(await ipOf(app, '192.168.1.50, 10.8.0.5, 192.168.1.210')).toBe('10.8.0.5');
+  });
+
+  it('is the client’s own address when it reaches the container directly', async () => {
+    expect(await ipOf(app, '192.168.1.50, 192.168.1.77')).toBe('192.168.1.77');
+    expect(await ipOf(app, '192.168.1.50, 10.8.0.5')).toBe('10.8.0.5');
+  });
+
+  it('is loopback with no header at all', async () => {
+    expect(await ipOf(app)).toMatch(/^(127\.0\.0\.1|::1)$/);
+  });
+
+  it('takes ranges and several entries', async () => {
+    const ranges = appWith('172.16.0.0/12, 192.168.1.210 ::1');
+    expect(await ipOf(ranges, '192.168.1.50, 84.210.1.2, 172.20.0.1')).toBe('84.210.1.2');
+    expect(await ipOf(ranges, '192.168.1.50, 192.168.1.77')).toBe('192.168.1.77');
+  });
+});
+
+describe('without TRUSTED_PROXIES', () => {
+  const app = appWith('');
+
+  it('takes any private address as the external proxy, and reads one address past it only', async () => {
+    expect(await ipOf(app, '84.210.1.2, 192.168.1.210')).toBe('84.210.1.2');
+    expect(await ipOf(app, '192.168.1.50, 10.8.0.5, 192.168.1.210')).toBe('10.8.0.5');
+  });
+
+  it('is the address nginx saw when that is public', async () => {
+    expect(await ipOf(app, '192.168.1.50, 84.210.1.2')).toBe('84.210.1.2');
+  });
+});
+
+describe('a bad TRUSTED_PROXIES', () => {
+  it.each(['nonsense', '192.168.1.0/33', '10.0.0.0/8/1', 'fd00::/129'])('stops the server: %s', (bad) => {
+    expect(() => trustProxy(bad)).toThrow(/TRUSTED_PROXIES/);
+  });
+});

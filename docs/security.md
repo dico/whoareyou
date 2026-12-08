@@ -53,6 +53,14 @@ The refresh token is the cookie `way_refresh` (`http/refresh-cookie.ts`), never 
 
 ## IP Security
 
+### Client IP
+Every rule below (whitelists, trusted networks, the login rate limits) and the audit log and sessions list use one address: `req.ip` (`getClientIp` in `utils/ip.js`), made by Express's `trust proxy` from `http/client-ip.ts` (8 Dec 2026). The chain in front of node: the client → the external proxy (Nginx Proxy Manager on the same host, for dev and prod; it adds the address it saw to `X-Forwarded-For`) → the container's nginx (`nginx.conf`, adds the external proxy's address) → node on loopback. Only the address the external proxy saw counts:
+- hop 0, the socket, must be loopback (the container's nginx);
+- hop 1, the address nginx saw, must be the external proxy: `TRUSTED_PROXIES` (addresses or CIDR, comma-separated; on this host `192.168.1.210`, the host's LAN address, which is what Nginx Proxy Manager connects from: checked on dev, 8 Dec 2026). Unset, any private address counts;
+- nothing further left of `X-Forwarded-For` is ever read: that part is whatever the client sent.
+
+So a client that writes `X-Forwarded-For: <the home address>` itself gets nowhere: through the proxy its header sits to the left of the address the proxy saw, and straight to the container's port (reachable on the LAN) it is not the external proxy, so its own address is used. Before, Express trusted every private address in the chain (`loopback, linklocal, uniquelocal`) and walked as far left as they went, so a client on any private network could name the home network and get the trusted-network rule (no 2FA, 365-day session, no downgrade) and its own login rate limit per made-up address. Without `TRUSTED_PROXIES` a client on a private network that reaches the container's port directly still can: set it. A bad value stops the server at start. Requests through the proxy get the same address as before.
+
 ### Scope — global, not just login
 System-level IP and country whitelists apply to **every** request that touches the app, not only the login form. That includes:
 

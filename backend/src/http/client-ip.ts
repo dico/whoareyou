@@ -1,0 +1,57 @@
+// Who the client is (req.ip), for the trusted network (no 2FA at home, 365-day sessions), the
+// login rate limits, the IP and country whitelists and the audit log (docs/security.md,
+// «Client IP»).
+//
+// The chain in front of node: the client → the external proxy (Nginx Proxy Manager, which
+// adds the address it saw to X-Forwarded-For) → nginx in the container (adds the external
+// proxy's address) → node, on loopback. Only the address the external proxy saw counts. Any
+// X-Forwarded-For the client sent itself sits further left and is never read, and a client
+// that reaches the container's port directly (on the LAN) is not the external proxy, so its
+// own address is the one used.
+//
+// TRUSTED_PROXIES is the external proxy's address as the container sees it (comma or space
+// separated addresses or CIDR ranges; for Nginx Proxy Manager on the same host, the host's
+// LAN address). Unset, any private address counts as the external proxy: requests through it
+// are right, but a client on a private network that reaches the container's port directly
+// can still name its own address.
+import net from 'node:net';
+
+const LOOPBACK = ['127.0.0.0/8', '::1/128'];
+const PRIVATE = [...LOOPBACK, '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', 'fc00::/7', 'fe80::/10'];
+
+function blockList(entries: string[], name: string): net.BlockList {
+  const list = new net.BlockList();
+  for (const entry of entries) {
+    const [address = '', bits, ...rest] = entry.split('/');
+    const version = net.isIP(address);
+    const prefix = Number(bits);
+    const max = version === 6 ? 128 : 32;
+    if (!version || rest.length || (bits !== undefined && !(Number.isInteger(prefix) && prefix >= 0 && prefix <= max))) {
+      throw new Error(`${name}: not an address or a range: ${entry}`);
+    }
+    const type = version === 6 ? 'ipv6' : 'ipv4';
+    if (bits === undefined) list.addAddress(address, type);
+    else list.addSubnet(address, prefix, type);
+  }
+  return list;
+}
+
+function contains(list: net.BlockList, address: string): boolean {
+  const bare = address.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
+  const version = net.isIP(bare);
+  return version ? list.check(bare, version === 6 ? 'ipv6' : 'ipv4') : false;
+}
+
+/**
+ * Express's `trust proxy`: may the address at hop `i` say who sent the request to it?
+ * Hop 0 (the socket) must be loopback (the container's nginx); hop 1 (the address nginx saw)
+ * must be the external proxy; no hop further left is ever trusted. So req.ip is the address
+ * the external proxy saw, or, without it, the address nginx saw. Throws on a bad list, so a
+ * mistake stops the server instead of trusting the wrong addresses.
+ */
+export function trustProxy(trustedProxies = ''): (address: string, hop: number) => boolean {
+  const entries = trustedProxies.split(/[\s,]+/).filter(Boolean);
+  const loopback = blockList(LOOPBACK, 'loopback');
+  const outer = entries.length ? blockList(entries, 'TRUSTED_PROXIES') : blockList(PRIVATE, 'private');
+  return (address, hop) => (hop === 0 ? contains(loopback, address) : hop === 1 && contains(outer, address));
+}

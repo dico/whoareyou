@@ -21,6 +21,9 @@ services:
       - VIRTUAL_HOST=${VIRTUAL_HOST}
       # Optional — /24 ranges that skip 2FA (not a whitelist; see security.md).
       - TRUSTED_IP_RANGES=${TRUSTED_IP_RANGES}
+      # Recommended — the reverse proxy's address as the container sees it: only the client
+      # address it reports counts (docs/security.md, «Client IP»).
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES}
     restart: unless-stopped
 
   # Optional — for users without their own MySQL server
