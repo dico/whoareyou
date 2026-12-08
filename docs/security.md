@@ -343,12 +343,36 @@ Addresses that someone typed or a scraped page gave us are only opened when they
 
 ## HTTP headers on the pages
 
-nginx sends these with v1's pages (`/`, and every `.html`/`.js`/`.css`/`.json` there) and v2's (`/v2/`), since 8 Dec 2026 (`nginx.conf`, `nginx.v2.conf`, and `nginx.v2-dev.conf` in dev):
+nginx sends these with the app's pages (`nginx.v2.conf`, and `nginx.v2-dev.conf` in dev), since 8 Dec 2026:
 
-- `X-Frame-Options: DENY` (and for v2 also `Content-Security-Policy: frame-ancestors 'none'`): the app is never shown in someone else's frame (clickjacking). The display page `/signage.html` is left out, as it may be shown in a dashboard.
+- `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`: the app is never shown in someone else's frame (clickjacking).
+- The info screen is the exception: it is meant to be shown in a frame on any site (an info-screen system, a dashboard), so `/signage/<token>` (only that path, `^/signage/[A-Za-z0-9_-]+/?$`, the token is base64url) gets no `X-Frame-Options` and `frame-ancestors * http: https:`. Any other path under `/signage/` is a 404 from nginx with the frame-denying headers: served the app there, a framed `/signage/x/y` would show the app's 404 page, which links on to the whole app. As a second wall, the app itself (`web/src/routes/+layout.svelte`) shows nothing and asks for no login when it is in a frame (`window.top !== window`) on any page but the info screen. The info screen's own requests (`/api/signage/feed` and `/api/signage/media`, the token in the path, no cookie) are same-origin inside the frame.
 - `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
-- v2's CSP also has `base-uri 'self'` and `object-src 'none'`. **No CSP for scripts yet**: v1 has inline handlers, and v2's `200.html` has two inline scripts (the theme script in `app.html` and SvelteKit's start script), so a `script-src` needs SvelteKit's `csp` setting (hashes) plus the theme script's hash, and a test of the built app on every page. That is a task for the switch (docs/v2-plan.md phase 7), when v1 is gone.
+- The rest of the header's CSP: `base-uri 'self'; object-src 'none'; form-action 'self'`.
+- `server_tokens off` (no nginx version in `Server` or on error pages) and `absolute_redirect off` (nginx's own redirects, such as `/api` → `/api/`, give only the path, not `http://` and the container's host behind the TLS proxy).
 - The API's own answers (and `/uploads`) get helmet's headers from Express.
+
+### Content-Security-Policy for scripts
+
+The app is one page, `200.html` (adapter-static's fallback, served for every app path), with two inline scripts: the theme script in `web/src/app.html` and SvelteKit's start script. SvelteKit's `csp` setting (`mode: 'hash'`, in `web/vite.config.ts`) puts the policy into `200.html` as a `<meta http-equiv="content-security-policy">` at build time and adds the start script's hash; `vite.config.ts` adds the theme script's hash, computed from `app.html` when it builds. `%sveltekit.head%` comes first in `app.html`, so the meta tag is above the theme script and covers it. The browser enforces both policies, the meta tag's and nginx's header (a meta tag cannot carry `frame-ancestors`, so that one is in nginx). The policy in the meta tag:
+
+| Directive | Sources | Why |
+| --- | --- | --- |
+| `default-src` | `'self'` | |
+| `script-src` | `'self'` + the two hashes | no `'unsafe-inline'`, no `'unsafe-eval'` |
+| `style-src` | `'self' 'unsafe-inline'` | `style=""` in the markup: Svelte builds the DOM from HTML templates, and `app.html` has one. Styles set from script (Svelte's `style:`, Leaflet) are not covered by CSP |
+| `img-src` | `'self' https: data: blob:` | uploads (`/uploads`, `/api/signage/media`); pictures in link cards and on shop products, loaded straight from their sites (not through our server), and map tiles from `tile.openstreetmap.org` (`https:`); the QR code for two-step login and Leaflet's own icons (`data:`); pictures chosen on the device, shown before upload (`blob:`) |
+| `media-src` | `'self'` | videos in `/uploads` |
+| `font-src` | `'self'` | Inter, bundled |
+| `connect-src` | `'self'` | the API, the event stream (`/api/events`) and SvelteKit's version check |
+| `worker-src` | `'self'` | the service worker (`/sw.js`, Web Push) |
+| `manifest-src` | `'self'` | `manifest.json` |
+| `frame-src` | `'none'` | the app shows no frames (PDFs open in their own tab) |
+| `object-src`, `base-uri`, `form-action` | `'none'`, `'self'`, `'self'` | as in the header |
+
+zod would try `Function('')` once to see whether it may compile its checks, which the policy reports as a violation, so in the browser `shared/contracts/src/common.ts` sets `z.config({ jitless: true })` before any schema is made (the API keeps the compiled checks). Web Locks and BroadcastChannel (the login shared between tabs) are not governed by CSP. Only the build has the policy: the Vite dev server injects scripts and styles of its own and talks to its websocket, so dev has only nginx's header.
+
+**Tests:** every e2e test fails if the page reports a `securitypolicyviolation` (`web/e2e/fixtures.ts`). That only bites in `scripts/isolated-test.sh <name> e2e-built --ignore-snapshots`, which builds the app and serves it with nginx and the repo's `nginx.conf` and `nginx.v2.conf`, as in the prod image, and runs the whole suite against it. There, `web/e2e/frames.spec.ts` also checks nginx's headers (frames allowed on `/signage/<token>`, a 404 deeper under `/signage/`, denied elsewhere, no version in `Server`). In both modes it shows the info screen in a frame on another origin (with its pictures), and other pages in such a frame showing nothing. Run `e2e-built` after changing the policy, `app.html`, or anything that loads from a new place.
 
 ## Signage Security
 
