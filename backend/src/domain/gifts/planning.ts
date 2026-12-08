@@ -368,12 +368,13 @@ async function occasionFacts(ctx: MemberCtx, contact: ContactRow, gifts: readonl
 
 /**
  * For the person page (domain/contacts/profile.ts): whether the family gives
- * them gifts, and how many days until the nearest occasion.
+ * them gifts, how many days until the nearest occasion, and whether they have
+ * gifts (that the caller can see) or open wishes at all.
  */
 export async function giftFacts(
   ctx: MemberCtx,
   contact: ContactRow
-): Promise<{ givesGifts: boolean; occasion: NearOccasion | null }> {
+): Promise<{ givesGifts: boolean; occasion: NearOccasion | null; gifts: number; wishes: number }> {
   const now = today();
   const events = new Map((await loadEvents(ctx)).map((e) => [e.id, e]));
   const gifts = await loadGifts(ctx, events, (q) =>
@@ -384,8 +385,13 @@ export async function giftFacts(
         .where({ 'r.role': 'recipient', 'r.contact_id': contact.id })
     )
   );
-  const facts = await occasionFacts(ctx, contact, gifts);
-  return { givesGifts: givesGiftsTo(facts.gifts, now), occasion: nearestOccasion(now, facts) };
+  const [facts, wishes] = await Promise.all([occasionFacts(ctx, contact, gifts), openWishes(ctx, [contact.id])]);
+  return {
+    givesGifts: givesGiftsTo(facts.gifts, now),
+    occasion: nearestOccasion(now, facts),
+    gifts: gifts.length,
+    wishes: wishes.get(contact.id) ?? 0
+  };
 }
 
 /** GET /api/gifts/history/:contactUuid: what they got and gave, from whom, and their wishes. */
