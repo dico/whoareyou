@@ -34,6 +34,8 @@ const BLOCKED = [
   /\/photos(\/|$)/,
   /\/image$/,                               // gift product image upload
   /^\/api\/gifts\/wishlist-shares(\/|$)/,   // public share links are outward-facing
+  /^\/api\/gifts\/products\/[^/]+\/merge$/, // merging deletes the other products
+  /^\/api\/relationships\/suggestions\/dismiss$/,
 ];
 
 const READ_METHODS = new Set(['GET', 'HEAD']);
