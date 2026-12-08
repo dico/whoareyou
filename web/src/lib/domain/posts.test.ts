@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { DirectoryPerson, MemoryPost, PostPerson, UpcomingItem } from '#contracts';
+import type {
+  DirectoryPerson,
+  GroupPerson,
+  MemoryPost,
+  PostPerson,
+  UpcomingItem
+} from '#contracts';
 import {
   dayLabel,
   dayParts,
+  everyoneToTag,
+  groupMembers,
   greeting,
   groupByYear,
   headline,
@@ -104,6 +112,35 @@ describe('the composer', () => {
     expect(dayLabel('2026-12-04', now)).toBe('I går');
     expect(dayLabel('2026-11-28', now)).toBe('28. nov.');
     expect(dayLabel('2024-11-28', now)).toBe('28. november 2024');
+  });
+
+  it('tags a group’s members, but «Merk alle» skips sensitive people and those who have died', () => {
+    const member = { link_id: 1, title: null, start_date: null, group: null };
+    const in3B = (first_name: string, extra: Partial<GroupPerson> = {}): GroupPerson => ({
+      uuid: first_name,
+      first_name,
+      last_name: null,
+      avatar: null,
+      birth_day: null,
+      birth_month: null,
+      birth_year: null,
+      deceased: false,
+      family: false,
+      is_self: false,
+      sensitive: false,
+      member,
+      ...extra
+    });
+    const people = [
+      in3B('Ella'),
+      in3B('Kari', { is_self: true }),
+      in3B('Marte', { member: null }),
+      in3B('Hemmelig', { sensitive: true }),
+      in3B('Leif', { deceased: true })
+    ];
+    const members = groupMembers(people);
+    expect(members.map((p) => p.first_name)).toEqual(['Ella', 'Hemmelig', 'Leif']);
+    expect(everyoneToTag(members).map((p) => p.first_name)).toEqual(['Ella']);
   });
 });
 

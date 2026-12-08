@@ -851,7 +851,13 @@
       "photosFailed": "The post is shared, but the photos did not come along: {message}",
       "sensitive": "Sensitive",
       "sensitiveMark": "Sensitive: shown only when sensitive content is on",
-      "sharedSensitive": "The post is shared. It is sensitive, so you see it when sensitive content is on."
+      "sharedSensitive": "The post is shared. It is sensitive, so you see it when sensitive content is on.",
+      "members": "Tag members",
+      "membersOf": "Members of {name}",
+      "membersAll": "Tag everyone ({count})",
+      "membersClear": "Remove everyone",
+      "membersFilter": "Find a member",
+      "membersEmpty": "No members to tag"
     },
     "tabs": {
       "label": "About {name}",

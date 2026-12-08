@@ -20,14 +20,17 @@
   import ImagePlus from '@lucide/svelte/icons/image-plus';
   import Lock from '@lucide/svelte/icons/lock';
   import MapPin from '@lucide/svelte/icons/map-pin';
+  import Search from '@lucide/svelte/icons/search';
   import UserPlus from '@lucide/svelte/icons/user-plus';
+  import Users from '@lucide/svelte/icons/users';
   import UsersRound from '@lucide/svelte/icons/users-round';
   import X from '@lucide/svelte/icons/x';
-  import type { DirectoryPerson, PostVisibility } from '#contracts';
+  import type { DirectoryPerson, GroupPerson, PostVisibility } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { myCirclesQuery } from '#lib/api/queries/circles.ts';
+  import { groupPageQuery } from '#lib/api/queries/groups.ts';
   import { sharePost, type NewPost } from '#lib/api/queries/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
@@ -45,9 +48,11 @@
   import Textarea from '#lib/ui/Textarea.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { isoToday } from './groups.ts';
-  import { contextText, fullName } from './people.ts';
+  import { contextText, fold, fullName } from './people.ts';
   import {
     dayLabel,
+    everyoneToTag,
+    groupMembers,
     mentionAt,
     mentionsIn,
     peopleOnPost,
@@ -78,6 +83,11 @@
   const me = createQuery(meQuery);
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: open }));
   const circleList = createQuery(() => ({ ...myCirclesQuery(), enabled: open }));
+  // A post in a group can tag its members (v1's «Tagg medlemmer»); the page has them already
+  const groupPage = createQuery(() => ({
+    ...groupPageQuery(group?.uuid ?? ''),
+    enabled: open && Boolean(group)
+  }));
   const people: DirectoryPerson[] = $derived(directory.data?.people ?? []);
   const user = $derived(me.data?.user);
   const myName = $derived(user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '');
@@ -94,6 +104,8 @@
   let placeOpen = $state(false);
   let tagOpen = $state(false);
   let tagQuery = $state('');
+  let membersOpen = $state(false);
+  let memberQuery = $state('');
   let audience = $state<Audience>({ visibility: 'shared' });
   /** Hidden unless sensitive content is on (v1's «Sensitivt»). */
   let sensitive = $state(false);
@@ -128,6 +140,8 @@
       placeOpen = start === 'place';
       tagOpen = false;
       tagQuery = '';
+      membersOpen = false;
+      memberQuery = '';
       audience = { visibility: 'shared' };
       sensitive = false;
       day = '';
@@ -156,6 +170,14 @@
         )
       : []
   );
+  const members = $derived(group ? groupMembers(groupPage.data?.people ?? []) : []);
+  const everyone = $derived(everyoneToTag(members));
+  const isTagged = (uuid: string) => onPost.some((m) => m.uuid === uuid);
+  const allTagged = $derived(everyone.length > 0 && everyone.every((p) => isTagged(p.uuid)));
+  const shownMembers = $derived.by(() => {
+    const q = fold(memberQuery.trim());
+    return q ? members.filter((p) => fold(fullName(p)).includes(q)) : members;
+  });
   const target = $derived(about?.first_name ?? group?.name ?? null);
   const placeholder = $derived(
     about
@@ -276,11 +298,31 @@
     tags = tags.filter((m) => m.uuid !== uuid);
   }
 
-  function tag(person: DirectoryPerson) {
+  function tag(person: { uuid: string; first_name: string; last_name: string | null }) {
     if (!tags.some((m) => m.uuid === person.uuid)) {
       tags = [...tags, { uuid: person.uuid, name: fullName(person) }];
     }
     tagQuery = '';
+  }
+
+  function toggleMember(person: GroupPerson) {
+    if (isTagged(person.uuid)) untag(person.uuid);
+    else tag(person);
+  }
+
+  /** «Merk alle», or «Fjern alle» once everyone is on. */
+  function tagEveryone() {
+    if (allTagged) {
+      const off = new Set(everyone.map((p) => p.uuid));
+      mentions = mentions.filter((m) => !off.has(m.uuid));
+      tags = tags.filter((m) => !off.has(m.uuid));
+    } else {
+      for (const person of everyone) if (!isTagged(person.uuid)) tag(person);
+    }
+  }
+
+  function toggleMembers() {
+    membersOpen = !membersOpen;
   }
 
   async function toggleTag() {
@@ -546,6 +588,58 @@
       </div>
     {/if}
 
+    {#if membersOpen && group}
+      {@const title = t('timeline.composer.membersOf', { name: group.name })}
+      <section class="members" aria-label={title}>
+        <div class="members-head">
+          <span class="members-title">{title}</span>
+          {#if everyone.length}
+            <Button size="sm" variant="tinted" onclick={tagEveryone}>
+              {allTagged
+                ? t('timeline.composer.membersClear')
+                : t('timeline.composer.membersAll', { count: everyone.length })}
+            </Button>
+          {/if}
+          <IconButton
+            icon={X}
+            size="sm"
+            label={t('ui.close')}
+            onclick={() => (membersOpen = false)}
+          />
+        </div>
+        {#if members.length > 12}
+          <Input
+            label={t('timeline.composer.membersFilter')}
+            hideLabel
+            placeholder={t('timeline.composer.membersFilter')}
+            icon={Search}
+            bind:value={memberQuery}
+            autocomplete="off"
+            onkeydown={(event: KeyboardEvent) => {
+              if (event.key === 'Enter') event.preventDefault();
+            }}
+          />
+        {/if}
+        {#if groupPage.isPending}
+          <p class="quiet">{t('ui.loading')}</p>
+        {:else if !members.length}
+          <p class="quiet">{t('timeline.composer.membersEmpty')}</p>
+        {:else}
+          <div class="chips">
+            {#each shownMembers as person (person.uuid)}
+              <Chip
+                label={fullName(person)}
+                avatar={{ name: fullName(person), src: mediaUrl(person.avatar) }}
+                active={isTagged(person.uuid)}
+                aria-pressed={isTagged(person.uuid)}
+                onclick={() => toggleMember(person)}
+              />
+            {/each}
+          </div>
+        {/if}
+      </section>
+    {/if}
+
     {#if placeOpen}
       <Input
         label={t('timeline.composer.place')}
@@ -596,6 +690,14 @@
           aria-pressed={tagOpen}
           onclick={toggleTag}
         />
+        {#if group}
+          <IconButton
+            icon={Users}
+            label={t('timeline.composer.members')}
+            aria-pressed={membersOpen}
+            onclick={toggleMembers}
+          />
+        {/if}
         <IconButton
           icon={MapPin}
           label={t('timeline.composer.addPlace')}
@@ -752,6 +854,34 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
+  }
+
+  /* A group's members to tag, one tap each or all at once */
+  .members {
+    display: grid;
+    gap: var(--s2);
+    padding: var(--s3);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  .members-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .members-title {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-2);
+    font-size: var(--t-sm);
+    font-weight: 550;
+  }
+
+  .quiet {
+    color: var(--text-3);
+    font-size: var(--t-sm);
   }
 
   .row {

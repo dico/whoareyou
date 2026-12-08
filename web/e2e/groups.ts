@@ -77,6 +77,7 @@ function person(
     deceased: false,
     family: false,
     is_self: false,
+    sensitive: false,
     member: null as null | {
       link_id: number;
       title: string | null;

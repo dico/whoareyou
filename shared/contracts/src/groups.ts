@@ -66,6 +66,11 @@ export const GroupPerson = PersonRef.extend({
   /** In your family (domain/contacts/closeness.ts). */
   family: z.boolean(),
   is_self: z.boolean(),
+  /**
+   * Marked sensitive (listed only in sensitive mode). «Merk alle» in the composer skips
+   * them, as v1 did: tagging one makes the whole post sensitive.
+   */
+  sensitive: z.boolean(),
   /** null for a parent who is not a member themselves. */
   member: GroupMembership.nullable()
 });

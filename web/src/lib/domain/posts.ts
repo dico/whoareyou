@@ -4,6 +4,7 @@
 // comes from the backend.
 import type {
   DirectoryPerson,
+  GroupPerson,
   MemoryPost,
   PostPerson,
   TimelinePost,
@@ -120,6 +121,19 @@ export function peopleOnPost(
     if (m.uuid !== about && !out.has(m.uuid)) out.set(m.uuid, m);
   }
   return [...out.values()];
+}
+
+/** Who a post in a group can tag from «Medlemmer»: current members, here and in subgroups, not you. */
+export function groupMembers(people: readonly GroupPerson[]): GroupPerson[] {
+  return people.filter((p) => p.member !== null && !p.is_self);
+}
+
+/**
+ * Who «Merk alle» tags: not sensitive people (tagging one makes the whole post sensitive,
+ * so v1 left them out too) nor those who have died. Each can still be tagged on their own.
+ */
+export function everyoneToTag(members: readonly GroupPerson[]): GroupPerson[] {
+  return members.filter((p) => !p.sensitive && !p.deceased);
 }
 
 /** The day on the composer's chip: «I dag», «I går», «28. nov.», or with the year. */

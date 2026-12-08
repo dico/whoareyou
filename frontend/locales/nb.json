@@ -851,7 +851,13 @@
       "photosFailed": "Innlegget er delt, men bildene kom ikke med: {message}",
       "sensitive": "Sensitivt",
       "sensitiveMark": "Sensitivt: vises bare når sensitivt innhold er på",
-      "sharedSensitive": "Innlegget er delt. Det er sensitivt, så du ser det når sensitivt innhold er på."
+      "sharedSensitive": "Innlegget er delt. Det er sensitivt, så du ser det når sensitivt innhold er på.",
+      "members": "Merk medlemmer",
+      "membersOf": "Medlemmer i {name}",
+      "membersAll": "Merk alle ({count})",
+      "membersClear": "Fjern alle",
+      "membersFilter": "Finn et medlem",
+      "membersEmpty": "Ingen medlemmer å merke"
     },
     "tabs": {
       "label": "Om {name}",

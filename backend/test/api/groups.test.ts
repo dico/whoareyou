@@ -17,7 +17,9 @@ import {
   MapAddress
 } from '../../../shared/contracts/src/index.ts';
 import { on, type AppEvent } from '../../src/events/bus.ts';
-import { as, createFamily, db, settle, type Member } from './helpers.ts';
+import request from 'supertest';
+import { generateAccessToken } from '../../src/utils/session.js';
+import { app, as, createFamily, db, settle, type Member } from './helpers.ts';
 
 let ola: Member;
 let kari: Member;
@@ -345,6 +347,37 @@ describe('v2: the group page', () => {
 
   it('is a 404 for a group that is not there', async () => {
     await as(ola).get('/api/companies/nope/page').expect(404);
+  });
+
+  it('lists a sensitive member only in sensitive mode, and says so (the composer’s «Merk alle» skips them)', async () => {
+    const choir = await group('Koret', 'other');
+    await join(choir, uuids.Marte!);
+    await join(choir, await person('Hemmelig', { is_sensitive: true }));
+    expect((await page(choir)).people.map((x) => x.first_name)).toEqual(['Marte']);
+
+    // A session in sensitive mode, as v1 and v2 turn it on
+    const user = await db('users').where({ id: ola.id }).first();
+    const sessionId = `00000000-0000-4000-9000-${String(ola.id).padStart(12, '0')}`;
+    await db('sessions').where({ uuid: sessionId }).del();
+    await db('sessions').insert({
+      uuid: sessionId,
+      user_id: ola.id,
+      refresh_token_hash: `test-${sessionId}`,
+      device_label: 'Test',
+      ip_address: '127.0.0.1',
+      is_active: true,
+      expires_at: new Date(Date.now() + 86_400_000),
+      show_sensitive_until: new Date(Date.now() + 3_600_000)
+    });
+    const res = await request(app)
+      .get(`/api/companies/${choir}/page`)
+      .set('Authorization', `Bearer ${generateAccessToken(user, sessionId)}`)
+      .expect(200);
+    const sensitive = strictPage.parse(res.body).people.map((x) => [x.first_name, x.sensitive]);
+    expect(sensitive).toEqual([
+      ['Hemmelig', true],
+      ['Marte', false]
+    ]);
   });
 
   describe('the list and «Følg»', () => {
