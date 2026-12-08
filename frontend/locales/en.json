@@ -409,6 +409,8 @@
     "resetConfirm": "Reset the roles?",
     "resetText": "Every choice on this page goes back to the default.",
     "resetDone": "The roles are reset",
+    "onlyOwn": "Only own",
+    "allowed": "{role} may: {action}",
     "scope": {
       "all": "All",
       "own": "Own",

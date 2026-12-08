@@ -35,7 +35,7 @@
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
-  import Select from '#lib/ui/Select.svelte';
+  import Checkbox from '#lib/ui/Checkbox.svelte';
   import SettingRow from '#lib/ui/SettingRow.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Tag from '#lib/ui/Tag.svelte';
@@ -128,7 +128,11 @@
       {/snippet}
       {#if matrix.data}
         {@const now = matrix.data.roles}
+        <div class="head" aria-hidden="true">
+          {#each ADJUSTABLE_ROLES as role (role)}<span>{roleText(role)}</span>{/each}
+        </div>
         {#each rows as row (row.action)}
+          {@const ownable = scopeOptions(row.action).some((o) => o.value === 'own')}
           <SettingRow
             label={row.label}
             hint={changed(row.action) ? `${row.hint} · ${t('permissions.changed')}` : row.hint}
@@ -136,15 +140,36 @@
             {#snippet control()}
               <div class="scopes">
                 {#each ADJUSTABLE_ROLES as role (role)}
-                  <Select
-                    label={roleText(role)}
-                    value={now[role][row.action]}
-                    options={scopeOptions(row.action)}
-                    data-role={role}
-                    data-action={row.action}
-                    onchange={(e: Event & { currentTarget: HTMLSelectElement }) =>
-                      choose(role, row.action, row.label, e.currentTarget.value)}
-                  />
+                  {@const scope = now[role][row.action]}
+                  <div class="cell" data-role={role} data-action={row.action}>
+                    <Checkbox
+                      label={t('permissions.allowed', { role: roleText(role), action: row.label })}
+                      hideLabel
+                      checked={scope !== 'none'}
+                      onchange={(e: Event & { currentTarget: HTMLInputElement }) =>
+                        choose(
+                          role,
+                          row.action,
+                          row.label,
+                          e.currentTarget.checked ? 'all' : 'none'
+                        )}
+                    />
+                    {#if ownable}
+                      <Checkbox
+                        small
+                        label={t('permissions.onlyOwn')}
+                        checked={scope === 'own'}
+                        disabled={scope === 'none'}
+                        onchange={(e: Event & { currentTarget: HTMLInputElement }) =>
+                          choose(
+                            role,
+                            row.action,
+                            row.label,
+                            e.currentTarget.checked ? 'own' : 'all'
+                          )}
+                      />
+                    {/if}
+                  </div>
                 {/each}
               </div>
             {/snippet}
@@ -182,13 +207,33 @@
     font-size: var(--t-sm);
   }
 
+  /* Two narrow columns, Medlem and Begrenset, named once at the top. */
+  .head,
   .scopes {
     display: flex;
     gap: var(--s2);
   }
 
-  .scopes > :global(*) {
-    width: 8.5rem;
+  .head {
+    justify-content: flex-end;
+    padding: 0 var(--card-pad) var(--s1);
+    color: var(--text-3);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .head > span,
+  .cell {
+    width: 6.5rem;
+    text-align: center;
+  }
+
+  .cell {
+    display: grid;
+    justify-items: center;
+    align-content: center;
   }
 
   .loading {

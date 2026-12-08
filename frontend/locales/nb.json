@@ -409,6 +409,8 @@
     "resetConfirm": "Tilbakestille rollene?",
     "resetText": "Alle valg på denne siden går tilbake til standard.",
     "resetDone": "Rollene er tilbakestilt",
+    "onlyOwn": "Bare egne",
+    "allowed": "{role} kan: {action}",
     "scope": {
       "all": "Alle",
       "own": "Egne",
