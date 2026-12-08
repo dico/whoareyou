@@ -3,8 +3,7 @@ docs/
 node_modules/
 backend/node_modules/
 uploads/
-.env
-.env.local
+**/.env*
 .git/
 **/node_modules
 _internal/
