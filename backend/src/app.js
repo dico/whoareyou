@@ -64,6 +64,7 @@ import {
   mergePostDuplicatesRoute,
   photoMapRoute,
   postDuplicatesRoute,
+  postGroupMembersRoute,
   postViewRoute,
   timelineRoute,
   upcomingRoute
@@ -210,6 +211,7 @@ app.get('/api/posts/map', authenticate, tenantScope, photoMapRoute);
 app.get('/api/posts/duplicates', authenticate, tenantScope, postDuplicatesRoute);
 app.post('/api/posts/duplicates/merge', authenticate, tenantScope, mergePostDuplicatesRoute);
 app.get('/api/posts/:uuid/view', authenticate, tenantScope, postViewRoute);
+app.get('/api/posts/:uuid/groups/:groupUuid/members', authenticate, tenantScope, postGroupMembersRoute);
 app.post('/api/posts/:uuid/hide-memory', authenticate, tenantScope, hideMemoryRoute);
 app.delete('/api/posts/:uuid/hide-memory', authenticate, tenantScope, hideMemoryRoute);
 app.get('/api/calendar/upcoming', authenticate, tenantScope, upcomingRoute);

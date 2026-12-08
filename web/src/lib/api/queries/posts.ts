@@ -6,6 +6,7 @@ import {
   MemoryDay,
   PhotoMap,
   PostCreated,
+  PostGroupMembers,
   PostView,
   TimelinePage,
   type LinkPreview,
@@ -72,6 +73,19 @@ export const postViewQuery = (uuid: string) =>
     staleTime: 30_000
   });
 
+/** «Medlemmer på den tiden»: who was in a group tagged on a post, on the post's day. */
+export const postGroupMembersQuery = (post: string, group: string) =>
+  queryOptions({
+    queryKey: ['posts', 'group-members', post, group] as const,
+    queryFn: ({ signal }) =>
+      apiGet(
+        `/posts/${encodeURIComponent(post)}/groups/${encodeURIComponent(group)}/members`,
+        PostGroupMembers,
+        { signal }
+      ),
+    staleTime: 60_000
+  });
+
 /**
  * The card for a link in the composer's text (v1's scraper). Not under ['posts']: a page
  * does not change because a post did, so it is fetched once per address.
@@ -92,6 +106,8 @@ export type NewPost = {
   /** The group the post is in (written from its page). */
   company_uuid?: string;
   contact_uuids?: string[];
+  /** Groups tagged as groups, not their members. */
+  group_uuids?: string[];
   place?: string | null;
   visibility?: PostVisibility;
   circle_uuid?: string;

@@ -6,6 +6,7 @@ import type {
   DirectoryPerson,
   GroupPerson,
   MemoryPost,
+  PostGroup,
   PostPerson,
   TimelinePost,
   UpcomingItem
@@ -102,6 +103,34 @@ export function suggestPeople(
     .slice(0, max);
 }
 
+/** A group the composer can tag (the directory's groups). */
+export type TaggableGroup = { uuid: string; name: string; type: string; logo?: string | null };
+
+/**
+ * Groups to suggest for «@query»: a word of the name starts with it, followed groups first.
+ * Nothing for an empty query, so «@» alone still lists people.
+ */
+export function suggestGroups<G extends TaggableGroup & { is_followed?: boolean }>(
+  groups: readonly G[],
+  query: string,
+  max = 3
+): G[] {
+  const q = fold(query.trim());
+  if (!q) return [];
+  return groups
+    .filter((g) =>
+      fold(g.name)
+        .split(/[\s\-–/]+/)
+        .some((w) => w.startsWith(q))
+    )
+    .sort(
+      (a, b) =>
+        Number(b.is_followed ?? false) - Number(a.is_followed ?? false) ||
+        a.name.localeCompare(b.name, 'nb')
+    )
+    .slice(0, max);
+}
+
 // ── The composer ────────────────────────────────────────────────────────────
 
 /** Where the composer starts: the text, the photos («Bilder») or the place. */
@@ -158,27 +187,34 @@ export type Headline = {
   /** «med», «om» or «nevnte», between the author and the people. */
   joiner: 'with' | 'about' | 'mentioned' | null;
   people: PostPerson[];
+  /** Tagged groups, named after the people («Robert med Ella og FOSEN UTVIKLING AS»). */
+  groups: PostGroup[];
 };
 
 /**
  * «Kari med Jonas og Ella» (close people tagged), «Ola nevnte Marte Haugen» (someone
- * else tagged), «Kari om Kjetil Ås» (a post about someone).
+ * else tagged), «Kari om Kjetil Ås» (a post about someone), «Robert med FOSEN UTVIKLING
+ * AS» (a group tagged: the group, not its members).
  */
-export function headline(post: Pick<TimelinePost, 'author' | 'about' | 'people'>): Headline {
+export function headline(
+  post: Pick<TimelinePost, 'author' | 'about' | 'people'> & { groups?: readonly PostGroup[] }
+): Headline {
   const author = post.author
     ? post.author.uuid
       ? (post.author.name.split(' ')[0] ?? post.author.name)
       : post.author.name
     : null;
-  if (post.about) return { author, joiner: 'about', people: [post.about, ...post.people] };
+  const groups = [...(post.groups ?? [])];
+  if (post.about) return { author, joiner: 'about', people: [post.about, ...post.people], groups };
   if (post.people.length) {
     return {
       author,
       joiner: post.people.every((p) => p.close) ? 'with' : 'mentioned',
-      people: post.people
+      people: post.people,
+      groups
     };
   }
-  return { author, joiner: null, people: [] };
+  return { author, joiner: groups.length ? 'with' : null, people: [], groups };
 }
 
 // ── Photos ──────────────────────────────────────────────────────────────────

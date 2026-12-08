@@ -37,6 +37,7 @@ export const OWNERS = {
   // posts, with media, comments and reactions
   posts: 'domain/posts',
   post_contacts: 'domain/posts',
+  post_groups: 'domain/posts',
   post_media: 'domain/posts',
   post_comments: 'domain/posts',
   post_reactions: 'domain/posts',

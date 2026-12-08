@@ -80,6 +80,7 @@ export const BACKUP_TABLES: Readonly<Record<string, BackupTable>> = {
   // Posts, deleted ones included
   posts: { scope: tenant },
   post_contacts: { scope: parent('post_id', 'posts') },
+  post_groups: { scope: tenant },
   post_media: { scope: tenant },
   post_comments: { scope: tenant },
   post_reactions: { scope: tenant },

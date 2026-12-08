@@ -49,6 +49,13 @@ export const LinkPreviewFound = z.object({
 });
 export type LinkPreviewFound = z.infer<typeof LinkPreviewFound>;
 
+/**
+ * A group tagged on a post («Robert med FOSEN UTVIKLING AS»): the group, never its members
+ * one by one. Who was in it then is asked for separately (PostGroupMembers).
+ */
+export const PostGroup = GroupRef.extend({ type: z.string(), logo: z.string().nullable() });
+export type PostGroup = z.infer<typeof PostGroup>;
+
 /** One post in v2's timeline, memories and a person's Tidslinje tab. */
 export const TimelinePost = z.object({
   uuid: z.string(),
@@ -64,9 +71,12 @@ export const TimelinePost = z.object({
     .nullable(),
   /** The person the post is about (v1's profile post). */
   about: PostPerson.nullable(),
+  /** The group it was written in (v1's group post). */
   group: GroupRef.nullable(),
   /** Tagged people, without `about`. */
   people: z.array(PostPerson),
+  /** Tagged groups (post_groups; v1 does not have them). */
+  groups: z.array(PostGroup).default([]),
   media: z.array(PostMedia),
   link_preview: LinkPreview.nullable(),
   comment_count: z.number().int(),
@@ -200,6 +210,21 @@ export type PhotoMap = z.infer<typeof PhotoMap>;
 export const PostView = z.object({ post: TimelinePost });
 export type PostView = z.infer<typeof PostView>;
 
+/**
+ * GET /api/posts/:uuid/groups/:groupUuid/members: «Medlemmer på den tiden», who was in a
+ * group tagged on the post (or the group it was written in) on the post's day, by the
+ * memberships' start and end dates. Worked out when asked, never stored. People you can
+ * see only, by name.
+ */
+export const PostGroupMembers = z.object({
+  /** The post's day, YYYY-MM-DD. */
+  date: z.string(),
+  members: z.array(
+    PersonRef.extend({ avatar: z.string().nullable(), title: z.string().nullable() })
+  )
+});
+export type PostGroupMembers = z.infer<typeof PostGroupMembers>;
+
 // ── Writing ─────────────────────────────────────────────────────────────────
 // Lenient like v1: a missing body is '', an unknown visibility is 'shared'.
 
@@ -230,6 +255,8 @@ export const PostInput = z.object({
   /** The group the post is about (instead of a person). */
   company_uuid: z.string().trim().nullish(),
   contact_uuids: UuidList.optional(),
+  /** Groups to tag: the group itself, not its members. */
+  group_uuids: UuidList.optional(),
   visibility: PostVisibility.optional().catch('shared'),
   circle_uuid: z.string().trim().nullish(),
   is_sensitive: Yes.optional(),
@@ -245,6 +272,8 @@ export const PostPatch = z.object({
   about_contact_uuid: z.string().trim().nullable().optional(),
   company_uuid: z.string().trim().nullable().optional(),
   contact_uuids: UuidList.optional(),
+  /** Replaces the tagged groups; left out, they stay (v1 never sends it). */
+  group_uuids: UuidList.optional(),
   visibility: PostVisibility.optional().catch('shared'),
   circle_uuid: z.string().trim().nullish(),
   is_sensitive: Yes.optional(),

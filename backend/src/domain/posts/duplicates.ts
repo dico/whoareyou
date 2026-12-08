@@ -241,6 +241,24 @@ async function mergeGroup(tx: Tx, keep: GroupRow, others: readonly GroupRow[], t
   if (add.length) await tx('post_contacts').insert(add.map((contact_id) => ({ post_id: keep.id, contact_id })));
   tally.people += add.length;
 
+  // Tagged groups: the others' too
+  const groupRows = (await tx('post_groups').whereIn('post_id', allIds).select('post_id', 'company_id', 'tenant_id')) as {
+    post_id: number;
+    company_id: number;
+    tenant_id: number;
+  }[];
+  const keptGroups = new Set(groupRows.filter((g) => g.post_id === keep.id).map((g) => g.company_id));
+  const addGroups = groupRows.filter((g) => {
+    if (keptGroups.has(g.company_id)) return false;
+    keptGroups.add(g.company_id);
+    return true;
+  });
+  if (addGroups.length) {
+    await tx('post_groups').insert(
+      addGroups.map((g) => ({ post_id: keep.id, company_id: g.company_id, tenant_id: g.tenant_id }))
+    );
+  }
+
   // Comments: moved, unless the kept post has the same text from the same person
   const comments = (await tx('post_comments')
     .whereIn('post_id', allIds)

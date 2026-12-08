@@ -5,7 +5,7 @@ import type { RequestHandler } from 'express';
 import { MemoryDayQuery, PostMergeInput, TimelineQuery, UpcomingQuery } from '../../contracts.ts';
 import { upcoming } from '../../domain/calendar/upcoming.ts';
 import { listPostDuplicates, mergePostDuplicates } from '../../domain/posts/duplicates.ts';
-import { memoryDay, photoMap, postView, timeline } from '../../domain/posts/queries.ts';
+import { memoryDay, photoMap, postGroupMembers, postView, timeline } from '../../domain/posts/queries.ts';
 import { hideMemory } from '../../domain/posts/service.ts';
 import { ctxFromRequest } from '../../platform/ctx.ts';
 import { parse } from '../parse.ts';
@@ -41,6 +41,15 @@ export const photoMapRoute: RequestHandler = async (req, res, next) => {
 export const postViewRoute: RequestHandler<{ uuid: string }> = async (req, res, next) => {
   try {
     res.json(await postView(ctxFromRequest(req), req.params.uuid));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/posts/:uuid/groups/:groupUuid/members: «Medlemmer på den tiden» */
+export const postGroupMembersRoute: RequestHandler<{ uuid: string; groupUuid: string }> = async (req, res, next) => {
+  try {
+    res.json(await postGroupMembers(ctxFromRequest(req), req.params.uuid, req.params.groupUuid));
   } catch (err) {
     next(err);
   }

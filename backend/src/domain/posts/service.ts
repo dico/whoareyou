@@ -115,6 +115,29 @@ async function tagPeople(
   if (mention) await markMentioned(tx, ids);
 }
 
+/**
+ * Replaces the groups tagged on a post: the group, never its members (a kommune is not
+ * hundreds of tags). Unknown groups are left out, as with people.
+ */
+async function tagGroups(
+  tx: Knex.Transaction,
+  ctx: Ctx,
+  postId: number,
+  uuids: readonly string[]
+): Promise<void> {
+  await tx('post_groups').where({ post_id: postId }).del();
+  if (!uuids.length) return;
+  const ids = (
+    (await tx('companies').whereIn('uuid', uuids).where({ tenant_id: ctx.tenantId }).select('id')) as {
+      id: number;
+    }[]
+  ).map((g) => g.id);
+  if (!ids.length) return;
+  await tx('post_groups').insert(
+    ids.map((company_id) => ({ post_id: postId, company_id, tenant_id: ctx.tenantId }))
+  );
+}
+
 async function saveLinkPreview(
   tx: Knex.Transaction,
   postId: number,
@@ -209,6 +232,7 @@ export async function createPost(anyCtx: Ctx, input: NewPost, options: CreateOpt
     });
     const postId = id as number;
     await tagPeople(tx, ctx, postId, input.contact_uuids ?? [], { mention: true });
+    if (input.group_uuids?.length) await tagGroups(tx, ctx, postId, input.group_uuids);
     await saveLinkPreview(tx, postId, input.link_preview);
     await insertMedia(tx, ctx.tenantId, postId, options.media ?? []);
     emit('post.created', { uuid });
@@ -295,6 +319,7 @@ export async function updatePost(anyCtx: Ctx, uuid: string, patch: PostPatch): P
       await tx('post_contacts').where({ post_id: post.id }).del();
       await tagPeople(tx, ctx, post.id, patch.contact_uuids, { mention: false });
     }
+    if (patch.group_uuids !== undefined) await tagGroups(tx, ctx, post.id, patch.group_uuids);
     if (patch.link_preview !== undefined) {
       await tx('post_link_previews').where({ post_id: post.id }).del();
       await saveLinkPreview(tx, post.id, patch.link_preview);
@@ -344,7 +369,14 @@ export async function purgePost(anyCtx: Ctx, uuid: string): Promise<void> {
     .select('file_path', 'thumbnail_path')) as { file_path: string; thumbnail_path: string | null }[];
   await removeFiles(media.flatMap((m) => [m.file_path, m.thumbnail_path]));
   await withTx(ctx, async (tx, emit) => {
-    for (const table of ['post_media', 'post_contacts', 'post_comments', 'post_reactions', 'post_link_previews']) {
+    for (const table of [
+      'post_media',
+      'post_contacts',
+      'post_groups',
+      'post_comments',
+      'post_reactions',
+      'post_link_previews'
+    ]) {
       await tx(table).where({ post_id: post.id }).del();
     }
     await tx('memory_hidden').where({ post_id: post.id }).del();

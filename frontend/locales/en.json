@@ -844,7 +844,11 @@
       "photo": "Photo {n} of {count}",
       "video": "Video {n} of {count}",
       "more": "{count} more photos",
-      "files": "Attachments"
+      "files": "Attachments",
+      "membersThen": "Who was in {name} then",
+      "membersThenTitle": "Members at the time",
+      "membersThenNone": "No members recorded on that date",
+      "openGroup": "Open the group"
     },
     "composer": {
       "button": "Post",
@@ -884,6 +888,8 @@
       "membersClear": "Remove everyone",
       "membersFilter": "Find a member",
       "membersEmpty": "No members to tag",
+      "groupTag": "Tag the group · {type}",
+      "groupMembers": "Choose members …",
       "addDocument": "Attach a document",
       "documents": "Documents",
       "removeDocument": "Remove {name}",

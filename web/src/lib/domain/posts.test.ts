@@ -26,6 +26,7 @@ import {
   siteOf,
   soonTitle,
   sortFiles,
+  suggestGroups,
   suggestPeople,
   titleOf,
   toMarkup,
@@ -225,7 +226,31 @@ describe('headline', () => {
         about: null,
         people: []
       })
-    ).toEqual({ author: 'Bestemor Guri', joiner: null, people: [] });
+    ).toEqual({ author: 'Bestemor Guri', joiner: null, people: [], groups: [] });
+  });
+
+  it('names a tagged group with «med», as a group and not its members', () => {
+    const fosen = { uuid: 'g-fosen', name: 'FOSEN UTVIKLING AS', type: 'company', logo: null };
+    expect(headline({ author: kari, about: null, people: [], groups: [fosen] })).toEqual({
+      author: 'Kari',
+      joiner: 'with',
+      people: [],
+      groups: [fosen]
+    });
+  });
+});
+
+describe('suggestGroups', () => {
+  const groups = [
+    { uuid: 'a', name: 'Fosen Utvikling AS', type: 'company', is_followed: false },
+    { uuid: 'b', name: 'Fotballaget', type: 'team', is_followed: true },
+    { uuid: 'c', name: 'Indre Fosen kommune', type: 'company', is_followed: false }
+  ];
+
+  it('finds groups by any word of the name, followed first, and none for a bare @', () => {
+    expect(suggestGroups(groups, 'fo').map((g) => g.uuid)).toEqual(['b', 'a', 'c']);
+    expect(suggestGroups(groups, 'fosen').map((g) => g.uuid)).toEqual(['a', 'c']);
+    expect(suggestGroups(groups, '')).toEqual([]);
   });
 });
 

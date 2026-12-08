@@ -1,6 +1,6 @@
 <!--
   One post in the timeline (draft 01): who wrote it and who it is about («Kari med Jonas og
-  Ella»), when and where (and in which group), the text with mentions as links, photos,
+  Ella», and tagged groups with who was in them then: PostGroupTag), when and where (and in which group), the text with mentions as links, photos,
   documents as rows that open the file, a link card, and likes and comments. A sensitive post
   says so next to the time. The ⋯ menu opens the post in v1 or deletes it.
 -->
@@ -15,7 +15,7 @@
   import MapPin from '@lucide/svelte/icons/map-pin';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { TimelinePost } from '#contracts';
+  import type { PostGroup, TimelinePost } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { deletePost, toggleReaction } from '#lib/api/queries/posts.ts';
@@ -31,6 +31,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import DocumentRow from './DocumentRow.svelte';
   import LinkCard from './LinkCard.svelte';
+  import PostGroupTag from './PostGroupTag.svelte';
   import { allowed, deniedText } from './permissions.ts';
   import { fileName, headline, isDocument, isImage, isVideo, nameOf, parseBody } from './posts.ts';
 
@@ -49,11 +50,14 @@
   const me = createQuery(() => meQuery());
   const mayDelete = $derived(allowed(me.data?.permissions, 'posts.delete', post.mine));
 
-  /** «Kari med Jonas og Ella» as pieces: names (linked when they are someone) and words. */
+  /**
+   * «Kari med Jonas og Ella» as pieces: names (linked when they are someone), tagged groups
+   * (linked to the group, with who was in it then) and words.
+   */
   const line = $derived.by(() => {
     const head = headline(post);
-    const separators = listSeparators(head.people.length);
-    const out: { text: string; name?: boolean; uuid?: string }[] = [];
+    const separators = listSeparators(head.people.length + head.groups.length);
+    const out: { text: string; name?: boolean; uuid?: string; group?: PostGroup }[] = [];
     if (head.author)
       out.push({ text: head.author, name: true, uuid: post.author?.uuid ?? undefined });
     if (head.joiner)
@@ -61,6 +65,11 @@
     head.people.forEach((person, i) => {
       if (i > 0) out.push({ text: separators[i] ?? ', ' });
       out.push({ text: nameOf(person), name: true, uuid: person.uuid });
+    });
+    head.groups.forEach((group, i) => {
+      const at = head.people.length + i;
+      if (at > 0) out.push({ text: separators[at] ?? ', ' });
+      out.push({ text: group.name, group });
     });
     return out;
   });
@@ -107,8 +116,11 @@
   <header class="head">
     <Avatar name={post.author?.name ?? '?'} src={mediaUrl(post.author?.avatar)} size="lg" />
     <div class="who">
-      <p class="line">
-        {#each line as piece, i (i)}{#if piece.uuid}<a
+      <div class="line">
+        {#each line as piece, i (i)}{#if piece.group}<PostGroupTag
+              post={post.uuid}
+              group={piece.group}
+            />{:else if piece.uuid}<a
               class="name"
               href={resolve('/contacts/[uuid]', { uuid: piece.uuid })}
             >
@@ -118,7 +130,7 @@
             >
               {piece.text}
             </span>{/if}{/each}
-      </p>
+      </div>
       <p class="meta">
         <span>{formatAgo(post.post_date)}</span>
         {#if post.place}<span class="dot">·</span><MapPin /><span>{post.place}</span>{/if}

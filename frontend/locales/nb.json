@@ -844,7 +844,11 @@
       "photo": "Bilde {n} av {count}",
       "video": "Video {n} av {count}",
       "more": "{count} bilder til",
-      "files": "Vedlegg"
+      "files": "Vedlegg",
+      "membersThen": "Hvem var i {name} da",
+      "membersThenTitle": "Medlemmer på den tiden",
+      "membersThenNone": "Ingen medlemmer registrert på den datoen",
+      "openGroup": "Åpne gruppen"
     },
     "composer": {
       "button": "Innlegg",
@@ -884,6 +888,8 @@
       "membersClear": "Fjern alle",
       "membersFilter": "Finn et medlem",
       "membersEmpty": "Ingen medlemmer å merke",
+      "groupTag": "Merk gruppen · {type}",
+      "groupMembers": "Velg medlemmer …",
       "addDocument": "Legg ved dokument",
       "documents": "Dokumenter",
       "removeDocument": "Fjern {name}",

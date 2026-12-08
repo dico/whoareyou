@@ -1,7 +1,8 @@
 <!--
   Writing a post, laid out like v1's composer in v2's look: you and who it is for («Kari
   Nordby → Ella»), who sees it and the day as chips (and «Sensitivt» when it is), a big text
-  field where «@» suggests people (close people first), a card for the first link in the text,
+  field where «@» suggests people (close people first) and groups (tag the group itself, or
+  «Velg medlemmer …» to tick its members one by one), a card for the first link in the text,
   the photos, documents and people on it, and a toolbar for photos, documents, people, the
   group's members (in a group), place and «Sensitivt», with «Del». A dialog on a desktop; on
   a phone the whole screen, with «Del» at the top where the keyboard cannot cover it. Opened
@@ -27,7 +28,7 @@
   import Users from '@lucide/svelte/icons/users';
   import UsersRound from '@lucide/svelte/icons/users-round';
   import X from '@lucide/svelte/icons/x';
-  import type { DirectoryPerson, GroupPerson, PostVisibility } from '#contracts';
+  import type { DirectoryGroup, DirectoryPerson, GroupPerson, PostVisibility } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
@@ -42,6 +43,7 @@
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import FormError from '#lib/ui/FormError.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
+  import IconTile from '#lib/ui/IconTile.svelte';
   import Input from '#lib/ui/Input.svelte';
   import List from '#lib/ui/List.svelte';
   import Menu from '#lib/ui/Menu.svelte';
@@ -52,7 +54,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import DocumentRow from './DocumentRow.svelte';
   import LinkCard from './LinkCard.svelte';
-  import { isoToday } from './groups.ts';
+  import { groupIcon, isoToday, typeLabel } from './groups.ts';
   import { contextText, fold, fullName } from './people.ts';
   import {
     DOCUMENT_ACCEPT,
@@ -64,10 +66,12 @@
     mentionsIn,
     peopleOnPost,
     sortFiles,
+    suggestGroups,
     suggestPeople,
     toMarkup,
     type ComposerStart,
-    type Mention
+    type Mention,
+    type TaggableGroup
   } from './posts.ts';
   import { sensitiveModeOn } from './settings.ts';
 
@@ -91,10 +95,13 @@
   const me = createQuery(meQuery);
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: open }));
   const circleList = createQuery(() => ({ ...myCirclesQuery(), enabled: open }));
+  /** A group picked with «@» and «Velg medlemmer …»; otherwise the members are the post's group's. */
+  let memberGroup = $state<{ uuid: string; name: string } | null>(null);
+  const pickerGroup = $derived(memberGroup ?? group ?? null);
   // A post in a group can tag its members (v1's «Tagg medlemmer»); the page has them already
   const groupPage = createQuery(() => ({
-    ...groupPageQuery(group?.uuid ?? ''),
-    enabled: open && Boolean(group)
+    ...groupPageQuery(pickerGroup?.uuid ?? ''),
+    enabled: open && Boolean(pickerGroup)
   }));
   const people: DirectoryPerson[] = $derived(directory.data?.people ?? []);
   const user = $derived(me.data?.user);
@@ -107,6 +114,8 @@
   let text = $state('');
   let mentions = $state<Mention[]>([]);
   let tags = $state<Mention[]>([]);
+  /** Groups tagged as groups (post_groups): never turned into their members. */
+  let groupTags = $state<TaggableGroup[]>([]);
   let files = $state<File[]>([]);
   /** PDFs and other files that are not photos (v1's «Legg ved dokument»). */
   let documents = $state<File[]>([]);
@@ -160,6 +169,7 @@
       text = '';
       mentions = [];
       tags = [];
+      groupTags = [];
       files = [];
       documents = [];
       place = '';
@@ -167,6 +177,7 @@
       tagOpen = false;
       tagQuery = '';
       membersOpen = false;
+      memberGroup = null;
       memberQuery = '';
       linkUrl = null;
       linkRemoved = [];
@@ -196,7 +207,26 @@
   const named = $derived(mentionsIn(text, mentions));
   const onPost = $derived(peopleOnPost(named, tags, about?.uuid));
   const others = $derived(people.filter((p) => p.uuid !== about?.uuid));
-  const suggestions = $derived(typing ? suggestPeople(others, typing.query) : []);
+  /**
+   * What «@» offers: people, then each matching group twice: the group itself (tagged as a
+   * group) and «Velg medlemmer …» (its members, one by one). Never all members at once.
+   */
+  type Suggestion =
+    | { kind: 'person'; key: string; person: DirectoryPerson }
+    | { kind: 'group' | 'members'; key: string; group: DirectoryGroup };
+  const suggestions: Suggestion[] = $derived.by(() => {
+    if (!typing) return [];
+    const found: Suggestion[] = suggestPeople(others, typing.query).map((person) => ({
+      kind: 'person',
+      key: person.uuid,
+      person
+    }));
+    for (const g of suggestGroups(directory.data?.groups ?? [], typing.query)) {
+      found.push({ kind: 'group', key: `g-${g.uuid}`, group: g });
+      found.push({ kind: 'members', key: `m-${g.uuid}`, group: g });
+    }
+    return found;
+  });
   const tagOptions = $derived(
     tagQuery.trim()
       ? suggestPeople(
@@ -205,7 +235,7 @@
         )
       : []
   );
-  const members = $derived(group ? groupMembers(groupPage.data?.people ?? []) : []);
+  const members = $derived(pickerGroup ? groupMembers(groupPage.data?.people ?? []) : []);
   const everyone = $derived(everyoneToTag(members));
   const isTagged = (uuid: string) => onPost.some((m) => m.uuid === uuid);
   const allTagged = $derived(everyone.length > 0 && everyone.every((p) => isTagged(p.uuid)));
@@ -296,11 +326,55 @@
     }
     const at = typing.start + name.length + 2;
     typing = null;
+    caretTo(at);
+  }
+
+  function caretTo(at: number) {
     const element = area;
+    if (!element) return;
     requestAnimationFrame(() => {
       element.focus();
       element.setSelectionRange(at, at);
     });
+  }
+
+  /** «@fosen» → the group's name in the text, and the group on the post as a group. */
+  function pickGroup(g: DirectoryGroup) {
+    if (!typing || !area) return;
+    const caret = area.selectionStart;
+    text = `${text.slice(0, typing.start)}${g.name} ${text.slice(caret)}`;
+    if (!groupTags.some((x) => x.uuid === g.uuid)) {
+      groupTags = [
+        ...groupTags,
+        { uuid: g.uuid, name: g.name, type: g.type, logo: g.logo ?? null }
+      ];
+    }
+    const at = typing.start + g.name.length + 1;
+    typing = null;
+    caretTo(at);
+  }
+
+  /** «Velg medlemmer …»: the «@fosen» goes, and the group's members open to tick one by one. */
+  function pickMembers(g: DirectoryGroup) {
+    if (!typing || !area) return;
+    const caret = area.selectionStart;
+    text = `${text.slice(0, typing.start)}${text.slice(caret)}`;
+    const at = typing.start;
+    typing = null;
+    memberGroup = { uuid: g.uuid, name: g.name };
+    memberQuery = '';
+    membersOpen = true;
+    caretTo(at);
+  }
+
+  function choose(s: Suggestion) {
+    if (s.kind === 'person') pick(s.person);
+    else if (s.kind === 'group') pickGroup(s.group);
+    else pickMembers(s.group);
+  }
+
+  function untagGroup(uuid: string) {
+    groupTags = groupTags.filter((g) => g.uuid !== uuid);
   }
 
   function keys(event: KeyboardEvent) {
@@ -316,10 +390,10 @@
       const step = event.key === 'ArrowDown' ? 1 : -1;
       active = (active + step + suggestions.length) % suggestions.length;
     } else if (event.key === 'Enter' || event.key === 'Tab') {
-      const person = suggestions[active];
-      if (!person) return;
+      const choice = suggestions[active];
+      if (!choice) return;
       event.preventDefault();
-      pick(person);
+      choose(choice);
     } else if (event.key === 'Escape') {
       // Closes the list, not the sheet
       event.preventDefault();
@@ -356,8 +430,16 @@
     }
   }
 
+  /** The toolbar's «Merk medlemmer»: the members of the group the post is in. */
   function toggleMembers() {
-    membersOpen = !membersOpen;
+    const other = memberGroup !== null;
+    memberGroup = null;
+    membersOpen = other || !membersOpen;
+  }
+
+  function closeMembers() {
+    membersOpen = false;
+    memberGroup = null;
   }
 
   async function toggleTag() {
@@ -452,6 +534,7 @@
     if (audience.visibility === 'circle') post.circle_uuid = audience.circle.uuid;
     if (about) post.about_contact_uuid = about.uuid;
     if (group) post.company_uuid = group.uuid;
+    if (groupTags.length) post.group_uuids = groupTags.map((g) => g.uuid);
     if (day && day !== today) post.post_date = day;
     if (sensitive) post.is_sensitive = true;
     if (link) post.link_preview = link;
@@ -573,20 +656,41 @@
       />
       {#if suggestions.length}
         <ul class="suggestions" aria-label={t('timeline.composer.suggestions')}>
-          {#each suggestions as person, i (person.uuid)}
+          {#each suggestions as choice, i (choice.key)}
             <li>
               <button
                 type="button"
                 class="suggestion"
                 class:active={i === active}
+                class:under={choice.kind === 'members'}
                 onmousedown={(event) => event.preventDefault()}
-                onclick={() => pick(person)}
+                onclick={() => choose(choice)}
               >
-                <Avatar name={fullName(person)} src={mediaUrl(person.avatar)} size="sm" />
-                <span class="person">
-                  <span class="person-name">{fullName(person)}</span>
-                  {#if person.context}<span class="sub">{contextText(person.context)}</span>{/if}
-                </span>
+                {#if choice.kind === 'person'}
+                  {@const person = choice.person}
+                  <Avatar name={fullName(person)} src={mediaUrl(person.avatar)} size="sm" />
+                  <span class="person">
+                    <span class="person-name">{fullName(person)}</span>
+                    {#if person.context}<span class="sub">{contextText(person.context)}</span>{/if}
+                  </span>
+                {:else if choice.kind === 'group'}
+                  <IconTile
+                    icon={groupIcon(choice.group.type)}
+                    src={mediaUrl(choice.group.logo)}
+                    size="sm"
+                  />
+                  <span class="person">
+                    <span class="person-name">{choice.group.name}</span>
+                    <span class="sub">
+                      {t('timeline.composer.groupTag', { type: typeLabel(choice.group.type) })}
+                    </span>
+                  </span>
+                {:else}
+                  <span class="pick-icon"><Users /></span>
+                  <span class="person">
+                    <span class="person-name">{t('timeline.composer.groupMembers')}</span>
+                  </span>
+                {/if}
               </button>
             </li>
           {/each}
@@ -626,13 +730,21 @@
       onchange={attached}
     />
 
-    {#if onPost.length}
+    {#if onPost.length || groupTags.length}
       <div class="chips" role="group" aria-label={t('timeline.composer.people')}>
         {#each onPost as m (m.uuid)}
           <Chip
             label={m.name}
             avatar={{ name: m.name, src: avatarOf(m.uuid) }}
             onremove={() => untag(m.uuid)}
+          />
+        {/each}
+        {#each groupTags as g (g.uuid)}
+          <Chip
+            label={g.name}
+            icon={groupIcon(g.type)}
+            avatar={g.logo ? { name: g.name, src: mediaUrl(g.logo) } : undefined}
+            onremove={() => untagGroup(g.uuid)}
           />
         {/each}
       </div>
@@ -667,8 +779,8 @@
       </div>
     {/if}
 
-    {#if membersOpen && group}
-      {@const title = t('timeline.composer.membersOf', { name: group.name })}
+    {#if membersOpen && pickerGroup}
+      {@const title = t('timeline.composer.membersOf', { name: pickerGroup.name })}
       <section class="members" aria-label={title}>
         <div class="members-head">
           <span class="members-title">{title}</span>
@@ -679,12 +791,7 @@
                 : t('timeline.composer.membersAll', { count: everyone.length })}
             </Button>
           {/if}
-          <IconButton
-            icon={X}
-            size="sm"
-            label={t('ui.close')}
-            onclick={() => (membersOpen = false)}
-          />
+          <IconButton icon={X} size="sm" label={t('ui.close')} onclick={closeMembers} />
         </div>
         {#if members.length > 12}
           <Input
@@ -778,7 +885,7 @@
           <IconButton
             icon={Users}
             label={t('timeline.composer.members')}
-            aria-pressed={membersOpen}
+            aria-pressed={membersOpen && memberGroup === null}
             onclick={toggleMembers}
           />
         {/if}
@@ -908,6 +1015,23 @@
   .suggestion:hover,
   .suggestion.active {
     background: var(--surface-hover);
+  }
+
+  /* «Velg medlemmer …» belongs to the group above it */
+  .suggestion.under {
+    /* Under the name: past the 30px tile and the gap after it */
+    padding-left: calc(var(--s3) + var(--s8) + var(--s2));
+    color: var(--text-2);
+  }
+
+  .pick-icon {
+    display: inline-flex;
+    color: var(--text-3);
+  }
+
+  .pick-icon :global(svg) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
   }
 
   .option {

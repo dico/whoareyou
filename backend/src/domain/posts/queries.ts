@@ -1,5 +1,5 @@
 // Reading posts for v2: the timeline (home, a person's and a group's Tidslinje
-// tab) and memories. Writing goes through service.ts. Who may see a post is decided in
+// tab), memories, and who was in a tagged group on the post's day. Writing goes through service.ts. Who may see a post is decided in
 // access.ts; who is close is decided in contacts/closeness.ts.
 import type { Knex } from 'knex';
 import { db } from '../../db.js';
@@ -8,6 +8,8 @@ import type {
   MemoryDay,
   MemoryDayQuery,
   PhotoMap,
+  PostGroup,
+  PostGroupMembers,
   PostPerson,
   PostView,
   TimelinePage,
@@ -81,6 +83,23 @@ async function tagsOf(postIds: readonly number[]): Promise<Map<number, number[]>
   return map;
 }
 
+/** post id → tagged groups, as the caller's circle knows them (by name). */
+async function groupTagsOf(circle: Circle, postIds: readonly number[]): Promise<Map<number, PostGroup[]>> {
+  const map = new Map<number, PostGroup[]>();
+  if (!postIds.length) return map;
+  const rows = (await db('post_groups')
+    .whereIn('post_id', postIds)
+    .orderBy('id')
+    .select('post_id', 'company_id')) as { post_id: number; company_id: number }[];
+  for (const r of rows) {
+    const g = circle.groupById.get(r.company_id);
+    if (!g) continue;
+    const group = { uuid: g.uuid, name: g.name, type: g.type, logo: g.logo_path };
+    map.set(r.post_id, [...(map.get(r.post_id) ?? []), group]);
+  }
+  return map;
+}
+
 /**
  * Tagged people per post, with everyone its copies are about or tag: a moment the
  * MomentGarden import stored once per child shows as one post about all of them
@@ -147,7 +166,7 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
   const { tags, twins } = await peopleTags(ctx, rows);
   const twinIds = [...twins.values()].flat().map((t) => t.id);
 
-  const [media, links, comments, reactions, authors, guests, users, groups] = await Promise.all([
+  const [media, links, comments, reactions, authors, guests, users, groups, tagged] = await Promise.all([
     db('post_media')
       .whereIn('post_id', [...new Set([...ids, ...twinIds])])
       .orderBy(['sort_order', 'id'])
@@ -243,7 +262,8 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
       ? (db('companies').whereIn('id', groupIds).select('id', 'uuid', 'name') as Promise<
           { id: number; uuid: string; name: string }[]
         >)
-      : []
+      : [],
+    groupTagsOf(circle, ids)
   ]);
 
   const ownMedia = new Map<number, typeof media>();
@@ -288,7 +308,7 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
   }
 
   return rows.map((p): TimelinePost => {
-    const tagged = tags.get(p.id) ?? [];
+    const people = tags.get(p.id) ?? [];
     const contact = p.author_contact_id === null ? undefined : authorOf.get(p.author_contact_id);
     const user = p.created_by === null ? undefined : userOf.get(p.created_by);
     const guest = p.portal_guest_id === null ? undefined : guestOf.get(p.portal_guest_id);
@@ -314,17 +334,18 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
       author,
       about: personOf(circle, p.contact_id),
       group: p.company_id === null ? null : (groupOf.get(p.company_id) ?? null),
-      people: tagged
+      people: people
         .filter((id) => id !== p.contact_id)
         .map((id) => personOf(circle, id))
         .filter((person) => person !== null),
+      groups: tagged.get(p.id) ?? [],
       media: mediaOf.get(p.id) ?? [],
       link_preview: linkOf.get(p.id) ?? null,
       comment_count: commentsOf.get(p.id) ?? 0,
       reaction_count: reaction?.count ?? 0,
       reacted: reaction?.reacted ?? false,
       reaction_names: reaction?.names ?? [],
-      close: isClosePost(circle, p, tagged),
+      close: isClosePost(circle, p, people),
       mine: p.created_by !== null && p.created_by === ctx.userId
     };
   });
@@ -384,10 +405,17 @@ function aboutPerson(ctx: MemberCtx, contactId: number) {
   };
 }
 
-/** In one of these groups (a group and the groups under it). */
+/**
+ * Written in or tagged with one of these groups (a group and the groups under it). Never
+ * through its members: a post about a member is theirs, not the group's.
+ */
 function inGroups(groupIds: readonly number[]) {
   return (q: Knex.QueryBuilder) => {
-    q.whereIn('posts.company_id', groupIds);
+    q.where((w) => {
+      w.whereIn('posts.company_id', groupIds).orWhereExists(
+        db('post_groups').whereRaw('post_groups.post_id = posts.id').whereIn('post_groups.company_id', groupIds)
+      );
+    });
   };
 }
 
@@ -643,6 +671,53 @@ export async function postView(anyCtx: Ctx, uuid: string): Promise<PostView> {
   const [post] = await assemble(ctx, await loadCircle(ctx), [row]);
   if (!post) throw new NotFoundError('Post not found');
   return { post };
+}
+
+/**
+ * GET /api/posts/:uuid/groups/:groupUuid/members: «Medlemmer på den tiden». Who was in a
+ * group tagged on the post (or the one it was written in), here or in a subgroup, on the
+ * post's day: a membership that had started (or has no start) and had not ended (or has no
+ * end). Worked out when asked, never stored, and only people the caller can see.
+ */
+export async function postGroupMembers(anyCtx: Ctx, uuid: string, groupUuid: string): Promise<PostGroupMembers> {
+  const ctx = requireMember(anyCtx);
+  const post = (await db('posts')
+    .modify(visiblePosts(ctx))
+    .where('posts.uuid', uuid)
+    .first('posts.id', 'posts.company_id', db.raw("DATE_FORMAT(posts.post_date, '%Y-%m-%d') as day"))) as
+    | { id: number; company_id: number | null; day: string }
+    | undefined;
+  if (!post) throw new NotFoundError('Post not found');
+  const [groupId, ...below] = await groupAndBelow(ctx, groupUuid);
+  if (groupId === undefined) throw new NotFoundError('Group not found');
+  const onPost =
+    post.company_id === groupId ||
+    Boolean(await db('post_groups').where({ post_id: post.id, company_id: groupId }).first('id'));
+  if (!onPost) throw new NotFoundError('Group not found');
+
+  const links = (await db('contact_companies')
+    .whereIn('company_id', [groupId, ...below])
+    .where('tenant_id', ctx.tenantId)
+    .where((w) => w.whereNull('start_date').orWhere('start_date', '<=', post.day))
+    .where((w) => w.whereNull('end_date').orWhere('end_date', '>=', post.day))
+    .orderBy('id')
+    .select('contact_id', 'company_id', 'title')) as { contact_id: number; company_id: number; title: string | null }[];
+
+  const circle = await loadCircle(ctx);
+  const titleOf = new Map<number, string | null>();
+  for (const l of links) {
+    if (!circle.people.has(l.contact_id)) continue;
+    // The title in the group itself before one in a subgroup
+    if (!titleOf.has(l.contact_id) || (l.company_id === groupId && l.title)) titleOf.set(l.contact_id, l.title);
+  }
+  const members = [...titleOf.entries()]
+    .map(([id, title]) => {
+      const c = circle.people.get(id);
+      return c && { uuid: c.uuid, first_name: c.first_name, last_name: c.last_name, avatar: c.avatar, title };
+    })
+    .filter((m) => m !== undefined)
+    .sort((a, b) => fullName(a.first_name, a.last_name).localeCompare(fullName(b.first_name, b.last_name), 'nb'));
+  return { date: post.day, members };
 }
 
 type PhotoRow = Row & {
