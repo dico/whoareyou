@@ -10,7 +10,12 @@
 -->
 <script lang="ts">
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import Eye from '@lucide/svelte/icons/eye';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import Fingerprint from '@lucide/svelte/icons/fingerprint';
+  import Lock from '@lucide/svelte/icons/lock';
+  import Mail from '@lucide/svelte/icons/mail';
   import type { PasskeyRegistrationOptions, SignedIn } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import {
@@ -42,6 +47,7 @@
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import FormError from '#lib/ui/FormError.svelte';
+  import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
 
@@ -56,6 +62,7 @@
   let password = $state('');
   let code = $state('');
   let newPassword = $state('');
+  let showPassword = $state(false);
   let busy = $state(false);
   let failure = $state('');
   let info = $state('');
@@ -262,12 +269,23 @@
   }
 </script>
 
-{#snippet invitedOnly()}
-  {t('signIn.invitedOnly')}
+{#snippet forgotLink()}
+  <button type="button" class="link" onclick={() => go({ kind: 'forgot' })}>
+    {t('signIn.forgot')}
+  </button>
 {/snippet}
 
-<!-- Once signed in (the passkey offer), the note about invitations is beside the point. -->
-<SignInFrame below={step.kind === 'passkeyOffer' ? undefined : invitedOnly}>
+{#snippet eye()}
+  <IconButton
+    size="sm"
+    icon={showPassword ? EyeOff : Eye}
+    label={t(showPassword ? 'signIn.hidePassword' : 'signIn.showPassword')}
+    aria-pressed={showPassword}
+    onclick={() => (showPassword = !showPassword)}
+  />
+{/snippet}
+
+<SignInFrame>
   {#if step.kind === 'password'}
     <h1>{t('signIn.title')}</h1>
     <form class="form" onsubmit={submitPassword} novalidate>
@@ -283,22 +301,27 @@
         type="email"
         autocomplete="username"
         inputmode="email"
+        icon={Mail}
         bind:value={email}
       />
       <Input
         label={t('signIn.password')}
-        type="password"
+        type={showPassword ? 'text' : 'password'}
         autocomplete="current-password"
+        icon={Lock}
+        action={options.data?.password_reset ? forgotLink : undefined}
+        end={eye}
         bind:value={password}
       />
-      <Button type="submit" variant={passkeyFirst ? 'secondary' : 'primary'} full loading={busy}>
+      <Button
+        type="submit"
+        variant={passkeyFirst ? 'secondary' : 'primary'}
+        full
+        iconEnd={ArrowRight}
+        loading={busy}
+      >
         {t('signIn.submit')}
       </Button>
-      {#if options.data?.password_reset}
-        <Button variant="ghost" size="sm" onclick={() => go({ kind: 'forgot' })}>
-          {t('signIn.forgot')}
-        </Button>
-      {/if}
       {#if passkeys && !passkeyFirst}
         <p class="or"><span>{t('signIn.or')}</span></p>
         <Button full icon={Fingerprint} disabled={busy} onclick={withPasskey}>
@@ -389,12 +412,19 @@
 </SignInFrame>
 
 <style>
-  h1 {
-    font-size: var(--t-2xl);
-  }
-
   .text {
     color: var(--text-2);
+  }
+
+  .link {
+    color: var(--primary);
+    font-size: var(--t-sm);
+    font-weight: 550;
+  }
+
+  .link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .form {

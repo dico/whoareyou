@@ -16,6 +16,8 @@
     hideLabel?: boolean;
     icon?: Component;
     end?: Snippet;
+    /** Beside the label, at the right (Field's `action`). */
+    action?: Snippet;
     /** The <input>, for focusing it from outside. */
     element?: HTMLInputElement;
   };
@@ -29,13 +31,14 @@
     hideLabel,
     icon,
     end,
+    action,
     element = $bindable(),
     type = 'text',
     ...rest
   }: Props = $props();
 </script>
 
-<Field {label} {hint} {error} {optional} {hideLabel} {icon} {end}>
+<Field {label} {hint} {error} {optional} {hideLabel} {icon} {end} {action}>
   {#snippet children(control)}
     <input bind:this={element} {type} bind:value {...control} {...rest} />
   {/snippet}

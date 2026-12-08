@@ -170,10 +170,6 @@
 </SignInFrame>
 
 <style>
-  h1 {
-    font-size: var(--t-2xl);
-  }
-
   .text,
   .note {
     color: var(--text-2);

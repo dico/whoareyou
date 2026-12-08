@@ -1,69 +1,65 @@
 <!--
-  The plain page around signing in and accepting an invitation: the logo and a card in the
-  middle, without the app's menus (nothing behind it is open yet). Phone first: the card
-  fills the width, and the page scrolls as a whole.
+  The page around signing in, accepting an invitation and choosing a new password, without the
+  app's menus (nothing behind it is open yet): the logo's colours on the left (BrandPanel) and
+  the form on the right, without a card. Below 880px the colours become a band on top and the
+  page scrolls as a whole. It says as little as it can about what the app keeps, since anyone
+  can open it. Design: _design/login/b-delt.html.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { asset } from '$app/paths';
-  import Card from '#lib/ui/Card.svelte';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import BrandPanel from '#lib/ui/BrandPanel.svelte';
 
-  let { children, below }: { children: Snippet; below?: Snippet } = $props();
+  let { children }: { children: Snippet } = $props();
 </script>
 
 <div class="screen">
-  <div class="column">
-    <p class="brand">
-      <img src={asset('logo.svg')} alt="" width="36" height="36" />
-      <span>WhoareYou</span>
-    </p>
-    <Card pad>
-      <div class="content">{@render children()}</div>
-    </Card>
-    {#if below}<div class="below">{@render below()}</div>{/if}
-  </div>
+  <BrandPanel pitch={t('signIn.pitch')} />
+  <main class="pane">
+    <div class="content">{@render children()}</div>
+  </main>
 </div>
 
 <style>
   .screen {
     display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     min-height: 100dvh;
-    padding: var(--s8) var(--s4);
-    background: var(--bg);
+    background: var(--surface);
   }
 
-  .column {
+  .pane {
     display: grid;
-    align-content: start;
-    gap: var(--s5);
-    width: 100%;
-    max-width: 26rem;
-    margin: 0 auto;
-  }
-
-  @media (width >= 768px) {
-    .column {
-      align-content: center;
-    }
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--s2);
-    font-size: var(--t-xl);
-    font-weight: 700;
+    place-items: center;
+    padding: var(--s10) var(--s6);
   }
 
   .content {
     display: grid;
-    gap: var(--s4);
+    gap: var(--s5);
+    width: 100%;
+    max-width: 22.5rem;
   }
 
-  .below {
-    color: var(--text-2);
-    font-size: var(--t-sm);
-    text-align: center;
+  .content :global(h1) {
+    font-size: var(--t-3xl);
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  @media (width < 880px) {
+    .screen {
+      grid-template-rows: auto 1fr;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pane {
+      place-items: start center;
+      padding: var(--s8) var(--s5) var(--s10);
+    }
+
+    .content :global(h1) {
+      font-size: var(--t-2xl);
+    }
   }
 </style>

@@ -25,6 +25,7 @@
     framed = true,
     multiline = false,
     end,
+    action,
     children
   }: {
     label: string;
@@ -39,6 +40,8 @@
     multiline?: boolean;
     /** Something at the end inside the frame (a clear button, a chevron). */
     end?: Snippet;
+    /** Something beside the label, at the right (a «Glemt passordet?» link). */
+    action?: Snippet;
     children: Snippet<[ControlProps]>;
   } = $props();
 
@@ -51,10 +54,18 @@
   });
 </script>
 
-<div class="field" class:invalid={error}>
+{#snippet labelText()}
   <label for={id} class:sr-only={hideLabel}>
     {label}{#if optional}<span class="optional">({t('ui.optional')})</span>{/if}
   </label>
+{/snippet}
+
+<div class="field" class:invalid={error}>
+  {#if action}
+    <div class="top">{@render labelText()}{@render action()}</div>
+  {:else}
+    {@render labelText()}
+  {/if}
   {#if framed}
     <div class="frame" class:multiline>
       {#if Icon}<Icon />{/if}
@@ -80,6 +91,13 @@
   label {
     font-size: var(--t-sm);
     font-weight: 550;
+  }
+
+  .top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s3);
   }
 
   .optional {

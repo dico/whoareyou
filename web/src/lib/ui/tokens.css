@@ -64,6 +64,20 @@
   --z-bar: 40;
   --z-toast: 100;
 
+  /* The logo's colours, behind the sign-in screen: the same in both themes */
+  --brand: linear-gradient(135deg, #6366f1, #a855f7 55%, #ec4899);
+  --on-brand: #fff;
+
+  /* Pictures drawn in CSS for the sign-in screen: no real photo shows before signing in */
+  --art-sea: linear-gradient(180deg, #9fd3f0 0 50%, #4fa3c7 50% 64%, #ecd9b4 64%);
+  --art-sunset:
+    radial-gradient(40% 40% at 70% 62%, #ffd38a 0 30%, transparent 31%),
+    linear-gradient(180deg, #f6b28b 0 55%, #b8607a 55% 70%, #5b3a5e 70%);
+  --art-forest:
+    radial-gradient(60% 50% at 20% 100%, #2f5a3a 0 60%, transparent 61%),
+    radial-gradient(60% 55% at 75% 100%, #3d6b48 0 60%, transparent 61%),
+    linear-gradient(180deg, #cfe3d1, #9cc3a4);
+
   /* Labels on photos («For 4 år siden», «+5»): the same in both themes, they sit on the picture */
   --photo-scrim: rgb(20 16 10 / 55%);
   --on-photo: #fff;
@@ -140,6 +154,9 @@
 
   /* The icon on a solid tile */
   --tile-solid-ink: #fff;
+
+  /* Over --brand: nothing in light, a dimmer in dark */
+  --brand-dim: rgb(0 0 0 / 0%);
 }
 
 :root[data-theme='dark'] {
@@ -189,4 +206,5 @@
   --tile-teal: #4fd1c5;
   --tile-teal-subtle: #0f2f2c;
   --tile-solid-ink: #0e1116;
+  --brand-dim: rgb(8 6 24 / 40%);
 }
