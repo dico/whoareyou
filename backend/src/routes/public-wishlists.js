@@ -93,20 +93,30 @@ router.get('/:token/image', async (req, res, next) => {
     const found = await findShare(req.params.token);
     if (!found) return res.status(404).json({ error: 'Not found' });
 
+    // Only a file in the folder it belongs in: a product's picture in that product's folder,
+    // an avatar in a contact's folder in the same household. image_url is text a member can
+    // set, so it could point at any upload (a private post's picture, another household's).
     let url = null;
     if (/^\d+$/.test(req.query.avatar || '')) {
-      url = found.people[Number(req.query.avatar)]?.avatar;
+      const avatar = found.people[Number(req.query.avatar)]?.avatar;
+      const folder = /^\/uploads\/contacts\/([a-f0-9-]+)\/[^/]+$/.exec(avatar || '');
+      if (folder && await db('contacts').where({ uuid: folder[1], tenant_id: found.share.tenant_id }).first('id')) {
+        url = avatar;
+      }
     } else if (/^\d+$/.test(req.query.item || '')) {
       const wishlistIds = found.people.map(p => p.wishlist_id).filter(Boolean);
       const row = wishlistIds.length ? await db('gift_wishlist_items')
         .where({ 'gift_wishlist_items.id': req.query.item, is_fulfilled: false, on_shared_links: true })
         .whereIn('wishlist_id', wishlistIds)
         .join('gift_products', 'gift_wishlist_items.product_id', 'gift_products.id')
-        .select('gift_products.image_url')
+        .where('gift_products.tenant_id', found.share.tenant_id)
+        .select('gift_products.image_url', 'gift_products.uuid')
         .first() : null;
-      url = row?.image_url;
+      if (row?.image_url?.startsWith(`/uploads/products/${row.uuid}/`)) url = row.image_url;
     }
-    if (!url?.startsWith('/uploads/')) return res.status(404).json({ error: 'Not found' });
+    if (!url || url.slice(1).split('/').some(part => part === '..' || part === '.' || !part)) {
+      return res.status(404).json({ error: 'Not found' });
+    }
 
     const uploadsDir = path.resolve(config.uploads?.dir || '/app/uploads');
     const absPath = path.resolve(uploadsDir, url.slice('/uploads/'.length));
