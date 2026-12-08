@@ -10,6 +10,7 @@
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import FormError from '#lib/ui/FormError.svelte';
+  import FieldRow from '#lib/ui/FieldRow.svelte';
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
@@ -71,7 +72,7 @@
 <Sheet bind:open title={t('settings.editProfile')}>
   <form id="profile-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
-    <div class="pair">
+    <FieldRow>
       <Input
         label={t('auth.firstName')}
         bind:value={first}
@@ -85,7 +86,7 @@
         error={errors.last_name}
         autocomplete="family-name"
       />
-    </div>
+    </FieldRow>
     <Input
       label={t('settings.email')}
       type="email"
@@ -107,17 +108,5 @@
   .form {
     display: grid;
     gap: var(--s4);
-  }
-
-  .pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--s3);
-  }
-
-  @media (width <= 479px) {
-    .pair {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

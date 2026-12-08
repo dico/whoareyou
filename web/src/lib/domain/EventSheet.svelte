@@ -130,8 +130,10 @@
       errors.name = t('gifts.sheet.needName');
       return;
     }
+    // 0 or nothing means no budget; anything else must be an amount.
     const amount = priceOf(budget);
-    if (budget.trim() && amount === null) {
+    const zero = Number(budget.replace(/\s/g, '').replace(',', '.')) === 0;
+    if (budget.trim() && amount === null && !zero) {
       errors.budget = t('gifts.sheet.budgetInvalid');
       return;
     }
