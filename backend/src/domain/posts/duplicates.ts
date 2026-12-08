@@ -1,7 +1,9 @@
 // The same moment stored more than once. The MomentGarden import wrote one post per child
 // (and now and then two for the same child): the same text at the same second, each with
 // its own copy of the photo. The rule: same household, same post_date to the second, same
-// trimmed text, and the text is not empty.
+// trimmed text, and the text is not empty. And the same audience: the same visibility and
+// circle, and for private posts the same writer, so neither showing them as one card nor
+// merging them lets anyone see what they could not before.
 //
 // Reading (queries.ts) shows each group as one card: the oldest post, with everyone the
 // copies are about and the photos that are not copies. Opprydding («Like innlegg») merges
@@ -11,6 +13,7 @@ import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type { PostDuplicateGroup, PostDuplicates, PostsMerged } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
+import { ConflictError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
@@ -22,16 +25,30 @@ type Tx = Knex.Transaction;
 /** The text as the rule compares it: trimmed, byte for byte (the column ignores case and accents). */
 const text = (table: string) => `CAST(TRIM(${table}.body) AS BINARY)`;
 
-/** SQL: `other` is a twin of `table`: another post with the same household, second and text. */
+/**
+ * SQL: `other` is a twin of `table`: another post with the same household, second, text and
+ * audience (visibility, circle, and the writer when private).
+ */
 export function twinOf(other: string, table: string) {
   return (q: Knex.QueryBuilder) => {
     q.whereRaw(`${other}.tenant_id = ${table}.tenant_id`)
       .whereRaw(`${other}.post_date = ${table}.post_date`)
       .whereRaw(`${other}.id <> ${table}.id`)
       .whereRaw(`TRIM(${table}.body) <> ''`)
-      .whereRaw(`${text(other)} = ${text(table)}`);
+      .whereRaw(`${text(other)} = ${text(table)}`)
+      .whereRaw(`${other}.visibility = ${table}.visibility`)
+      .whereRaw(`(${table}.visibility <> 'circle' OR ${other}.circle_id <=> ${table}.circle_id)`)
+      .whereRaw(`(${table}.visibility <> 'private' OR ${other}.created_by <=> ${table}.created_by)`);
   };
 }
+
+/** The audience a post has, as twinOf compares it: posts with different ones are never one. */
+const audienceKey = (p: Pick<GroupRow, 'visibility' | 'circle_id' | 'created_by'>) =>
+  [
+    p.visibility,
+    p.visibility === 'circle' ? p.circle_id : '',
+    p.visibility === 'private' ? p.created_by : ''
+  ].join(':');
 
 /**
  * Leaves out the hidden copies: posts with an older twin the caller also sees. The oldest
@@ -84,6 +101,9 @@ type GroupRow = {
   post_date: Date | string;
   contact_id: number | null;
   created_at: Date | string;
+  visibility: string;
+  circle_id: number | null;
+  created_by: number | null;
 };
 
 type MediaRow = { id: number; post_id: number; file_type: string; file_size: number | string };
@@ -112,11 +132,14 @@ async function findGroups(ctx: MemberCtx, q: Knex | Tx = db, onlyIds?: readonly 
       db.raw('TRIM(posts.body) as text'),
       'posts.post_date',
       'posts.contact_id',
-      'posts.created_at'
+      'posts.created_at',
+      'posts.visibility',
+      'posts.circle_id',
+      'posts.created_by'
     )) as GroupRow[];
   const groups = new Map<string, GroupRow[]>();
   for (const r of rows) {
-    const key = `${toIso(r.post_date)}\n${r.text}`;
+    const key = `${toIso(r.post_date)}\n${audienceKey(r)}\n${r.text}`;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   return [...groups.values()].filter((g) => g.length > 1);
@@ -217,6 +240,10 @@ const byWhom = (r: Who) =>
 
 /** One group: the others' people, comments, reactions and new files onto `keep`; the others to the bin. */
 async function mergeGroup(tx: Tx, keep: GroupRow, others: readonly GroupRow[], tally: Tally) {
+  // Never one post out of posts with different audiences (findGroups keeps them apart)
+  if (others.some((o) => audienceKey(o) !== audienceKey(keep))) {
+    throw new ConflictError('Posts with different audiences cannot be merged');
+  }
   const otherIds = others.map((o) => o.id);
   const allIds = [keep.id, ...otherIds];
 
