@@ -3,7 +3,8 @@
   the same, merged in a sheet that shows what the merge will do. Adresser: the same address
   stored more than once. Familie: family links that seem to be missing. Relasjoner: rows
   that do not add up, turned around or deleted. Every change asks first and says exactly
-  what it changes; «not the same» and «not right» set a pair aside until it is brought back.
+  what it changes; «not the same» and «not right» set a pair aside at once, with «Angre»,
+  until it is brought back.
 -->
 <script lang="ts">
   import { page } from '$app/state';
@@ -119,23 +120,21 @@
     merging = true;
   }
 
-  async function notSame(a: CleanupPerson, b: CleanupPerson) {
-    const ok = await confirmDialog({
-      title: t('cleanup.people.notSameQuestion', { a: fullName(a), b: fullName(b) }),
-      text: t('cleanup.people.notSameText'),
-      confirmLabel: t('cleanup.setAside')
-    });
-    if (ok) setPairAside.mutate({ contact1_uuid: a.uuid, contact2_uuid: b.uuid });
+  /** Happens at once, with «Angre» in the toast: nothing about the people changes. */
+  function setPair(a: CleanupPerson, b: CleanupPerson, restore: boolean) {
+    const names = { a: fullName(a), b: fullName(b) };
+    setPairAside.mutate(
+      { contact1_uuid: a.uuid, contact2_uuid: b.uuid, restore },
+      {
+        onSuccess: () =>
+          toast(t(restore ? 'cleanup.people.restored' : 'cleanup.people.asideDone', names), {
+            action: { label: t('ui.undo'), run: () => setPair(a, b, !restore) }
+          })
+      }
+    );
   }
-
-  async function sameAgain(a: CleanupPerson, b: CleanupPerson) {
-    const ok = await confirmDialog({
-      title: t('cleanup.people.restoreQuestion', { a: fullName(a), b: fullName(b) }),
-      text: t('cleanup.people.restoreText'),
-      confirmLabel: t('cleanup.restore')
-    });
-    if (ok) setPairAside.mutate({ contact1_uuid: a.uuid, contact2_uuid: b.uuid, restore: true });
-  }
+  const notSame = (a: CleanupPerson, b: CleanupPerson) => setPair(a, b, false);
+  const sameAgain = (a: CleanupPerson, b: CleanupPerson) => setPair(a, b, true);
 
   /** v1's flat «set aside» rows as two people. */
   const flatPair = (d: {
@@ -220,22 +219,23 @@
     );
   }
 
-  async function suggestionAside(s: Suggestion, restore = false) {
+  /** Happens at once, with «Angre» in the toast: no relation changes. */
+  function suggestionAside(s: Suggestion, restore = false) {
     const sentence = relationSentence(s.contact1, s.suggested_type, s.contact2);
-    const ok = await confirmDialog({
-      title: t(restore ? 'cleanup.family.restoreQuestion' : 'cleanup.family.asideQuestion', {
-        sentence
-      }),
-      text: t(restore ? 'cleanup.family.restoreText' : 'cleanup.family.asideText'),
-      confirmLabel: t(restore ? 'cleanup.restore' : 'cleanup.setAside')
-    });
-    if (!ok) return;
-    setSuggestion.mutate({
-      contact1_uuid: s.contact1.uuid,
-      contact2_uuid: s.contact2.uuid,
-      suggested_type: s.suggested_type,
-      restore
-    });
+    setSuggestion.mutate(
+      {
+        contact1_uuid: s.contact1.uuid,
+        contact2_uuid: s.contact2.uuid,
+        suggested_type: s.suggested_type,
+        restore
+      },
+      {
+        onSuccess: () =>
+          toast(t(restore ? 'cleanup.family.restored' : 'cleanup.family.asideDone', { sentence }), {
+            action: { label: t('ui.undo'), run: () => suggestionAside(s, !restore) }
+          })
+      }
+    );
   }
 
   // ---- Relationships ----

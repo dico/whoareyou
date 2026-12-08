@@ -3045,10 +3045,8 @@
       "sure": "{n} %",
       "merge": "Slå sammen",
       "notSame": "Ikke samme person",
-      "notSameQuestion": "Er {a} og {b} to forskjellige personer?",
-      "notSameText": "Paret vises ikke her lenger. Det ligger under «Satt til side» og kan hentes fram igjen. Ingen av dem endres.",
-      "restoreQuestion": "Vis {a} og {b} som mulig samme person igjen?",
-      "restoreText": "Paret kommer tilbake i listen. Ingen av dem endres."
+      "asideDone": "{a} og {b} er satt til side",
+      "restored": "{a} og {b} vises som mulig samme person igjen"
     },
     "merge": {
       "title": "Slå sammen to personer",
@@ -3167,10 +3165,8 @@
       "notWanted": "Ikke riktig",
       "addQuestion": "Legg til: {sentence}?",
       "addText": "Relasjonen lagres og vises på begge personsidene og i slektstreet.",
-      "asideQuestion": "Sett til side: {sentence}?",
-      "asideText": "Forslaget vises ikke her lenger. Det ligger under «Satt til side» og kan hentes fram igjen. Ingen relasjoner endres.",
-      "restoreQuestion": "Vis forslaget igjen: {sentence}?",
-      "restoreText": "Forslaget kommer tilbake i listen. Ingen relasjoner endres.",
+      "asideDone": "Satt til side: {sentence}",
+      "restored": "Vises igjen: {sentence}",
       "added": "Lagt til: {sentence}",
       "noType": "Typen finnes ikke i denne husstanden"
     },

@@ -3045,10 +3045,8 @@
       "sure": "{n}%",
       "merge": "Merge",
       "notSame": "Not the same person",
-      "notSameQuestion": "Are {a} and {b} two different people?",
-      "notSameText": "The pair is no longer shown here. It is under «Set aside» and can be brought back. Neither of them changes.",
-      "restoreQuestion": "Show {a} and {b} as maybe the same person again?",
-      "restoreText": "The pair comes back in the list. Neither of them changes."
+      "asideDone": "{a} and {b} are set aside",
+      "restored": "{a} and {b} are shown as maybe the same person again"
     },
     "merge": {
       "title": "Merge two people",
@@ -3167,10 +3165,8 @@
       "notWanted": "Not right",
       "addQuestion": "Add: {sentence}?",
       "addText": "The relationship is saved and shown on both person pages and in the family tree.",
-      "asideQuestion": "Set aside: {sentence}?",
-      "asideText": "The suggestion is no longer shown here. It is under «Set aside» and can be brought back. No relationship changes.",
-      "restoreQuestion": "Show the suggestion again: {sentence}?",
-      "restoreText": "The suggestion comes back in the list. No relationship changes.",
+      "asideDone": "Set aside: {sentence}",
+      "restored": "Shown again: {sentence}",
       "added": "Added: {sentence}",
       "noType": "This household does not have that type"
     },
