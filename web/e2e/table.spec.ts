@@ -7,7 +7,7 @@ const section = (page: Page) => page.locator('[data-section="table"]');
 const grid = (page: Page) => page.getByRole('grid', { name: 'Klasseliste' });
 /** The cell in a person's row under a column. */
 const cellOf = (page: Page, name: string, column: string) =>
-  grid(page).locator(`tbody tr:has(td:first-child:text-is("${name}")) td[data-label="${column}"]`);
+  grid(page).locator(`tbody tr:has(td:first-child:has-text("${name}")) td[data-label="${column}"]`);
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
