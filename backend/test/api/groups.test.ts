@@ -350,11 +350,6 @@ describe('v2: the group page', () => {
   });
 
   it('lists a sensitive member only in sensitive mode, and says so (the composer’s «Merk alle» skips them)', async () => {
-    const choir = await group('Koret', 'other');
-    await join(choir, uuids.Marte!);
-    await join(choir, await person('Hemmelig', { is_sensitive: true }));
-    expect((await page(choir)).people.map((x) => x.first_name)).toEqual(['Marte']);
-
     // A session in sensitive mode, as v1 and v2 turn it on
     const user = await db('users').where({ id: ola.id }).first();
     const sessionId = `00000000-0000-4000-9000-${String(ola.id).padStart(12, '0')}`;
@@ -369,10 +364,19 @@ describe('v2: the group page', () => {
       expires_at: new Date(Date.now() + 86_400_000),
       show_sensitive_until: new Date(Date.now() + 3_600_000)
     });
-    const res = await request(app)
-      .get(`/api/companies/${choir}/page`)
-      .set('Authorization', `Bearer ${generateAccessToken(user, sessionId)}`)
-      .expect(200);
+    const auth = `Bearer ${generateAccessToken(user, sessionId)}`;
+
+    const choir = await group('Koret', 'other');
+    await join(choir, uuids.Marte!);
+    const secret = await person('Hemmelig', { is_sensitive: true });
+    await request(app)
+      .post(`/api/companies/${choir}/employees`)
+      .set('Authorization', auth)
+      .send({ contact_uuid: secret })
+      .expect(201);
+
+    expect((await page(choir)).people.map((x) => x.first_name)).toEqual(['Marte']);
+    const res = await request(app).get(`/api/companies/${choir}/page`).set('Authorization', auth).expect(200);
     const sensitive = strictPage.parse(res.body).people.map((x) => [x.first_name, x.sensitive]);
     expect(sensitive).toEqual([
       ['Hemmelig', true],

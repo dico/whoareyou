@@ -26,7 +26,7 @@
   });
 </script>
 
-<div class="card" class:removable={onremove}>
+<div class="card" class:removable={Boolean(onremove)}>
   <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- another site -->
   <a class="link" href={link.url} target="_blank" rel="noopener noreferrer">
     {#if link.image_url && !failed}

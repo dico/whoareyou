@@ -96,13 +96,6 @@
     ...groupPageQuery(group?.uuid ?? ''),
     enabled: open && Boolean(group)
   }));
-  // A card for the first link in the text, as v1 showed while writing; it can be removed
-  const wantLink = $derived(open && linkUrl !== null && !linkRemoved.includes(linkUrl));
-  const linkCard = createQuery(() => ({
-    ...linkPreviewQuery(linkUrl ?? ''),
-    enabled: wantLink
-  }));
-  const link = $derived(wantLink && linkCard.data?.title ? linkCard.data : null);
   const people: DirectoryPerson[] = $derived(directory.data?.people ?? []);
   const user = $derived(me.data?.user);
   const myName = $derived(user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '');
@@ -148,6 +141,17 @@
     add(list: FileList | readonly File[] | null | undefined): void;
   };
   let photos = $state<PhotoField>();
+
+  // A card for the first link in the text, as v1 showed while writing; it can be removed
+  const wantLink = $derived.by(() => {
+    const url = linkUrl;
+    return open && url !== null && !linkRemoved.includes(url);
+  });
+  const linkCard = createQuery(() => ({
+    ...linkPreviewQuery(linkUrl ?? ''),
+    enabled: wantLink
+  }));
+  const link = $derived(wantLink && linkCard.data?.title ? linkCard.data : null);
 
   // A fresh form each time it opens, before the sheet shows it; then the right place in focus.
   $effect.pre(() => {

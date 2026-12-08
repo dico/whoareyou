@@ -240,7 +240,11 @@ export const fileName = (m: { file_path: string; original_name: string | null })
 /** A document as a row: the kind in capitals («PDF») and which icon. */
 export function documentOf(name: string): { ext: string; kind: DocumentKind } {
   const ext = /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toLowerCase() ?? '';
-  const kind = /^(xlsx?|csv)$/.test(ext) ? 'sheet' : /^(pdf|docx?|txt)$/.test(ext) ? 'text' : 'file';
+  const kind = /^(xlsx?|csv)$/.test(ext)
+    ? 'sheet'
+    : /^(pdf|docx?|txt)$/.test(ext)
+      ? 'text'
+      : 'file';
   return { ext: ext.toUpperCase(), kind };
 }
 
