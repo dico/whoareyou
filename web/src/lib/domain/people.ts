@@ -17,6 +17,8 @@ export type Filters = {
   q: string;
   show: Show;
   group: GroupFilter | null;
+  /** A label's id. */
+  label: number | null;
   missing: Missing | null;
   sort: Sort;
 };
@@ -24,14 +26,16 @@ export type Filters = {
 const SHOWS: readonly Show[] = ['all', 'family', 'following'];
 const MISSING: readonly Missing[] = ['birthday', 'photo', 'howwemet'];
 
-/** Filters from the URL (?q, ?show, ?group, ?missing, ?sort), with defaults for anything odd. */
+/** Filters from the URL (?q, ?show, ?group, ?label, ?missing, ?sort), with defaults for anything odd. */
 export function filtersFrom(params: Pick<URLSearchParams, 'get'>): Filters {
   const show = params.get('show') as Show;
   const missing = params.get('missing') as Missing;
+  const label = params.get('label');
   return {
     q: params.get('q') ?? '',
     show: SHOWS.includes(show) ? show : 'all',
     group: params.get('group') || null,
+    label: /^\d+$/.test(label ?? '') ? Number(label) : null,
     missing: MISSING.includes(missing) ? missing : null,
     sort: params.get('sort') === 'mentioned' ? 'mentioned' : 'name'
   };
@@ -43,6 +47,7 @@ export function searchFor(filters: Partial<Filters>): string {
   if (filters.q?.trim()) params.set('q', filters.q.trim());
   if (filters.show && filters.show !== 'all') params.set('show', filters.show);
   if (filters.group) params.set('group', filters.group);
+  if (filters.label) params.set('label', String(filters.label));
   if (filters.missing) params.set('missing', filters.missing);
   if (filters.sort && filters.sort !== 'name') params.set('sort', filters.sort);
   const query = params.toString();
@@ -178,10 +183,15 @@ function inGroup(p: DirectoryPerson, group: GroupFilter | null): boolean {
   return group === 'none' ? p.groups.length === 0 : p.groups.includes(group);
 }
 
+function inLabel(p: DirectoryPerson, label: number | null): boolean {
+  return label === null || p.labels.includes(label);
+}
+
 export type Counts = {
   show: Record<Show, number>;
   groups: Map<string, number>;
   noGroup: number;
+  labels: Map<number, number>;
   missing: Record<Missing, number>;
 };
 
@@ -191,22 +201,27 @@ export function countFacets(people: readonly DirectoryPerson[], filters: Filters
     show: { all: 0, family: 0, following: 0 },
     groups: new Map(),
     noGroup: 0,
+    labels: new Map(),
     missing: { birthday: 0, photo: 0, howwemet: 0 }
   };
   for (const p of people) {
     const shown = inShow(p, filters.show);
     const grouped = inGroup(p, filters.group);
+    const labelled = inLabel(p, filters.label);
     const lacking = !filters.missing || isMissing(p, filters.missing);
-    if (grouped && lacking) {
+    if (grouped && labelled && lacking) {
       counts.show.all++;
       if (inShow(p, 'family')) counts.show.family++;
       if (inShow(p, 'following')) counts.show.following++;
     }
-    if (shown && lacking) {
+    if (shown && labelled && lacking) {
       for (const uuid of p.groups) counts.groups.set(uuid, (counts.groups.get(uuid) ?? 0) + 1);
       if (!p.groups.length) counts.noGroup++;
     }
-    if (shown && grouped) {
+    if (shown && grouped && lacking) {
+      for (const id of p.labels) counts.labels.set(id, (counts.labels.get(id) ?? 0) + 1);
+    }
+    if (shown && grouped && labelled) {
       for (const m of MISSING) if (isMissing(p, m)) counts.missing[m]++;
     }
   }
@@ -226,6 +241,7 @@ export function filterPeople(
     (p) =>
       inShow(p, filters.show) &&
       inGroup(p, filters.group) &&
+      inLabel(p, filters.label) &&
       (!filters.missing || isMissing(p, filters.missing)) &&
       words.every((w) => search.get(p.uuid)?.includes(w))
   );

@@ -35,6 +35,7 @@ function person(first_name: string, extra: Partial<DirectoryPerson> = {}): Direc
     followed: false,
     context: null,
     groups: [],
+    labels: [],
     last_mentioned_at: null,
     has_how_we_met: false,
     ...extra
@@ -76,7 +77,8 @@ const directory: ContactDirectory = {
     person('Thomas'),
     person('Ola', { last_name: 'Nordby', family: true })
   ],
-  groups: []
+  groups: [],
+  labels: []
 };
 
 const group: GroupSummary = {

@@ -86,6 +86,8 @@ export const DirectoryPerson = z.object({
   context: ContextLine.nullable(),
   /** Current groups, as uuids into `groups`. */
   groups: z.array(z.string()),
+  /** Their labels, as ids into `labels`. */
+  labels: z.array(z.number().int()),
   /** Date of the newest post you can see that is about or tags them. */
   last_mentioned_at: Timestamp.nullable(),
   has_how_we_met: z.boolean()
@@ -98,6 +100,15 @@ export const DirectoryGroup = GroupRef.extend({
 });
 export type DirectoryGroup = z.infer<typeof DirectoryGroup>;
 
+/** A label («Merkelapp») that someone you can see has. */
+export const DirectoryLabel = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  color: z.string().nullable(),
+  category: z.string().nullable()
+});
+export type DirectoryLabel = z.infer<typeof DirectoryLabel>;
+
 /**
  * GET /api/contacts/directory: everyone you can see, at once, for the person
  * list in v2. Yourself not included. Groups are those with a current member here.
@@ -105,7 +116,9 @@ export type DirectoryGroup = z.infer<typeof DirectoryGroup>;
 export const ContactDirectory = z.object({
   self_uuid: z.string().nullable(),
   people: z.array(DirectoryPerson),
-  groups: z.array(DirectoryGroup)
+  groups: z.array(DirectoryGroup),
+  /** Labels with a current member here, by name. */
+  labels: z.array(DirectoryLabel)
 });
 export type ContactDirectory = z.infer<typeof ContactDirectory>;
 

@@ -58,6 +58,9 @@ beforeAll(async () => {
     .send({ contact_uuid: uuids.Lise, title: 'Prosjektleder' })
     .expect(201);
   await person(ola, 'Mona', { is_favorite: true, how_we_met: 'Naboen i Fjordgata\nFlyttet hit i 2019' });
+  const label = await as(ola).post('/api/labels').send({ name: 'Nabo', color: '#3366cc' }).expect(201);
+  uuids.label = String(label.body.label?.id ?? label.body.id);
+  await as(ola).post(`/api/labels/${uuids.label}/contacts`).send({ contact_uuid: uuids.Mona }).expect(201);
   await person(ola, 'Hemmelig', { is_sensitive: true });
   await person(kari, 'Karis egen', { visibility: 'private' });
   await as(ola)
@@ -108,6 +111,13 @@ describe('GET /api/contacts/directory', () => {
     expect(dir.groups).toEqual([
       { uuid: uuids.group, name: 'Fosen IKT', type: 'company', is_followed: false }
     ]);
+  });
+
+  it('lists labels, and which people have them', async () => {
+    const dir = ContactDirectory.parse((await as(ola).get('/api/contacts/directory')).body);
+    expect(dir.labels).toEqual([expect.objectContaining({ id: Number(uuids.label), name: 'Nabo' })]);
+    expect(dir.people.find((p) => p.first_name === 'Mona')?.labels).toEqual([Number(uuids.label)]);
+    expect(dir.people.find((p) => p.first_name === 'Lise')?.labels).toEqual([]);
   });
 
   it('hides sensitive people and other members’ private ones', async () => {

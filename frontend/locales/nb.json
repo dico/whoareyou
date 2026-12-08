@@ -2748,6 +2748,9 @@
       "title": "Grupper",
       "none": "Uten gruppe"
     },
+    "labels": {
+      "title": "Merkelapper"
+    },
     "missing": {
       "title": "Mangler",
       "birthday": "Bursdag, i familien",

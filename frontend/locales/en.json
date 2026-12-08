@@ -2748,6 +2748,9 @@
       "title": "Groups",
       "none": "No group"
     },
+    "labels": {
+      "title": "Labels"
+    },
     "missing": {
       "title": "Missing",
       "birthday": "Birthday, in the family",
