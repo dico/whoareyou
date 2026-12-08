@@ -39,6 +39,7 @@ function person(first_name: string, extra: Partial<DirectoryPerson> = {}): Direc
 
 const directory: ContactDirectory = {
   self_uuid: 'me',
+  labels: [{ id: 7, name: 'Nabo', color: null, category: null }],
   groups: [{ uuid: 'g1', name: '3B, Lilleby', type: 'class', is_followed: false }],
   people: [
     person('Åse', { family: true, context: { kind: 'relation', type: 'spouse' }, avatar: 'a.jpg' }),
