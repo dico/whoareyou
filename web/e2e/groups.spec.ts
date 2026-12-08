@@ -522,9 +522,11 @@ test('the map keeps your view when layers, Nære or the search change', async ({
     .getByRole('region', { name: 'Kart' })
     .getByRole('button', { name: /^Lilleby skole/ });
   await expect(school).toHaveCount(1);
-  await page.getByRole('button', { name: 'Vis på kartet' }).click();
-  const groups = page.getByRole('menuitemcheckbox', { name: 'Grupper' });
-  await expect(groups).toHaveAttribute('aria-checked', 'true');
+  // Each layer is a toggle in the toolbar (05cf69c)
+  const groups = page
+    .getByRole('group', { name: 'Vis på kartet' })
+    .getByRole('button', { name: 'Grupper' });
+  await expect(groups).toHaveAttribute('aria-pressed', 'true');
   await groups.click();
   await expect(page).toHaveURL(/hide=groups/);
   await expect(school).toHaveCount(0);
@@ -567,10 +569,12 @@ test('the map: a photo pin opens the photo, and the photo opens its post', async
   await expect(page).toHaveURL(/at=p500/);
   const panel = page.getByRole('complementary', { name: '5. desember 2020' });
   await expect(panel.getByText('Tur langs Ladestien i sludd.')).toBeVisible();
-  await expect(panel.getByRole('link', { name: 'Åpne bildet' })).toHaveAttribute(
-    'href',
-    /\/uploads\/posts\/fjord-0\.jpg/
-  );
+  // The photo opens large in the image viewer, not in a new tab (b1cd0b1)
+  await panel.getByRole('button', { name: 'Åpne bildet' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Bilde' });
+  await expect(viewer.locator('img')).toHaveAttribute('src', /\/uploads\/posts\/fjord-0\.jpg/);
+  await viewer.getByRole('button', { name: 'Lukk' }).click();
+  await expect(viewer).toBeHidden();
   await panel.getByRole('button', { name: 'Åpne innlegget' }).click();
   const sheet = page.getByRole('dialog', { name: '5. desember 2020' });
   await expect(sheet.locator('[data-post="m-fjord"]')).toContainText('Tur langs Ladestien');
@@ -607,8 +611,10 @@ test('the map: photos on one spot open as a list, follow Nære and can be hidden
   // Nære leaves out the photo about Marte; the layer can be turned off
   await page.getByRole('link', { name: 'Nære' }).click();
   await expect(side.getByText('5 personer på 5 steder · 4 bilder')).toBeVisible();
-  await page.getByRole('button', { name: 'Vis på kartet' }).click();
-  await page.getByRole('menuitemcheckbox', { name: 'Bilder' }).click();
+  await page
+    .getByRole('group', { name: 'Vis på kartet' })
+    .getByRole('button', { name: 'Bilder' })
+    .click();
   await expect(page).toHaveURL(/hide=photos/);
   await expect(side.getByText('5 personer på 5 steder', { exact: true })).toBeVisible();
   await expect(page.locator('.leaflet-marker-icon img')).toHaveCount(0);

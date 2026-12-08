@@ -42,8 +42,11 @@ test('at phone width a recipient opens in a sheet', async ({ page }) => {
 
 test('«Fått»: a line and Enter saves what the family got', async ({ page }) => {
   await page.goto('/v2/gifts/events/e-jul26?modus=fatt');
-  const field = page.getByRole('combobox', { name: 'Ny gave til Kari og Ola' });
-  await field.fill('Mormor og morfar: ullgenser, bok', FIRST);
+  // «Legg til gave» on the recipients' card opens a row: Fra, Gave and Lagre
+  await page.getByRole('button', { name: 'Ny gave til Kari og Ola' }).click(FIRST);
+  const row = page.getByRole('form', { name: 'Ny gave til Kari og Ola' });
+  const field = row.getByRole('combobox', { name: 'Gave' });
+  await field.fill('Mormor og morfar: ullgenser, bok');
   await field.press('Enter');
   await expect
     .poll(() => sentTo('POST', '/api/gifts/events/e-jul26/received'))
@@ -162,11 +165,17 @@ test('an occasion is under Anledninger, and ⌄ by its name switches to another'
   await page.getByRole('link', { name: /Ella 8 år/ }).click(FIRST);
   await expect(page).toHaveURL(/\/v2\/gifts\/events\/e-ella26$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Ella 8 år' })).toBeVisible();
-  const pills = page.getByRole('group', { name: 'Gaver' });
-  await expect(pills.getByRole('link')).toHaveText(['Anledninger', 'Ønskelister', 'Produkter']);
-  await expect(pills.getByRole('link', { name: 'Anledninger' })).toHaveAttribute(
+  // The section's bar above the heading: «Gaver» and its parts, with Anledninger marked
+  const nav = page.getByRole('main').getByRole('navigation', { name: 'Gaver' });
+  await expect(nav.getByRole('link')).toHaveText([
+    'Gaver',
+    'Anledninger',
+    'Ønskelister',
+    'Produkter'
+  ]);
+  await expect(nav.getByRole('link', { name: 'Anledninger' })).toHaveAttribute(
     'aria-current',
-    'page'
+    'true'
   );
 
   await page.getByRole('button', { name: 'Bytt anledning' }).click();
@@ -240,15 +249,17 @@ test('«Gave» in the + sheet opens the gift sheet for the next occasion', async
   const sheet = page.getByRole('dialog', { name: 'Legg til gave' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('combobox', { name: 'Hendelse' })).toHaveValue('e-jul26');
-  await expect(page).toHaveURL(/\/v2\/gifts$/);
+  // Gaver is the next occasion's page
+  await expect(page).toHaveURL(/\/v2\/gifts\/events\/e-jul26$/);
 });
 
 test('products: search by name', async ({ page }) => {
   await page.goto('/v2/gifts/products');
-  await expect(page.getByRole('button', { name: /Kaffekvern/ })).toBeVisible(FIRST);
+  // Each product links to its own page
+  await expect(page.getByRole('link', { name: /Kaffekvern/ })).toBeVisible(FIRST);
   await page.getByRole('searchbox', { name: 'Søk produkter...' }).fill('kok');
-  await expect(page.getByRole('button', { name: /Kaffekvern/ })).toBeHidden();
-  await expect(page.getByRole('button', { name: /Kokebok/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Kaffekvern/ })).toBeHidden();
+  await expect(page.getByRole('link', { name: /Kokebok/ })).toBeVisible();
 });
 
 test('the person page shows the gift card when Christmas is near', async ({ page }) => {
@@ -300,12 +311,18 @@ test('no gift card for someone you do not give gifts to', async ({ page }) => {
 test('«Del» makes a link to a wishlist, copies it with one tap, and stops it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/v2/gifts/wishlists');
-  await expect(page.getByRole('heading', { name: 'Delte lenker' })).toBeVisible(FIRST);
-  await expect(page.getByText('2 ønsker · delt med lenke')).toBeVisible();
-  const karis = page.getByRole('listitem').filter({ hasText: 'Delt siden 20. november 2026' });
+  // The links are in the «Del» sheet, and the button says how many there are
+  await page.getByRole('button', { name: /^Del\s*2$/ }).click(FIRST);
+  const all = page.getByRole('dialog', { name: 'Del ønskelister med lenke' });
+  const karis = all
+    .getByRole('region', { name: 'Delte lenker' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Delt siden 20. november 2026' });
   await expect(karis).toContainText('Kari');
   await karis.getByRole('button', { name: 'Kopier lenken' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Lenken er kopiert' })).toBeVisible();
+  await all.getByRole('button', { name: 'Avbryt' }).click();
+  await expect(all).toBeHidden();
 
   // Ola has no link: one is made for his list.
   await page.getByRole('button', { name: 'Del ønskelisten til Ola Nordby' }).click();
@@ -328,11 +345,13 @@ test('«Del» makes a link to a wishlist, copies it with one tap, and stops it',
 
 test('a link can show more lists, at the same address', async ({ page }) => {
   await page.goto('/v2/gifts/wishlists');
+  await page.getByRole('button', { name: /^Del\s*2$/ }).click(FIRST);
   await page
+    .getByRole('region', { name: 'Delte lenker' })
     .getByRole('listitem')
     .filter({ hasText: 'Delt siden 20. november 2026' })
     .getByRole('button', { name: 'Endre' })
-    .click(FIRST);
+    .click();
   const sheet = page.getByRole('dialog', { name: 'Delt med lenke' });
   await expect(sheet.getByText(/\/w\/tok-kari$/)).toBeVisible();
   await sheet.getByRole('switch', { name: 'Ola Nordby' }).check();

@@ -1,7 +1,7 @@
 // Opprydding under Innstillinger (admins), with v1's clean-up routes faked: pictures at phone
-// and desktop width and of the merge sheet; and for each tab, that nothing is sent before the
-// question that says what will change is answered, and what is sent after. A member sees
-// none of it.
+// and desktop width and of the merge sheet; for merges, that nothing is sent before the
+// question that says what will change is answered, and what is sent after; «Ja» and «Snu»
+// happen at once, with «Angre» in the toast. A member sees none of it.
 import type { Page } from '@playwright/test';
 import { ME, test, expect } from './fixtures.ts';
 
@@ -189,7 +189,7 @@ async function fakeCleanup(page: Page) {
         return route.fulfill({ json: { dismissed: [] } });
       if (path === '/api/relationships' && method === 'POST') {
         state.suggestions = [];
-        return route.fulfill({ status: 201, json: { message: 'Relationship created' } });
+        return route.fulfill({ status: 201, json: { message: 'Relationship created', id: 42 } });
       }
       if (path === '/api/relationships/consistency')
         return route.fulfill({ json: { issues: state.issues } });
@@ -307,15 +307,17 @@ test('the same address twice is merged into the copy on the map', async ({ page 
   ]);
 });
 
-test('a missing family link is added the right way round', async ({ page }) => {
+test('a missing family link is added the right way round, at once and with «Angre»', async ({
+  page
+}) => {
   const api = await fakeCleanup(page);
   await page.goto('/v2/settings/cleanup?tab=family');
 
-  await page.getByRole('main').getByRole('button', { name: 'Legg til', exact: true }).click();
-  const dialog = page.getByRole('alertdialog');
-  await expect(dialog.getByText('Legg til: Mor Lie er besteforelder til Sonja Lie?')).toBeVisible();
-  expect(api.writes()).toEqual([]);
-  await dialog.getByRole('button', { name: 'Legg til', exact: true }).click();
+  // «Ja» adds it straight away (cb066d5): no question, «Angre» in the toast instead.
+  await page
+    .getByRole('button', { name: 'Ja, legg til: Mor Lie er besteforelder til Sonja Lie' })
+    .click();
+  await expect(page.getByText('Lagt til: Mor Lie er besteforelder til Sonja Lie')).toBeVisible();
   await expect(page.getByText('Ingen forslag. Familien henger sammen.')).toBeVisible();
   // «Mor is Sonja's grandparent»: the row is Sonja → Mor
   expect(api.writes()).toEqual([
@@ -328,22 +330,18 @@ test('a missing family link is added the right way round', async ({ page }) => {
   ]);
 });
 
-test('a relationship stored the wrong way round is turned around', async ({ page }) => {
+test('a relationship stored the wrong way round is turned around, at once and with «Angre»', async ({
+  page
+}) => {
   const api = await fakeCleanup(page);
   await page.goto('/v2/settings/cleanup?tab=relations');
 
   await expect(
     page.getByText('Fødselsårene passer ikke: Barn Lie (1990) og Mor Lie (1950).')
   ).toBeVisible();
+  // «Snu» turns it at once (cb066d5), and the toast says how it stands now.
   await page.getByRole('button', { name: 'Snu', exact: true }).click();
-  const dialog = page.getByRole('alertdialog');
-  await expect(
-    dialog.getByText(
-      'Nå: Barn Lie er forelder til Mor Lie. Etter: Mor Lie er forelder til Barn Lie.'
-    )
-  ).toBeVisible();
-  expect(api.writes()).toEqual([]);
-  await dialog.getByRole('button', { name: 'Snu', exact: true }).click();
+  await expect(page.getByText('Snudd: Mor Lie er forelder til Barn Lie')).toBeVisible();
   await expect(
     page.getByText('Ingen problemer funnet. Alle relasjoner ser konsistente ut.')
   ).toBeVisible();

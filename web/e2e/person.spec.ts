@@ -40,7 +40,10 @@ test('family: the timeline with a milestone, and Om and Familie beside it', asyn
   await expect(moved).toContainText('1. august 2024 · Til Trondheim');
   await moved.click();
   const sheet = page.getByRole('dialog', { name: 'Endre livshendelse' });
-  await expect(sheet.getByRole('combobox', { name: 'Hendelsestype' })).toHaveValue('2');
+  // The kinds are a grid of icons, one radio each (d45b5a8)
+  await expect(
+    sheet.getByRole('group', { name: 'Hendelsestype' }).getByRole('radio', { name: 'Flyttet' })
+  ).toBeChecked();
   await sheet.getByRole('button', { name: 'Avbryt' }).click();
 
   const side = page.getByRole('complementary', { name: 'Om Ella' });
@@ -121,6 +124,8 @@ test('contact info: a pasted link is recognised, Enter saves it, and the guess c
   const side = page.getByRole('complementary', { name: 'Om Marte' });
   const quick = side.getByRole('textbox', { name: 'Legg til kontaktinfo' });
 
+  // The field is behind «+ Legg til kontaktinfo» (3696152)
+  await side.getByRole('button', { name: 'Legg til kontaktinfo' }).click();
   await quick.fill('instagram.com/marte');
   await expect(side.getByRole('button', { name: 'Instagram' })).toBeVisible();
   let saved = page.waitForRequest(
@@ -131,11 +136,13 @@ test('contact info: a pasted link is recognised, Enter saves it, and the guess c
     field_type_id: 5,
     value: 'https://instagram.com/marte'
   });
-  await expect(quick).toHaveValue('');
+  // Saved, the field folds away again behind «+ Legg til kontaktinfo»
+  await expect(quick).toBeHidden();
   const info = side.getByRole('list', { name: 'Kontaktinfo' });
   await expect(info.getByRole('link', { name: 'instagram.com/marte' })).toBeVisible();
 
   // A web site that is really her LinkedIn: the guess is changed before saving.
+  await side.getByRole('button', { name: 'Legg til kontaktinfo' }).click();
   await quick.fill('haugen.no/cv');
   await side.getByRole('button', { name: 'Nettside' }).click();
   await page.getByRole('menuitemradio', { name: 'LinkedIn' }).click();
@@ -211,7 +218,7 @@ test('phone: Tidslinje, Om and Bilder as tabs, and Om holds the cards', async ({
   await tabs.getByRole('link', { name: 'Om' }).click();
   await expect(page).toHaveURL(/\/v2\/contacts\/p-marte\?tab=about$/);
   await expect(page.getByRole('heading', { name: 'Om Marte' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Legg til kontaktinfo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Legg til kontaktinfo' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Familie' })).toBeVisible();
 });
 

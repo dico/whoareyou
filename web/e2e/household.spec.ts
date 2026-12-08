@@ -647,17 +647,22 @@ test('an admin makes a child limited, and chooses what limited members may delet
     body: { role: 'limited' }
   });
 
-  // Roller og tilgang: limited members may not delete posts at all
+  // Roller og tilgang: limited members may not delete posts at all. A check box per role,
+  // and «Bare egne» under it where the action has one.
   await page.getByRole('link', { name: /Roller og tilgang/ }).click();
   await expect(page).toHaveURL(/\/v2\/settings\/household\/roles$/);
-  const posts = page.locator('select[data-role="limited"][data-action="posts.delete"]');
-  await expect(posts).toHaveValue('own');
-  // Groups do not say who made them, so there is no «Egne»
+  const posts = page.locator('[data-role="limited"][data-action="posts.delete"]');
+  const allowed = posts.getByRole('checkbox').first();
+  const own = posts.getByRole('checkbox', { name: 'Bare egne' });
+  await expect(allowed).toBeChecked();
+  await expect(own).toBeChecked();
+  // Adding is all or nothing, so there is no «Bare egne»
   await expect(
-    page.locator('select[data-role="limited"][data-action="groups.delete"] option')
-  ).toHaveText(['Alle', 'Ingen']);
-  await posts.selectOption('none');
+    page.locator('[data-role="limited"][data-action="contacts.create"]').getByRole('checkbox')
+  ).toHaveCount(1);
+  await allowed.uncheck();
   await expect(page.getByText('Endret fra standard')).toBeVisible();
+  await expect(own).toBeDisabled();
   expect(sent).toContainEqual({
     method: 'PUT',
     path: '/auth/permissions',
@@ -667,7 +672,8 @@ test('an admin makes a child limited, and chooses what limited members may delet
   // Back to the defaults, after asking
   await page.getByRole('button', { name: 'Tilbakestill' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Tilbakestill' }).click();
-  await expect(posts).toHaveValue('own');
+  await expect(allowed).toBeChecked();
+  await expect(own).toBeChecked();
   expect(sent).toContainEqual({ method: 'DELETE', path: '/auth/permissions', body: undefined });
 });
 
