@@ -39,6 +39,7 @@ Portal middleware resolves:
 ```
 
 ### Controls
+- **Switch in code**: `PORTAL_ENABLED` (env, `config.portal.enabled`), **off by default**. See «Off until phase 8» below.
 - **Global toggle**: `system_settings.portal_enabled` — system admin
 - **Tenant toggle**: `tenants.portal_enabled` — household admin
 - **Per-guest deactivation**
@@ -71,10 +72,18 @@ Portal middleware resolves:
 
 ## Pages
 
-The portal has no pages now. v1 had them (`/portal/login`, `/portal`, `/portal/s/<token>`, and a Portal tab under the household admin), and they went with v1 at the switch to the new app. They come back in phase 8 of [v2-plan.md](v2-plan.md). Until then:
-- The data and the API (`/api/portal`, `/api/portal-admin`) are unchanged.
-- Links in portal e-mails (`/portal`, `/portal/s/<token>`) open the app's sign-in screen, where guests cannot sign in («Fant ikke siden» for a member who is signed in).
-- A system admin can still turn the portal on or off (Innstillinger → Systemadministrasjon → Innlogging).
+The portal has no pages now. v1 had them (`/portal/login`, `/portal`, `/portal/s/<token>`, and a Portal tab under the household admin), and they went with v1 at the switch to the new app. They come back in phase 8 of [v2-plan.md](v2-plan.md).
+
+### Off until phase 8
+
+Until the pages are back, the portal is off in code: `config.portal.enabled` (`backend/src/config/index.js`), from the environment variable `PORTAL_ENABLED`, is off unless it is `true`. While it is off:
+- Every route under `/api/portal` answers 404, the logins (`/auth/login`), share links (`/auth/link`) and `/auth/refresh` too (`routes/portal.js`).
+- `portalAuthenticate` (`middleware/portal-auth.js`) answers 404, so a portal token opens nothing, and the portal's fallback on `/uploads` (`app.js`) lets no guest in (401).
+- No digest e-mails go to guests (`services/portal-notification-email.js`), since they link to the portal.
+- The data (`portal_guests`, `portal_guest_contacts`, `portal_share_links`, `portal_sessions`, guests' posts, comments and hearts) is kept, and `/api/portal-admin` (household admins) still works.
+- Links already sent (`/portal`, `/portal/s/<token>`) open the app's sign-in screen, where guests cannot sign in («Fant ikke siden» for a member who is signed in).
+
+The system admin's toggle (Innstillinger → Systemadministrasjon → Innlogging) and the household's (`tenants.portal_enabled`) only count when the switch is on. Phase 8 turns it on (`PORTAL_ENABLED=true` in the compose file, or the default changed) together with the pages. Tests that use the portal set `config.portal.enabled = true` (`backend/test/api/post-notifications.test.ts`, `portal-off.test.ts`).
 
 ## Database Tables
 

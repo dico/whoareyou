@@ -36,6 +36,13 @@ const portalUpload = multer({
 
 const router = Router();
 
+// The portal is off in code until the app has its pages again (config.portal,
+// docs/portal.md): every route here, the logins and share links too, answers 404.
+router.use((req, res, next) => {
+  if (!config.portal.enabled) return next(new AppError('Not found', 404));
+  next();
+});
+
 // ── Auth (no middleware — public endpoints) ──
 
 // POST /api/portal/auth/login — portal guest login

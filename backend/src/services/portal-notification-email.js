@@ -20,6 +20,8 @@ const DIGEST_THROTTLE_HOURS = 6;
  * filtered to contacts the guest has access to via `portal_guest_contacts`.
  */
 export async function sendPortalGuestDigest(guestId) {
+  // No e-mails linking to a portal that is off (config.portal, docs/portal.md)
+  if (!config.portal.enabled) return 0;
   const guest = await db('portal_guests')
     .where({ id: guestId, is_active: true, notifications_enabled: true })
     .whereNotNull('email')
@@ -141,6 +143,7 @@ export async function sendPortalGuestDigest(guestId) {
  * from callers. Each guest is individually throttled — safe to call often.
  */
 export async function sendPortalDigestsForTenant(tenantId) {
+  if (!config.portal.enabled) return;
   const guests = await db('portal_guests')
     .where({ tenant_id: tenantId, is_active: true, notifications_enabled: true })
     .whereNotNull('email')

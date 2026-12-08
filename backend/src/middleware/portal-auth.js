@@ -12,6 +12,10 @@ import { getSetting } from '../utils/settings.js';
  */
 export async function portalAuthenticate(req, res, next) {
   try {
+    // The portal is off in code until it has pages again (config.portal, docs/portal.md).
+    // This also closes the portal's fallback on /uploads (app.js).
+    if (!config.portal.enabled) throw new AppError('Not found', 404);
+
     // Check global portal toggle
     const globalEnabled = await getSetting('portal_enabled', 'true');
     if (globalEnabled !== 'true') {

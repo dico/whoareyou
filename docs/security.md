@@ -289,6 +289,7 @@ The threat model is **physical proximity, short window**. The implementation is 
 
 ### Portal Toggles
 - **Global**: `system_settings.portal_enabled` — system admin controls
+- **In code**: `PORTAL_ENABLED` (`config.portal.enabled`), off by default until the app has portal pages (phase 8, 8 Dec 2026). While it is off, every `/api/portal` route and `portalAuthenticate` answer 404, the `/uploads` fallback lets no guest in, and guests get no digest e-mails ([portal.md](portal.md)). The data and `/api/portal-admin` stay.
 - **Per-tenant**: `tenants.portal_enabled` — household admin controls
 - Both checked in `portalAuthenticate` middleware on EVERY request
 

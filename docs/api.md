@@ -388,7 +388,7 @@ System settings, SMTP config, tenant management, IP security.
 MomentGarden ZIP import, loves/comments sync with user mapping. The app has no page for it yet (phase 8).
 
 ### Portal (`/api/portal`)
-Guest auth (login, share link), timeline, comments, reactions. See [portal.md](portal.md). The portal has no pages yet (phase 8).
+Guest auth (login, share link), timeline, comments, reactions. See [portal.md](portal.md). The portal has no pages yet (phase 8), and is off in code until then (`PORTAL_ENABLED`): every route answers 404.
 
 ### Portal Admin (`/api/portal-admin`)
 Guest CRUD, share link management, session oversight.

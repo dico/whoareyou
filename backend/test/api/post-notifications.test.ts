@@ -189,6 +189,8 @@ function memberCtx(m: Member, extra: Partial<Ctx> = {}): Ctx {
 
 /** A portal guest who was given `contactUuid`, and requests with a portal token for them. */
 async function portalGuest(name: string, contactUuid: string) {
+  // The portal is off in code until it has pages again (config.portal); this test turns it on
+  config.portal.enabled = true;
   await db('tenants').where({ id: fam.tenantId }).update({ portal_enabled: true });
   const res = await as(ola)
     .post('/api/portal-admin/guests')
