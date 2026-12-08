@@ -320,6 +320,57 @@ function drawPhoto(route: Route) {
   return route.fulfill({ contentType: 'image/svg+xml', body });
 }
 
+/** A comment as GET /api/posts/:uuid/comments gives it. */
+type Comment = {
+  id: number;
+  body: string;
+  created_at: string;
+  user: { first_name: string; avatar: string | null };
+  contact_uuid: string | null;
+  is_own: boolean;
+  can_delete: boolean;
+};
+
+const comment = (
+  id: number,
+  who: string,
+  uuid: string | null,
+  body: string,
+  at: string,
+  own = false
+) => ({
+  id,
+  body,
+  created_at: at,
+  user: { first_name: who, avatar: null },
+  contact_uuid: uuid,
+  is_own: own,
+  can_delete: own
+});
+
+/** The comments the fake server starts with: as many as the posts' comment_count. */
+const COMMENTS: Record<string, Comment[]> = {
+  't-snow': [
+    comment(
+      1,
+      'Ola',
+      'p-ola',
+      'Vinduet var min idé, bare så det er sagt.',
+      '2026-12-04T17:02:00.000Z'
+    )
+  ],
+  'g-trip': [
+    comment(
+      2,
+      'Marte',
+      'p-marte',
+      'Så fin tur! Ella var så stolt av kantarellene.',
+      '2026-10-14T18:10:00.000Z'
+    ),
+    comment(3, 'Kari', null, 'Frosken fikk bli igjen i skogen 🐸', '2026-10-14T19:30:00.000Z', true)
+  ]
+};
+
 /** What the fake server keeps for a test: posts written, likes and hidden memories. */
 export type PostStore = {
   created: Post[];
@@ -327,6 +378,13 @@ export type PostStore = {
   hidden: Set<string>;
   completed: Set<number>;
   sent: { body: Record<string, unknown>; files: number }[];
+  /** Comments by post, written ones added and removed ones gone. */
+  comments: Map<string, Comment[]>;
+  /** What PUT /api/posts/:uuid was sent, in order. */
+  changes: { uuid: string; body: Record<string, unknown> }[];
+  /** Photos and files taken away (DELETE …/media/:id) and turned (…/rotate). */
+  removedMedia: number[];
+  rotated: number[];
 };
 
 export const newStore = (): PostStore => ({
@@ -334,8 +392,42 @@ export const newStore = (): PostStore => ({
   liked: new Set(),
   hidden: new Set(),
   completed: new Set(),
-  sent: []
+  sent: [],
+  comments: new Map(Object.entries(COMMENTS).map(([k, v]) => [k, [...v]])),
+  changes: [],
+  removedMedia: [],
+  rotated: []
 });
+
+/** A post as the fake server has it now: its comments counted, the changes sent applied. */
+function current(p: Post, store: PostStore): Post {
+  let out: Post = {
+    ...withLikes(p, store),
+    comment_count: store.comments.get(p.uuid)?.length ?? 0
+  };
+  for (const { uuid, body } of store.changes) {
+    if (uuid !== p.uuid) continue;
+    const find = (id: unknown) => PEOPLE.find((q) => q.uuid === id) ?? null;
+    if (typeof body.body === 'string') out = { ...out, body: body.body };
+    if ('place' in body) out = { ...out, place: (body.place as string | null) ?? null };
+    if (typeof body.visibility === 'string') {
+      out = { ...out, visibility: body.visibility as Post['visibility'] };
+    }
+    if (typeof body.is_sensitive === 'boolean') out = { ...out, is_sensitive: body.is_sensitive };
+    if (Array.isArray(body.contact_uuids)) {
+      out = { ...out, people: body.contact_uuids.flatMap((id) => find(id) ?? []) };
+    }
+    if ('about_contact_uuid' in body) out = { ...out, about: find(body.about_contact_uuid) };
+    if ('company_uuid' in body) {
+      out = { ...out, group: GROUPS.find((g) => g.uuid === body.company_uuid) ?? null };
+    }
+  }
+  return { ...out, media: out.media.filter((m) => !store.removedMedia.includes(m.id)) };
+}
+
+/** Every post the fake server knows, as it is now. */
+const allPosts = (store: PostStore): Post[] =>
+  [...store.created, ...TIMELINE, ...CLASS_POSTS, ...MEMORIES].map((p) => current(p, store));
 
 const stores = new WeakMap<Page, PostStore>();
 /** The store a page writes to, to share it with a second page. */
@@ -354,7 +446,7 @@ function timeline(url: URL, store: PostStore) {
   const group = url.searchParams.get('group');
   const close = url.searchParams.get('scope') === 'close';
   let all = [...store.created, ...TIMELINE, ...(group ? CLASS_POSTS : [])].map((p) =>
-    withLikes(p, store)
+    current(p, store)
   );
   if (contact) {
     all = all.filter((p) => p.about?.uuid === contact || p.people.some((q) => q.uuid === contact));
@@ -489,6 +581,62 @@ export async function fakePosts(page: Page, store: PostStore = newStore()) {
           })
         );
         return route.fulfill({ status: 201, json: { post: { uuid } } });
+      }
+      const view = /^\/api\/posts\/([^/]+)\/view$/.exec(path);
+      if (view) {
+        const found = allPosts(store).find((p) => p.uuid === view[1]);
+        return found
+          ? route.fulfill({ json: { post: found } })
+          : route.fulfill({ status: 404, json: { error: 'Post not found' } });
+      }
+      const comments = /^\/api\/posts\/([^/]+)\/comments(?:\/(\d+))?$/.exec(path);
+      if (comments) {
+        const uuid = comments[1] ?? '';
+        const list = store.comments.get(uuid) ?? [];
+        if (method === 'GET') return route.fulfill({ json: { comments: list } });
+        if (method === 'POST') {
+          const { body } = request.postDataJSON() as { body: string };
+          const added = {
+            ...comment(100 + list.length, 'Kari', null, body.trim(), new Date().toISOString(), true)
+          };
+          store.comments.set(uuid, [...list, added]);
+          return route.fulfill({ status: 201, json: { comment: added } });
+        }
+        if (method === 'DELETE') {
+          store.comments.set(
+            uuid,
+            list.filter((c) => c.id !== Number(comments[2]))
+          );
+          return route.fulfill({ json: { message: 'Comment deleted' } });
+        }
+      }
+      const media = /^\/api\/posts\/([^/]+)\/media\/(\d+)(\/rotate)?$/.exec(path);
+      if (media) {
+        const id = Number(media[2]);
+        if (media[3]) {
+          store.rotated.push(id);
+          return route.fulfill({
+            json: {
+              message: 'Rotated',
+              media: {
+                id,
+                file_path: '/uploads/posts/turned.jpg',
+                medium_path: null,
+                thumbnail_path: null
+              }
+            }
+          });
+        }
+        store.removedMedia.push(id);
+        return route.fulfill({ json: { message: 'Media deleted' } });
+      }
+      const change = /^\/api\/posts\/([^/]+)$/.exec(path);
+      if (change && method === 'PUT') {
+        store.changes.push({
+          uuid: change[1] ?? '',
+          body: request.postDataJSON() as Record<string, unknown>
+        });
+        return route.fulfill({ json: { post: { uuid: change[1] } } });
       }
       if (path === '/api/calendar/upcoming') return route.fulfill({ json: UPCOMING });
       if (path === '/api/reminders') {

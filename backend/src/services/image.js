@@ -66,37 +66,54 @@ export async function processImage(inputPath, subDir, filename, { keepOriginal =
 }
 
 /**
- * Rotate an image 90° clockwise on disk — overwrites all variants (full, medium, thumb).
+ * Rotate an image 90° clockwise into new files (full, medium, thumb), next to the old ones,
+ * which are left for the caller to remove. New names, so browsers that cached the old
+ * picture (uploads are cached for a day) fetch the turned one.
  * @param {string} filePath - Web path e.g. /uploads/posts/uuid/media_0.webp
+ * @returns {Promise<{ filePath: string, mediumPath: string | null, thumbnailPath: string }>}
  */
-export async function rotateImage(filePath) {
+export async function rotateImageAs(filePath) {
   const rel = filePath.replace(/^\/uploads\//, '');
-  const absPath = path.join(uploadsDir, rel);
+  const absPath = path.resolve(uploadsDir, rel);
+  if (!absPath.startsWith(path.resolve(uploadsDir) + path.sep)) throw new Error('Outside uploads');
 
-  // Derive variant paths from the main file
   const dir = path.dirname(absPath);
   const ext = path.extname(absPath);
   const base = path.basename(absPath, ext);
-  const mediumPath = path.join(dir, `${base}_medium${ext}`);
-  const thumbPath = path.join(dir, `${base}_thumb${ext}`);
+  // media_1_2 → media_1_2_r<time>; turned again, the old mark is replaced
+  const next = `${base.replace(/_r\d+$/, '')}_r${Date.now()}`;
+  const webDir = path.posix.dirname(filePath);
+  const oldMedium = path.join(dir, `${base}_medium${ext}`);
 
-  // Read file into memory first so sharp releases the file handle before we overwrite
-  const mainInput = await fs.readFile(absPath);
-  const mainBuf = await sharp(mainInput, { failOn: 'none' }).rotate(90).webp({ quality: imageConfig.quality }).toBuffer();
-  await fs.writeFile(absPath, mainBuf);
+  const mainBuf = await sharp(await fs.readFile(absPath), { failOn: 'none' })
+    .rotate(90)
+    .webp({ quality: imageConfig.quality })
+    .toBuffer();
+  await fs.writeFile(path.join(dir, `${next}.webp`), mainBuf);
 
-  // Rotate medium (if exists)
+  // The medium picture, when there is one
+  let mediumPath = null;
   try {
-    const medInput = await fs.readFile(mediumPath);
-    const medBuf = await sharp(medInput, { failOn: 'none' }).rotate(90).webp({ quality: imageConfig.quality }).toBuffer();
-    await fs.writeFile(mediumPath, medBuf);
-  } catch {}
+    const medBuf = await sharp(await fs.readFile(oldMedium), { failOn: 'none' })
+      .rotate(90)
+      .webp({ quality: imageConfig.quality })
+      .toBuffer();
+    await fs.writeFile(path.join(dir, `${next}_medium.webp`), medBuf);
+    mediumPath = `${webDir}/${next}_medium.webp`;
+  } catch {
+    // none, or unreadable: the full picture is used instead
+  }
 
-  // Regenerate thumbnail from rotated main
   await sharp(mainBuf, { failOn: 'none' })
     .resize(imageConfig.thumbnailSize, imageConfig.thumbnailSize, { fit: 'cover' })
     .webp({ quality: imageConfig.quality })
-    .toFile(thumbPath);
+    .toFile(path.join(dir, `${next}_thumb.webp`));
+
+  return {
+    filePath: `${webDir}/${next}.webp`,
+    mediumPath,
+    thumbnailPath: `${webDir}/${next}_thumb.webp`,
+  };
 }
 
 /**

@@ -64,6 +64,8 @@ export const TimelinePost = z.object({
   post_date: Timestamp,
   place: z.string().nullable(),
   visibility: PostVisibility,
+  /** The circle that sees it, when `visibility` is 'circle'. */
+  circle: z.object({ uuid: z.string(), name: z.string() }).nullable().default(null),
   is_sensitive: z.boolean(),
   /** Who wrote it: a family member's or a portal guest's contact. */
   author: z
@@ -297,3 +299,42 @@ export type MediaAdded = z.infer<typeof MediaAdded>;
 /** POST /api/posts/:uuid/comments and the portal's. */
 export const CommentInput = z.object({ body: z.string().trim().min(1).max(10_000) });
 export type CommentInput = z.infer<typeof CommentInput>;
+
+/**
+ * One comment on a post, in v1's shape: plain text (no mentions), by a member, a portal guest
+ * or a contact from an import. `user.first_name` is the name shown; `contact_uuid` links it.
+ */
+export const PostComment = z.object({
+  id: z.number().int(),
+  body: z.string(),
+  created_at: Timestamp,
+  user: z.object({ first_name: z.string(), avatar: z.string().nullable() }),
+  contact_uuid: z.string().nullable(),
+  /** Written by the signed-in user. */
+  is_own: z.boolean(),
+  /** The signed-in user may remove it: their own, or any as the household's admin. */
+  can_delete: z.boolean().default(false)
+});
+export type PostComment = z.infer<typeof PostComment>;
+
+/** GET /api/posts/:uuid/comments: oldest first. */
+export const PostComments = z.object({ comments: z.array(PostComment) });
+export type PostComments = z.infer<typeof PostComments>;
+
+/** POST /api/posts/:uuid/comments answers with the new comment. */
+export const CommentCreated = z.object({ comment: PostComment });
+export type CommentCreated = z.infer<typeof CommentCreated>;
+
+/**
+ * POST /api/posts/:uuid/media/:id/rotate: turned 90° clockwise. The files get new names, so
+ * no browser keeps showing the old picture from its cache.
+ */
+export const MediaRotated = z.object({
+  media: z.object({
+    id: z.number().int(),
+    file_path: z.string(),
+    medium_path: z.string().nullable(),
+    thumbnail_path: z.string().nullable()
+  })
+});
+export type MediaRotated = z.infer<typeof MediaRotated>;

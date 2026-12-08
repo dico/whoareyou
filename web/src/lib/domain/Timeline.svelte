@@ -2,16 +2,20 @@
   The timeline (draft 01): «Nære | Alle», posts a page at a time, and what «Nære» left out
   as one line at the end. Used on Hjem and on a person's (`contact`) and a group's (`group`)
   Tidslinje tab. On a person's page their life events are milestones among the posts, by date. New posts from other devices come in through realtime (the query is under
-  ['posts']).
+  ['posts']). `focus` is a post a link pointed to («?post=», from a notification or search):
+  marked where it is, or fetched and shown first when it is not among the posts loaded (far
+  down, or left out by «Nære»). Files dropped on it start a post (`ondropfiles`, v1's feed).
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import { resolve } from '$app/paths';
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
+  import ImagePlus from '@lucide/svelte/icons/image-plus';
   import MessagesSquare from '@lucide/svelte/icons/messages-square';
   import type { HiddenPosts, ProfileLifeEvent, TimelineScope } from '#contracts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
-  import { timelineQuery } from '#lib/api/queries/posts.ts';
+  import { postViewQuery, timelineQuery } from '#lib/api/queries/posts.ts';
+  import { toast } from '#lib/ui/toast.svelte.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -22,6 +26,7 @@
   import LifeEventRow from './LifeEventRow.svelte';
   import { placeMilestones } from './life.ts';
   import { fullName, searchFor } from './people.ts';
+  import { focusPlace } from './post-edit.ts';
   import PostCard from './PostCard.svelte';
 
   let {
@@ -32,7 +37,9 @@
     onlifeevent,
     showScope = true,
     composer,
-    action
+    action,
+    focus = null,
+    ondropfiles
   }: {
     scope?: TimelineScope;
     /** Only posts about or tagging this person. */
@@ -48,12 +55,76 @@
     composer?: Snippet;
     /** At the far right of the «Nære | Alle» row. */
     action?: Snippet;
+    /** A post to show marked (its uuid), first if it is not loaded. */
+    focus?: string | null;
+    /** Files dropped on the timeline: a new post with them. */
+    ondropfiles?: (files: File[]) => void;
   } = $props();
 
   const feed = createInfiniteQuery(() => timelineQuery(scope, { contact, group }));
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: showScope }));
 
-  const posts = $derived(feed.data?.pages.flatMap((page) => page.posts) ?? []);
+  const loaded = $derived(feed.data?.pages.flatMap((page) => page.posts) ?? []);
+
+  // ── «?post=» ──
+  const focused = createQuery(() => ({
+    ...postViewQuery(focus ?? ''),
+    enabled: Boolean(focus),
+    retry: false
+  }));
+  /** Where the post is, decided once the first page is in: in the list, or first. */
+  let place = $state<{ uuid: string; first: boolean } | null>(null);
+  /** Marked for a moment, then like the others. */
+  let marked = $state<string | null>(null);
+  $effect(() => {
+    const uuid = focus;
+    if (!uuid || !feed.isSuccess || place?.uuid === uuid) return;
+    place = { uuid, first: focusPlace(uuid, loaded) === 'first' };
+    marked = uuid;
+  });
+  $effect(() => {
+    if (focus && focused.isError) {
+      toast(t('timeline.focusGone'), { tone: 'bad' });
+      place = null;
+    }
+  });
+  const first = $derived(
+    place?.first && focused.data && focused.data.post.uuid === place.uuid ? focused.data.post : null
+  );
+  // Into view once it is there, and unmarked after a while
+  $effect(() => {
+    const uuid = marked;
+    if (!uuid || (place?.first && !first)) return;
+    void tick().then(() =>
+      document
+        .querySelector(`[data-post="${CSS.escape(uuid)}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    );
+    const done = setTimeout(() => (marked = null), 4000);
+    return () => clearTimeout(done);
+  });
+  /** The list, without the post shown first. */
+  const posts = $derived(first ? loaded.filter((p) => p.uuid !== first.uuid) : loaded);
+
+  // ── Files dropped on the timeline ──
+  let dragging = $state(false);
+  const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
+  function dragOver(event: DragEvent) {
+    if (!ondropfiles || !hasFiles(event)) return;
+    event.preventDefault();
+    dragging = true;
+  }
+  function dragLeave(event: DragEvent) {
+    const into = event.relatedTarget;
+    if (!(into instanceof Node) || !(event.currentTarget as Node).contains(into)) dragging = false;
+  }
+  function drop(event: DragEvent) {
+    if (!ondropfiles || !hasFiles(event)) return;
+    event.preventDefault();
+    dragging = false;
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (files.length) ondropfiles(files);
+  }
   const milestones = $derived(
     placeMilestones(
       posts.map((p) => p.post_date),
@@ -85,7 +156,21 @@
   });
 </script>
 
-<div class="timeline">
+<div
+  class="timeline"
+  class:dragging
+  role="feed"
+  aria-busy={feed.isFetching}
+  ondragover={dragOver}
+  ondragleave={dragLeave}
+  ondrop={drop}
+>
+  {#if dragging}
+    <div class="drop" aria-hidden="true">
+      <ImagePlus />
+      <span>{t('timeline.dropHere')}</span>
+    </div>
+  {/if}
   {#if showScope}
     <ScopeSwitch
       label={t('timeline.scope.label')}
@@ -124,20 +209,23 @@
       {/snippet}
     </EmptyState>
   {:else}
+    {#if first}
+      <PostCard post={first} inGroup={group} focused={marked === first.uuid} />
+    {/if}
     {#if posts.length || lifeEvents.length}
       <div class="posts">
         {#each posts as post, i (post.uuid)}
           {#each milestones.before[i] ?? [] as event (event.uuid)}
             <LifeEventRow {event} onopen={onlifeevent} />
           {/each}
-          <PostCard {post} inGroup={group} />
+          <PostCard {post} inGroup={group} focused={marked === post.uuid} />
         {/each}
         {#each milestones.after as event (event.uuid)}
           <LifeEventRow {event} onopen={onlifeevent} />
         {/each}
       </div>
     {/if}
-    {#if !posts.length && !hidden.count}
+    {#if !posts.length && !hidden.count && !first}
       <EmptyState
         icon={MessagesSquare}
         title={scope === 'close' && showScope
@@ -161,10 +249,41 @@
 
 <style>
   .timeline {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s3);
     min-width: 0;
+    border-radius: var(--radius-lg);
+    outline: 2px dashed transparent;
+    outline-offset: var(--s2);
+    transition: outline-color var(--fast);
+  }
+
+  /* Files held over the timeline: dropping them starts a post */
+  .timeline.dragging {
+    outline-color: var(--primary);
+  }
+
+  .drop {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s2);
+    padding-top: var(--s16);
+    border-radius: var(--radius-lg);
+    background: color-mix(in sRGB, var(--primary-subtle) 85%, transparent);
+    color: var(--primary);
+    font-weight: 600;
+    pointer-events: none;
+  }
+
+  .drop :global(svg) {
+    width: var(--icon-lg);
+    height: var(--icon-lg);
   }
 
   .posts,

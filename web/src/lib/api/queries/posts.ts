@@ -1,10 +1,13 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/svelte-query';
 import {
+  CommentCreated,
   Gallery,
   LinkPreviewFound,
   MediaAdded,
+  MediaRotated,
   MemoryDay,
   PhotoMap,
+  PostComments,
   PostCreated,
   PostGroupMembers,
   PostView,
@@ -153,6 +156,98 @@ export const sharePost = mutation({
   },
   invalidates: () => [['posts'], ['contacts']],
   silent: true
+});
+
+/**
+ * What can change on a post (PUT /api/posts/:uuid, see PostPatch): only what is sent. Null
+ * clears who or which group it is about (back to the timeline) and the link card.
+ */
+export type PostChange = {
+  body?: string;
+  post_date?: string;
+  about_contact_uuid?: string | null;
+  company_uuid?: string | null;
+  contact_uuids?: string[];
+  group_uuids?: string[];
+  place?: string | null;
+  visibility?: PostVisibility;
+  circle_uuid?: string | null;
+  is_sensitive?: boolean;
+  link_preview?: LinkPreview | null;
+};
+
+/** One change at once (who sees it, where it is): moved, or back with «Angre». */
+export const changePost = mutation({
+  fn: (v: { uuid: string; change: PostChange }) =>
+    apiSend('PUT', `/posts/${encodeURIComponent(v.uuid)}`, v.change),
+  invalidates: () => [['posts'], ['contacts'], ['groups']]
+});
+
+/**
+ * «Lagre» in the composer's edit mode: the text and settings, then the photos and files taken
+ * away, then the new ones (v1's steps). When only the new files fail, the post is saved and
+ * `photosError` says why.
+ */
+export const savePost = mutation({
+  fn: async (v: { uuid: string; change: PostChange; removed: number[]; files: File[] }) => {
+    const uuid = encodeURIComponent(v.uuid);
+    await apiSend('PUT', `/posts/${uuid}`, v.change);
+    for (const id of v.removed) await apiSend('DELETE', `/posts/${uuid}/media/${id}`);
+    let photosError: string | null = null;
+    if (v.files.length) {
+      const form = new FormData();
+      for (const file of v.files) form.append('media', file);
+      try {
+        await apiSend('POST', `/posts/${uuid}/media`, form, MediaAdded);
+      } catch (error) {
+        photosError = error instanceof Error ? error.message : String(error);
+      }
+    }
+    return { photosError };
+  },
+  invalidates: () => [['posts'], ['contacts'], ['groups']],
+  silent: true
+});
+
+/** A photo turned 90° clockwise; it gets new file names, so the new picture shows at once. */
+export const rotatePhoto = mutation({
+  fn: (v: { uuid: string; media: number }) =>
+    apiSend(
+      'POST',
+      `/posts/${encodeURIComponent(v.uuid)}/media/${v.media}/rotate`,
+      {},
+      MediaRotated
+    ),
+  invalidates: () => [['posts']]
+});
+
+/** A post's comments, oldest first. Under ['posts'], so a comment from elsewhere shows up. */
+export const commentsQuery = (uuid: string) =>
+  queryOptions({
+    queryKey: ['posts', 'comments', uuid] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/posts/${encodeURIComponent(uuid)}/comments`, PostComments, { signal }),
+    staleTime: 30_000
+  });
+
+/** A comment; the count on the card and the list both follow. */
+export const addComment = mutation({
+  fn: (v: { uuid: string; body: string }) =>
+    apiSend(
+      'POST',
+      `/posts/${encodeURIComponent(v.uuid)}/comments`,
+      { body: v.body },
+      CommentCreated
+    ),
+  invalidates: () => [['posts']],
+  silent: true
+});
+
+/** One's own comment (or anyone's, for an admin). */
+export const deleteComment = mutation({
+  fn: (v: { uuid: string; id: number }) =>
+    apiSend('DELETE', `/posts/${encodeURIComponent(v.uuid)}/comments/${v.id}`),
+  invalidates: () => [['posts']]
 });
 
 /** «Lik» / stop liking. */

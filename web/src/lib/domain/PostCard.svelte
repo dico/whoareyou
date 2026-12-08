@@ -1,8 +1,12 @@
 <!--
   One post in the timeline (draft 01): who wrote it and who it is about («Kari med Jonas og
   Ella», and tagged groups with who was in them then: PostGroupTag), when and where (and in which group), the text with mentions as links, photos,
-  documents as rows that open the file, a link card, and likes and comments. A sensitive post
-  says so next to the time. The ⋯ menu opens the post in v1 or deletes it.
+  documents as rows that open the file, a link card, and likes and comments. Who sees it is
+  said next to the time unless it is everyone, and a sensitive post says so too. The comments
+  open in place (PostComments). A photo can be turned in the viewer («Roter»).
+  The ⋯ menu: «Endre» (the composer with the post in it), «Flytt» to a person, a group or back
+  to the timeline, who sees it, and «Slett». The sheets open through PostSheets in the layout.
+  `focused` is the post a link pointed to («?post=»): marked for a moment, comments open.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -10,15 +14,19 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Heart from '@lucide/svelte/icons/heart';
-  import Link2 from '@lucide/svelte/icons/link-2';
-  import Lock from '@lucide/svelte/icons/lock';
+  import House from '@lucide/svelte/icons/house';
   import MapPin from '@lucide/svelte/icons/map-pin';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import User from '@lucide/svelte/icons/user';
+  import Users from '@lucide/svelte/icons/users';
   import type { PostGroup, TimelinePost } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
-  import { deletePost, toggleReaction } from '#lib/api/queries/posts.ts';
+  import { myCirclesQuery } from '#lib/api/queries/circles.ts';
+  import { changePost, deletePost, rotatePhoto, toggleReaction } from '#lib/api/queries/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -27,28 +35,53 @@
   import IconButton from '#lib/ui/IconButton.svelte';
   import List from '#lib/ui/List.svelte';
   import Menu from '#lib/ui/Menu.svelte';
+  import type { MenuItem } from '#lib/ui/menu.ts';
   import PhotoGrid from '#lib/ui/PhotoGrid.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import DocumentRow from './DocumentRow.svelte';
   import LinkCard from './LinkCard.svelte';
+  import PostComments from './PostComments.svelte';
   import PostGroupTag from './PostGroupTag.svelte';
   import { allowed, deniedText } from './permissions.ts';
+  import {
+    audienceChange,
+    audienceItems,
+    audienceOf,
+    audienceShown,
+    sameAudience,
+    type Audience
+  } from './post-edit.ts';
+  import { editPost, movePost } from './post-sheets.svelte.ts';
   import { fileName, headline, isDocument, isImage, isVideo, nameOf, parseBody } from './posts.ts';
 
   let {
     post,
-    inGroup = null
+    inGroup = null,
+    focused = false
   }: {
     post: TimelinePost;
     /** Shown on this group's page: its name is left out, a subgroup's is not. */
     inGroup?: string | null;
+    /** The post a link pointed to: marked, with its comments open. */
+    focused?: boolean;
   } = $props();
 
   const react = createMutation(() => toggleReaction);
   const remove = createMutation(() => deletePost);
+  const change = createMutation(() => changePost);
+  const rotate = createMutation(() => rotatePhoto);
   // Deleting is as the role allows: any post, only one's own, or none (lib/domain/permissions.ts).
   const me = createQuery(() => meQuery());
   const mayDelete = $derived(allowed(me.data?.permissions, 'posts.delete', post.mine));
+  // The circles the user is in, for «Hvem ser det» in ⋯ (one query for every card)
+  const circleList = createQuery(() => myCirclesQuery());
+
+  // Comments open in place; a post a link pointed to opens with them
+  let commentsOpen = $state(false);
+  let writeNow = $state(false);
+  $effect(() => {
+    if (focused && post.comment_count > 0) commentsOpen = true;
+  });
 
   /**
    * «Kari med Jonas og Ella» as pieces: names (linked when they are someone), tagged groups
@@ -74,8 +107,9 @@
     return out;
   });
   const parts = $derived(parseBody(post.body.trim()));
+  const shownMedia = $derived(post.media.filter((m) => isImage(m) || isVideo(m)));
   const photos = $derived.by(() => {
-    const items = post.media.filter((m) => isImage(m) || isVideo(m));
+    const items = shownMedia;
     return items.map((m, i) => {
       const video = isVideo(m);
       return {
@@ -95,7 +129,84 @@
     });
   });
   const documents = $derived(post.media.filter(isDocument));
-  const v1Post = $derived(`/?post=${post.uuid}`);
+
+  // Who sees it: said next to the time unless it is everyone
+  const audience = $derived(audienceOf(post));
+  const audienceNow = $derived(audienceShown(audience));
+  const audienceText = $derived(
+    post.visibility === 'private' ? t('timeline.post.private') : audienceNow.label
+  );
+
+  /** Who sees it, at once; «Angre» puts it back. */
+  function setAudience(next: Audience) {
+    const before = audience;
+    if (sameAudience(before, next)) return;
+    change.mutate(
+      { uuid: post.uuid, change: audienceChange(next) },
+      {
+        onSuccess: () =>
+          toast(t('timeline.post.audienceSet', { who: audienceShown(next).label }), {
+            tone: 'ok',
+            action: {
+              label: t('ui.undo'),
+              run: () => change.mutate({ uuid: post.uuid, change: audienceChange(before) })
+            }
+          })
+      }
+    );
+  }
+
+  /** Back to the main timeline: about nobody and in no group. «Angre» puts it back. */
+  function toTimeline() {
+    const back = {
+      about_contact_uuid: post.about?.uuid ?? null,
+      company_uuid: post.group?.uuid ?? null
+    };
+    change.mutate(
+      { uuid: post.uuid, change: { about_contact_uuid: null, company_uuid: null } },
+      {
+        onSuccess: () =>
+          toast(t('timeline.move.movedHome'), {
+            tone: 'ok',
+            action: {
+              label: t('ui.undo'),
+              run: () => change.mutate({ uuid: post.uuid, change: back })
+            }
+          })
+      }
+    );
+  }
+
+  const menu: MenuItem[] = $derived([
+    { label: t('timeline.post.edit'), icon: Pencil, onselect: () => editPost(post) },
+    { separator: true },
+    { heading: t('timeline.move.heading') },
+    {
+      label: t('timeline.move.toPersonShort'),
+      icon: User,
+      onselect: () => movePost(post, 'person')
+    },
+    {
+      label: t('timeline.move.toGroupShort'),
+      icon: Users,
+      onselect: () => movePost(post, 'group')
+    },
+    ...(post.about || post.group
+      ? [{ label: t('timeline.move.toTimeline'), icon: House, onselect: toTimeline }]
+      : []),
+    { separator: true },
+    { heading: t('timeline.post.audience') },
+    ...audienceItems(audience, circleList.data?.circles ?? [], setAudience),
+    { separator: true },
+    mayDelete
+      ? { label: t('timeline.post.delete'), icon: Trash2, danger: true, onselect: askDelete }
+      : { label: t('timeline.post.delete'), icon: Trash2, disabled: true, hint: deniedText() }
+  ]);
+
+  function toggleComments() {
+    commentsOpen = !commentsOpen;
+    writeNow = commentsOpen;
+  }
 
   async function askDelete() {
     const ok = await confirmDialog({
@@ -112,7 +223,20 @@
   }
 </script>
 
-<article class="post" data-post={post.uuid}>
+{#snippet photoActions(at: number)}
+  {@const media = shownMedia[at]}
+  {#if media && isImage(media)}
+    <Button
+      icon={RotateCw}
+      loading={rotate.isPending}
+      onclick={() => rotate.mutate({ uuid: post.uuid, media: media.id })}
+    >
+      {t('timeline.post.rotate')}
+    </Button>
+  {/if}
+{/snippet}
+
+<article class="post" class:focused data-post={post.uuid}>
   <header class="head">
     <Avatar name={post.author?.name ?? '?'} src={mediaUrl(post.author?.avatar)} size="lg" />
     <div class="who">
@@ -142,24 +266,20 @@
             {post.group.name}
           </a>
         {/if}
-        {#if post.visibility === 'private'}
-          <span class="dot">·</span><Lock /><span>{t('timeline.post.private')}</span>
+        {#if post.visibility !== 'shared'}
+          {@const Icon = audienceNow.icon}
+          <span class="dot">·</span><Icon /><span
+            title={t('timeline.composer.audienceNow', { who: audienceNow.label })}
+          >
+            {audienceText}
+          </span>
         {/if}
         {#if post.is_sensitive}
           <span class="dot">·</span><EyeOff /><span>{t('sensitive.markShort')}</span>
         {/if}
       </p>
     </div>
-    <Menu
-      label={t('timeline.post.menu')}
-      items={[
-        { label: t('timeline.post.openV1'), icon: Link2, href: v1Post },
-        { separator: true },
-        mayDelete
-          ? { label: t('timeline.post.delete'), icon: Trash2, danger: true, onselect: askDelete }
-          : { label: t('timeline.post.delete'), icon: Trash2, disabled: true, hint: deniedText() }
-      ]}
-    >
+    <Menu label={t('timeline.post.menu')} items={menu}>
       {#snippet trigger(props)}
         <IconButton icon={Ellipsis} label={t('timeline.post.menu')} {...props} />
       {/snippet}
@@ -181,6 +301,7 @@
       <PhotoGrid
         {photos}
         label={(n: number, count: number) => t('timeline.post.photo', { n, count })}
+        actions={photoActions}
       />
     </div>
   {/if}
@@ -215,15 +336,24 @@
       </span>
     {/if}
     <span class="grow"></span>
-    <!-- Comments are read and written in v1 until v2 has them. -->
-    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-    <a class="comments" href={v1Post} data-sveltekit-reload title={t('timeline.post.commentInV1')}>
-      <MessageCircle />
-      {post.comment_count === 1
-        ? t('timeline.post.comment')
-        : t('timeline.post.comments', { count: post.comment_count })}
-    </a>
+    <Button
+      size="sm"
+      variant="ghost"
+      icon={MessageCircle}
+      aria-expanded={commentsOpen}
+      onclick={toggleComments}
+    >
+      {post.comment_count === 0
+        ? t('timeline.post.commentAction')
+        : post.comment_count === 1
+          ? t('timeline.post.comment')
+          : t('timeline.post.comments', { count: post.comment_count })}
+    </Button>
   </footer>
+
+  {#if commentsOpen}
+    <PostComments post={post.uuid} focus={writeNow} />
+  {/if}
 </article>
 
 <style>
@@ -232,6 +362,17 @@
     border: var(--hairline) solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface);
+    outline: 3px solid transparent;
+    scroll-margin-top: var(--s16);
+    transition:
+      border-color var(--base),
+      outline-color var(--base);
+  }
+
+  /* The post a link pointed to («?post=»): framed in the primary colour */
+  .post.focused {
+    border-color: var(--primary);
+    outline-color: var(--primary-subtle);
   }
 
   .head {
@@ -308,7 +449,6 @@
 
   .foot {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
     margin-top: var(--s3);
@@ -316,23 +456,19 @@
     font-size: var(--t-sm);
   }
 
+  /* On a phone the names give way, so «2 kommentarer» stays on the line */
+  .likes {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .grow {
     flex: 1;
   }
 
-  .comments {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s1);
-    color: var(--text-3);
-  }
-
-  .comments:hover {
-    color: var(--text);
-  }
-
-  .comments :global(svg) {
-    width: var(--icon-sm);
-    height: var(--icon-sm);
+  .foot > :global(button) {
+    flex-shrink: 0;
   }
 </style>

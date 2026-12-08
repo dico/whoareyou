@@ -306,10 +306,15 @@
   // A post about them: from «Innlegg», the ⋯ menu or «Skriv noe om …».
   let composing = $state(false);
   let start = $state<ComposerStart>('text');
-  function compose(at: ComposerStart = 'text') {
+  /** Files dropped on the timeline, for the new post. */
+  let dropped = $state<File[]>([]);
+  function compose(at: ComposerStart = 'text', files: File[] = []) {
     start = at;
+    dropped = files;
     composing = true;
   }
+  /** A post a link pointed to (a notification, search, a photo in Bilder): shown marked. */
+  const focusPost = $derived(page.url.searchParams.get('post'));
 
   async function drop() {
     if (!person) return;
@@ -534,6 +539,8 @@
           showScope={false}
           lifeEvents={data.life_events}
           onlifeevent={openLife}
+          focus={focusPost}
+          ondropfiles={(files: File[]) => compose('photos', files)}
         >
           {#snippet composer()}
             <ComposerPrompt
@@ -569,7 +576,7 @@
   </div>
 
   <PersonSheet bind:open={personOpen} {person} />
-  <Composer bind:open={composing} {start} about={person} />
+  <Composer bind:open={composing} {start} about={person} files={dropped} />
   <ContactFieldSheet bind:open={fieldOpen} uuid={person.uuid} field={editField} />
   <AddressSheet
     bind:open={addressOpen}

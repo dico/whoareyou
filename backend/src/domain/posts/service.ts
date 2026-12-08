@@ -5,7 +5,8 @@
 // event's source, never here (docs/v2-plan.md §5.1).
 //
 // Files on disk are processed by the routes (services/image.js) before they
-// get here; this stores what was made and removes files when posts go.
+// get here; this stores what was made and removes files when posts go. Turning
+// a photo (rotateMedia) is done here, since it changes the stored paths.
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -16,7 +17,9 @@ import type { PostInput, PostPatch } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
+import { rotateImageAs } from '../../services/image.js';
 import { getLinkedContactId } from '../../utils/tenant.js';
+import { roleIn } from '../auth/household.ts';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { markMentioned } from '../contacts/service.ts';
@@ -533,6 +536,38 @@ export async function removeMedia(anyCtx: Ctx, uuid: string, mediaId: number): P
   });
 }
 
+/**
+ * POST /api/posts/:uuid/media/:mediaId/rotate: a photo turned 90° clockwise, for anyone who
+ * sees the post (v1). The turned picture is written under new names and the old files go, so
+ * no browser shows the old one from its cache; 'post.updated' brings the new paths to every
+ * open screen.
+ */
+export async function rotateMedia(
+  anyCtx: Ctx,
+  uuid: string,
+  mediaId: number
+): Promise<{ id: number; file_path: string; medium_path: string | null; thumbnail_path: string | null }> {
+  const ctx = requireMember(anyCtx);
+  const post = await findVisiblePost(ctx, uuid);
+  const media = (await db('post_media').where({ id: mediaId, post_id: post.id }).first()) as
+    | { id: number; file_path: string; medium_path: string | null; thumbnail_path: string | null; file_type: string }
+    | undefined;
+  if (!media) throw new NotFoundError('Media not found');
+  if (!media.file_type?.startsWith('image/')) throw new AppError('Not an image', 400);
+  const turned = await rotateImageAs(media.file_path);
+  const paths = {
+    file_path: turned.filePath as string,
+    medium_path: turned.mediumPath as string | null,
+    thumbnail_path: turned.thumbnailPath as string
+  };
+  await withTx(ctx, async (tx, emit) => {
+    await tx('post_media').where({ id: media.id }).update(paths);
+    emit('post.updated', { uuid, audienceChanged: false });
+  });
+  await removeFiles([media.file_path, media.medium_path, media.thumbnail_path]);
+  return { id: media.id, ...paths };
+}
+
 // ── Comments and reactions ──────────────────────────────────────────────────
 
 /** A member or a portal guest comments on a post they may see. */
@@ -583,9 +618,11 @@ export async function removeComment(anyCtx: Ctx, uuid: string, commentId: number
     postUuid = comment.uuid;
     where = { id: comment.id };
   } else {
+    // One's own; the household's admin may remove anyone's (v2-plan §10, 2026-12-08)
     const ctx = requireMember(anyCtx);
     const post = await findVisiblePost(ctx, uuid);
-    where = { id: commentId, post_id: post.id, user_id: ctx.userId };
+    const admin = (await roleIn(ctx.userId, ctx.tenantId)) === 'admin';
+    where = admin ? { id: commentId, post_id: post.id } : { id: commentId, post_id: post.id, user_id: ctx.userId };
   }
   await withTx(anyCtx, async (tx, emit) => {
     const deleted = (await tx('post_comments').where(where).del()) as number;

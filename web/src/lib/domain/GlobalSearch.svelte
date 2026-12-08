@@ -62,7 +62,7 @@
           key: p.uuid,
           href: p.about
             ? `${v2Path(`/contacts/${p.about.uuid}`)}?post=${p.uuid}`
-            : `${v2Path('/timeline')}?post=${p.uuid}`,
+            : `${v2Path('/')}?post=${p.uuid}`,
           title: p.body,
           sub: p.about ? fullName(p.about) : undefined,
           icon: MessageCircle

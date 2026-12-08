@@ -8,6 +8,8 @@ import type {
   MemoryDay,
   MemoryDayQuery,
   PhotoMap,
+  PostComment,
+  PostComments,
   PostGroup,
   PostGroupMembers,
   PostPerson,
@@ -20,10 +22,11 @@ import type {
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { descendantIds, loadGroupTree } from '../../utils/group-tree.js';
+import { roleIn } from '../auth/household.ts';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle, toIso } from '../contacts/queries.ts';
-import { postsInBin, visiblePosts } from './access.ts';
+import { findVisiblePost, postsInBin, visiblePosts } from './access.ts';
 import { notHiddenTwin, sameFile, twinOf, twinsOf, type Twin } from './duplicates.ts';
 import {
   addDays,
@@ -45,6 +48,7 @@ type Row = {
   post_date: Date | string;
   place: string | null;
   visibility: TimelinePost['visibility'];
+  circle_id: number | null;
   is_sensitive: number | boolean;
   contact_id: number | null;
   company_id: number | null;
@@ -60,6 +64,7 @@ const COLUMNS = [
   'posts.post_date',
   'posts.place',
   'posts.visibility',
+  'posts.circle_id',
   'posts.is_sensitive',
   'posts.contact_id',
   'posts.company_id',
@@ -294,6 +299,19 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
   const guestOf = new Map(guests.map((g) => [g.id, g.display_name]));
   const userOf = new Map(users.map((u) => [u.id, u]));
   const groupOf = new Map(groups.map((g) => [g.id, { uuid: g.uuid, name: g.name }]));
+  const circleIds = [...new Set(rows.map((r) => (r.visibility === 'circle' ? r.circle_id : null)))].filter(
+    (id): id is number => id !== null
+  );
+  const circleOf = new Map(
+    (circleIds.length
+      ? ((await db('visibility_circles').whereIn('id', circleIds).select('id', 'uuid', 'name')) as {
+          id: number;
+          uuid: string;
+          name: string;
+        }[])
+      : []
+    ).map((c) => [c.id, { uuid: c.uuid, name: c.name }])
+  );
 
   const reactionsOf = new Map<number, { count: number; reacted: boolean; names: string[] }>();
   for (const r of reactions) {
@@ -330,6 +348,7 @@ async function assemble(ctx: MemberCtx, circle: Circle, rows: readonly Row[]): P
       post_date: toIso(p.post_date),
       place: p.place,
       visibility: p.visibility,
+      circle: p.visibility === 'circle' && p.circle_id !== null ? (circleOf.get(p.circle_id) ?? null) : null,
       is_sensitive: Boolean(p.is_sensitive),
       author,
       about: personOf(circle, p.contact_id),
@@ -671,6 +690,112 @@ export async function postView(anyCtx: Ctx, uuid: string): Promise<PostView> {
   const [post] = await assemble(ctx, await loadCircle(ctx), [row]);
   if (!post) throw new NotFoundError('Post not found');
   return { post };
+}
+
+type CommentRow = {
+  id: number;
+  body: string;
+  created_at: Date | string;
+  user_id: number | null;
+  first_name: string | null;
+  linked_contact_id: number | null;
+  contact_first: string | null;
+  contact_id_resolved: number | null;
+  contact_uuid: string | null;
+  guest_name: string | null;
+  guest_linked_contact_id: number | null;
+};
+
+/**
+ * GET /api/posts/:uuid/comments (v1 and v2): a post's comments, oldest first, on a post the
+ * member may see (sensitive mode counts). The name is the comment's contact (an import), the
+ * writer's or guest's linked contact, the guest's name, or the user's, in that order. Own
+ * comments may be removed, and an admin may remove any (removeComment).
+ */
+export async function listComments(anyCtx: Ctx, uuid: string): Promise<PostComments> {
+  const ctx = requireMember(anyCtx);
+  const post = await findVisiblePost(ctx, uuid, { sensitive: true });
+  const rows = (await db('post_comments')
+    .leftJoin('users', 'post_comments.user_id', 'users.id')
+    .leftJoin('contacts as cc', 'post_comments.contact_id', 'cc.id')
+    .leftJoin('portal_guests', 'post_comments.portal_guest_id', 'portal_guests.id')
+    .where({ 'post_comments.post_id': post.id })
+    .select(
+      'post_comments.id',
+      'post_comments.body',
+      'post_comments.created_at',
+      'post_comments.user_id',
+      'users.first_name',
+      'users.linked_contact_id',
+      'cc.first_name as contact_first',
+      'cc.id as contact_id_resolved',
+      'cc.uuid as contact_uuid',
+      'portal_guests.display_name as guest_name',
+      'portal_guests.linked_contact_id as guest_linked_contact_id'
+    )
+    .orderBy([
+      { column: 'post_comments.created_at', order: 'asc' },
+      { column: 'post_comments.id', order: 'asc' }
+    ])) as CommentRow[];
+
+  const linkedIds = [
+    ...new Set(rows.map((c) => c.guest_linked_contact_id ?? c.linked_contact_id).filter((id): id is number => !!id))
+  ];
+  const linked = new Map<number, { uuid: string; first_name: string }>();
+  if (linkedIds.length) {
+    const contacts = (await db('contacts').whereIn('id', linkedIds).select('id', 'uuid', 'first_name')) as {
+      id: number;
+      uuid: string;
+      first_name: string;
+    }[];
+    for (const c of contacts) linked.set(c.id, c);
+  }
+  const avatarIds = [
+    ...new Set(
+      rows
+        .map((c) => c.contact_id_resolved ?? c.linked_contact_id ?? c.guest_linked_contact_id)
+        .filter((id): id is number => !!id)
+    )
+  ];
+  const avatars = new Map<number, string | null>();
+  if (avatarIds.length) {
+    const photos = (await db('contact_photos')
+      .whereIn('contact_id', avatarIds)
+      .where({ is_primary: true })
+      .select('contact_id', 'thumbnail_path')) as { contact_id: number; thumbnail_path: string | null }[];
+    for (const p of photos) avatars.set(p.contact_id, p.thumbnail_path);
+  }
+  const admin = (await roleIn(ctx.userId, ctx.tenantId)) === 'admin';
+
+  return {
+    comments: rows.map((c) => {
+      const contact =
+        (c.guest_linked_contact_id ? linked.get(c.guest_linked_contact_id) : undefined) ??
+        (c.linked_contact_id ? linked.get(c.linked_contact_id) : undefined);
+      const avatarId = c.contact_id_resolved ?? c.linked_contact_id ?? c.guest_linked_contact_id;
+      const own = c.user_id === ctx.userId;
+      return {
+        id: c.id,
+        body: c.body,
+        created_at: toIso(c.created_at),
+        user: {
+          first_name: c.contact_first || contact?.first_name || c.first_name || c.guest_name || '?',
+          avatar: (avatarId ? avatars.get(avatarId) : null) ?? null
+        },
+        contact_uuid: c.contact_uuid ?? contact?.uuid ?? null,
+        is_own: own,
+        can_delete: own || admin
+      };
+    })
+  };
+}
+
+/** One comment as listComments shows it (POST /api/posts/:uuid/comments answers with it). */
+export async function commentView(anyCtx: Ctx, uuid: string, id: number): Promise<PostComment> {
+  const { comments } = await listComments(anyCtx, uuid);
+  const comment = comments.find((c) => c.id === id);
+  if (!comment) throw new NotFoundError('Comment not found');
+  return comment;
 }
 
 /**

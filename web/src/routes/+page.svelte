@@ -1,7 +1,9 @@
 <!--
   Hjem (draft 01): what is coming up («Snart»), reminders, one memory from this day, people
   you looked at lately, and the timeline with «Nære | Alle». On a phone: Snart, reminders,
-  the memory, then the timeline. ?compose=post|photos opens the composer (the + sheet).
+  the memory, then the timeline. ?compose=post|photos opens the composer (the + sheet), and
+  ?post=<uuid> shows that post marked (notifications, search). Files dropped on the timeline
+  open the composer with them.
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
@@ -77,9 +79,14 @@
   let scope = $state<TimelineScope>('close');
   let composing = $state(false);
   let start = $state<ComposerStart>('text');
+  /** Files dropped on the timeline, for the new post. */
+  let dropped = $state<File[]>([]);
+  /** A post a link pointed to (a notification, search): shown marked. */
+  const focus = $derived(page.url.searchParams.get('post'));
 
-  function compose(at: ComposerStart) {
+  function compose(at: ComposerStart, files: File[] = []) {
     start = at;
+    dropped = files;
     composing = true;
   }
 
@@ -327,7 +334,7 @@
     <div class="section-head">
       <h2 id="feed-title">{t('timeline.title')}</h2>
     </div>
-    <Timeline bind:scope>
+    <Timeline bind:scope {focus} ondropfiles={(files: File[]) => compose('photos', files)}>
       {#snippet action()}
         <IconButton icon={Plus} label={t('home.newPost')} onclick={() => compose('text')} />
       {/snippet}
@@ -338,7 +345,7 @@
   </section>
 </div>
 
-<Composer bind:open={composing} {start} />
+<Composer bind:open={composing} {start} files={dropped} />
 
 <style>
   .phone-date {

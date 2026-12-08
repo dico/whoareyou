@@ -1,6 +1,8 @@
 <!--
   Photos for a form: pick files, take one with the camera (phones), or drop them on the box
-  on a desktop. The chosen ones show as previews that can be removed. With `max={1}` it holds
+  on a desktop. The chosen ones show as previews that can be removed. `kept` are photos that
+  are saved already (a post being changed): first in the list, with the same ×, which asks
+  the form to take them away (`onunkeep`). With `max={1}` it holds
   one picture, and a new one replaces it. Cropping is not here yet (see docs/v2-plan.md §4.5).
   `bare` shows only the previews, for a form with its own
   buttons (the composer's toolbar): it calls pick(), shoot() and add() (dropped files).
@@ -23,7 +25,9 @@
     accept = 'image/*,video/*',
     max = 50,
     camera = true,
-    bare = false
+    bare = false,
+    kept = [],
+    onunkeep
   }: {
     files: File[];
     label: string;
@@ -34,6 +38,15 @@
     camera?: boolean;
     /** Only the previews; the caller has the buttons. */
     bare?: boolean;
+    /** Saved already: shown first. `video` is the file of a video (its poster is `src`). */
+    kept?: readonly {
+      key: string | number;
+      src: string | null;
+      video?: string | null;
+      name: string;
+    }[];
+    /** × on a kept photo. */
+    onunkeep?: (key: string | number) => void;
   } = $props();
 
   let picker = $state<HTMLInputElement>();
@@ -90,7 +103,26 @@
 </script>
 
 {#snippet chosenList()}
-  <ul class="previews" aria-label={t('ui.photoInput.chosen', { count: previews.length })}>
+  <ul
+    class="previews"
+    aria-label={t('ui.photoInput.chosen', { count: kept.length + previews.length })}
+  >
+    {#each kept as photo (photo.key)}
+      <li>
+        <Photo src={photo.src} video={photo.video} play={Boolean(photo.video)} alt={photo.name} />
+        {#if onunkeep}
+          <span class="remove">
+            <IconButton
+              icon={X}
+              size="sm"
+              variant="secondary"
+              label={t('ui.photoInput.remove', { name: photo.name })}
+              onclick={() => onunkeep(photo.key)}
+            />
+          </span>
+        {/if}
+      </li>
+    {/each}
     {#each previews as preview, i (preview)}
       <li>
         {#if preview.url}
@@ -125,7 +157,7 @@
 {/snippet}
 
 {#if bare}
-  {#if previews.length}{@render chosenList()}{/if}
+  {#if previews.length || kept.length}{@render chosenList()}{/if}
   {@render inputs()}
 {:else}
   <fieldset class="photo-input">
@@ -153,7 +185,7 @@
         {/if}
         <span class="or">{single ? t('ui.photoInput.dropOne') : t('ui.photoInput.drop')}</span>
       </div>
-      {#if previews.length}{@render chosenList()}{/if}
+      {#if previews.length || kept.length}{@render chosenList()}{/if}
     </div>
     {#if hint}<p class="hint">{hint}</p>{/if}
     {@render inputs()}

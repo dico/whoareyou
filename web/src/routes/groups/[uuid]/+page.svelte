@@ -203,10 +203,15 @@
   // A post in the group: from «Innlegg», the ⋯ menu or the Tidslinje tab.
   let composing = $state(false);
   let start = $state<ComposerStart>('text');
-  function compose(at: ComposerStart = 'text') {
+  /** Files dropped on the timeline, for the new post. */
+  let dropped = $state<File[]>([]);
+  function compose(at: ComposerStart = 'text', files: File[] = []) {
     start = at;
+    dropped = files;
     composing = true;
   }
+  /** A post a link pointed to: shown marked. */
+  const focusPost = $derived(page.url.searchParams.get('post'));
 
   // Sheets
   let sheetMode = $state<'edit' | 'note'>('edit');
@@ -512,7 +517,13 @@
           </div>
         {/if}
       {:else if tab === 'timeline'}
-        <Timeline group={group.uuid} scope="all" showScope={false}>
+        <Timeline
+          group={group.uuid}
+          scope="all"
+          showScope={false}
+          focus={focusPost}
+          ondropfiles={(files: File[]) => compose('photos', files)}
+        >
           {#snippet composer()}
             <ComposerPrompt
               onopen={compose}
@@ -604,7 +615,12 @@
 
   <GroupSheet bind:open={groupOpen} mode={sheetMode} {group} />
   <GroupLogo bind:open={logoOpen} {group} />
-  <Composer bind:open={composing} {start} group={{ uuid: group.uuid, name: group.name }} />
+  <Composer
+    bind:open={composing}
+    {start}
+    group={{ uuid: group.uuid, name: group.name }}
+    files={dropped}
+  />
   <GroupDateSheet bind:open={dateOpen} group={group.uuid} event={editing} />
   <MemberSheet
     bind:open={memberOpen}

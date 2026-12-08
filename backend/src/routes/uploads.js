@@ -4,11 +4,11 @@ import path from 'path';
 import fs from 'fs/promises';
 import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
-import { processImage, extractImageMetadata, rotateImage } from '../services/image.js';
+import { processImage, extractImageMetadata } from '../services/image.js';
 import { config } from '../config/index.js';
 import { loadVisiblePost } from '../utils/visibility.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
-import { addMedia, removeMedia } from '../domain/posts/service.ts';
+import { addMedia, removeMedia, rotateMedia } from '../domain/posts/service.ts';
 import { requirePermission } from '../domain/auth/permissions.ts';
 
 const router = Router();
@@ -310,19 +310,11 @@ router.delete('/posts/:uuid/media/:mediaId', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// POST /api/posts/:uuid/media/:mediaId/rotate — rotate image 90° clockwise on disk
+// POST /api/posts/:uuid/media/:mediaId/rotate — turn a photo 90° clockwise (new file names)
 router.post('/posts/:uuid/media/:mediaId/rotate', async (req, res, next) => {
   try {
-    const post = await loadVisiblePost(req, req.params.uuid);
-
-    const media = await db('post_media')
-      .where({ id: req.params.mediaId, post_id: post.id })
-      .first();
-    if (!media) throw new AppError('Media not found', 404);
-    if (!media.file_type?.startsWith('image/')) throw new AppError('Not an image', 400);
-
-    await rotateImage(media.file_path);
-    res.json({ message: 'Rotated' });
+    const media = await rotateMedia(ctxFromRequest(req), req.params.uuid, Number(req.params.mediaId));
+    res.json({ message: 'Rotated', media });
   } catch (err) { next(err); }
 });
 

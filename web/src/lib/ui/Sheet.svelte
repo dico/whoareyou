@@ -1,14 +1,18 @@
 <!--
   The one sheet for every dialog (plan §4.3): slides up from the bottom on a phone, a centred
   dialog on larger screens. Built on <dialog>, so focus stays inside, Escape closes, and the
-  page behind is inert. Only one sheet is open at a time: opening one closes the one before.
+  page behind is inert. Only one sheet is open at a time: opening one closes the one before,
+  except a sheet inside the open one (the photo viewer of a post shown in a sheet), which
+  stacks on it until it closes.
   On a phone it can be dragged down to close, or it fills the screen (`full`, for writing).
   `remove` is an edit sheet's «Slett …»: one red button at the left of the footer, with
   Avbryt/Lagre on the right (docs/v2-design.md §5); on a phone it gets a row of its own.
   Design: _design/a-oversikt app.css ".sheet".
 -->
 <script lang="ts" module>
-  let closeActive: (() => void) | null = null;
+  /** The sheet on top, and the one it was opened inside (a photo in a post in a sheet). */
+  type Open = { shut: () => void; dialog: HTMLDialogElement; under: Open | null };
+  let active: Open | null = null;
 </script>
 
 <script lang="ts">
@@ -91,10 +95,15 @@
 
   $effect(() => {
     if (open && !dialog.open) {
-      if (closeActive && closeActive !== shut) closeActive();
+      // A sheet inside the open one stacks on it (closing the outer one would hide this one);
+      // any other closes all that are open.
+      const nested = active !== null && active.dialog.contains(dialog);
+      if (!nested) {
+        for (let s = active; s; s = s.under) if (s.shut !== shut) s.shut();
+      }
       returnFocus = document.activeElement;
       dialog.showModal();
-      closeActive = shut;
+      active = { shut, dialog, under: nested ? active : null };
       // Focus the panel, not the close button, unless the content asks for a field.
       if (!panel.querySelector('[autofocus]')) panel.focus();
     } else if (!open && dialog.open) {
@@ -103,7 +112,7 @@
   });
 
   function onDialogClose() {
-    if (closeActive === shut) closeActive = null;
+    if (active?.shut === shut) active = active.under;
     open = false;
     drag = 0;
     onclose?.();

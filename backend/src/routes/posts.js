@@ -13,7 +13,7 @@ import {
   addComment, createPost, deletePost, emptyPostBin, purgePost, removeComment, restorePost, setAuthor,
   setImportedAuthor, toggleReaction, updatePost,
 } from '../domain/posts/service.ts';
-import { listPostBin, photoMap } from '../domain/posts/queries.ts';
+import { commentView, listComments, listPostBin, photoMap } from '../domain/posts/queries.ts';
 
 const router = Router();
 
@@ -775,113 +775,23 @@ async function getPostWithDetails(postId, tenantId) {
 
 // ── Comments ──
 
-// GET /api/posts/:uuid/comments
+// GET /api/posts/:uuid/comments: oldest first (domain/posts/queries.ts)
 router.get('/:uuid/comments', async (req, res, next) => {
   try {
-    const post = await loadVisiblePost(req, req.params.uuid, { sensitive: true });
-
-    const comments = await db('post_comments')
-      .leftJoin('users', 'post_comments.user_id', 'users.id')
-      .leftJoin('contacts as cc', 'post_comments.contact_id', 'cc.id')
-      .leftJoin('portal_guests', 'post_comments.portal_guest_id', 'portal_guests.id')
-      .where({ 'post_comments.post_id': post.id })
-      .select(
-        'post_comments.id', 'post_comments.body', 'post_comments.created_at',
-        'post_comments.user_id', 'post_comments.contact_id', 'post_comments.portal_guest_id',
-        'users.uuid as user_uuid', 'users.first_name', 'users.last_name',
-        'users.linked_contact_id',
-        'cc.first_name as contact_first', 'cc.last_name as contact_last',
-        'cc.id as contact_id_resolved', 'cc.uuid as contact_uuid',
-        'portal_guests.display_name as guest_name', 'portal_guests.linked_contact_id as guest_linked_contact_id'
-      )
-      .orderBy('post_comments.created_at', 'asc');
-
-    // Get avatars — from linked contacts (users), direct contacts, or portal guest linked contacts
-    const contactIdsForAvatar = comments.map(c => c.contact_id_resolved || c.linked_contact_id || c.guest_linked_contact_id).filter(Boolean);
-    const linkedIds = [...new Set(contactIdsForAvatar)];
-    const avatarMap = new Map();
-    if (linkedIds.length) {
-      const photos = await db('contact_photos').whereIn('contact_id', linkedIds).where({ is_primary: true }).select('contact_id', 'thumbnail_path');
-      for (const p of photos) avatarMap.set(p.contact_id, p.thumbnail_path);
-    }
-
-    // Also get contact info for portal guests and users with linked_contact_id
-    const linkedContactIds = comments.map(c => c.guest_linked_contact_id || c.linked_contact_id).filter(Boolean);
-    const linkedContactMap = new Map();
-    if (linkedContactIds.length) {
-      const contacts = await db('contacts').whereIn('id', [...new Set(linkedContactIds)]).select('id', 'uuid', 'first_name', 'last_name');
-      for (const c of contacts) linkedContactMap.set(c.id, c);
-    }
-
-    res.json({
-      comments: comments.map(c => {
-        // Prioritize: direct contact > guest/user linked contact > portal guest display name > user
-        const linkedContact = linkedContactMap.get(c.guest_linked_contact_id) || linkedContactMap.get(c.linked_contact_id);
-        const avatarContactId = c.contact_id_resolved || c.linked_contact_id || c.guest_linked_contact_id;
-        const firstName = c.contact_first || linkedContact?.first_name || c.first_name || c.guest_name || '?';
-        const contactUuid = c.contact_uuid || linkedContact?.uuid || null;
-        return {
-          id: c.id,
-          body: c.body,
-          created_at: c.created_at,
-          user: {
-            first_name: firstName,
-            avatar: avatarMap.get(avatarContactId) || null,
-          },
-          contact_uuid: contactUuid,
-          is_own: c.user_id === req.user.id,
-        };
-      }),
-    });
+    res.json(await listComments(ctxFromRequest(req), req.params.uuid));
   } catch (err) {
     next(err);
   }
 });
 
-// POST /api/posts/:uuid/comments
+// POST /api/posts/:uuid/comments: answers with the comment as the list shows it
 router.post('/:uuid/comments', async (req, res, next) => {
   try {
     // Only on a post the user can see (the service checks), never by a known UUID alone.
     const { body } = parse(CommentInput, req.body);
-    const { id, contactId } = await addComment(ctxFromRequest(req), req.params.uuid, body);
-
-    const comment = await db('post_comments')
-      .join('users', 'post_comments.user_id', 'users.id')
-      .where('post_comments.id', id)
-      .select(
-        'post_comments.id', 'post_comments.body', 'post_comments.created_at',
-        'users.first_name', 'users.linked_contact_id'
-      )
-      .first();
-
-    // Resolve contact UUID for linking
-    let commentContactUuid = null;
-    if (contactId) {
-      const c = await db('contacts').where({ id: contactId }).select('uuid').first();
-      commentContactUuid = c?.uuid || null;
-    } else if (comment.linked_contact_id) {
-      const c = await db('contacts').where({ id: comment.linked_contact_id }).select('uuid').first();
-      commentContactUuid = c?.uuid || null;
-    }
-
-    // Get avatar
-    const avatarId = contactId || comment.linked_contact_id;
-    let avatar = null;
-    if (avatarId) {
-      const photo = await db('contact_photos').where({ contact_id: avatarId, is_primary: true }).select('thumbnail_path').first();
-      avatar = photo?.thumbnail_path || null;
-    }
-
-    res.status(201).json({
-      comment: {
-        id: comment.id,
-        body: comment.body,
-        created_at: comment.created_at,
-        user: { first_name: comment.first_name, avatar },
-        contact_uuid: commentContactUuid,
-        is_own: true,
-      },
-    });
+    const ctx = ctxFromRequest(req);
+    const { id } = await addComment(ctx, req.params.uuid, body);
+    res.status(201).json({ comment: await commentView(ctx, req.params.uuid, id) });
   } catch (err) {
     next(err);
   }

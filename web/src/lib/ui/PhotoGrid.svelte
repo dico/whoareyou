@@ -1,10 +1,12 @@
 <!--
   The photos on a post: one large, two side by side, or one large and two small with «+N»
   for the rest. A photo with `href` (its full size) opens in PhotoViewer, with all the
-  photos to page through, never in a new tab.
+  photos to page through, never in a new tab. `actions` are buttons for the photo shown in the
+  viewer («Roter» on a post).
   Design: _design/a-oversikt 01-hjem ".photos".
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Photo from './Photo.svelte';
   import PhotoViewer from './PhotoViewer.svelte';
@@ -20,12 +22,15 @@
   let {
     photos,
     label,
-    title = t('ui.photos')
+    title = t('ui.photos'),
+    actions
   }: {
     photos: Item[];
     label?: (n: number, count: number) => string;
     /** The viewer's heading. */
     title?: string;
+    /** Buttons in the viewer for the photo shown (by its place in `photos`). */
+    actions?: Snippet<[number]>;
   } = $props();
 
   const shown = $derived(photos.slice(0, 3));
@@ -66,7 +71,7 @@
 </div>
 
 {#if photos.some((p) => p.href)}
-  <PhotoViewer bind:open bind:index={at} {title} photos={large} />
+  <PhotoViewer bind:open bind:index={at} {title} photos={large} {actions} />
 {/if}
 
 <style>

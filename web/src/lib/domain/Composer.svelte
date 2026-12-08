@@ -6,7 +6,10 @@
   the photos, documents and people on it, and a toolbar for photos, documents, people, the
   group's members (in a group), place and «Sensitivt», with «Del». A dialog on a desktop; on
   a phone the whole screen, with «Del» at the top where the keyboard cannot cover it. Opened
-  from Hjem, the + sheet, a person's page (about them) and a group's page (in the group).
+  from Hjem, the + sheet, a person's page (about them) and a group's page (in the group), or
+  with files dropped on a timeline (`files`). With `edit` it changes a shared post (from its
+  ⋯ through PostSheets): the same form filled in, its photos and files with × to take them
+  away, and «Lagre», which sends only what changed.
   Mentions are saved as v1's @[uuid:Name], so v1 shows them too.
 -->
 <script lang="ts">
@@ -17,24 +20,26 @@
   import Camera from '@lucide/svelte/icons/camera';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import EyeOff from '@lucide/svelte/icons/eye-off';
-  import Globe from '@lucide/svelte/icons/globe';
-  import House from '@lucide/svelte/icons/house';
   import ImagePlus from '@lucide/svelte/icons/image-plus';
-  import Lock from '@lucide/svelte/icons/lock';
   import MapPin from '@lucide/svelte/icons/map-pin';
   import Paperclip from '@lucide/svelte/icons/paperclip';
   import Search from '@lucide/svelte/icons/search';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import Users from '@lucide/svelte/icons/users';
-  import UsersRound from '@lucide/svelte/icons/users-round';
   import X from '@lucide/svelte/icons/x';
-  import type { DirectoryGroup, DirectoryPerson, PostVisibility } from '#contracts';
+  import type { DirectoryGroup, DirectoryPerson, TimelinePost } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { myCirclesQuery } from '#lib/api/queries/circles.ts';
   import { groupMemberHistoryQuery } from '#lib/api/queries/groups.ts';
-  import { linkPreviewQuery, sharePost, type NewPost } from '#lib/api/queries/posts.ts';
+  import {
+    linkPreviewQuery,
+    savePost,
+    sharePost,
+    type NewPost,
+    type PostChange
+  } from '#lib/api/queries/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -58,8 +63,24 @@
   import { groupIcon, isoToday, typeLabel } from './groups.ts';
   import { contextText, fold, fullName } from './people.ts';
   import {
+    audienceChange,
+    audienceItems as menuOfAudience,
+    audienceOf,
+    audienceShown,
+    dayOfPost,
+    fromMarkup,
+    linkChange,
+    sameAudience,
+    sameSet,
+    tagsOf,
+    type Audience
+  } from './post-edit.ts';
+  import {
     DOCUMENT_ACCEPT,
     dayLabel,
+    fileName,
+    isDocument,
+    isVideo,
     everyoneToTag,
     firstUrl,
     membersOn,
@@ -82,7 +103,9 @@
     open = $bindable(false),
     about,
     group,
-    start = 'text'
+    start = 'text',
+    files: dropped,
+    edit
   }: {
     open: boolean;
     /** The person the post is about (opened from their page). */
@@ -91,10 +114,16 @@
     group?: { uuid: string; name: string };
     /** What to start with: writing, the photos («Bilder») or the place. */
     start?: ComposerStart;
+    /** Files to start with (dropped on a timeline). */
+    files?: readonly File[];
+    /** A shared post to change instead of writing a new one. */
+    edit?: TimelinePost;
   } = $props();
 
   const formId = $props.id();
   const share = createMutation(() => sharePost);
+  const save = createMutation(() => savePost);
+  const pending = $derived(share.isPending || save.isPending);
   const me = createQuery(meQuery);
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: open }));
   const circleList = createQuery(() => ({ ...myCirclesQuery(), enabled: open }));
@@ -110,10 +139,6 @@
   const people: DirectoryPerson[] = $derived(directory.data?.people ?? []);
   const user = $derived(me.data?.user);
   const myName = $derived(user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '');
-
-  type Audience =
-    | { visibility: Exclude<PostVisibility, 'circle'> }
-    | { visibility: 'circle'; circle: { uuid: string; name: string } };
 
   let text = $state('');
   let mentions = $state<Mention[]>([]);
@@ -154,6 +179,15 @@
     add(list: FileList | readonly File[] | null | undefined): void;
   };
   let photos = $state<PhotoField>();
+  /** Edit mode: the post's photos and files taken away (removed when saving). */
+  let removed = $state<number[]>([]);
+  /** Edit mode: who was on the post and when, as the form was filled, to send only changes. */
+  let initial = $state.raw<{
+    people: string[];
+    groups: string[];
+    audience: Audience;
+    day: string;
+  }>();
 
   // A card for the first link in the text, as v1 showed while writing; it can be removed
   const wantLink = $derived.by(() => {
@@ -164,7 +198,20 @@
     ...linkPreviewQuery(linkUrl ?? ''),
     enabled: wantLink
   }));
-  const link = $derived(wantLink && linkCard.data?.title ? linkCard.data : null);
+  /** The card on the post being changed: kept until the text has another link, or it is removed. */
+  const stored = $derived(edit?.link_preview ?? null);
+  const link = $derived.by(() => {
+    if (wantLink && linkCard.data?.title) return linkCard.data;
+    if (stored && !linkRemoved.includes(stored.url) && (linkUrl === null || linkUrl === stored.url))
+      return stored;
+    return null;
+  });
+  const keptPhotos = $derived(
+    (edit?.media ?? []).filter((m) => !isDocument(m) && !removed.includes(m.id))
+  );
+  const keptDocuments = $derived(
+    (edit?.media ?? []).filter((m) => isDocument(m) && !removed.includes(m.id))
+  );
 
   // A fresh form each time it opens, before the sheet shows it; then the right place in focus.
   $effect.pre(() => {
@@ -176,6 +223,12 @@
       groupTags = [];
       files = [];
       documents = [];
+      removed = [];
+      if (dropped?.length) {
+        const sorted = sortFiles(dropped);
+        files = sorted.photos;
+        documents = sorted.documents;
+      }
       place = '';
       placeOpen = start === 'place';
       tagOpen = false;
@@ -192,9 +245,12 @@
       failure = '';
       typing = null;
       dragging = false;
+      initial = undefined;
+      if (edit) fill(edit);
       void tick().then(() => {
         // Straight to the photos, as v1 did; the browser allows it while the tap is fresh
-        if (start === 'photos') photos?.pick();
+        if (edit) caretTo(text.length);
+        else if (start === 'photos' && !dropped?.length) photos?.pick();
         else if (start === 'place') placeInput?.focus();
         else area?.focus();
       });
@@ -261,57 +317,74 @@
         : t('timeline.composer.placeholder')
   );
   /** Opened for photos and none chosen yet: the photo box comes first. */
-  const photosFirst = $derived(start === 'photos' && files.length === 0);
-  const dirty = $derived(text.trim() !== '' || files.length > 0 || documents.length > 0);
+  const photosFirst = $derived(start === 'photos' && files.length === 0 && !edit);
   const dayText = $derived(dayLabel(day || null));
+
+  /** Edit mode: what changed since the form was filled, as PUT /api/posts/:uuid takes it. */
+  const change: PostChange = $derived.by(() => {
+    if (!edit || !initial) return {};
+    const out: PostChange = {};
+    const body = toMarkup(text, named).trim();
+    if (body !== edit.body.trim()) out.body = body;
+    const people = onPost.map((m) => m.uuid);
+    if (!sameSet(people, initial.people)) out.contact_uuids = people;
+    const groups = groupTags.map((g) => g.uuid);
+    if (!sameSet(groups, initial.groups)) out.group_uuids = groups;
+    if (place.trim() !== (edit.place ?? '')) out.place = place.trim() || null;
+    if (!sameAudience(audience, initial.audience)) Object.assign(out, audienceChange(audience));
+    if (sensitive !== edit.is_sensitive) out.is_sensitive = sensitive;
+    if (day !== initial.day) out.post_date = day || today;
+    const card = linkChange(edit.link_preview, link);
+    if (card !== undefined) out.link_preview = card;
+    return out;
+  });
+  const dirty = $derived(
+    edit
+      ? Object.keys(change).length > 0 ||
+          files.length > 0 ||
+          documents.length > 0 ||
+          removed.length > 0
+      : text.trim() !== '' || files.length > 0 || documents.length > 0
+  );
 
   const avatarOf = (uuid: string) => mediaUrl(people.find((p) => p.uuid === uuid)?.avatar);
 
   // Who sees it (v1's visibility picker): everyone, the family, only you, or a circle.
-  const LEVELS = [
-    {
-      visibility: 'shared',
-      icon: Globe,
-      label: 'visibility.shared',
-      hint: 'visibility.sharedHint'
-    },
-    {
-      visibility: 'family',
-      icon: House,
-      label: 'visibility.family',
-      hint: 'visibility.familyHint'
-    },
-    {
-      visibility: 'private',
-      icon: Lock,
-      label: 'visibility.private',
-      hint: 'visibility.privateHint'
-    }
-  ] as const;
   const circles = $derived(circleList.data?.circles ?? []);
-  const audienceItems: MenuItem[] = $derived([
-    ...LEVELS.map((level) => ({
-      label: t(level.label),
-      hint: t(level.hint),
-      icon: level.icon,
-      selected: audience.visibility === level.visibility,
-      onselect: () => (audience = { visibility: level.visibility })
-    })),
-    ...(circles.length ? [{ heading: t('visibility.circles') }] : []),
-    ...circles.map((circle) => ({
-      label: circle.name,
-      hint: t('visibility.circleHint', { name: circle.name }),
-      icon: UsersRound,
-      selected: audience.visibility === 'circle' && audience.circle.uuid === circle.uuid,
-      onselect: () => (audience = { visibility: 'circle', circle })
-    }))
-  ]);
-  const shown = $derived.by(() => {
-    const now = audience;
-    if (now.visibility === 'circle') return { label: now.circle.name, icon: UsersRound };
-    const level = LEVELS.find((l) => l.visibility === now.visibility) ?? LEVELS[0];
-    return { label: t(level.label), icon: level.icon };
-  });
+  const audienceItems: MenuItem[] = $derived(
+    menuOfAudience(audience, circles, (picked) => (audience = picked))
+  );
+  const shown = $derived(audienceShown(audience));
+
+  /** The form filled from the post being changed. */
+  function fill(post: TimelinePost) {
+    const written = fromMarkup(post.body);
+    text = written.text;
+    mentions = written.mentions;
+    tags = tagsOf(post.people, written.mentions);
+    groupTags = post.groups.map((g) => ({
+      uuid: g.uuid,
+      name: g.name,
+      type: g.type,
+      logo: g.logo
+    }));
+    place = post.place ?? '';
+    placeOpen = place !== '';
+    audience = audienceOf(post);
+    sensitive = post.is_sensitive;
+    day = dayOfPost(post.post_date);
+    linkUrl = firstUrl(text);
+    initial = {
+      people: peopleOnPost(mentionsIn(text, mentions), tags, about?.uuid).map((m) => m.uuid),
+      groups: groupTags.map((g) => g.uuid),
+      audience,
+      day
+    };
+  }
+
+  function unkeep(id: number) {
+    removed = [...removed, id];
+  }
 
   /** The name written after @: the first name, unless someone else has it too. */
   function mentionName(person: DirectoryPerson): string {
@@ -514,24 +587,64 @@
 
   /** Before closing by hand: written text and chosen photos are not thrown away by mistake. */
   async function mayClose(): Promise<boolean> {
-    if (share.isPending) return false;
+    if (pending) return false;
     if (!dirty) return true;
-    return confirmDialog({
-      title: t('posts.discardTitle'),
-      text: t('posts.discardConfirm'),
-      confirmLabel: t('posts.discard'),
-      danger: true
-    });
+    return confirmDialog(
+      edit
+        ? {
+            title: t('timeline.composer.discardEditTitle'),
+            text: t('timeline.composer.discardEditText'),
+            confirmLabel: t('posts.discard'),
+            danger: true
+          }
+        : {
+            title: t('posts.discardTitle'),
+            text: t('posts.discardConfirm'),
+            confirmLabel: t('posts.discard'),
+            danger: true
+          }
+    );
+  }
+
+  /** «Lagre» in edit mode: only what changed, then photos and files out and in. */
+  function saveEdit(post: TimelinePost) {
+    if (!dirty) {
+      open = false;
+      return;
+    }
+    const added = [...files, ...documents];
+    save.mutate(
+      { uuid: post.uuid, change, removed, files: added },
+      {
+        onSuccess: ({ photosError }) => {
+          open = false;
+          if (photosError) {
+            toast(t('timeline.composer.savedFilesFailed', { message: photosError }), {
+              tone: 'bad'
+            });
+          } else {
+            toast(t('timeline.composer.saved'), { tone: 'ok' });
+          }
+        },
+        onError: (error) =>
+          (failure = t('timeline.composer.saveFailed', { message: error.message }))
+      }
+    );
   }
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (share.isPending) return;
+    if (pending) return;
     failure = '';
     const body = toMarkup(text, named).trim();
-    if (!body && !files.length && !documents.length) {
+    const kept = keptPhotos.length + keptDocuments.length;
+    if (!body && !files.length && !documents.length && !kept) {
       failure = t('timeline.composer.empty');
       area?.focus();
+      return;
+    }
+    if (edit) {
+      saveEdit(edit);
       return;
     }
     const post: NewPost = {
@@ -571,11 +684,17 @@
   }
 </script>
 
-<Sheet bind:open full size="lg" title={t('timeline.composer.title')} beforeClose={mayClose}>
+<Sheet
+  bind:open
+  full
+  size="lg"
+  title={edit ? t('timeline.composer.editTitle') : t('timeline.composer.title')}
+  beforeClose={mayClose}
+>
   {#snippet action()}
     <span class="narrow">
-      <Button variant="primary" size="sm" type="submit" form={formId} loading={share.isPending}>
-        {t('timeline.composer.share')}
+      <Button variant="primary" size="sm" type="submit" form={formId} loading={pending}>
+        {edit ? t('timeline.composer.save') : t('timeline.composer.share')}
       </Button>
     </span>
   {/snippet}
@@ -713,6 +832,13 @@
         bind:files
         label={t('timeline.composer.photos')}
         bare={!photosFirst}
+        kept={keptPhotos.map((m) => ({
+          key: m.id,
+          src: mediaUrl(isVideo(m) ? m.thumbnail_path : (m.thumbnail_path ?? m.file_path)),
+          video: isVideo(m) ? mediaUrl(m.file_path) : null,
+          name: fileName(m)
+        }))}
+        onunkeep={(key) => unkeep(Number(key))}
       />
     </div>
 
@@ -720,8 +846,11 @@
       <LinkCard {link} onremove={() => (linkRemoved = [...linkRemoved, link.url])} />
     {/if}
 
-    {#if documents.length}
+    {#if documents.length || keptDocuments.length}
       <List inset label={t('timeline.composer.documents')}>
+        {#each keptDocuments as doc (doc.id)}
+          <DocumentRow name={fileName(doc)} onremove={() => unkeep(doc.id)} />
+        {/each}
         {#each documents as file, i (file)}
           <DocumentRow
             name={file.name}
@@ -923,8 +1052,8 @@
         />
       </div>
       <span class="wide">
-        <Button variant="primary" type="submit" form={formId} loading={share.isPending}>
-          {t('timeline.composer.share')}
+        <Button variant="primary" type="submit" form={formId} loading={pending}>
+          {edit ? t('timeline.composer.save') : t('timeline.composer.share')}
         </Button>
       </span>
     </div>
