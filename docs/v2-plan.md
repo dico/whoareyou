@@ -199,7 +199,8 @@ Fra konsept A i `_design/a-oversikt`. **Før du lager en ny komponent:** sjekk d
 
 - Tokens tas fra `_design/shared/klar.css` og legges i `web/src/lib/ui/tokens.css`, med lys, mørk og auto.
 - En levende stilguide ligger på `/v2/_ui`: alle komponenter i alle tilstander, i lys og mørk. Playwright tar skjermbilder av den i mobil- og desktopbredde, så endringer synes.
-- `docs/design-guidelines.md` (v1) erstattes av stilguiden pluss en kort `web/README.md` når v2 tar over.
+- **Retningslinjene står i [v2-design.md](v2-design.md):** sideoppsett, navigasjon, knapper, velgere, bilder, tekst og sjekklisten før noe er ferdig. De holdes oppdatert underveis, i samme commit som endringen.
+- `docs/design-guidelines.md` (v1) erstattes av stilguiden, `v2-design.md` og en kort `web/README.md` når v2 tar over.
 
 ## 5. Hindre dobbel logikk (viktigste kapittel)
 

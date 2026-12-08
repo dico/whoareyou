@@ -1,0 +1,99 @@
+# Designretningslinjer for v2
+
+Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i [v2-plan.md §4.5](v2-plan.md), og den levende stilguiden er på `/v2/_ui`. Utkastene i [`_design/a-oversikt/`](../_design/a-oversikt/) er fasiten for utseendet.
+
+**Les dette før du lager eller endrer en side. Når du lærer en ny regel, eller eieren gir en tilbakemelding som gjelder mer enn én side, skriver du den inn her i samme commit.**
+
+## 1. Prinsipper
+
+1. **Mindre er mer.** Vis det man trenger nå. Sjeldne handlinger går i ⋯, og forklaringer går bak et (i).
+2. **Ett designsystem.** Alt bygges av komponentene i `web/src/lib/ui`. Hvis noe nesten passer, utvider du det i stedet for å lage en variant. Ingen egne knapper, rader eller lister per side.
+3. **Like ting ser like ut.** To lister av samme slag på samme side har samme form. «Gitt» og «Fått» har begge en rad eller et kort per person, med avatar.
+4. **Ferdig, ikke minimalt.** En tilbakemelding fra eieren er et eksempel på en kvalitetsgrense, ikke hele listen. Se på hele siden og hele flyten, og rett det du ser.
+
+## 2. Sideoppsett
+
+- **Sidene bruker hele bredden** i innholdsflaten. En liste eller et kort som stopper midt på siden, ser uferdig ut. Smal tekst er greit; smale lister er det ikke.
+- **To kolonner på datamaskin:** innhold til venstre, og en høyrekolonne med kort som hører til.
+  - Høyrekolonnen er **fast** når man ruller (`position: sticky`, som på personsiden og Hjem). Er den høyere enn vinduet, ruller den med til bunnen vises, og blir så stående.
+  - Høyrekolonnen **kan skjules**, og valget huskes (`PanelHidden`).
+  - Panelene kan **gjøres bredere** ved å dra (`ResizeHandle`).
+- **Ingen rulling inni rulling** på vanlige sider. Unntaket er arbeidsflatene: slektstreet, kartet og tabellen.
+- **En arbeidsflate som hører til en side** (rutenettet på gavesiden) er en **dokk festet nederst i vinduet**. Den er lukket som standard, kan dras høyere, og har fullskjerm som dekker hele vinduet. Den ligger aldri midt på siden.
+- **Telefon:** én kolonne. Høyrekolonnen blir en fane eller et ark, og arbeidsflater som ikke virker på telefon, skjules.
+
+## 3. Navigasjon
+
+- **En seksjons navigasjon står øverst, over sidetittelen** (Gaver: Anledninger | Ønskelister | Produkter). Det som står under tittelen, hører til det tittelen handler om.
+- **Valg under tittelen endrer innholdet, ikke siden.** Et `Segmented` eller faner under «Jul 2026» skal aldri ta deg ut av julen.
+- **Alt som ser ut som en fane eller lenke, er klikkbart.** En seksjonsetikett som ikke er en lenke, skal ikke se ut som en fane.
+- **Tilbake-lenke** («‹ Anledninger») over tittelen når siden ligger under en liste.
+- **Filter og åpning er to ting.** Å klikke en gruppe i et filterkort filtrerer listen. Det finnes alltid en synlig vei til selve gruppen («Åpne gruppen →»).
+- **Hurtigvisning (`PersonPeek`)** brukes der man vil se en person uten å forlate siden: Opprydding, kartet og listene. ⌘/Ctrl-klikk åpner hele siden.
+
+## 4. Verktøylinjer
+
+- Bruk `Toolbar`: søkefelt som vokser, og knapper og `Segmented` ved siden av. **Alle har samme høyde** (`--control-h`), og raden brytes på telefon.
+- Søketeksten passer til stedet: «Søk etter navn», ikke en generell tekst som ikke passer i en firmagruppe.
+- Sjeldne handlinger (CSV, eksport, utskrift, «Ta med fra …») går i ⋯.
+
+## 5. Knapper og handlinger
+
+- **Én primærknapp per visning.** Den viktigste handlingen er `primary`; resten er `secondary` (med kant) eller `tinted`.
+- **En knapp med bare tekst skal se ut som en knapp.** `ghost` brukes til ikonknapper (`IconButton`) og knapper med ikon i verktøylinjer, aldri til en tekst som ellers ser ut som vanlig tekst (WCAG: det må synes at noe er klikkbart). «Endre» ved en lenke er `secondary` eller en `IconButton` med blyant.
+- **«Legg til» er alltid synlig** der det gir mening: «+ Mottaker», «+ Gave», «+ Legg til». Et tomt-felt i en tom tilstand er ikke nok når listen har innhold.
+- **Felt som ikke trengs hele tiden** ligger bak en liten «+ Legg til» og åpnes ved behov, som kontaktinfo på personsiden.
+- **Sletting** spør først (`confirmDialog`), eller skjer med en gang med «Angre» i en toast. Alt som er raskt å gjøre om, gjøres med en gang med «Angre».
+- **Ja/Nei** på forslag (Opprydding), med ⋯ for alternativer («Legg til som …»).
+
+## 6. Lister, rader og kort
+
+- Bruk `List`/`Row`. **Personer vises alltid med avatar**, og grupper med logo eller `IconTile`.
+- **Lange navn** brytes på to linjer, eller kortes ned med det fulle navnet i `title`. Et navn kuttes aldri midt i uten videre.
+- **Grupper av ting** (tanter og onkler) foldes ut der de står, i stedet for å lenke ingen steder.
+- **Antall** står stille til høyre (`.n`), ikke som egen tekst.
+- **Tomme tilstander** (`EmptyState`) sier hva som mangler, og har handlingen som fyller det.
+
+## 7. Velgere og skjema
+
+| Behov | Komponent |
+|---|---|
+| Velg person, gruppe eller produkt med søk | `Combobox` / `PersonPicker` (stylet liste, piltaster, «Legg til "…"»). **Aldri** en `<datalist>` fra nettleseren. |
+| To eller tre gjensidig utelukkende valg | `Segmented` |
+| Mange faste valg | `Select` |
+| Velg type blant ikoner (livshendelse) | Rutenett av `IconTile`-ruter, som v1 |
+| Av/på i en innstilling | `Toggle` |
+| Av/på i en matrise (Roller og tilgang) | `Checkbox`, med en liten underavkrysning («Bare egne») der det finnes |
+| Flere av/på side om side | `ToggleGroup` |
+
+- **En nedtrekksliste med ett meningsfullt valg** er feil komponent.
+- **Enter lagrer og Esc avbryter** i hurtigfelt. Rask registrering («Mormor: ullgenser» + Enter) er en snarvei i tillegg til tydelige felt, ikke i stedet for dem.
+
+## 8. Bilder og media
+
+- **Alle bilder åpnes i `PhotoViewer`**, aldri i en ny fane. Det gjelder innlegg, kart, profilbilder og logoer.
+- **Profilbilder og logoer er klikkbare** og kan **beskjæres og zoomes** (`ImageCropper` / `CropSheet`). Logoer har «Vis hele» med bakgrunn.
+- **Dra og slipp** et bilde på visningen for å bytte det (`PhotoViewer ondropfile`).
+- **Video** vises som et stillbilde med avspillingsknapp og spilles i `PhotoViewer`. Det blir aldri en tom grå boks.
+- **Ett bilde fyller innleggets bredde.**
+
+## 9. Tekst
+
+- Kort og konkret, på stedets premisser. Ingen interne begreper eller plassholdere som «Giver: gift, gift».
+- Forklaringer går i en (i)-tooltip, ikke i brødteksten.
+- Tall med tusenskille etter språket (`8 746`). Et tall uten budsjett er nøytralt («Brukt 8 746»), ikke rødt «over».
+
+## 10. Tilgjengelighet
+
+- Det synes hva som kan klikkes (se §5). Fokusringen er synlig (`:focus-visible`).
+- Ikonknapper har `label`. Grupper av valg har `role="group"` og en etikett.
+- Kontrast i lys og mørk modus. Farge er aldri eneste bærer av mening; status har prikk og tekst.
+- Trykkflater på telefon er minst `--tap`.
+
+## 11. Før noe er ferdig
+
+1. **Se på siden selv.** Ta skjermbilder (headless Chrome eller e2e) av hver tilstand du har endret, på desktop og telefon, i lys og mørk.
+2. **Sammenlign** med utkastet i `_design/` og med lignende sider i v2. Rett avvik i bredde, høyde, avstand, knappetyper og avatarer.
+3. **Gå gjennom flyten** som en bruker: kommer man inn, legger til, retter og kommer seg ut uten å lete?
+4. Er komponenten ny, vises den på `/v2/_ui` og står i katalogen (v2-plan §4.5).
+5. Har du lært en ny regel, står den her.
