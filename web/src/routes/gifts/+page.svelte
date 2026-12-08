@@ -55,8 +55,8 @@
   const christmas = $derived(nextChristmas());
 </script>
 
-<PageHeader title={t('gifts.title')} showOnPhone />
 <GiftsNav current="events" />
+<PageHeader title={t('gifts.planner.occasions')} phoneTitle={t('gifts.title')} showOnPhone />
 
 {#if target || !plan.data}
   <Skeleton lines={5} />

@@ -25,6 +25,7 @@
     type GiftValues
   } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
+  import Button from '#lib/ui/Button.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import { formatList } from '#lib/ui/format.ts';
   import Menu from '#lib/ui/Menu.svelte';
@@ -34,6 +35,7 @@
   import {
     firstNames,
     formatNumber,
+    giftTitle,
     giftValuesFor,
     kroner,
     stepLabel,
@@ -209,7 +211,7 @@
               {#if g.chosen}<CircleCheck />{:else}<Circle />{/if}
             </button>
             <span class="title">
-              {g.title}{#if g.shop}<span class="shop"> · {g.shop}</span>{/if}
+              {giftTitle(g)}{#if g.shop}<span class="shop"> · {g.shop}</span>{/if}
             </span>
             {#if pricing === g.uuid}
               <input
@@ -263,6 +265,7 @@
     <form class="add" onsubmit={add}>
       <Plus />
       <input
+        id="new-idea-{r.key}"
         bind:value={text}
         placeholder={t('gifts.planner.newIdea')}
         aria-label={t('gifts.planner.newIdea')}
@@ -270,6 +273,11 @@
         enterkeyhint="done"
         disabled={adding}
       />
+      {#if text.trim()}
+        <Button size="sm" variant="primary" type="submit" loading={adding}>
+          {t('common.add')}
+        </Button>
+      {/if}
     </form>
     {#if sharedItems.length}
       <Menu label={t('gifts.planner.fromShared')} items={sharedItems} align="start" {inSheet}>
@@ -536,7 +544,7 @@
     gap: var(--s2);
     min-height: 38px;
     margin-top: var(--s2);
-    padding: 0 var(--s3) 0 var(--s2);
+    padding: 0 var(--s1) 0 var(--s2);
     border: var(--hairline) dashed var(--border-strong);
     border-radius: var(--radius-md);
     color: var(--text-3);

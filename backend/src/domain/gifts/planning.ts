@@ -71,6 +71,7 @@ type OrderRow = {
   photo: string | null;
   product_url: string | null;
   product_price: string | null;
+  product_name: string | null;
 };
 
 /** A gift with its people and where it belongs. */
@@ -94,8 +95,21 @@ const ORDER_COLUMNS = [
   'gift_products.uuid as product_uuid',
   'gift_products.image_url as image',
   'gift_products.url as product_url',
-  'gift_products.default_price as product_price'
+  'gift_products.default_price as product_price',
+  'gift_products.name as product_name'
 ];
+
+/** Imports wrote this when they had no name: not a title. */
+const NO_TITLE = /^(unknown gift|ukjent gave)$/i;
+
+/** The gift's name: its title, else its product's name, else the first line of its note; '' if none. */
+function titleOf(g: Pick<OrderRow, 'title' | 'notes' | 'product_name'>): string {
+  const title = (g.title ?? '').trim();
+  if (title && !NO_TITLE.test(title)) return title;
+  const product = (g.product_name ?? '').trim();
+  if (product && !NO_TITLE.test(product)) return product;
+  return (g.notes ?? '').trim().split('\n')[0]?.slice(0, 80) ?? '';
+}
 
 /** Every occasion in the family, latest first (undated last). */
 async function loadEvents(ctx: MemberCtx): Promise<EventRow[]> {
@@ -158,7 +172,7 @@ function shopOf(url: string | null): string | null {
 function toCard(g: Gift, family: ReadonlySet<number>): GiftCard {
   return {
     uuid: g.uuid,
-    title: g.title,
+    title: titleOf(g),
     status: g.status,
     order_type: g.order_type,
     price: g.price ?? g.product_price,
@@ -311,7 +325,10 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
   const count = (state: PlanPerson['state']) => people.filter((p) => p.state === state).length;
   const loose = gifts.filter((g) => g.event_id === null && g.order_type === 'outgoing');
   const familyList = await familyPeople(ctx);
-  const list = await planRecipients(ctx, event, date, byId, outgoingHere, loose, family, familyList);
+  const list = await planRecipients(ctx, event, date, byId, outgoingHere, loose, family, familyList, {
+    honorees: (honorees.get(event.id) ?? []).map((h) => ({ id: h.id, uuid: h.uuid })),
+    upcoming: date >= now
+  });
   return {
     occasion,
     occasions,
@@ -390,7 +407,9 @@ async function planRecipients(
   here: readonly Gift[],
   loose: readonly Gift[],
   family: ReadonlySet<number>,
-  familyList: readonly GiftFamilyPerson[]
+  familyList: readonly GiftFamilyPerson[],
+  /** The occasion's honorees (on the list without a row), and whether it is still to come. */
+  extra: { honorees: readonly { id: number; uuid: string }[]; upcoming: boolean }
 ): Promise<{ recipients: PlanRecipient[]; shared: Gift[] }> {
   const selfId = await selfContactId(ctx);
   const rows = (await db('gift_event_recipients')
@@ -459,13 +478,31 @@ async function planRecipients(
       draft.gifts.push(g);
     }
   }
-  // Loose ideas (no occasion yet) show with whoever they are for.
+  // The honorees (the birthday child) are on the list from the start.
+  for (const { id: contactId, uuid } of extra.honorees) {
+    const keys = [contactKey(uuid)];
+    if (contactId === selfId) continue;
+    if (rowFor({ recipient_id: null, recipientKeys: keys }, listRows) !== null) continue;
+    const key = virtualKey(keys);
+    if (!virtual.has(key)) virtual.set(key, { key, row: null, refs: [{ type: 'contact', uuid }], gifts: [] });
+  }
+  // Loose ideas (no occasion yet) show with whoever they are for; on an occasion still to
+  // come, someone with only a loose idea is on the list too (v1's ideas).
   for (const g of loose) {
     if (isReady(g.status)) continue;
     const keys = keysOf(g.people.recipients);
     if (!keys.length) continue;
     const id = rowFor({ recipient_id: null, recipientKeys: keys }, listRows);
-    const draft = id !== null ? drafts.get(String(id)) : virtual.get(virtualKey(keys));
+    if (id !== null) {
+      drafts.get(String(id))?.gifts.push(g);
+      continue;
+    }
+    const key = virtualKey(keys);
+    let draft = virtual.get(key);
+    if (!draft && extra.upcoming) {
+      draft = { key, row: null, refs: g.people.recipients.map((p) => ({ type: p.type, uuid: p.uuid })), gifts: [] };
+      virtual.set(key, draft);
+    }
     draft?.gifts.push(g);
   }
   const all = [...drafts.values(), ...virtual.values()];
@@ -584,9 +621,9 @@ async function pastWith(
     };
     for (const g of gifts) {
       if (g.order_type === 'outgoing' && keysOf(g.people.recipients).some((k) => keys.has(k))) {
-        entry(g)?.gave.push({ title: g.title, price: g.price ?? g.product_price });
+        entry(g)?.gave.push({ title: titleOf(g), price: g.price ?? g.product_price });
       } else if (g.order_type === 'incoming' && keysOf(g.people.givers).some((k) => keys.has(k))) {
-        entry(g)?.got.push({ title: g.title, to: g.people.recipients.map(participantFirstName) });
+        entry(g)?.got.push({ title: titleOf(g), to: g.people.recipients.map(participantFirstName) });
       }
     }
     return [...byEvent.values()]

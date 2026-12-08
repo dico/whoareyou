@@ -44,20 +44,14 @@
   }
 </script>
 
-<PageHeader
-  eyebrow={t('gifts.title')}
-  title={t('gifts.products')}
-  phoneTitle={t('gifts.title')}
-  showOnPhone
->
+<GiftsNav current="products" />
+<PageHeader title={t('gifts.products')} phoneTitle={t('gifts.title')} showOnPhone>
   {#snippet actions()}
     <Button variant="primary" icon={Plus} onclick={() => open(null)}>
       {t('gifts.newProduct')}
     </Button>
   {/snippet}
 </PageHeader>
-
-<GiftsNav current="products" />
 
 <div class="search">
   <Input

@@ -716,6 +716,7 @@
         <DateInput label="Dato" bind:value={date} />
         <Combobox
           label="Personer i innlegget"
+          hint="Standard søk-og-velg: piltaster, Enter, Esc, og «Legg til «tekst»» sist."
           bind:query={pickerQuery}
           items={matches}
           key={(p: Person) => p.name}
@@ -723,6 +724,10 @@
           placeholder="Søk etter navn"
           onselect={(p: Person) => {
             picked = [...picked, p];
+            pickerQuery = '';
+          }}
+          onadd={(name: string) => {
+            picked = [...picked, { name }];
             pickerQuery = '';
           }}
         >

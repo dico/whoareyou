@@ -56,20 +56,14 @@
   }
 </script>
 
-<PageHeader
-  eyebrow={t('gifts.title')}
-  title={t('gifts.planner.occasions')}
-  phoneTitle={t('gifts.title')}
-  showOnPhone
->
+<GiftsNav current="events" />
+<PageHeader title={t('gifts.planner.occasions')} phoneTitle={t('gifts.title')} showOnPhone>
   {#snippet actions()}
     <Button variant="primary" icon={Plus} onclick={() => (sheetOpen = true)}>
       {t('gifts.planner.newOccasion')}
     </Button>
   {/snippet}
 </PageHeader>
-
-<GiftsNav current="events" />
 
 {#if !events.data}
   <Skeleton lines={6} />

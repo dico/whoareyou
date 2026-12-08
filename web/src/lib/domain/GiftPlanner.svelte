@@ -64,7 +64,7 @@
   import PlanRow from './PlanRow.svelte';
   import PlanSteps from './PlanSteps.svelte';
   import ReceivedNotes from './ReceivedNotes.svelte';
-  import RecipientAdd from './RecipientAdd.svelte';
+  import RecipientSheet from './RecipientSheet.svelte';
   import SharedIdeasSheet from './SharedIdeasSheet.svelte';
   import SwapProductSheet from './SwapProductSheet.svelte';
   import TakeOverSheet from './TakeOverSheet.svelte';
@@ -138,6 +138,8 @@
   // ── Money ───────────────────────────────────────────────────────────────
   const money = $derived(data?.money ?? { budget: 0, spent: 0, planned: 0 });
   const cap = $derived(kroner(occasion?.budget));
+  /** Without any budget it only says what is spent: no bar, nothing «over». */
+  const hasBudget = $derived(money.budget > 0);
   const left = $derived(money.budget - money.spent);
   const capOver = $derived(cap !== null && money.spent > cap);
   const ready = $derived(recipients.filter(isReady).length);
@@ -252,6 +254,7 @@
   let eventOpen = $state(false);
   let eventEdit = $state<GiftOccasion | null>(null);
   let takeOpen = $state(false);
+  let addOpen = $state(false);
   let sharedOpen = $state(false);
 
   function addGift() {
@@ -344,6 +347,7 @@
   );
 </script>
 
+<GiftsNav current="events" />
 <PageHeader
   title={occasion?.name ?? t('gifts.title')}
   phoneTitle={t('gifts.title')}
@@ -372,7 +376,6 @@
     {/if}
   {/snippet}
 </PageHeader>
-<GiftsNav current="events" />
 
 {#if !data && plan.error}
   <Card>
@@ -407,22 +410,30 @@
         void go({ modus: v === (isPast ? 'fatt' : 'gitt') ? null : v }, true)}
     />
     {#if modus === 'gitt'}
-      <div class="sum" class:over={left < 0}>
-        <span class="b">
-          <b>{formatNumber(money.spent)}</b>
-          <span class="muted">
-            {t('gifts.planner.budgetOf', { budget: formatNumber(money.budget) })}
+      <div class="sum" class:over={hasBudget && left < 0}>
+        {#if hasBudget}
+          <span class="b">
+            <b>{formatNumber(money.spent)}</b>
+            <span class="muted">
+              {t('gifts.planner.budgetOf', { budget: formatNumber(money.budget) })}
+            </span>
           </span>
-        </span>
-        <span class="bar" class:over={left < 0} aria-hidden="true">
-          <span class="fill" style:width="{(money.spent / max) * 100}%"></span>
-          <span class="planned" style:width="{(money.planned / max) * 100}%"></span>
-        </span>
-        <span class="b" class:bad={left < 0}>
-          {left < 0
-            ? t('gifts.planner.over', { amount: formatNumber(-left) })
-            : t('gifts.planner.left', { amount: formatNumber(left) })}
-        </span>
+          <span class="bar" class:over={left < 0} aria-hidden="true">
+            <span class="fill" style:width="{(money.spent / max) * 100}%"></span>
+            <span class="planned" style:width="{(money.planned / max) * 100}%"></span>
+          </span>
+          <span class="b" class:bad={left < 0}>
+            {left < 0
+              ? t('gifts.planner.over', { amount: formatNumber(-left) })
+              : t('gifts.planner.left', { amount: formatNumber(left) })}
+          </span>
+        {:else}
+          <span class="b">
+            <span class="muted">{t('gifts.planner.spentLabel')}</span>
+            <b>{formatNumber(money.spent)}</b>
+          </span>
+          <span class="spacer"></span>
+        {/if}
         {#if recipients.length}
           <span class="b muted wide">
             · {t('gifts.planner.ready', { ready, count: recipients.length })}
@@ -443,6 +454,9 @@
           {/if}
         </Popover>
       </div>
+      <Button variant="primary" icon={Plus} onclick={() => (addOpen = true)}>
+        {t('gifts.planner.recipient')}
+      </Button>
     {/if}
   </div>
 
@@ -462,13 +476,15 @@
       <div class="empty">
         <IconTile icon={ListPlus} />
         <h2>{t('gifts.planner.emptyTitle')}</h2>
-        {#if previous}
-          <Button variant="primary" icon={ListPlus} onclick={() => (takeOpen = true)}>
-            {t('gifts.planner.takeOver', { name: previous.name })}
+        <div class="empty-actions">
+          {#if previous}
+            <Button variant="primary" icon={ListPlus} onclick={() => (takeOpen = true)}>
+              {t('gifts.planner.takeOver', { name: previous.name })}
+            </Button>
+          {/if}
+          <Button icon={Plus} onclick={() => (addOpen = true)}>
+            {t('gifts.planner.recipient')}
           </Button>
-        {/if}
-        <div class="empty-add">
-          <RecipientAdd {recipients} onadd={add} />
         </div>
       </div>
     </Card>
@@ -495,9 +511,15 @@
         />
       {/each}
     </div>
-    <RecipientAdd {recipients} onadd={add} />
+    <button type="button" class="add-row" onclick={() => (addOpen = true)}>
+      <Plus />{t('gifts.planner.addRecipient')}
+    </button>
     <PlanGrid {recipients} onbudget={setBudget} oncomment={setComment} />
   {/if}
+{/if}
+
+{#if occasion}
+  <RecipientSheet bind:open={addOpen} onadd={add} />
 {/if}
 
 {#if phone.current && occasion}
@@ -692,9 +714,41 @@
     letter-spacing: var(--display-tracking);
   }
 
-  .empty-add {
-    width: min(480px, 100%);
-    text-align: left;
+  .empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--s2);
+  }
+
+  .spacer {
+    flex: 1;
+  }
+
+  .add-row {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    width: 100%;
+    min-height: var(--tap);
+    margin-top: var(--s2);
+    padding: 0 var(--card-pad);
+    border: var(--hairline) dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+    font-weight: 550;
+  }
+
+  .add-row:hover {
+    border-color: var(--primary);
+    background: var(--surface);
+    color: var(--primary);
+  }
+
+  .add-row :global(.lucide) {
+    width: 18px;
+    height: 18px;
   }
 
   .sheet-top {

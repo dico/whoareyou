@@ -1,6 +1,6 @@
 <!--
   Ønskelister: what the family wishes for, then the wishlists kept for others (a nephew's
-  list from his mother). A wish can be a shop link, which becomes a product with picture and
+  list from his mother), in one column. A wish can be a shop link, which becomes a product with picture and
   price. «Del» (on the page or on a list) makes a link that shows the lists without a login,
   for grandparents; the links that are shared are listed last, with one tap to copy.
 -->
@@ -133,19 +133,13 @@
   });
 </script>
 
-<PageHeader
-  eyebrow={t('gifts.title')}
-  title={t('gifts.wishlists')}
-  phoneTitle={t('gifts.title')}
-  showOnPhone
->
+<GiftsNav current="wishlists" />
+<PageHeader title={t('gifts.wishlists')} phoneTitle={t('gifts.title')} showOnPhone>
   {#snippet actions()}
     <Button icon={Share} onclick={() => openShare(null)}>{t('gifts.sharing.button')}</Button>
     <Button icon={Plus} onclick={() => (pickOpen = true)}>{t('gifts.plan.newList')}</Button>
   {/snippet}
 </PageHeader>
-
-<GiftsNav current="wishlists" />
 
 {#if !family.data || !lists.data}
   <Skeleton lines={6} />
@@ -248,10 +242,10 @@
     letter-spacing: var(--display-tracking);
   }
 
+  /* One column, a list going down (the owner's note, 8 Dec, as for «Fått»). */
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
     gap: var(--s4);
-    align-items: start;
+    max-width: 44rem;
   }
 </style>

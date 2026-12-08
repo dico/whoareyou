@@ -85,21 +85,25 @@
             ? t('gifts.planner.about', { amount: formatNumber(planned) })
             : '0'}
       </span>
-      {#if onsave}
+      {#if budget === null}
+        {#if onsave}
+          <button type="button" class="set" onclick={start}>{t('gifts.planner.setBudget')}</button>
+        {/if}
+      {:else if onsave}
         <button
           type="button"
           class="of"
           title={t('gifts.planner.editBudget', { name })}
           onclick={start}
         >
-          {t('gifts.planner.budgetOf', { budget: budget === null ? '–' : formatNumber(budget) })}
+          {t('gifts.planner.budgetOf', { budget: formatNumber(budget) })}
         </button>
       {:else}
-        <span class="of">
-          {t('gifts.planner.budgetOf', { budget: budget === null ? '–' : formatNumber(budget) })}
-        </span>
+        <span class="of">{t('gifts.planner.budgetOf', { budget: formatNumber(budget) })}</span>
       {/if}
     </div>
+  {/if}
+  {#if !editing && budget !== null}
     <span class="bar" class:over aria-hidden="true">
       <span class="fill" style:width="{(spent / max) * 100}%"></span>
       <span class="planned" style:width="{(planned / max) * 100}%"></span>

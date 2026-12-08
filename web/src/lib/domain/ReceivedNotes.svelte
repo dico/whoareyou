@@ -1,11 +1,12 @@
 <!--
-  «Fått» (draft 03c, C, and the owner's note of 8 Dec): what the family got, written down as
+  «Fått» (draft 03c, C, and the owner's notes of 8 Dec): what the family got, written down as
   fast as on paper. One column: a heading per family member (and one for the grown-ups
-  together), a line per giver, «Mormor og morfar: ullgenser, bok», and under each a field
-  where the next line is typed and Enter saves it. A photo of the gift is enough too (the
-  camera). The giver is found among people and groups; a name that is nobody yet is kept as
-  typed and can be linked later («Koble»). «Per giver» turns it around. A gift in a line
-  opens its menu: change it, link or change its product, merge the product with another.
+  together), a line per giver, «Mormor og morfar: ullgenser, bok». «+ Legg til gave» by a
+  heading opens a row across the page: «Fra» (WhoPicker; a name that is nobody yet is kept as
+  typed and can be linked later, «Koble»), «Gave» (several with commas), a photo, Enter saves.
+  With «Fra» empty, «Mormor: ullgenser» in «Gave» works too. «+ Mottaker» adds someone outside
+  the family. «Per giver» turns it around («Til» in the row). A gift in a line opens its menu:
+  change it, link or change its product, merge the product with another.
 -->
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
@@ -14,19 +15,23 @@
   import Merge from '@lucide/svelte/icons/merge';
   import Package from '@lucide/svelte/icons/package';
   import PenLine from '@lucide/svelte/icons/pen-line';
+  import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import X from '@lucide/svelte/icons/x';
   import type { GiftCard, GiftFamilyPerson, PlanRecipient } from '#contracts';
   import { addReceived, deleteGift, uploadGiftPhoto } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
+  import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import { formatList } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
+  import Input from '#lib/ui/Input.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
   import Segmented from '#lib/ui/Segmented.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import WhoPicker from './WhoPicker.svelte';
   import {
     byGiver,
     byRecipient,
@@ -36,10 +41,12 @@
     giverLabel,
     normalName,
     parseLine,
-    recipientName,
     type NoteLine,
-    type NoteSection
+    type NoteSection,
+    type OtherRecipient,
+    type Who
   } from './gift-plan.ts';
+  import { fullName } from './people.ts';
 
   let {
     event,
@@ -54,7 +61,7 @@
     event: string;
     received: readonly GiftCard[];
     family: readonly GiftFamilyPerson[];
-    /** The occasion's list, for the giver suggestions. */
+    /** The occasion's list, offered first as givers. */
     recipients: readonly PlanRecipient[];
     onedit: (gift: GiftCard) => void;
     onswap: (gift: GiftCard) => void;
@@ -72,9 +79,12 @@
     { value: 'from' as const, label: t('gifts.planner.got.perGiver') }
   ]);
 
-  /** Givers typed in «Ny giver» that have no gift yet. */
-  let extra = $state<string[]>([]);
-  let newGiver = $state('');
+  /** Added with «+ Mottaker» / «+ Giver» and with nothing yet. */
+  let otherRecipients = $state<OtherRecipient[]>([]);
+  let otherGivers = $state<Who[]>([]);
+  /** The «+ Mottaker» / «+ Giver» picker at the bottom is open. */
+  let picking = $state(false);
+  let picked = $state<Who[]>([]);
 
   const familyKeys = $derived.by(() => {
     const adults = family
@@ -88,30 +98,61 @@
   });
 
   const sections = $derived.by((): NoteSection[] => {
-    if (view === 'to')
-      return byRecipient(received, family).filter((s) => s.lines.length || familyKeys.has(s.key));
+    if (view === 'to') {
+      const extra = new Set(otherRecipients.map((o) => `r:${o.uuid}`));
+      return byRecipient(received, family, otherRecipients).filter(
+        (s) => s.lines.length || familyKeys.has(s.key) || extra.has(s.key)
+      );
+    }
     const known = byGiver(received, family);
     const keys = new Set(known.map((s) => s.key));
     return [
       ...known,
-      ...extra
-        .filter((name) => !keys.has(`n:${normalName(name)}`))
-        .map((name) => ({ key: `x:${name}`, title: name, to: [], from: null, lines: [] }))
+      ...otherGivers
+        .filter((w) => !keys.has(w.type === 'name' ? `n:${normalName(w.name)}` : `p:${w.uuid}`))
+        .map((w) => ({ key: `x:${w.uuid}`, title: w.name, to: [], from: null, lines: [] }))
     ];
   });
 
   const givers = $derived(new Set(received.map(giverKey)).size);
 
-  /** Names to suggest before the colon: the occasion's list and the givers so far. */
-  const suggestions = $derived([
-    ...new Set([...recipients.map(recipientName), ...received.map(giverLabel)].filter(Boolean))
+  /** Offered first as givers: the people on the occasion's list. */
+  const listed = $derived.by((): Who[] =>
+    recipients.flatMap((r) =>
+      r.members.map((m) =>
+        m.type === 'contact'
+          ? { type: 'contact' as const, uuid: m.uuid, name: fullName(m), avatar: m.avatar }
+          : { type: 'company' as const, uuid: m.uuid, name: m.name, avatar: m.avatar }
+      )
+    )
+  );
+  /** Givers typed before that are nobody yet («Tante Berit»). */
+  const typed = $derived([
+    ...new Set(received.flatMap((g) => (!g.givers.length && g.giver_name ? [g.giver_name] : [])))
   ]);
+  const familyWho = $derived(
+    family.map((p): Who => ({ type: 'contact', uuid: p.uuid, name: fullName(p), avatar: p.avatar }))
+  );
 
   const familyNames = $derived(
     formatList([...family.map((p) => p.first_name), t('gifts.planner.got.us')])
   );
 
-  // ── Adding ──────────────────────────────────────────────────────────────
+  // ── The row for a new gift ───────────────────────────────────────────────
+  /** The section whose row is open, what is picked (Fra or Til) and typed. */
+  let adding = $state<string | null>(null);
+  let who = $state<Who[]>([]);
+  let text = $state('');
+  let whoInput = $state<HTMLInputElement>();
+  let textInput = $state<HTMLInputElement>();
+
+  function open(s: NoteSection) {
+    adding = s.key;
+    who = [];
+    text = '';
+    requestAnimationFrame(() => whoInput?.focus());
+  }
+
   type Target = {
     recipient_uuids: string[];
     giver_text?: string | null;
@@ -119,10 +160,22 @@
     giver_company_uuids?: string[];
   };
 
+  /** Picked givers, as the API takes them. */
+  function giversOf(list: readonly Who[]): Omit<Target, 'recipient_uuids'> {
+    return {
+      giver_text: list.find((w) => w.type === 'name')?.name ?? null,
+      giver_uuids: list.filter((w) => w.type === 'contact').map((w) => w.uuid),
+      giver_company_uuids: list.filter((w) => w.type === 'company').map((w) => w.uuid)
+    };
+  }
+
   /** The giver of a section «Per giver»: the people, or the name as typed. */
   function giverOf(s: NoteSection): Omit<Target, 'recipient_uuids'> {
     const g = s.from;
-    if (!g) return { giver_text: s.title };
+    if (!g) {
+      const w = otherGivers.find((x) => `x:${x.uuid}` === s.key);
+      return w ? giversOf([w]) : { giver_text: s.title };
+    }
     if (!g.givers.length) return { giver_text: g.giver_name };
     return {
       giver_text: g.giver_name,
@@ -131,48 +184,64 @@
     };
   }
 
-  /** What a line typed in a section means: who to and from, and the gifts. null: not understood. */
-  function read(s: NoteSection, text: string, needItems = true) {
-    const line = parseLine(text);
-    if (!line) {
-      if (needItems) {
-        toast(t('gifts.planner.got.needColon'));
-        return null;
-      }
-      const target = base(s, null);
-      return target ? { target, items: text.trim() ? [text.trim()] : [] } : null;
+  const split = (s: string) =>
+    s
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean);
+
+  /**
+   * Who to and from, and the gifts. With nothing picked, «Mormor: ullgenser» in the field
+   * names the giver (or, «Per giver», who got it). null: not understood (and said so).
+   */
+  function read(s: NoteSection, needItems: boolean) {
+    const line = who.length ? null : parseLine(text);
+    const items = line ? line.items : split(text);
+    if (needItems && !items.length) return null;
+    if (view === 'to') {
+      const from = who.length ? giversOf(who) : { giver_text: line?.who ?? null };
+      return { target: { recipient_uuids: s.to, ...from }, items };
     }
-    const target = base(s, line.who);
-    return target ? { target, items: line.items } : null;
-  }
-  function base(s: NoteSection, who: string | null): Target | null {
-    if (view === 'to') return { recipient_uuids: s.to, giver_text: who };
-    if (!who) return { recipient_uuids: [], ...giverOf(s) };
-    const to = familyFromText(who, family);
-    if (!to) {
-      toast(t('gifts.planner.got.needTo', { who, names: familyNames }), { tone: 'bad' });
+    const to = who.length ? who.map((w) => w.uuid) : line ? familyFromText(line.who, family) : null;
+    if (!to?.length) {
+      toast(
+        line
+          ? t('gifts.planner.got.needTo', { who: line.who, names: familyNames })
+          : t('gifts.planner.got.pickTo'),
+        { tone: 'bad' }
+      );
       return null;
     }
-    return { recipient_uuids: to, ...giverOf(s) };
+    return { target: { recipient_uuids: to, ...giverOf(s) }, items };
   }
 
-  let drafts = $state<Record<string, string>>({});
+  function done(s: NoteSection) {
+    if (s.key.startsWith('x:')) otherGivers = otherGivers.filter((w) => `x:${w.uuid}` !== s.key);
+    who = [];
+    text = '';
+    requestAnimationFrame(() => whoInput?.focus());
+  }
 
   async function submit(s: NoteSection, e: SubmitEvent) {
     e.preventDefault();
-    const text = (drafts[s.key] ?? '').trim();
-    if (!text) return;
-    const what = read(s, text);
+    const what = read(s, true);
     if (!what) return;
     const res = await add.mutateAsync({ event, values: { ...what.target, titles: what.items } });
-    drafts[s.key] = '';
-    if (s.key.startsWith('x:')) extra = extra.filter((n) => `x:${n}` !== s.key);
-    const giver = what.target.giver_text ?? s.title;
-    if (!res.linked && view === 'to')
+    const giver =
+      view === 'to' ? (what.target.giver_text ?? formatList(who.map((w) => w.name))) : s.title;
+    const typedOnly = view === 'to' && !res.linked && what.target.giver_text;
+    done(s);
+    if (typedOnly && giver)
       toast(t('gifts.planner.got.notLinked', { name: giver }), {
         action: { label: t('gifts.planner.got.link'), run: () => onlink(giver) }
       });
-    else toast(t('gifts.planner.got.added', { giver, gifts: what.items.join(', ') }));
+    else
+      toast(
+        t('gifts.planner.got.added', {
+          giver: giver || t('gifts.planner.got.unknownGiver'),
+          gifts: what.items.join(', ')
+        })
+      );
   }
 
   /** A photo is enough: the gift is the picture, with what the field says if anything. */
@@ -180,26 +249,34 @@
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    const what = read(s, drafts[s.key] ?? '', false);
+    const what = read(s, false);
     if (!what) return;
-    const title = what.items.join(', ');
-    const res = await add.mutateAsync({ event, values: { ...what.target, titles: [title] } });
+    const res = await add.mutateAsync({
+      event,
+      values: { ...what.target, titles: [what.items.join(', ')] }
+    });
     const uuid = res.uuids[0];
     if (uuid) await photo.mutateAsync({ uuid, file });
-    drafts[s.key] = '';
+    done(s);
     toast(t('gifts.planner.got.photoAdded'));
   }
 
-  function addGiver(e: SubmitEvent) {
-    e.preventDefault();
-    const name = newGiver.trim();
-    if (!name) return;
-    if (!extra.includes(name)) extra = [...extra, name];
-    newGiver = '';
-    requestAnimationFrame(() => document.getElementById(fieldId(`x:${name}`))?.focus());
+  // ── «+ Mottaker» / «+ Giver» ───────────────────────────────────────────
+  function addSection(w: Who) {
+    picked = [];
+    picking = false;
+    if (view === 'to') {
+      if (!otherRecipients.some((o) => o.uuid === w.uuid))
+        otherRecipients = [...otherRecipients, { uuid: w.uuid, name: w.name }];
+      adding = `r:${w.uuid}`;
+    } else {
+      if (!otherGivers.some((o) => o.uuid === w.uuid)) otherGivers = [...otherGivers, w];
+      adding = `x:${w.uuid}`;
+    }
+    who = [];
+    text = '';
+    requestAnimationFrame(() => (view === 'to' ? whoInput : textInput)?.focus());
   }
-
-  const fieldId = (key: string) => `got-${key.replace(/[^a-z0-9]/gi, '-')}`;
 
   // ── Lines ────────────────────────────────────────────────────────────────
   async function removeLine(line: NoteLine, s: NoteSection) {
@@ -269,23 +346,30 @@
       <p class="empty">{t('gifts.planner.got.empty')}</p>
     {/if}
 
-    <datalist id="got-givers">
-      {#each suggestions as name (name)}
-        <option value="{name}: "></option>
-      {/each}
-    </datalist>
-
-    {#each sections as s, i (s.key)}
+    {#each sections as s (s.key)}
       {@const link = view === 'from' && s.from ? unlinked([s.from]) : null}
+      {@const canAdd = view === 'from' || s.to.length > 0}
       <section class="sec">
-        <h3>
-          {s.title}
+        <div class="head">
+          <h3>{s.title}</h3>
           {#if link}
             <button type="button" class="link" onclick={() => onlink(link)}>
               <Link2 />{t('gifts.planner.got.link')}
             </button>
           {/if}
-        </h3>
+          {#if canAdd && adding !== s.key}
+            <button
+              type="button"
+              class="add-gift"
+              aria-label={view === 'to'
+                ? t('gifts.planner.got.fieldTo', { names: s.title })
+                : t('gifts.planner.got.fieldFrom', { name: s.title })}
+              onclick={() => open(s)}
+            >
+              <Plus />{t('gifts.planner.got.addGift')}
+            </button>
+          {/if}
+        </div>
         {#each s.lines as line (line.key)}
           {@const name = view === 'to' ? unlinked(line.gifts) : null}
           <div class="line">
@@ -316,25 +400,55 @@
             />
           </div>
         {/each}
-        {#if view === 'from' || s.to.length}
-          <form class="field" onsubmit={(e) => void submit(s, e)}>
-            <input
-              id={fieldId(s.key)}
-              bind:value={() => drafts[s.key] ?? '', (v) => (drafts[s.key] = v)}
-              placeholder={view === 'from'
-                ? t('gifts.planner.got.placeholderFrom')
-                : i === 0 && !received.length
-                  ? t('gifts.planner.got.placeholderFirst')
-                  : t('gifts.planner.got.placeholder')}
-              aria-label={view === 'from'
-                ? t('gifts.planner.got.fieldFrom', { name: s.title })
-                : t('gifts.planner.got.fieldTo', { names: s.title })}
-              list={view === 'to' ? 'got-givers' : undefined}
-              autocomplete="off"
-              autocapitalize="sentences"
-              enterkeyhint="done"
-              disabled={add.isPending}
-            />
+        {#if canAdd && adding === s.key}
+          <form
+            class="row"
+            aria-label={view === 'to'
+              ? t('gifts.planner.got.fieldTo', { names: s.title })
+              : t('gifts.planner.got.fieldFrom', { name: s.title })}
+            onsubmit={(e) => void submit(s, e)}
+            onkeydown={(e) => {
+              if (e.key === 'Escape' && !text && !who.length) adding = null;
+            }}
+          >
+            <div class="from">
+              {#if view === 'to'}
+                <WhoPicker
+                  label={t('gifts.planner.got.giver')}
+                  placeholder={t('gifts.planner.got.giverPlaceholder')}
+                  multiple={false}
+                  allowNew
+                  first={listed}
+                  names={typed}
+                  bind:value={who}
+                  bind:input={whoInput}
+                  onpick={() => requestAnimationFrame(() => textInput?.focus())}
+                />
+              {:else}
+                <WhoPicker
+                  label={t('gifts.planner.got.to')}
+                  placeholder={t('gifts.planner.got.toPlaceholder')}
+                  groups={false}
+                  first={familyWho}
+                  bind:value={who}
+                  bind:input={whoInput}
+                />
+              {/if}
+            </div>
+            <div class="what">
+              <Input
+                label={t('gifts.planner.got.gift')}
+                placeholder={who.length || view === 'from'
+                  ? t('gifts.planner.got.giftPlaceholder')
+                  : t('gifts.planner.got.linePlaceholder')}
+                bind:value={text}
+                bind:element={textInput}
+                autocomplete="off"
+                autocapitalize="sentences"
+                enterkeyhint="done"
+                disabled={add.isPending}
+              />
+            </div>
             <label class="camera" title={t('gifts.planner.got.photo')}>
               <Camera />
               <span class="sr">{t('gifts.planner.got.photo')}</span>
@@ -345,33 +459,47 @@
                 onchange={(e) => void addPhoto(s, e.currentTarget)}
               />
             </label>
+            <Button type="submit" variant="primary" loading={add.isPending} disabled={!text.trim()}>
+              {t('common.save')}
+            </Button>
+            <IconButton icon={X} label={t('common.close')} onclick={() => (adding = null)} />
           </form>
         {/if}
       </section>
     {/each}
 
-    {#if view === 'from'}
-      <section class="sec">
-        <h3 class="faint">{t('gifts.planner.got.newGiver')}</h3>
-        <form class="field" onsubmit={addGiver}>
-          <input
-            bind:value={newGiver}
-            placeholder={t('gifts.planner.got.newGiverPlaceholder')}
-            aria-label={t('gifts.planner.got.newGiver')}
-            autocomplete="off"
-            autocapitalize="words"
-            enterkeyhint="done"
+    <div class="more">
+      {#if picking}
+        <div class="pick">
+          <WhoPicker
+            label={view === 'to' ? t('gifts.planner.recipient') : t('gifts.planner.got.giver')}
+            hideLabel
+            placeholder={view === 'to'
+              ? t('gifts.planner.got.recipientPlaceholder')
+              : t('gifts.planner.got.giverPlaceholder')}
+            multiple={false}
+            groups={view === 'from'}
+            allowNew={view === 'from'}
+            names={view === 'from' ? typed : []}
+            exclude={view === 'to' ? family.map((p) => p.uuid) : []}
+            bind:value={picked}
+            onpick={addSection}
           />
-        </form>
-      </section>
-    {/if}
+          <IconButton icon={X} label={t('common.close')} onclick={() => (picking = false)} />
+        </div>
+      {:else}
+        <button type="button" class="add-gift" onclick={() => (picking = true)}>
+          <Plus />{view === 'to' ? t('gifts.planner.recipient') : t('gifts.planner.got.newGiver')}
+        </button>
+      {/if}
+    </div>
   </div>
 </Card>
 
 <style>
   .notes {
-    max-width: 44rem;
-    padding: var(--s4) var(--s6) var(--s2);
+    max-width: 52rem;
+    padding: var(--s4) var(--s6) var(--s4);
   }
 
   .top {
@@ -398,18 +526,43 @@
     padding-bottom: var(--s5);
   }
 
-  h3 {
+  .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
-    margin: 0 0 var(--s1);
+    margin-bottom: var(--s1);
+  }
+
+  h3 {
+    margin: 0;
     font-size: var(--t-lg);
     font-weight: var(--display-weight);
     letter-spacing: var(--display-tracking);
   }
 
-  h3.faint {
-    color: var(--text-3);
+  .add-gift {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    padding: var(--s1) var(--s2);
+    border-radius: var(--radius-sm);
+    color: var(--primary);
+    font-size: var(--t-sm);
+    font-weight: 600;
+  }
+
+  .head .add-gift {
+    margin-left: auto;
+  }
+
+  .add-gift:hover {
+    background: var(--primary-subtle);
+  }
+
+  .add-gift :global(.lucide) {
+    width: 15px;
+    height: 15px;
   }
 
   .line {
@@ -485,10 +638,22 @@
     height: 13px;
   }
 
-  .field {
-    display: flex;
-    align-items: center;
-    gap: var(--s1);
+  /* The row for a new gift: across the whole column, Fra · Gave · photo · Lagre. */
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto auto auto;
+    gap: var(--s2);
+    align-items: end;
+    margin-top: var(--s2);
+    padding: var(--s3);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+  }
+
+  .from,
+  .what {
+    min-width: 0;
   }
 
   .camera input {
@@ -498,44 +663,21 @@
     opacity: 0;
   }
 
-  .field input:not([type='file']) {
-    flex: 1;
-    min-width: 0;
-    min-height: 34px;
-    padding: 0 var(--s1);
-    border: 0;
-    border-bottom: var(--hairline) dashed var(--border-strong);
-    border-radius: 0;
-    outline: none;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: var(--t-sm);
-  }
-
-  .field input:not([type='file']):focus {
-    border-bottom-style: solid;
-    border-bottom-color: var(--primary);
-  }
-
-  .field input::placeholder {
-    color: var(--text-3);
-  }
-
   .camera {
     position: relative;
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: var(--control-h);
+    height: var(--control-h);
+    border: var(--hairline) solid var(--border-strong);
     border-radius: var(--radius-md);
-    color: var(--text-3);
+    background: var(--surface);
+    color: var(--text-2);
     cursor: pointer;
   }
 
   .camera:hover,
   .camera:focus-within {
-    background: var(--surface-hover);
     color: var(--primary);
   }
 
@@ -553,13 +695,33 @@
     white-space: nowrap;
   }
 
+  .more {
+    padding-bottom: var(--s2);
+  }
+
+  .pick {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    max-width: 28rem;
+  }
+
+  .pick > :global(:first-child) {
+    flex: 1;
+  }
+
   @media (width <= 767px) {
     .notes {
-      padding: var(--s4) var(--s4) var(--s1);
+      padding: var(--s4) var(--s4) var(--s2);
     }
 
-    .field input:not([type='file']) {
-      font-size: var(--t-lg);
+    .row {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .from,
+    .what {
+      grid-column: 1 / -1;
     }
 
     .line :global(.icon-btn) {

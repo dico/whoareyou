@@ -87,7 +87,8 @@
     chips,
     chooser,
     cell,
-    empty
+    empty,
+    lean = false
   }: {
     rows: readonly R[];
     /** Every column that can be shown; `visible` says which, in order (fixed ones come first). */
@@ -122,6 +123,11 @@
     cell?: Snippet<[R, Column<R>]>;
     /** Instead of the table when there are no rows. */
     empty?: Snippet<[{ filtered: boolean }]>;
+    /**
+     * One row of tools for a table in a panel: the page's controls and chips, «Kolonner», ⋯.
+     * «Rediger i tabellen» (with its tips) moves into ⋯; the width toggle and tips line go.
+     */
+    lean?: boolean;
   } = $props();
 
   const phone = new MediaQuery('(width <= 767px)');
@@ -459,6 +465,17 @@
           { separator: true as const }
         ]
       : []),
+    ...(lean
+      ? [
+          {
+            label: t('ui.table.edit'),
+            hint: phone.current ? undefined : t('ui.table.tips'),
+            checked: editing,
+            onselect: () => (editing = !editing)
+          },
+          { separator: true as const }
+        ]
+      : []),
     { label: t('ui.table.csv'), icon: Download, onselect: downloadCsv },
     { label: t('ui.table.print'), icon: Printer, onselect: () => print() },
     ...menu
@@ -541,14 +558,17 @@
   </div>
 {/snippet}
 
-<div class="data-table" class:editing>
+<div class="data-table" class:editing class:lean>
   <div class="bar">
     {@render toolbar?.()}
+    {#if lean}{@render chips?.()}{/if}
     <span class="spacer"></span>
     <span class="count" aria-live="polite">{count}</span>
-    <Button size="sm" icon={Pencil} pressed={editing} onclick={() => (editing = !editing)}>
-      {t('ui.table.edit')}
-    </Button>
+    {#if !lean}
+      <Button size="sm" icon={Pencil} pressed={editing} onclick={() => (editing = !editing)}>
+        {t('ui.table.edit')}
+      </Button>
+    {/if}
     <Popover
       label={t('ui.table.columns')}
       align="end"
@@ -613,7 +633,7 @@
         </div>
       {/snippet}
     </Popover>
-    {#if !phone.current}
+    {#if !phone.current && !lean}
       <IconButton
         icon={fill ? UnfoldHorizontal : FoldHorizontal}
         label={fill ? t('ui.table.fillOn') : t('ui.table.fillOff')}
@@ -630,9 +650,9 @@
     </Menu>
   </div>
 
-  {#if chips || pickChips.length}
+  {#if (chips && !lean) || pickChips.length}
     <div class="chips">
-      {@render chips?.()}
+      {#if !lean}{@render chips?.()}{/if}
       {#each pickChips as { column, ticked } (column.key)}
         <Chip
           label={`${column.label}: ${
@@ -816,7 +836,7 @@
     {/if}
   </div>
 
-  {#if editing && !phone.current}
+  {#if editing && !phone.current && !lean}
     <p class="tips">{t('ui.table.tips')}</p>
   {/if}
   <p class="sr-only" role="status">{status}</p>
@@ -839,6 +859,10 @@
     padding: var(--s3) var(--s4);
     border-bottom: var(--hairline) solid var(--border);
     background: var(--surface);
+  }
+
+  .lean .bar {
+    padding: var(--s2) var(--s3);
   }
 
   .spacer {

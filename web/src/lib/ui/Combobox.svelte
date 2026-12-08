@@ -3,9 +3,11 @@
   The base for PersonPicker, ProductPicker and GroupPicker (lib/domain). The caller owns the
   search: it reads `query` and passes the matching `items` (filtered locally or from the API).
   ARIA combobox pattern with a listbox in the top layer, so it is never clipped inside a Sheet.
+  `onadd` puts «Legg til «tekst»» last in the list: what was typed, as something new.
 -->
 <script lang="ts" generics="T">
   import type { Component, Snippet } from 'svelte';
+  import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import Field from './Field.svelte';
   import { placeBelow } from './position.ts';
@@ -25,7 +27,11 @@
     error,
     hideLabel = false,
     icon = Search,
-    empty
+    empty,
+    onadd,
+    addText = (q) => t('ui.addTyped', { text: q }),
+    onkeydown: keydown,
+    input = $bindable()
   }: {
     label: string;
     query?: string;
@@ -44,21 +50,28 @@
     icon?: Component;
     /** Shown when the query gives nothing; defaults to "Ingen treff". */
     empty?: string;
+    /** «Legg til «tekst»» as the last option: what was typed, as something new. */
+    onadd?: (text: string) => void;
+    addText?: (text: string) => string;
+    /** Keys the list does not use (Enter with the list closed, Backspace). */
+    onkeydown?: (event: KeyboardEvent) => void;
+    input?: HTMLInputElement;
   } = $props();
 
   const uid = $props.id();
-  let input = $state<HTMLInputElement>();
   let list: HTMLDivElement;
   let open = $state(false);
   let active = $state(-1);
   let style = $state('');
 
   const showList = $derived(open && query.trim() !== '');
+  /** The options and «Legg til» after them. */
+  const count = $derived(items.length + (onadd && query.trim() ? 1 : 0));
 
   // Keep the active option inside the list as the results change.
   $effect(() => {
-    if (active >= items.length) active = items.length - 1;
-    if (active < 0 && items.length) active = 0;
+    if (active >= count) active = count - 1;
+    if (active < 0 && count) active = 0;
   });
 
   function place() {
@@ -97,22 +110,34 @@
     open = false;
   }
 
+  function add() {
+    const text = query.trim();
+    if (!onadd || !text) return;
+    onadd(text);
+    open = false;
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       open = true;
-      if (!items.length) return;
+      if (!count) return;
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      active = (active + step + items.length) % items.length;
+      active = (active + step + count) % count;
       document.getElementById(`${uid}-opt-${active}`)?.scrollIntoView({ block: 'nearest' });
     } else if (event.key === 'Enter' && showList && items[active] !== undefined) {
       event.preventDefault();
       select(items[active]);
+    } else if (event.key === 'Enter' && showList && onadd && active === items.length) {
+      event.preventDefault();
+      add();
     } else if (event.key === 'Escape' && showList) {
       // Close the list, not the Sheet around it.
       event.preventDefault();
       event.stopPropagation();
       open = false;
+    } else {
+      keydown?.(event);
     }
   }
 </script>
@@ -157,10 +182,28 @@
       {#if item}{@render item(option)}{:else}{text(option)}{/if}
     </div>
   {:else}
-    <div class="status" role="presentation">
-      {loading ? t('ui.loading') : (empty ?? t('ui.noMatches'))}
-    </div>
+    {#if loading || !onadd}
+      <div class="status" role="presentation">
+        {loading ? t('ui.loading') : (empty ?? t('ui.noMatches'))}
+      </div>
+    {/if}
   {/each}
+  {#if onadd && query.trim()}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div
+      id="{uid}-opt-{items.length}"
+      class="option add"
+      role="option"
+      tabindex="-1"
+      aria-selected={active === items.length}
+      onpointerdown={(event) => event.preventDefault()}
+      onpointermove={() => (active = items.length)}
+      onclick={add}
+    >
+      <span class="plus"><Plus /></span>
+      {addText(query.trim())}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -189,6 +232,25 @@
 
   .option[aria-selected='true'] {
     background: var(--surface-2);
+  }
+
+  .add {
+    color: var(--primary);
+    font-weight: 550;
+  }
+
+  .plus {
+    display: grid;
+    place-items: center;
+    width: var(--control-h-sm);
+    height: var(--control-h-sm);
+    border-radius: var(--radius-full);
+    background: var(--primary-subtle);
+  }
+
+  .plus :global(svg) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
   }
 
   .status {

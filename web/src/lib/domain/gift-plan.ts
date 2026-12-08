@@ -59,6 +59,12 @@ export function recipientName(r: Pick<PlanRecipient, 'label' | 'members'>): stri
   return r.label || membersName(r.members) || t('gifts.planner.nobody');
 }
 
+/** The name on a row: one person in full, several by first name («Anne og Arne»). */
+export function shortName(r: Pick<PlanRecipient, 'label' | 'members'>): string {
+  if (r.label || r.members.length < 2) return recipientName(r);
+  return formatList(r.members.map(memberFirst));
+}
+
 /** «Randi og Tor», for «Notat om …». */
 export function firstNames(r: Pick<PlanRecipient, 'label' | 'members'>): string {
   return r.members.length ? formatList(r.members.map(memberFirst)) : (r.label ?? '');
@@ -166,14 +172,36 @@ export function giverLabel(g: GiftCard): string {
   return g.giver_name || membersName(g.givers) || t('gifts.planner.got.unknownGiver');
 }
 
-/** Which family members got it, as one key. */
+/** Which family members got it, as one key (someone else, «+ Mottaker»: those people). */
 export function toKey(g: GiftCard, family: readonly GiftFamilyPerson[]): string {
   const ours = new Set(family.map((p) => p.uuid));
-  return `r:${g.recipients
-    .filter((p) => ours.has(p.uuid))
+  const people = g.recipients.filter((p) => p.type === 'contact');
+  const mine = people.filter((p) => ours.has(p.uuid));
+  return `r:${(mine.length ? mine : people)
     .map((p) => p.uuid)
     .sort()
     .join(',')}`;
+}
+
+/** Someone outside the family who got something here: their uuid and name. */
+export type OtherRecipient = { uuid: string; name: string };
+
+/** Someone picked in WhoPicker: a person, a group, or a name that is nobody yet. */
+export type Who = {
+  type: 'contact' | 'company' | 'name';
+  uuid: string;
+  name: string;
+  avatar: string | null;
+  sub?: string;
+};
+
+/** The names of those outside the family, from the gifts and the sections added by hand. */
+function othersOf(received: readonly GiftCard[], extra: readonly OtherRecipient[]) {
+  const names = new Map<string, string>();
+  for (const g of received)
+    for (const p of g.recipients) if (p.type === 'contact') names.set(p.uuid, fullName(p));
+  for (const o of extra) names.set(o.uuid, o.name);
+  return names;
 }
 
 export type NoteLine = { key: string; label: string; gifts: GiftCard[]; linked: boolean };
@@ -203,21 +231,30 @@ function linesBy(
 }
 
 /** The family members a key stands for, as names: «Kari og Ola». */
-function namesFor(key: string, family: readonly GiftFamilyPerson[]): string {
+function namesFor(
+  key: string,
+  family: readonly GiftFamilyPerson[],
+  others: ReadonlyMap<string, string> = new Map()
+): string {
   const uuids = key.slice(2).split(',').filter(Boolean);
-  const names = uuids.flatMap((u) => family.find((p) => p.uuid === u)?.first_name ?? []);
+  const names = uuids.flatMap(
+    (u) => family.find((p) => p.uuid === u)?.first_name ?? others.get(u) ?? []
+  );
   return names.length ? formatList(names) : t('gifts.planner.got.nobody');
 }
 
 /**
  * «Per mottaker»: a heading per family member (and one for the grown-ups together), then a
- * line per giver. Oldest first, so a new gift lands at the bottom, by the field.
+ * line per giver. Oldest first, so a new gift lands at the bottom, by the field. Someone
+ * outside the family who got something (or was added with «+ Mottaker») comes last.
  */
 export function byRecipient(
   received: readonly GiftCard[],
-  family: readonly GiftFamilyPerson[]
+  family: readonly GiftFamilyPerson[],
+  extra: readonly OtherRecipient[] = []
 ): NoteSection[] {
   const oldest = [...received].reverse();
+  const others = othersOf(received, extra);
   const adults = family
     .filter((p) => p.adult)
     .map((p) => p.uuid)
@@ -230,11 +267,12 @@ export function byRecipient(
     const k = toKey(g, family);
     if (!keys.includes(k)) keys.push(k);
   }
+  for (const o of extra) if (!keys.includes(`r:${o.uuid}`)) keys.push(`r:${o.uuid}`);
   return keys.map((key) => {
     const gifts = oldest.filter((g) => toKey(g, family) === key);
     return {
       key,
-      title: namesFor(key, family),
+      title: namesFor(key, family, others),
       to: key.slice(2).split(',').filter(Boolean),
       from: null,
       lines: linesBy(gifts, giverKey, giverLabel, (g) => g.givers.length > 0)
@@ -248,6 +286,7 @@ export function byGiver(
   family: readonly GiftFamilyPerson[]
 ): NoteSection[] {
   const oldest = [...received].reverse();
+  const others = othersOf(received, []);
   const sections = new Map<string, NoteSection>();
   for (const g of oldest) {
     const k = giverKey(g);
@@ -262,7 +301,7 @@ export function byGiver(
     section.lines = linesBy(
       gifts,
       (g) => toKey(g, family),
-      (g) => namesFor(toKey(g, family), family),
+      (g) => namesFor(toKey(g, family), family, others),
       () => true
     );
   }
@@ -270,6 +309,6 @@ export function byGiver(
 }
 
 /** A gift in a line: its title, or «Bilde» when it is only a photo. */
-export function giftTitle(g: GiftCard): string {
-  return g.title || t('gifts.planner.got.photoOnly');
+export function giftTitle(g: Pick<GiftCard, 'title' | 'image'>): string {
+  return g.title || (g.image ? t('gifts.planner.got.photoOnly') : t('gifts.planner.untitled'));
 }

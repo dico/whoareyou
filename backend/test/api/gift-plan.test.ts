@@ -219,3 +219,26 @@ describe('products', () => {
     expect(detail.orders.map((o: { uuid: string }) => o.uuid)).toContain(order);
   });
 });
+
+describe('what was there before the list', () => {
+  it('someone with only a loose idea is on an occasion still to come, not on one that has been', async () => {
+    const veronica = await contact('Veronica', 'Berg');
+    await gift({ title: 'Sokker', recipient_uuids: [veronica] });
+    const now = (await plan()).recipients.find((r) => r.members.some((m) => m.uuid === veronica));
+    expect(now).toMatchObject({ uuid: null, status: 'pick' });
+    expect(now?.gifts.map((g) => g.title)).toEqual(['Sokker']);
+    const then = (await plan(ola, `?event=${lastYear}`)).recipients;
+    expect(then.some((r) => r.members.some((m) => m.uuid === veronica))).toBe(false);
+  });
+
+  it('an occasion’s honoree is on its list from the start', async () => {
+    const birthday = (
+      await as(ola)
+        .post('/api/gifts/events')
+        .send({ name: 'Jonas 11', event_type: 'birthday', event_date: '2027-03-14', honoree_contact_uuids: [people.Jonas] })
+        .expect(201)
+    ).body.uuid as string;
+    const list = (await plan(ola, `?event=${birthday}`)).recipients;
+    expect(list.map((r) => r.members.map((m) => m.uuid))).toContainEqual([people.Jonas]);
+  });
+});

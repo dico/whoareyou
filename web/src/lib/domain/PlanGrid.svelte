@@ -1,10 +1,15 @@
 <!--
-  The gift plan as a spreadsheet (draft 03c: A's grid under C): closed as a bar at the bottom
-  of the page, opened to fill in budgets and comments for everyone at once, or full screen
-  over the whole window (Esc leaves). Search, status chips and sorting by a header (DataTable).
-  Not on a phone: the list is the plan there.
+  The gift plan as a spreadsheet (draft 03c: A's grid under C, and the owner's note of 8 Dec:
+  «nederst, ikke midt på siden»). Closed it is a slim bar fixed to the bottom of the window,
+  inside the content area: «Rutenett · 12 mottakere ⌃». Opened it is a panel from the bottom;
+  drag its top edge (or arrow keys on it) for the height, and the table fills exactly that
+  with its own scroll. Full screen covers the whole window (Esc leaves). Open or not, and the
+  height, are kept on this device. The page gets room at the bottom so nothing hides behind
+  it. Lean tools: search, status chips, «Kolonner», ⋯ («Rediger i tabellen» is in ⋯). Not on
+  a phone: the list is the plan there.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
@@ -19,7 +24,7 @@
   import type { Column, TableSort } from '#lib/ui/data-table.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
-  import { STEPS, formatNumber, kroner, recipientName, stepLabel } from './gift-plan.ts';
+  import { STEPS, formatNumber, giftTitle, kroner, recipientName, stepLabel } from './gift-plan.ts';
   import { fold } from './people.ts';
 
   let {
@@ -33,7 +38,49 @@
   } = $props();
 
   const phone = new MediaQuery('(width <= 767px)');
-  let dock = $state<'bar' | 'open' | 'full'>('bar');
+
+  // ── Open or not, and the height: kept on this device ──
+  const KEY = 'way2-gift-grid';
+  const BAR = 40;
+  const MIN = 180;
+  const saved = untrack(() => {
+    try {
+      return JSON.parse(localStorage.getItem(KEY) ?? '{}') as { open?: boolean; h?: number };
+    } catch {
+      return {};
+    }
+  });
+  let dock = $state<'bar' | 'open' | 'full'>(saved.open ? 'open' : 'bar');
+  let height = $state(saved.h ?? Math.round(window.innerHeight * 0.45));
+  const maxHeight = () => window.innerHeight - 96;
+  const clamp = (h: number) => Math.round(Math.max(MIN, Math.min(maxHeight(), h)));
+  $effect(() => {
+    localStorage.setItem(KEY, JSON.stringify({ open: dock !== 'bar', h: height }));
+  });
+
+  let drag: { y: number; h: number } | null = null;
+  let dragging = $state(false);
+  function ondown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag = { y: e.clientY, h: height };
+    dragging = true;
+  }
+  function onmove(e: PointerEvent) {
+    if (drag) height = clamp(drag.h + drag.y - e.clientY);
+  }
+  function onup() {
+    drag = null;
+    dragging = false;
+  }
+  function onhandlekey(e: KeyboardEvent) {
+    const step = e.shiftKey ? 120 : 40;
+    if (e.key === 'ArrowUp') height = clamp(height + step);
+    else if (e.key === 'ArrowDown') height = clamp(height - step);
+    else return;
+    e.preventDefault();
+  }
   let query = $state('');
   let chip = $state<'all' | 'unset' | PlanStep>('all');
   let sort = $state<TableSort>(null);
@@ -72,7 +119,7 @@
   const chosenTitles = (r: PlanRecipient) =>
     r.gifts
       .filter((g) => g.chosen)
-      .map((g) => g.title)
+      .map(giftTitle)
       .join(', ');
   const lastGot = (r: PlanRecipient) =>
     r.past
@@ -158,12 +205,36 @@
 </script>
 
 {#if !phone.current}
-  <section class="dock" data-state={dock} aria-label={t('gifts.planner.grid')}>
+  <!-- Room at the bottom of the page, so the last row is not hidden behind the dock. -->
+  <div class="room" style:height="{dock === 'open' ? height : BAR}px"></div>
+  <section
+    class="dock"
+    class:dragging
+    data-state={dock}
+    style:height={dock === 'open' ? `${height}px` : undefined}
+    aria-label={t('gifts.planner.grid')}
+  >
+    {#if dock === 'open'}
+      <div
+        class="handle"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={t('gifts.planner.gridResize')}
+        aria-valuenow={height}
+        aria-valuemin={MIN}
+        tabindex="0"
+        onpointerdown={ondown}
+        onpointermove={onmove}
+        onpointerup={onup}
+        onpointercancel={onup}
+        onkeydown={onhandlekey}
+      ></div>
+    {/if}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="bar" onclick={() => (dock = dock === 'bar' ? 'open' : 'bar')}>
       <Sheet />
       <b>{t('gifts.planner.grid')}</b>
-      <span class="note">{t('gifts.planner.gridCount', { count: recipients.length })}</span>
+      <span class="note">· {t('gifts.planner.gridCount', { count: recipients.length })}</span>
       <span class="spacer"></span>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <span class="buttons" onclick={(e) => e.stopPropagation()}>
@@ -191,6 +262,7 @@
           bind:visible
           bind:sort
           editing
+          lean
           storageKey="gift-plan"
           csvName={t('gifts.planner.gridFile')}
           countText={(shown: number, total: number) =>
@@ -231,23 +303,64 @@
 {/if}
 
 <style>
+  .room {
+    flex-shrink: 0;
+  }
+
+  /* Fixed to the bottom of the window, inside the content area (right of the menu). */
   .dock {
-    position: sticky;
+    position: fixed;
     z-index: 5;
+    right: 0;
     bottom: 0;
+    left: var(--side-w);
     display: flex;
     flex-direction: column;
-    margin: var(--s8) calc(var(--s6) * -1) 0;
     border-top: var(--hairline) solid var(--border-strong);
     background: var(--surface);
   }
 
   .dock[data-state='full'] {
-    position: fixed;
     z-index: calc(var(--z-bar) + 20);
     inset: 0;
-    margin: 0;
     border-top: 0;
+  }
+
+  .dock.dragging {
+    user-select: none;
+  }
+
+  .handle {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--s1) * -1);
+    right: 0;
+    left: 0;
+    height: var(--s2);
+    cursor: ns-resize;
+    touch-action: none;
+  }
+
+  .handle::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 36px;
+    height: 3px;
+    border-radius: var(--radius-full);
+    background: var(--border-strong);
+    content: '';
+    transform: translate(-50%, -50%);
+  }
+
+  .handle:hover::after,
+  .handle:focus-visible::after,
+  .dragging .handle::after {
+    background: var(--primary);
+  }
+
+  .handle:focus-visible {
+    outline: none;
   }
 
   .bar {
@@ -255,7 +368,7 @@
     flex-shrink: 0;
     align-items: center;
     gap: var(--s2);
-    height: 44px;
+    height: 40px;
     padding: 0 var(--s2) 0 var(--s4);
     cursor: pointer;
     user-select: none;
@@ -290,21 +403,23 @@
     gap: var(--s1);
   }
 
+  /* The table fills the panel's height exactly, with its own scroll. */
   .body {
     display: flex;
+    flex: 1;
     flex-direction: column;
-    height: 42vh;
+    min-height: 0;
     border-top: var(--hairline) solid var(--border);
   }
 
-  .dock[data-state='full'] .body {
-    flex: 1;
-    height: auto;
-    min-height: 0;
+  .search {
+    width: 14rem;
   }
 
-  .search {
-    width: 16rem;
+  @media (width <= 1099px) {
+    .dock:not([data-state='full']) {
+      left: var(--rail-w);
+    }
   }
 
   .none {

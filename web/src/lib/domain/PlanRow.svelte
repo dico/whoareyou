@@ -11,6 +11,7 @@
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
   import Lock from '@lucide/svelte/icons/lock';
   import PenLine from '@lucide/svelte/icons/pen-line';
+  import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { GiftCard, PlanRecipient } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
@@ -24,7 +25,15 @@
   import PlanBudget from './PlanBudget.svelte';
   import PlanDetail from './PlanDetail.svelte';
   import PlanSteps from './PlanSteps.svelte';
-  import { STEPS, giftSummary, kroner, recipientName, type Step } from './gift-plan.ts';
+  import {
+    STEPS,
+    giftSummary,
+    giftTitle,
+    kroner,
+    recipientName,
+    shortName,
+    type Step
+  } from './gift-plan.ts';
   import { contextText } from './people.ts';
 
   let {
@@ -54,6 +63,16 @@
   const save = createMutation(() => saveGift);
 
   const name = $derived(recipientName(r));
+  const short = $derived(shortName(r));
+
+  /** «+ Gave/idé»: open the row and go to its field for a new idea. */
+  function addGift(e: MouseEvent) {
+    e.stopPropagation();
+    if (!open) ontoggle();
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => document.getElementById(`new-idea-${r.key}`)?.focus())
+    );
+  }
   const sub = $derived(contextText(r.context));
   const summary = $derived(giftSummary(r));
   const avatars = $derived(r.members.slice(0, 2));
@@ -115,8 +134,8 @@
       {/if}
     </span>
     <span class="who">
-      <span class="name">
-        {name}
+      <span class="name" title={name}>
+        <span class="n">{short}</span>
         {#if r.hidden_from}
           <span class="lock" title={t('gifts.planner.hidden', { name: r.hidden_from })}>
             <Lock />
@@ -128,7 +147,7 @@
     <span class="gift">
       {#if summary.first}
         <Thumb size="xs" src={mediaUrl(summary.first.image)} />
-        <span class="t">{summary.first.title}</span>
+        <span class="t">{giftTitle(summary.first)}</span>
         {#if summary.more}<span class="tag">+{summary.more}</span>{/if}
         {#if summary.ideas.length}
           <span class="more">{t('gifts.planner.moreIdeas', { count: summary.ideas.length })}</span>
@@ -138,12 +157,21 @@
         <span class="t quiet">
           {t(summary.ideas.length === 1 ? 'gifts.planner.ideaOne' : 'gifts.planner.ideaCount', {
             count: summary.ideas.length,
-            titles: summary.ideas.map((g) => g.title).join(', ')
+            titles: summary.ideas.map(giftTitle).join(', ')
           })}
         </span>
       {:else}
         <span class="t quiet">{t('gifts.planner.noIdea')}</span>
       {/if}
+      <button
+        type="button"
+        class="add-gift"
+        title={t('gifts.planner.addGiftFor', { name: short })}
+        aria-label={t('gifts.planner.addGiftFor', { name: short })}
+        onclick={addGift}
+      >
+        <Plus /><span>{t('gifts.planner.addGift')}</span>
+      </button>
     </span>
     <span class="budget">
       <PlanBudget
@@ -261,10 +289,40 @@
     display: flex;
     align-items: center;
     gap: var(--s1);
-    overflow: hidden;
     font-weight: 600;
-    text-overflow: ellipsis;
+    line-height: 1.3;
+  }
+
+  /* Long names wrap to two lines, then end in «…» (the whole name is in the title). */
+  .n {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .add-gift {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--s1);
+    margin-left: auto;
+    padding: var(--s1) var(--s2);
+    border-radius: var(--radius-sm);
+    color: var(--primary);
+    font-size: var(--t-xs);
+    font-weight: 600;
     white-space: nowrap;
+  }
+
+  .add-gift:hover {
+    background: var(--primary-subtle);
+  }
+
+  .add-gift :global(.lucide) {
+    width: 14px;
+    height: 14px;
   }
 
   .lock {
@@ -346,6 +404,10 @@
   }
 
   @media (width <= 1100px) {
+    .add-gift span {
+      display: none;
+    }
+
     .line {
       grid-template-columns: 16px 40px minmax(110px, 1fr) minmax(0, 1fr) 110px auto 30px;
     }
