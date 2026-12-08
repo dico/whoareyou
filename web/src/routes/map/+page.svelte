@@ -16,8 +16,9 @@
   import { createQuery } from '@tanstack/svelte-query';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import Camera from '@lucide/svelte/icons/camera';
-  import Layers from '@lucide/svelte/icons/layers';
   import MapPin from '@lucide/svelte/icons/map-pin';
+  import Users from '@lucide/svelte/icons/users';
+  import UsersRound from '@lucide/svelte/icons/users-round';
   import Search from '@lucide/svelte/icons/search';
   import { mediaUrl } from '#lib/api/media.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
@@ -49,8 +50,7 @@
   import Input from '#lib/ui/Input.svelte';
   import List from '#lib/ui/List.svelte';
   import MapView from '#lib/ui/MapView.svelte';
-  import Menu from '#lib/ui/Menu.svelte';
-  import type { MenuItem } from '#lib/ui/menu.ts';
+  import ToggleGroup from '#lib/ui/ToggleGroup.svelte';
   import { pageMeta } from '#lib/ui/page-meta.svelte.ts';
   import Photo from '#lib/ui/Photo.svelte';
   import Row from '#lib/ui/Row.svelte';
@@ -176,19 +176,18 @@
     }))
   );
 
-  // Buttons, not links: the menu shows a check box only on those.
-  const layerItems: MenuItem[] = $derived(
+  // Each layer is its own toggle in the toolbar, so what the map can show is in plain sight.
+  const layerIcons = { people: Users, groups: UsersRound, photos: Camera };
+  const layerOptions = $derived(
     MAP_LAYERS.map((layer: MapLayer) => ({
+      value: layer,
       label: t(`map.${layer}`),
-      checked: !params.hide.includes(layer),
-      onselect: () =>
-        void go({
-          hide: params.hide.includes(layer)
-            ? params.hide.filter((l) => l !== layer)
-            : [...params.hide, layer]
-        })
+      icon: layerIcons[layer],
+      on: !params.hide.includes(layer)
     }))
   );
+  const toggleLayer = (layer: MapLayer, on: boolean) =>
+    void go({ hide: on ? params.hide.filter((l) => l !== layer) : [...params.hide, layer] });
 
   const toPerson = (uuid: string) => resolve('/contacts/[uuid]', { uuid });
   const thumb = (place: Place) =>
@@ -265,20 +264,7 @@
       />
     </div>
     <Segmented label={t('map.show.label')} size="sm" value={params.show} options={showOptions} />
-    <Menu label={t('map.layers')} items={layerItems} align="start">
-      {#snippet trigger(props)}
-        <Button
-          size="sm"
-          icon={Layers}
-          badge={params.hide.length}
-          aria-label={t('map.layers')}
-          title={t('map.layers')}
-          {...props}
-        >
-          <span class="desk">{t('map.layers')}</span>
-        </Button>
-      {/snippet}
-    </Menu>
+    <ToggleGroup label={t('map.layers')} options={layerOptions} onchange={toggleLayer} />
     <span class="spacer"></span>
     {#if !loading}
       <span class="summary desk">{countsText(counts)}</span>
