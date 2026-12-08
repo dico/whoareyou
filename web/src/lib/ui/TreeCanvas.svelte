@@ -59,6 +59,9 @@
 
   const MIN_ZOOM = 0.3;
   const MAX_ZOOM = 2;
+  /** Zoom per pixel of wheel delta, and the most one event counts (a notch is about 100). */
+  const WHEEL_ZOOM = 0.004;
+  const WHEEL_CAP = 40;
   const LONG_PRESS_MS = 500;
   const MOVE_SLOP = 8;
 
@@ -247,12 +250,17 @@
   $effect(() => {
     const onwheel = (event: WheelEvent) => {
       event.preventDefault();
+      // Lines and pages become pixels, so every device speaks the same unit.
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
       if (event.ctrlKey) {
+        // A trackpad pinch sends many small deltas, a wheel notch one big one (about 100):
+        // the zoom follows the delta, and a notch is capped near one button step.
+        const delta = Math.max(-WHEEL_CAP, Math.min(WHEEL_CAP, event.deltaY * unit));
         const rect = canvas.getBoundingClientRect();
-        zoomBy(Math.exp(-event.deltaY * 0.01), event.clientX - rect.left, event.clientY - rect.top);
+        zoomBy(Math.exp(-delta * WHEEL_ZOOM), event.clientX - rect.left, event.clientY - rect.top);
       } else {
-        x -= event.deltaX;
-        y -= event.deltaY;
+        x -= event.deltaX * unit;
+        y -= event.deltaY * unit;
       }
     };
     canvas.addEventListener('wheel', onwheel, { passive: false });
