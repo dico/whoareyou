@@ -65,7 +65,7 @@
   const back = $derived.by(() => {
     const person = cameFrom && directory.data?.people.find((p) => p.uuid === cameFrom);
     return person
-      ? { href: resolve('/contacts/[uuid]', { uuid: person.uuid }), label: fullName(person) }
+      ? { href: resolve('/contacts/[uuid=uuid]', { uuid: person.uuid }), label: fullName(person) }
       : { href: resolve('/map'), label: t('map.title') };
   });
 
@@ -81,7 +81,7 @@
 
   const point = $derived(address ? pointOf(address) : null);
   const onMap = $derived(resolve('/map') + `?at=${addressPlaceId(id)}`);
-  const toPerson = (uuid: string) => resolve('/contacts/[uuid]', { uuid });
+  const toPerson = (uuid: string) => resolve('/contacts/[uuid=uuid]', { uuid });
 
   // Sheets
   let addressOpen = $state(false);

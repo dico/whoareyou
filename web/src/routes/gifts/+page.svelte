@@ -35,7 +35,7 @@
     // ?person= comes along: the occasion's page opens that person's row (GiftPlanner).
     next.delete('event');
     const query = next.toString();
-    const path = resolve('/gifts/events/[uuid]', { uuid });
+    const path = resolve('/gifts/events/[uuid=uuid]', { uuid });
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolved
     return goto(path + (query ? `?${query}` : ''), { replace: true });
   }

@@ -36,11 +36,30 @@ export function errorFrom(status: number, body: unknown): ApiError {
   return new ApiError(status, error, extra);
 }
 
+/** A `.` or `..` segment (also as %2e, which URLs read as a dot), or a backslash (read as `/`). */
+const LEAVES_PATH = /(?:^|[/\\])(?:\.|%2e){1,2}(?:[/\\?#]|$)|\\/i;
+
+/**
+ * The URL of an API path. Paths are built from route params and data
+ * (`/contacts/${uuid}`), so a value like `../auth/sessions` must not reach another
+ * endpoint with the user's login: a path that climbs out, or has a raw `#`, is refused
+ * before anything is sent. Values in a path are UUIDs and ids (src/params), and text in a
+ * query is encoded with encodeURIComponent.
+ */
+export function apiUrl(path: string): string {
+  const [route = ''] = path.split('?', 1);
+  if (!path.startsWith('/') || path.includes('#') || LEAVES_PATH.test(route)) {
+    throw new ApiError(400, 'Invalid API path', { code: 'bad_request' });
+  }
+  return `/api${path}`;
+}
+
 type Init = Omit<RequestInit, 'headers'> & { headers?: Record<string, string> };
 
 async function authorized(path: string, init: Init): Promise<Response> {
+  const url = apiUrl(path);
   const send = (token: string) =>
-    fetch(`/api${path}`, {
+    fetch(url, {
       ...init,
       headers: { ...init.headers, Authorization: `Bearer ${token}` }
     });
@@ -90,7 +109,7 @@ export async function publicGet<T>(
   schema: Schema<T>,
   options: { signal?: AbortSignal } = {}
 ): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(apiUrl(path), {
     headers: { Accept: 'application/json' },
     signal: options.signal
   });
@@ -144,7 +163,7 @@ export async function apiBlob(path: string, options: { signal?: AbortSignal } = 
  * without a login use publicGet. Errors are ApiErrors, as for the other calls.
  */
 export async function apiOpen<T>(path: string, body: unknown, schema: Schema<T>): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(apiUrl(path), {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(body)

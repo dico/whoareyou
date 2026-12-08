@@ -39,7 +39,7 @@
     sheet = null;
   });
 
-  const toPerson = (uuid: string) => resolve('/contacts/[uuid]', { uuid });
+  const toPerson = (uuid: string) => resolve('/contacts/[uuid=uuid]', { uuid });
 
   /** «Påminnelse lagret for Mormor», with «Vis» unless you are on her page. */
   function saved(key: 'quickAdd.reminderSaved' | 'quickAdd.eventSaved') {

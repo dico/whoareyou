@@ -119,7 +119,7 @@
     const target = change.event === undefined ? event : change.event;
     next.delete('event');
     const path = target
-      ? resolve('/gifts/events/[uuid]', { uuid: target })
+      ? resolve('/gifts/events/[uuid=uuid]', { uuid: target })
       : resolve('/gifts/events');
     const query = next.toString();
     return path + (query ? `?${query}` : '');

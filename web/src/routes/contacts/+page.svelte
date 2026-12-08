@@ -287,7 +287,7 @@
           size="sm"
           variant="ghost"
           iconEnd={ArrowRight}
-          href={resolve('/groups/[uuid]', { uuid: filters.group })}
+          href={resolve('/groups/[uuid=uuid]', { uuid: filters.group })}
         >
           {t('people.groups.open')}
         </Button>
@@ -345,7 +345,7 @@
             {#if heading}<li class="letter" aria-hidden="true">{heading}</li>{/if}
             <PersonRow
               {person}
-              href={resolve('/contacts/[uuid]', { uuid: person.uuid })}
+              href={resolve('/contacts/[uuid=uuid]', { uuid: person.uuid })}
               {groupNames}
               {onfollow}
               sort={active.sort}
@@ -422,7 +422,7 @@
 
 <PersonSheet
   bind:open={adding}
-  onsaved={(uuid: string) => void goto(resolve('/contacts/[uuid]', { uuid }))}
+  onsaved={(uuid: string) => void goto(resolve('/contacts/[uuid=uuid]', { uuid }))}
 />
 
 <style>

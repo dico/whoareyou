@@ -273,7 +273,7 @@
 {#snippet cellOf(row: ReportRow, c: Column<ReportRow>)}
   {@const p = parseKey(c.key)}
   {#if p?.kind === 'name'}
-    <a class="person" href={resolve('/contacts/[uuid]', { uuid: row.uuid })}>
+    <a class="person" href={resolve('/contacts/[uuid=uuid]', { uuid: row.uuid })}>
       <Avatar name={fullName(row)} src={mediaUrl(row.avatar)} size="xs" />
       <span class="person-name">{c.text(row)}</span>
     </a>
@@ -289,14 +289,14 @@
       {#if field}
         {@const values = other.fields[field] ?? []}
         <span class="value">
-          <a class="muted" href={resolve('/contacts/[uuid]', { uuid: other.uuid })}>
+          <a class="muted" href={resolve('/contacts/[uuid=uuid]', { uuid: other.uuid })}>
             {other.first_name}
           </a>
           {#each values as v, i (v.id)}{#if i},
             {/if}{v.value}{:else}<span class="muted">–</span>{/each}
         </span>
       {:else}
-        <a href={resolve('/contacts/[uuid]', { uuid: other.uuid })}>
+        <a href={resolve('/contacts/[uuid=uuid]', { uuid: other.uuid })}>
           {fullName(other)}{other.deceased ? ' †' : ''}
         </a>
       {/if}
@@ -305,7 +305,7 @@
     {/each}
   {:else if p?.kind === 'groups'}
     {#each row.groups ?? [] as group, i (`${group.uuid}-${i}`)}
-      <a href={resolve('/groups/[uuid]', { uuid: group.uuid })}>{group.name}</a>
+      <a href={resolve('/groups/[uuid=uuid]', { uuid: group.uuid })}>{group.name}</a>
     {:else}
       <span class="muted">–</span>
     {/each}

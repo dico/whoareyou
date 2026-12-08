@@ -256,7 +256,7 @@
               group={piece.group}
             />{:else if piece.uuid}<a
               class="name"
-              href={resolve('/contacts/[uuid]', { uuid: piece.uuid })}
+              href={resolve('/contacts/[uuid=uuid]', { uuid: piece.uuid })}
             >
               {piece.text}
             </a>{:else if piece.name}<span class="name">{piece.text}</span>{:else}<span
@@ -271,7 +271,7 @@
         {#if post.group && post.group.uuid !== inGroup}
           <span class="dot">·</span><a
             class="group"
-            href={resolve('/groups/[uuid]', { uuid: post.group.uuid })}
+            href={resolve('/groups/[uuid=uuid]', { uuid: post.group.uuid })}
           >
             {post.group.name}
           </a>
@@ -299,7 +299,7 @@
   {#if parts.length}
     <p class="text">
       {#each parts as part, i (i)}{#if 'uuid' in part}<a
-            href={resolve('/contacts/[uuid]', { uuid: part.uuid })}
+            href={resolve('/contacts/[uuid=uuid]', { uuid: part.uuid })}
           >
             {part.name}
           </a>{:else}{part.text}{/if}{/each}

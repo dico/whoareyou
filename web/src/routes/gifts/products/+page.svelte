@@ -74,7 +74,7 @@
   <ul class="grid">
     {#each products.data.products as product (product.uuid)}
       <li>
-        <a class="product" href={resolve('/gifts/products/[uuid]', { uuid: product.uuid })}>
+        <a class="product" href={resolve('/gifts/products/[uuid=uuid]', { uuid: product.uuid })}>
           <Thumb size="fill" src={mediaUrl(product.image_url)} />
           <span class="name" title={product.name}>{product.name}</span>
           <span class="meta">

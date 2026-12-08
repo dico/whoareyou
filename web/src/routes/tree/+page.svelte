@@ -310,7 +310,11 @@
     const toCenter = p.uuid === center ? undefined : between(p.uuid, center);
     return [
       { heading: fullName(p) },
-      { label: t('tree.open'), icon: User, href: resolve('/contacts/[uuid]', { uuid: p.uuid }) },
+      {
+        label: t('tree.open'),
+        icon: User,
+        href: resolve('/contacts/[uuid=uuid]', { uuid: p.uuid })
+      },
       ...(p.uuid === center
         ? []
         : [
@@ -612,7 +616,7 @@
         {/snippet}
         {#snippet actions()}
           <div class="acts">
-            <Button size="sm" icon={User} href={resolve('/contacts/[uuid]', { uuid: p.uuid })}>
+            <Button size="sm" icon={User} href={resolve('/contacts/[uuid=uuid]', { uuid: p.uuid })}>
               {t('tree.profile')}
             </Button>
             <Button

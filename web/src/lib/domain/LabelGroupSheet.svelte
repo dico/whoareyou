@@ -45,7 +45,7 @@
         onSuccess: (uuid) => {
           open = false;
           toast(t('labels.toGroupDone', { name }), { tone: 'ok' });
-          void goto(resolve('/groups/[uuid]', { uuid }));
+          void goto(resolve('/groups/[uuid=uuid]', { uuid }));
         },
         onError: (error) => (failure = t('ui.failed', { message: error.message }))
       }

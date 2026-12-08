@@ -114,7 +114,7 @@
     {#each groups as g (g.link_id)}
       <li>
         <span class="who">
-          <a href={resolve('/groups/[uuid]', { uuid: g.company_uuid })}>{g.company_name}</a>
+          <a href={resolve('/groups/[uuid=uuid]', { uuid: g.company_uuid })}>{g.company_name}</a>
           {#if groupExtra(g)}<span class="quiet">· {groupExtra(g)}</span>{/if}
         </span>
         {#if ongroup}
@@ -217,7 +217,7 @@
           {#each others as r (r.relationship_id)}
             <li>
               <span class="who">
-                <a href={resolve('/contacts/[uuid]', { uuid: r.person.uuid })}>
+                <a href={resolve('/contacts/[uuid=uuid]', { uuid: r.person.uuid })}>
                   {fullName(r.person)}
                 </a>
                 <span class="quiet">{relationLabel(r.type).toLocaleLowerCase()}</span>

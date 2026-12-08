@@ -51,8 +51,8 @@ export function soonIcon(item: UpcomingItem) {
 
 export function soonHref(item: UpcomingItem): string {
   if (item.kind === 'gift_event') return v2Path('/gifts');
-  if (item.kind === 'group_date') return resolve('/groups/[uuid]', { uuid: item.group.uuid });
-  return resolve('/contacts/[uuid]', { uuid: item.person.uuid });
+  if (item.kind === 'group_date') return resolve('/groups/[uuid=uuid]', { uuid: item.group.uuid });
+  return resolve('/contacts/[uuid=uuid]', { uuid: item.person.uuid });
 }
 
 export function soonKey(item: UpcomingItem): string {

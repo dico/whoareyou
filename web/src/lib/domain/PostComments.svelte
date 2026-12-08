@@ -97,7 +97,10 @@
           <div class="body">
             <div class="bubble">
               {#if comment.contact_uuid}
-                <a class="name" href={resolve('/contacts/[uuid]', { uuid: comment.contact_uuid })}>
+                <a
+                  class="name"
+                  href={resolve('/contacts/[uuid=uuid]', { uuid: comment.contact_uuid })}
+                >
                   {name}
                 </a>
               {:else}

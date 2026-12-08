@@ -194,7 +194,7 @@
   // The picked photo, large in the viewer.
   let viewing = $state(false);
 
-  const toPerson = (uuid: string) => resolve('/contacts/[uuid]', { uuid });
+  const toPerson = (uuid: string) => resolve('/contacts/[uuid=uuid]', { uuid });
   const thumb = (place: Place) =>
     mediaUrl(place.photo?.thumbnail_path ?? place.photo?.medium_path ?? place.photo?.file_path);
 </script>
@@ -244,7 +244,7 @@
       size="sm"
       variant="primary"
       iconEnd={ArrowRight}
-      href={resolve('/groups/[uuid]', { uuid: selected.group.uuid })}
+      href={resolve('/groups/[uuid=uuid]', { uuid: selected.group.uuid })}
     >
       {t('map.openGroup')}
     </Button>
@@ -253,7 +253,7 @@
       size="sm"
       variant="primary"
       iconEnd={ArrowRight}
-      href={resolve('/addresses/[id]', { id: selected.id.replace(/^a/, '') })}
+      href={resolve('/addresses/[id=int]', { id: selected.id.replace(/^a/, '') })}
     >
       {t('map.openAddress')}
     </Button>

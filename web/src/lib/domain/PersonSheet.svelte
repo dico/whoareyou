@@ -117,7 +117,7 @@
 
   function openExisting(uuid: string) {
     open = false;
-    void goto(resolve('/contacts/[uuid]', { uuid }));
+    void goto(resolve('/contacts/[uuid=uuid]', { uuid }));
   }
 
   const numberOrNull = (text: string) => (text.trim() ? Number(text) : null);

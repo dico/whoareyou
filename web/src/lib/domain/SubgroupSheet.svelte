@@ -92,7 +92,7 @@
               tone: 'ok',
               action: {
                 label: t('groups.sub.open'),
-                run: () => void goto(resolve('/groups/[uuid]', { uuid }))
+                run: () => void goto(resolve('/groups/[uuid=uuid]', { uuid }))
               }
             });
           },

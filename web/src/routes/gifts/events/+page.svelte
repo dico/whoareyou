@@ -52,7 +52,7 @@
   }
 
   function opened(uuid: string) {
-    void goto(resolve('/gifts/events/[uuid]', { uuid }));
+    void goto(resolve('/gifts/events/[uuid=uuid]', { uuid }));
   }
 </script>
 
@@ -92,7 +92,7 @@
               <Row
                 title={e.name}
                 sub={subOf(e)}
-                href={resolve('/gifts/events/[uuid]', { uuid: e.uuid })}
+                href={resolve('/gifts/events/[uuid=uuid]', { uuid: e.uuid })}
               >
                 {#snippet start()}<span class="icon {e.event_type}"><Icon /></span>{/snippet}
                 {#snippet end()}<ChevronRight />{/snippet}

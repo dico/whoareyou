@@ -122,7 +122,7 @@
   }
 
   let newOpen = $state(false);
-  const opened = (uuid: string) => goto(resolve('/groups/[uuid]', { uuid }));
+  const opened = (uuid: string) => goto(resolve('/groups/[uuid=uuid]', { uuid }));
 </script>
 
 <PageHeader
@@ -215,7 +215,11 @@
     <Card>
       <ul class="groups" aria-label={t('groups.title')}>
         {#each list as group (group.uuid)}
-          <GroupRow {group} href={resolve('/groups/[uuid]', { uuid: group.uuid })} {onfollow} />
+          <GroupRow
+            {group}
+            href={resolve('/groups/[uuid=uuid]', { uuid: group.uuid })}
+            {onfollow}
+          />
         {/each}
       </ul>
     </Card>

@@ -295,7 +295,7 @@
               <Row
                 title={fullName(contact)}
                 sub={known ? subline(known) : undefined}
-                href={resolve('/contacts/[uuid]', { uuid: contact.uuid })}
+                href={resolve('/contacts/[uuid=uuid]', { uuid: contact.uuid })}
               >
                 {#snippet start()}
                   <Avatar name={fullName(contact)} src={mediaUrl(contact.avatar)} />

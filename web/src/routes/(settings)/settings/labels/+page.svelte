@@ -219,7 +219,7 @@
                 {@const name = fullName(person)}
                 <li class="person">
                   <Avatar {name} src={mediaUrl(person.avatar)} />
-                  <a class="name" href={resolve('/contacts/[uuid]', { uuid: person.uuid })}>
+                  <a class="name" href={resolve('/contacts/[uuid=uuid]', { uuid: person.uuid })}>
                     {name}
                   </a>
                   <span class="off">

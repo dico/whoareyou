@@ -165,7 +165,7 @@
   const phone = $derived(data?.fields.find((f) => f.type === 'phone'));
   const email = $derived(data?.fields.find((f) => f.type === 'email'));
   const familyRelations = $derived(data?.relations.filter((r) => r.category === 'family') ?? []);
-  const toPerson = (other: string) => resolve('/contacts/[uuid]', { uuid: other });
+  const toPerson = (other: string) => resolve('/contacts/[uuid=uuid]', { uuid: other });
 
   // The sheets, each opened from the ⋯ menu, «Om» or the timeline.
   let personOpen = $state(false);
@@ -270,7 +270,7 @@
     return 'timeline';
   });
   const tabHref = (to: Tab) =>
-    resolve('/contacts/[uuid]', { uuid }) + (to === 'timeline' ? '' : `?tab=${to}`);
+    resolve('/contacts/[uuid=uuid]', { uuid }) + (to === 'timeline' ? '' : `?tab=${to}`);
   type TabLink = { href: string; label: string; count?: number; current: boolean };
   const tabs: TabLink[] = $derived.by(() => {
     if (!data) return [];

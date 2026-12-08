@@ -46,7 +46,7 @@
   const onMap = $derived(
     home ? resolve('/map') + `?at=${addressPlaceId(home.address_id)}` : resolve('/map')
   );
-  const toPerson = (uuid: string) => resolve('/contacts/[uuid]', { uuid });
+  const toPerson = (uuid: string) => resolve('/contacts/[uuid=uuid]', { uuid });
 
   function addressText(a: ContactAddress): string {
     const place = [a.postal_code, a.city].filter(Boolean).join(' ');
@@ -72,7 +72,7 @@
     </span>
   {/snippet}
   {#if home}
-    <a class="address" href={resolve('/addresses/[id]', { id: String(home.address_id) })}>
+    <a class="address" href={resolve('/addresses/[id=int]', { id: String(home.address_id) })}>
       {addressText(home)}
     </a>
     {#if point}
@@ -100,7 +100,7 @@
     <ul class="faces" aria-label={t('people.profile.livesWith')}>
       {#each household as other (other.uuid)}
         <li>
-          <a href={resolve('/contacts/[uuid]', { uuid: other.uuid })} title={fullName(other)}>
+          <a href={resolve('/contacts/[uuid=uuid]', { uuid: other.uuid })} title={fullName(other)}>
             <Avatar name={fullName(other)} src={mediaUrl(other.avatar)} size="sm" />
             <span>{other.first_name}</span>
           </a>

@@ -27,7 +27,7 @@
   const title = $derived(t('timeline.post.membersThen', { name: group.name }));
 </script>
 
-<a class="name" href={resolve('/groups/[uuid]', { uuid: group.uuid })}>{group.name}</a><Popover
+<a class="name" href={resolve('/groups/[uuid=uuid]', { uuid: group.uuid })}>{group.name}</a><Popover
   label={title}
   bind:open
   width="18rem"
@@ -48,7 +48,7 @@
           <ul class="list">
             {#each members.data.members as person (person.uuid)}
               <li>
-                <a class="person" href={resolve('/contacts/[uuid]', { uuid: person.uuid })}>
+                <a class="person" href={resolve('/contacts/[uuid=uuid]', { uuid: person.uuid })}>
                   <Avatar name={fullName(person)} src={mediaUrl(person.avatar)} size="sm" />
                   <span class="who">
                     <span class="person-name">{fullName(person)}</span>
@@ -68,7 +68,7 @@
       {/if}
       <a
         class="open"
-        href={resolve('/groups/[uuid]', { uuid: group.uuid })}
+        href={resolve('/groups/[uuid=uuid]', { uuid: group.uuid })}
         onclick={() => close()}
       >
         {t('timeline.post.openGroup')}

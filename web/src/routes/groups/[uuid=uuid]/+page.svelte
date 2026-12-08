@@ -162,7 +162,7 @@
     }
     return data?.families ? 'families' : 'people';
   });
-  const tabHref = (to: Tab) => `${resolve('/groups/[uuid]', { uuid })}?tab=${to}`;
+  const tabHref = (to: Tab) => `${resolve('/groups/[uuid=uuid]', { uuid })}?tab=${to}`;
 
   const cards = $derived(data ? familyCards(data) : []);
   const childrenOf = $derived(data ? parentsOf(data) : new Map<string, string[]>());
@@ -241,7 +241,7 @@
     return people.filter((p) => words.every((w) => fold(fullName(p)).includes(w)));
   });
 
-  const toPerson = (other: string) => resolve('/contacts/[uuid]', { uuid: other });
+  const toPerson = (other: string) => resolve('/contacts/[uuid=uuid]', { uuid: other });
 
   // A post in the group: from «Innlegg», the ⋯ menu or the Tidslinje tab.
   let composing = $state(false);
@@ -503,7 +503,7 @@
     <Row
       title={comingTitle(c)}
       sub={comingSub(c)}
-      href={`${resolve('/groups/[uuid]', { uuid: c.event.group.uuid })}?tab=events`}
+      href={`${resolve('/groups/[uuid=uuid]', { uuid: c.event.group.uuid })}?tab=events`}
     >
       {#snippet start()}<DateBadge date={c.date} />{/snippet}
     </Row>
@@ -832,7 +832,7 @@
               <Row
                 title={child.name}
                 sub={membersText(child.member_count)}
-                href={resolve('/groups/[uuid]', { uuid: child.uuid })}
+                href={resolve('/groups/[uuid=uuid]', { uuid: child.uuid })}
                 compact
               >
                 {#snippet start()}

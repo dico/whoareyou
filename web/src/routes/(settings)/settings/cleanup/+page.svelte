@@ -148,7 +148,7 @@
   );
 
   const back = $derived({ href: v2Path('/settings'), label: t('shell.nav.settings') });
-  const personHref = (uuid: string) => resolve('/contacts/[uuid]', { uuid });
+  const personHref = (uuid: string) => resolve('/contacts/[uuid=uuid]', { uuid });
 
   // ---- People ----
 
@@ -276,7 +276,7 @@
 
   let mergingGroups = $state(false);
   let groupPair = $state<readonly [DuplicateGroup, DuplicateGroup] | null>(null);
-  const groupHref = (uuid: string) => resolve('/groups/[uuid]', { uuid });
+  const groupHref = (uuid: string) => resolve('/groups/[uuid=uuid]', { uuid });
 
   function openGroupMerge(a: DuplicateGroup, b: DuplicateGroup) {
     groupPair = [a, b];

@@ -49,7 +49,7 @@
   const person = $derived(data?.person);
   const name = $derived(person ? fullName(person) : '');
   const notFound = $derived(profile.error instanceof ApiError && profile.error.status === 404);
-  const pageHref = $derived(open ? resolve('/contacts/[uuid]', { uuid }) : '');
+  const pageHref = $derived(open ? resolve('/contacts/[uuid=uuid]', { uuid }) : '');
 
   /** «Forelder til Line · 9 år · Trondheim», as on the person page. */
   function lineOf(d: ContactProfile): string {
@@ -228,7 +228,7 @@
               <Row
                 title={fullName(r.person)}
                 sub={r.person.deceased ? `${relationLabel(r.type)} · †` : relationLabel(r.type)}
-                href={resolve('/contacts/[uuid]', { uuid: r.person.uuid })}
+                href={resolve('/contacts/[uuid=uuid]', { uuid: r.person.uuid })}
                 onclick={peekLink(r.person.uuid, peekInto)}
                 compact
               >
@@ -253,7 +253,9 @@
             {@const Icon = groupIcon(g.company_type)}
             <li>
               <Icon class="icon" aria-hidden="true" />
-              <a href={resolve('/groups/[uuid]', { uuid: g.company_uuid })}>{g.company_name}</a>
+              <a href={resolve('/groups/[uuid=uuid]', { uuid: g.company_uuid })}>
+                {g.company_name}
+              </a>
               {#if g.title}<span class="label">{g.title}</span>{/if}
             </li>
           {/each}
