@@ -364,7 +364,7 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
   - [x] Alle lenker til v1 bort: `V1Link`, `V1_FALLBACK`, «Åpne i v1» (innlegg, person, gruppe, minner) og `shell.add.inV1`
 - [x] Fornyelsestokenet i en httpOnly-cookie, og tilgangstokenet bare i minnet (§10, 2026-12-08)
 - [ ] CSP for skript på `/` (§10, 2026-12-08): SvelteKits `csp`-innstilling (`mode: 'hash'`) i `vite.config.ts`, hashen til temaskriptet i `app.html` i `script-src`, og så `style-src`, `img-src` (`data:`, `blob:`, kartfliser), `connect-src` og `frame-ancestors 'none'` i nginx; prøv den bygde appen på alle sider før deploy (`docs/security.md`, «HTTP headers on the pages»)
-- [ ] Oppdater `docs/` (architecture, frontend, design-guidelines)
+- [x] Oppdater `docs/` (architecture, frontend, design-guidelines): `frontend.md` og `design-guidelines.md` er fjernet; UI-reglene står i `v2-design.md` og `web/README.md`
 - [ ] Sikkerhetsgjennomgang før byttet (eieren, 8. desember), av alt fra prod (`40a73d7`) til main og av byttet selv. Det gjelder innlogging og cookie, tilgang per husstand, roller og «Bare egne», hemmelige gaver, offentlige innganger (`/w/`, infoskjerm, invitasjon), opplasting og mediefiler, SSE, eksport og sikkerhetskopi, systemadministrasjon (IP-lister) og XSS (`{@html}`). Funnene rettes med tester før deploy.
 
 ### Fase 8: Senere (ikke nå)
