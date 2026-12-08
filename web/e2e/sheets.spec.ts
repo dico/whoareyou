@@ -100,7 +100,9 @@ for (const [device, width, height] of [
       // month and year share a line on both.
       if (device === 'phone') await expect.poll(gap).toBeGreaterThan(20);
       else await expect.poll(async () => Math.abs(await gap())).toBeLessThan(1);
-      await expect.poll(async () => Math.abs((await y('År', true)) - (await y('Dag')))).toBeLessThan(1);
+      await expect
+        .poll(async () => Math.abs((await y('År', true)) - (await y('Dag'))))
+        .toBeLessThan(1);
       await expect(page).toHaveScreenshot(`sheet-person-${device}-light.png`);
     });
   });
