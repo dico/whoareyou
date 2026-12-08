@@ -32,7 +32,7 @@
     { id: 'kart', icon: 'map', label: 'Kart', href: '#' },
     { id: 'gaver', icon: 'gift', label: 'Gaver', href: '03-gaver.html' },
   ];
-  const PAGES = [['01-hjem.html', 'Hjem'], ['06-personer.html', 'Personer'], ['02-person.html', 'Jonas (familie)'], ['02b-person-bekjent.html', 'Marte (bekjent)'], ['07-gruppe.html', 'Gruppe'], ['05-slektstre.html', 'Slektstre'], ['04-minner.html', 'Minner'], ['03-gaver.html', 'Gaver']];
+  const PAGES = [['01-hjem.html', 'Hjem'], ['06-personer.html', 'Personer'], ['02-person.html', 'Jonas (familie)'], ['02b-person-bekjent.html', 'Marte (bekjent)'], ['07-gruppe.html', 'Gruppe'], ['05-slektstre.html', 'Slektstre'], ['04-minner.html', 'Minner'], ['03-gaver.html', 'Gaver'], ['03c-gaveplan.html', 'Gaveplan']];
   const MORE = ['slektstre', 'grupper', 'kart', 'gaver'];
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -47,7 +47,7 @@
         <b>Utkast v2</b>
         <a href="../index.html">Alle</a>
         <span class="seg"><button aria-pressed="true">A Oversikt</button><button onclick="location.href='../b-journal/${here.includes('person') ? 'person' : 'hjem'}.html'">B Journal</button><button onclick="location.href='../c-krets/${here.includes('person') ? 'person' : 'hjem'}.html'">C Krets</button></span>
-        ${PAGES.map(([href, label]) => `<a href="${href}${location.search}"${href === here ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
+        ${PAGES.map(([href, label]) => `<a href="${href}${location.search}"${href === here.replace(/-[abc]\.html$/, '.html') ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
         <span class="spacer"></span>
         <span class="seg"><button data-set="dir:album">Album</button><button data-set="dir:klar">Klar</button></span>
         <span class="seg"><button data-set="theme:light">Lys</button><button data-set="theme:dark">Mørk</button><button data-set="theme:auto">Auto</button></span>

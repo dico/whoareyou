@@ -35,6 +35,7 @@ Første versjon av A la for mye vekt på gaver og familie. Rundt 90 % av persone
 | [Slektstre](a-oversikt/05-slektstre.html) | Arbeidsflate med verktøylinje, høyreklikk, panel og oversiktskart |
 | [Minner](a-oversikt/04-minner.html) | Dagens høydepunkt og resten per år |
 | [Gaver](a-oversikt/03-gaver.html) | Uendret fra runde 1, men flyttet ned i menyen |
+| [Gaveplan](a-oversikt/03c-gaveplan.html) | Gaver per anledning i tre varianter: [A side + rutenett](a-oversikt/03c-gaveplan-a.html), [B tabell](a-oversikt/03c-gaveplan-b.html), [C mottakerliste](a-oversikt/03c-gaveplan-c.html). Budsjett per mottaker, flere idéer, «Fått» på julaften. Sammenligningen har anbefaling, dataendringer og spørsmål. |
 
 1. **Personsiden tilpasser seg.** Alle personer har samme oppsett: innhold til venstre og «hvem er dette» til høyre, med kartet.
    - Faner og kort vises bare når det finnes noe i dem. Marte har ingen Gaver- eller Bilder-fane.
@@ -123,7 +124,7 @@ Hvis v2 er et stykke unna, gir tre ting i v1 mye for lite arbeid: bunnmeny på m
 
 - `shared/klar.css`: felles tokens (Klar, lys og mørk) og plassholdere for bilder, brukt av B og C
 - `shared/conceptbar.js`: linjen øverst i B og C (bytter konsept, side og tema)
-- `a-oversikt/`: konsept A, med egne tokens (Album og Klar), komponenter og skall i `assets/`. `assets/person.css` deles av personsidene og gruppesiden. Sidene er nummerert 01–07, og linjen øverst lenker til alle.
+- `a-oversikt/`: konsept A, med egne tokens (Album og Klar), komponenter og skall i `assets/`. `assets/person.css` deles av personsidene og gruppesiden. Sidene er nummerert 01–07, og linjen øverst lenker til alle. Gaveplan-variantene deler data og visninger i `assets/gaveplan.js` og stil i `assets/gaveplan.css`.
 - `b-journal/`, `c-krets/`: konsept B og C, hver med `style.css` og sidene sine (C har også `shell.js` for skinne, personkolonne og bunnmeny)
 - `skjermbilder/`: mobil (390 px), nettbrett (900 px) og desktop (1440 px), lys og mørk
 

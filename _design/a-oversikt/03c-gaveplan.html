@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="nb" data-dir="klar" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gaveplan: tre varianter — WhoareYou v2 (utkast)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;550;600;650;700&display=swap">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/gaveplan.css">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="assets/proto.js"></script>
+</head>
+<!--
+  Gaveplan: sammenligning av tre varianter (A, B, C) med samme oppdiktede data.
+  Thumbnails come from ../skjermbilder/a-oversikt-03c-gaveplan-*.png (headless, ?bar=0).
+-->
+<body data-page="gaver" data-title="Gaveplan">
+<main class="page gp-page">
+  <nav class="gp-vbar" aria-label="Varianter"><b>Gaveplan</b><a href="03c-gaveplan.html" aria-current="page"><span class="hide-phone">Sammenligning</span><span class="only-phone">Alle</span></a><a href="03c-gaveplan-a.html">A <span class="hide-phone">Side + rutenett</span></a><a href="03c-gaveplan-b.html">B <span class="hide-phone">Tabell</span></a><a href="03c-gaveplan-c.html">C <span class="hide-phone">Mottakerliste</span></a></nav>
+
+  <div class="page-head" style="margin-top: var(--s5)">
+    <div>
+      <div class="eyebrow">Gaver · utkast</div>
+      <h1>Gaveplan: tre varianter</h1>
+    </div>
+  </div>
+  <p class="cmp-lead">Tilbakemeldingen: Gaver-siden er pen, men det er vanskelig å se hvor langt du har kommet, budsjett finnes bare for hele jula, og det går ikke å ha flere idéer per person. Excel-arket er raskere. Her er tre svar på det samme, med de samme oppdiktede menneskene.</p>
+
+  <section class="card cmp-common">
+    <h2>Felles for alle tre</h2>
+    <ul>
+      <li><b>Budsjett per mottaker.</b> Totalen er summen, eller et felles tak du setter selv.</li>
+      <li><b>Brukt</b> teller bare det som er bestilt eller kjøpt. En valgt idé vises stripet som «planlagt».</li>
+      <li><b>Flere idéer</b> per mottaker, og du velger én (eller flere). Lim inn en lenke, så hentes navn, butikk og pris.</li>
+      <li><b>Felles idéer</b> for jula, som du gir til én eller flere med ett klikk.</li>
+      <li><b>Mottaker kan være et par, en husstand eller en gruppe</b> (Aud og Leif, Lærerne i 3B).</li>
+      <li><b>Status i fem steg:</b> Idé → Bestilt → Kjøpt → Pakket → Levert. Ett klikk går ett steg videre.</li>
+      <li><b>«Ta med fra Jul 2025»</b> kopierer mottakerne og budsjettene. Det vises når lista er tom.</li>
+      <li><b>Planlegg | Fått.</b> På julaften skriver du raskt hvem som ga hva, og krysser av for takk. Tegnet én gang, i A.</li>
+    </ul>
+  </section>
+
+  <div class="cmp-grid">
+    <article class="card cmp-card">
+      <a class="cmp-shot" href="03c-gaveplan-a.html" style="background-image: url(../skjermbilder/a-oversikt-03c-gaveplan-a-desktop.png)" aria-label="Åpne variant A"><span class="phone" style="background-image: url(../skjermbilder/a-oversikt-03c-gaveplan-a-mobil.png)"></span></a>
+      <div class="cmp-body">
+        <span class="letter">Variant A</span>
+        <h2>Side + rutenett</h2>
+        <p>Dagens side, ryddet i seksjoner etter hva du må gjøre: Finn gave, Kjøp, Pakk, Klar. Klikk en mottaker for panelet. Nederst ligger et rutenett (som i Ardoq) som kan åpnes og gå i fullskjerm.</p>
+        <ul class="cmp-pm">
+          <li class="plus"><i data-lucide="plus"></i><span>Seksjonene viser hva som gjenstår. Panelet gir plass til idéer, historikk og notat.</span></li>
+          <li class="plus"><i data-lucide="plus"></i><span>Regnearket er der når du trenger det, og borte ellers.</span></li>
+          <li class="minus"><i data-lucide="minus"></i><span>De samme dataene på tre steder (seksjon, panel, rutenett). Rutenettet gir lite på telefon.</span></li>
+        </ul>
+        <div class="cmp-links">
+          <a class="btn btn-sm btn-primary" href="03c-gaveplan-a.html">Åpne A</a>
+          <a class="btn btn-sm" href="03c-gaveplan-a.html?dock=open">Med rutenett</a>
+          <a class="btn btn-sm" href="03c-gaveplan-a.html?modus=fatt">Fått</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="card cmp-card">
+      <a class="cmp-shot" href="03c-gaveplan-b.html" style="background-image: url(../skjermbilder/a-oversikt-03c-gaveplan-b-desktop.png)" aria-label="Åpne variant B"><span class="phone" style="background-image: url(../skjermbilder/a-oversikt-03c-gaveplan-b-mobil.png)"></span></a>
+      <div class="cmp-body">
+        <span class="letter">Variant B</span>
+        <h2>Tabell</h2>
+        <p>Tabellen er siden, så pen som vi får den. Klikk en celle for å skrive, Enter går ned og Tab går til høyre. Idéene åpnes som rader under mottakeren. På telefon blir hver rad et kort.</p>
+        <ul class="cmp-pm">
+          <li class="plus"><i data-lucide="plus"></i><span>Nærmest Excel-arket. Raskest når du fyller inn mye på en gang.</span></li>
+          <li class="plus"><i data-lucide="plus"></i><span>Alt på én skjerm: budsjett, gave, kostnad, status, fjorårets gave.</span></li>
+          <li class="minus"><i data-lucide="minus"></i><span>Mindre luft. Historikk og notat trenger et panel, og telefonen får en annen visning.</span></li>
+        </ul>
+        <div class="cmp-links">
+          <a class="btn btn-sm btn-primary" href="03c-gaveplan-b.html">Åpne B</a>
+          <a class="btn btn-sm" href="03c-gaveplan-b.html?apen=jonas">Med idéer åpne</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="card cmp-card">
+      <a class="cmp-shot" href="03c-gaveplan-c.html" style="background-image: url(../skjermbilder/a-oversikt-03c-gaveplan-c-desktop.png)" aria-label="Åpne variant C"><span class="phone" style="background-image: url(../skjermbilder/a-oversikt-03c-gaveplan-c-mobil.png)"></span></a>
+      <div class="cmp-body">
+        <span class="letter">Variant C</span>
+        <h2>Mottakerliste</h2>
+        <p>Én rad per mottaker med budsjettstolpe, valgt gave og et statussteg med fem prikker. Raden åpnes der den er, med idéer, historikk og «Legg til idé». Ikke noe eget rutenett.</p>
+        <ul class="cmp-pm">
+          <li class="plus"><i data-lucide="plus"></i><span>Én linje sier hvem, hvor mye og hvor langt. Lett å se hva som gjenstår.</span></li>
+          <li class="plus"><i data-lucide="plus"></i><span>Lik på telefon og PC. Ingen panel eller ekstra visning å lære.</span></li>
+          <li class="minus"><i data-lucide="minus"></i><span>Ingen rask utfylling av mange rader. Lang side når flere rader er åpne.</span></li>
+        </ul>
+        <div class="cmp-links">
+          <a class="btn btn-sm btn-primary" href="03c-gaveplan-c.html">Åpne C</a>
+          <a class="btn btn-sm" href="03c-gaveplan-c.html?apen=jonas">Med Jonas åpen</a>
+          <a class="btn btn-sm" href="03c-gaveplan-c.html?tom=1">Start tom</a>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <section class="cmp-rec">
+    <h2>Anbefaling: C, med rutenettet fra A</h2>
+    <p>C som hovedside: den svarer best på «hvor langt har jeg kommet?», og den er den samme på telefonen, der mye av julehandelen skjer. Legg til A sitt rutenett, lukket nederst som en linje, for kveldene du vil fylle inn budsjett og priser for alle på en gang. Rutenettet er tabellen fra B, så B blir en komponent og ikke en egen side.</p>
+    <p>«Fått» som i A: en egen modus som åpner seg selv fra 24. desember, med rask registrering og takk-avkrysning.</p>
+  </section>
+
+  <div class="cmp-two">
+    <section class="card cmp-sec">
+      <h2>Endringer i data</h2>
+      <ol>
+        <li>Ny <code>gift_event_recipients</code> (event_id, label, budget, comment, position) og <code>gift_event_recipient_members</code> (contact_id eller company_id). Det gjør par, husstander og grupper til én mottaker.</li>
+        <li><code>gift_events.budget</code> blir et valgfritt felles tak. Uten det er budsjettet summen av mottakerne.</li>
+        <li>Idéer er fortsatt <code>gift_orders</code> med status <code>idea</code>. Ny <code>gift_orders.is_chosen</code> sier hvilke(n) som er valgt. <code>reserved</code> får navnet «Bestilt».</li>
+        <li>«Brukt» = pris på valgte gaver med status Bestilt eller senere (i dag: purchased, wrapped, given).</li>
+        <li>Felles idéer = idé-ordre med event_id og uten mottaker. «Gi til» lager en kopi per mottaker med samme product_id.</li>
+        <li>Fått bruker <code>incoming</code>-ordre som i dag, pluss ny <code>gift_orders.thanked_at</code>. «Fått fra i fjor» regnes ut fra forrige anledning av samme type.</li>
+        <li>«Ta med» kopierer mottakerlista. Gamle anledninger uten liste får den utledet fra utgående ordre.</li>
+        <li>Notatet bruker <code>contacts.notes</code>. Butikk uten lenke trenger ny valgfri <code>gift_orders.store</code>. <code>/api/gifts/planning</code> returnerer mottakere og får ruter for dem.</li>
+      </ol>
+    </section>
+    <section class="card cmp-sec">
+      <h2>Spørsmål til deg</h2>
+      <ol>
+        <li>Skal Bestilt telle som Brukt, eller først Kjøpt?</li>
+        <li>Kan en mottaker ha flere valgte gaver (Ella har to i utkastet)?</li>
+        <li>Felles budsjett: skal det overstyre summen, eller bare være et tak med varsel?</li>
+        <li>«Takk sendt»: per giver eller per gave?</li>
+        <li>Ola deler kontoen. Skal gaver til ham kunne skjules for ham (låsen i utkastet)?</li>
+      </ol>
+    </section>
+  </div>
+</main>
+</body>
+</html>
