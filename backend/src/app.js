@@ -75,6 +75,7 @@ import {
   timelineRoute,
   upcomingRoute
 } from './http/routes/posts.ts';
+import { remoteImageRoute } from './http/routes/media.ts';
 import { startSubscribers } from './events/subscribers/index.ts';
 import { v1Bridge } from './events/v1-bridge.ts';
 
@@ -218,6 +219,7 @@ app.delete('/api/gifts/recipients/:uuid', authenticate, tenantScope, deleteRecip
 app.post('/api/gifts/events/:uuid/received', authenticate, tenantScope, addReceivedRoute);
 app.put('/api/gifts/events/:uuid/givers', authenticate, tenantScope, linkGiverRoute);
 app.post('/api/gifts/products/:uuid/merge', authenticate, tenantScope, mergeProductsRoute);
+app.get('/api/media/remote-image', authenticate, tenantScope, remoteImageRoute);
 app.get('/api/posts/timeline', authenticate, tenantScope, timelineRoute);
 app.get('/api/posts/memories/day', authenticate, tenantScope, memoryDayRoute);
 app.get('/api/posts/map', authenticate, tenantScope, photoMapRoute);

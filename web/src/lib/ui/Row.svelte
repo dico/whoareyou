@@ -2,6 +2,7 @@
   One row in a List: something at the start (avatar, icon tile), title and subtitle, and
   something at the end (date, status, chevron). A link with `href` (`external` opens it in a
   new tab), a button with `onclick`, plain otherwise. Long titles and subtitles are cut with an ellipsis.
+  `menu` puts a ⋯ (or other buttons) at the right, beside the link rather than inside it.
   Design: _design/a-oversikt app.css ".row".
 -->
 <script lang="ts">
@@ -17,6 +18,7 @@
     compact = false,
     start,
     end,
+    menu,
     children
   }: {
     title?: string;
@@ -31,6 +33,8 @@
     compact?: boolean;
     start?: Snippet;
     end?: Snippet;
+    /** Buttons at the right, outside the link: a ⋯ menu for the row (a subgroup's «Ta ut av …»). */
+    menu?: Snippet;
     /** Replaces title and sub when the middle needs more than two lines of text. */
     children?: Snippet;
   } = $props();
@@ -49,7 +53,7 @@
   {#if end}<span class="end">{@render end()}</span>{/if}
 {/snippet}
 
-<li>
+<li class:with-menu={Boolean(menu)}>
   {#if href}
     <a
       class="row"
@@ -67,6 +71,7 @@
   {:else}
     <div class="row" class:compact>{@render inner()}</div>
   {/if}
+  {#if menu}<span class="menu">{@render menu()}</span>{/if}
 </li>
 
 <style>
@@ -120,6 +125,22 @@
     font-size: var(--t-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .with-menu {
+    position: relative;
+  }
+
+  .with-menu .row {
+    padding-right: calc(var(--s2) + var(--tap));
+  }
+
+  .menu {
+    position: absolute;
+    top: 50%;
+    right: var(--s2);
+    display: flex;
+    transform: translateY(-50%);
   }
 
   .end {

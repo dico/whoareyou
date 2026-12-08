@@ -140,13 +140,19 @@ export const GroupPage = z.object({
     show_families: z.boolean(),
     /** The groups above it, from the top. */
     path: z.array(GroupRef),
-    children: z.array(GroupRef.extend({ type: z.string(), member_count: z.number().int() })),
+    children: z.array(
+      GroupRef.extend({ type: z.string(), logo: z.string().nullable(), member_count: z.number().int() })
+    ),
+    /** The address is geocoded when it is saved: the group's pin on the map. */
     address: z.string().nullable(),
     latitude: z.number().nullable(),
     longitude: z.number().nullable(),
     website: z.string().nullable(),
     phone: z.string().nullable(),
-    email: z.string().nullable()
+    email: z.string().nullable(),
+    /** Organisasjonsnummer (Brønnøysundregistrene). */
+    org_number: z.string().nullable(),
+    industry: z.string().nullable()
   }),
   /** Members and the parents of children who are members, by first name. */
   people: z.array(GroupPerson),
@@ -181,14 +187,18 @@ export const GroupInput = z.object({
   website: OptionalText(500).optional(),
   phone: OptionalText(100).optional(),
   email: OptionalText(255).optional(),
-  notes: OptionalText(65_000).optional()
+  notes: OptionalText(65_000).optional(),
+  org_number: OptionalText(50).optional(),
+  /** Geocoded on the server when it is saved (domain/groups/service.ts). */
+  address: OptionalText(500).optional()
 });
 export type GroupInput = z.infer<typeof GroupInput>;
 
-/** PUT /api/companies/:uuid: only what is sent changes. `parent_uuid: null` moves it to the top. */
+/**
+ * PUT /api/companies/:uuid: only what is sent changes. `parent_uuid: null` moves it to the top.
+ * A new address without coordinates is geocoded; v1 sends the coordinates it found itself.
+ */
 export const GroupPatch = GroupInput.partial().extend({
-  org_number: OptionalText(50).optional(),
-  address: OptionalText(500).optional(),
   latitude: OptionalCoordinate(90).optional(),
   longitude: OptionalCoordinate(180).optional(),
   /** «Følg»: members of a followed group count as close (domain/contacts/closeness.ts). */
@@ -203,6 +213,21 @@ export const GroupCreated = z.object({
   company: z.object({ id: z.number().int(), uuid: z.string(), name: z.string() })
 });
 export type GroupCreated = z.infer<typeof GroupCreated>;
+
+/**
+ * GET /api/companies/brreg/:orgNumber: a company in Brønnøysundregistrene, to fill in the
+ * group's name, org number, industry, address and website.
+ */
+export const BrregCompany = z.object({
+  name: z.string(),
+  org_number: z.string(),
+  industry: z.string().nullable(),
+  address: z.string(),
+  website: z.string().nullable(),
+  employees: z.number().nullable(),
+  founded: z.string().nullable()
+});
+export type BrregCompany = z.infer<typeof BrregCompany>;
 
 /** POST /api/companies/:uuid/logo (multipart, the file as `logo`) answers with where it is. */
 export const GroupLogoSaved = z.object({ logo_path: z.string() });

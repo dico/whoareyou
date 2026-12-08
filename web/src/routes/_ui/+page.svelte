@@ -609,6 +609,19 @@
           <Row title="Gjeldende side" current href={here} compact>
             {#snippet start()}<Avatar name="Sofie Dahl" size="sm" />{/snippet}
           </Row>
+          <Row title="Lenke med meny" sub="Row menu: ⋯ ved siden av lenken" href={here} compact>
+            {#snippet start()}<Avatar name="Emil Strand" size="sm" />{/snippet}
+            {#snippet menu()}
+              <Menu
+                label="Valg for raden"
+                items={[{ label: 'Gjør noe', onselect: () => toast('Valgt') }]}
+              >
+                {#snippet trigger(props)}
+                  <IconButton icon={Ellipsis} size="sm" label="Valg for raden" {...props} />
+                {/snippet}
+              </Menu>
+            {/snippet}
+          </Row>
         </List>
       </div>
     </div>

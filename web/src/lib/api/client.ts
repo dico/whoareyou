@@ -132,6 +132,13 @@ export async function apiSend<T>(
   return schema ? schema.parse(parsed) : undefined;
 }
 
+/** Reads a file (a picture) with the login, as a Blob; errors are ApiErrors. */
+export async function apiBlob(path: string, options: { signal?: AbortSignal } = {}): Promise<Blob> {
+  const res = await authorized(path, { signal: options.signal });
+  if (!res.ok) throw errorFrom(res.status, await bodyOf(res));
+  return res.blob();
+}
+
 /**
  * A POST without a login, for signing in and accepting an invitation (./signin.ts); reads
  * without a login use publicGet. Errors are ApiErrors, as for the other calls.

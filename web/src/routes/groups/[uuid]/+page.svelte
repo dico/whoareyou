@@ -8,6 +8,11 @@
   open; ⌘/Ctrl-click and «Åpne siden» in it go to the person's page.
   The logo opens large (GroupLogo), to upload or fit one. Who is a child and whose parent comes
   from the backend (domain/groups/families.ts); the words and order from lib/domain/groups.ts.
+  Subgroups stand in a card of their own, each with «Ta ut av …»; ⋯ adds one (new, or one
+  that is there, SubgroupSheet) or moves this group out of its parent. «Om <gruppe>» shows the
+  org number, industry, address (with a small map), website, phone and email when there are
+  any; a member's ⋯ changes their role and dates (MembershipSheet); and Bilder shows the photos
+  from the posts in it, as on a person's page.
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
@@ -17,11 +22,19 @@
   import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import FolderOutput from '@lucide/svelte/icons/folder-output';
+  import FolderTree from '@lucide/svelte/icons/folder-tree';
+  import Globe from '@lucide/svelte/icons/globe';
+  import Hash from '@lucide/svelte/icons/hash';
   import ImageIcon from '@lucide/svelte/icons/image';
   import Link2 from '@lucide/svelte/icons/link-2';
   import LogOut from '@lucide/svelte/icons/log-out';
+  import Mail from '@lucide/svelte/icons/mail';
+  import MapPin from '@lucide/svelte/icons/map-pin';
   import PenLine from '@lucide/svelte/icons/pen-line';
   import Pencil from '@lucide/svelte/icons/pencil';
+  import Phone from '@lucide/svelte/icons/phone';
+  import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import Star from '@lucide/svelte/icons/star';
   import StickyNote from '@lucide/svelte/icons/sticky-note';
@@ -29,14 +42,17 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import UsersRound from '@lucide/svelte/icons/users-round';
-  import type { GroupDate, GroupPerson } from '#contracts';
+  import type { GroupDate, GroupPerson, GroupRef } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import {
     deleteGroup,
     endMembership,
     followThisGroup,
-    groupPageQuery
+    groupDirectoryQuery,
+    groupGalleryQuery,
+    groupPageQuery,
+    moveGroup
   } from '#lib/api/queries/groups.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { graphQuery } from '#lib/api/queries/relationships.ts';
@@ -61,6 +77,7 @@
     isoToday,
     isYours,
     membersText,
+    ORGANISATION_TYPES,
     parentsOf,
     personLine,
     sortPeople,
@@ -70,6 +87,10 @@
   } from '#lib/domain/groups.ts';
   import MemberRow from '#lib/domain/MemberRow.svelte';
   import MemberSheet from '#lib/domain/MemberSheet.svelte';
+  import MembershipSheet from '#lib/domain/MembershipSheet.svelte';
+  import PhotoGallery from '#lib/domain/PhotoGallery.svelte';
+  import { groupPlaceId } from '#lib/domain/places.ts';
+  import SubgroupSheet from '#lib/domain/SubgroupSheet.svelte';
   import { overviewHref } from '#lib/domain/overview.ts';
   import { peekLink } from '#lib/domain/peek.svelte.ts';
   import { fold, fullName, type PickPerson } from '#lib/domain/people.ts';
@@ -83,11 +104,13 @@
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import DateBadge from '#lib/ui/DateBadge.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
+  import Fact from '#lib/ui/Fact.svelte';
   import { formatMonthYear } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import IconTile from '#lib/ui/IconTile.svelte';
   import Input from '#lib/ui/Input.svelte';
   import List from '#lib/ui/List.svelte';
+  import MapView from '#lib/ui/MapView.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
   import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -103,6 +126,9 @@
   const remove = createMutation(() => deleteGroup);
   const me = createQuery(() => meQuery());
   const end = createMutation(() => endMembership);
+  const move = createMutation(() => moveGroup);
+  const gallery = createQuery(() => groupGalleryQuery(uuid));
+  const images = $derived(gallery.data?.images ?? []);
 
   const data = $derived(query.data);
   const group = $derived(data?.group);
@@ -124,10 +150,17 @@
   });
 
   // Tabs live in the URL (?tab=); a group about children opens on its families.
-  type Tab = 'families' | 'people' | 'timeline' | 'events';
+  type Tab = 'families' | 'people' | 'timeline' | 'photos' | 'events';
   const tab: Tab = $derived.by(() => {
     const wanted = page.url.searchParams.get('tab');
-    if (wanted === 'people' || wanted === 'timeline' || wanted === 'events') return wanted;
+    if (
+      wanted === 'people' ||
+      wanted === 'timeline' ||
+      wanted === 'photos' ||
+      wanted === 'events'
+    ) {
+      return wanted;
+    }
     return data?.families ? 'families' : 'people';
   });
   const tabHref = (to: Tab) => `${resolve('/groups/[uuid]', { uuid })}?tab=${to}`;
@@ -169,6 +202,17 @@
             label: t('timeline.tabs.timeline'),
             count: data.post_count,
             current: tab === 'timeline'
+          }
+        ]
+      : []),
+    // Only with photos in its posts, as on a person's page
+    ...(images.length > 0 || tab === 'photos'
+      ? [
+          {
+            href: tabHref('photos'),
+            label: t('timeline.tabs.photos'),
+            count: images.length,
+            current: tab === 'photos'
           }
         ]
       : []),
@@ -226,6 +270,63 @@
   let pickWanted = $state(false);
   const graph = createQuery(() => ({ ...graphQuery(), enabled: pickWanted }));
   const pickable: PickPerson[] = $derived(graph.data?.people ?? []);
+  let subOpen = $state(false);
+  let membershipOpen = $state(false);
+  let membershipOf = $state<GroupPerson | null>(null);
+  // Every group, for «Legg til undergruppe → Finnes fra før»: loaded when that sheet opens.
+  const directory = createQuery(() => ({ ...groupDirectoryQuery(), enabled: subOpen }));
+  const parentGroup = $derived(group?.path.at(-1));
+
+  // «Om <gruppe>»: what is known about a company or a club, as on a person's page.
+  type ContactLine = {
+    icon: typeof Globe;
+    label: string;
+    href: string;
+    text: string;
+    external: boolean;
+  };
+  const contact = $derived.by((): ContactLine[] => {
+    if (!group) return [];
+    const site = group.website && /^https?:\/\//i.test(group.website) ? group.website : null;
+    const lines: ContactLine[] = [];
+    if (site) {
+      const text = site.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+      lines.push({
+        icon: Globe,
+        label: t('groups.info.website'),
+        href: site,
+        text,
+        external: true
+      });
+    }
+    if (group.phone) {
+      const href = `tel:${group.phone.replace(/[^\d+]/g, '')}`;
+      lines.push({
+        icon: Phone,
+        label: t('groups.info.phone'),
+        href,
+        text: group.phone,
+        external: false
+      });
+    }
+    if (group.email) {
+      lines.push({
+        icon: Mail,
+        label: t('groups.info.email'),
+        href: `mailto:${group.email}`,
+        text: group.email,
+        external: false
+      });
+    }
+    return lines;
+  });
+  const hasInfo = $derived(
+    Boolean(group?.address || group?.org_number || group?.industry || contact.length)
+  );
+  const onMap = $derived(`${resolve('/map')}?at=${group ? groupPlaceId(group.uuid) : ''}`);
+  /** 912345678 as «912 345 678». */
+  const orgNumberText = (nr: string) =>
+    /^\d{9}$/.test(nr) ? nr.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') : nr;
 
   function openGroup(mode: 'edit' | 'note') {
     sheetMode = mode;
@@ -291,11 +392,45 @@
     );
   }
 
-  function endFor(p: GroupPerson): MenuItem[] {
+  /**
+   * Takes `child` out of `from` and puts it one level up (`to`, null: at the top), with
+   * «Angre» back. «Flytt ut av …» moves this group; «Ta ut av …» one of its subgroups.
+   */
+  function moveOutOf(child: { uuid: string; name: string }, from: GroupRef, to: string | null) {
+    move.mutate(
+      { uuid: child.uuid, parent: to },
+      {
+        onSuccess: () =>
+          toast(t('groups.sub.movedOut', { name: child.name, parent: from.name }), {
+            tone: 'ok',
+            action: {
+              label: t('ui.undo'),
+              run: () => move.mutate({ uuid: child.uuid, parent: from.uuid })
+            }
+          })
+      }
+    );
+  }
+
+  function moveOut() {
+    if (group && parentGroup) moveOutOf(group, parentGroup, group.path.at(-2)?.uuid ?? null);
+  }
+
+  function detach(child: GroupRef) {
+    if (group) moveOutOf(child, group, parentGroup?.uuid ?? null);
+  }
+
+  function editMembership(p: GroupPerson) {
+    membershipOf = p;
+    membershipOpen = true;
+  }
+
+  function memberMenu(p: GroupPerson): MenuItem[] {
     const link = p.member;
     if (!link || !group) return [];
     const groupName = link.group?.name ?? group.name;
     return [
+      { label: t('groups.membership.edit'), icon: Pencil, onselect: () => editMembership(p) },
       {
         label: t('groups.endMembership'),
         icon: LogOut,
@@ -329,6 +464,16 @@
       : []),
     { label: t('groups.page.noteAdd'), icon: StickyNote, onselect: () => openGroup('note') },
     { label: t('groupDates.add'), icon: CalendarPlus, onselect: () => openDate(null) },
+    { label: t('groups.sub.add'), icon: FolderTree, onselect: () => (subOpen = true) },
+    ...(parentGroup
+      ? [
+          {
+            label: t('groups.sub.moveOut', { name: parentGroup.name }),
+            icon: FolderOutput,
+            onselect: moveOut
+          }
+        ]
+      : []),
     {
       label: t('people.table.showAsTable'),
       icon: Table2,
@@ -350,7 +495,7 @@
     person={p}
     href={toPerson(p.uuid)}
     sub={personLine(p, childrenOf.get(p.uuid))}
-    menu={withMenu ? endFor(p) : []}
+    menu={withMenu ? memberMenu(p) : []}
   />
 {/snippet}
 
@@ -531,6 +676,16 @@
             />
           {/snippet}
         </Timeline>
+      {:else if tab === 'photos'}
+        {#if images.length}
+          <PhotoGallery
+            {images}
+            title={t('timeline.tabs.photos')}
+            postHref={(post) => `${tabHref('timeline')}&post=${post}`}
+          />
+        {:else if gallery.isSuccess}
+          <Card><EmptyState title={t('timeline.photosEmpty')} /></Card>
+        {/if}
       {:else}
         <Card title={t('groups.page.events')}>
           {#snippet action()}
@@ -594,8 +749,86 @@
           </button>
         {/if}
       </Card>
+      {#if hasInfo || ORGANISATION_TYPES.includes(group.type)}
+        <Card title={t('groups.info.title', { name: group.name })}>
+          {#snippet action()}
+            {#if hasInfo}
+              <IconButton
+                icon={Pencil}
+                size="sm"
+                label={t('groups.page.edit')}
+                onclick={() => openGroup('edit')}
+              />
+            {/if}
+          {/snippet}
+          {#if hasInfo}
+            <div class="facts">
+              {#if group.address}
+                <Fact icon={MapPin} label={t('groups.info.address')}>
+                  {group.address}
+                  {#if group.latitude !== null && group.longitude !== null}
+                    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
+                    <a class="map" href={onMap} title={t('groups.info.map', { name: group.name })}>
+                      <MapView
+                        markers={[
+                          {
+                            id: groupPlaceId(group.uuid),
+                            lat: group.latitude,
+                            lng: group.longitude,
+                            label: group.name,
+                            text: '',
+                            shape: 'dot'
+                          }
+                        ]}
+                        label={t('groups.info.map', { name: group.name })}
+                        interactive={false}
+                      />
+                    </a>
+                  {/if}
+                </Fact>
+              {/if}
+              {#if group.org_number}
+                <Fact icon={Hash} label={t('groups.info.orgNumber')}>
+                  {orgNumberText(group.org_number)}
+                </Fact>
+              {/if}
+              {#if group.industry}
+                <Fact icon={groupIcon('company')} label={t('groups.info.industry')}>
+                  {group.industry}
+                </Fact>
+              {/if}
+              {#each contact as c (c.href)}
+                <Fact icon={c.icon} label={c.label}>
+                  <!-- eslint-disable svelte/no-navigation-without-resolve -- tel:, mailto: or another site -->
+                  <a
+                    class="contact"
+                    href={c.href}
+                    target={c.external ? '_blank' : undefined}
+                    rel={c.external ? 'noopener noreferrer' : undefined}
+                  >
+                    {c.text}
+                  </a>
+                  <!-- eslint-enable svelte/no-navigation-without-resolve -->
+                </Fact>
+              {/each}
+            </div>
+          {:else}
+            <button type="button" class="add-info" onclick={() => openGroup('edit')}>
+              <Plus />{t('groups.info.add')}
+            </button>
+          {/if}
+        </Card>
+      {/if}
       {#if group.children.length}
         <Card title={t('groups.childGroups')} count={group.children.length}>
+          {#snippet action()}
+            <IconButton
+              icon={Plus}
+              size="sm"
+              label={t('groups.sub.add')}
+              onclick={() => (subOpen = true)}
+            />
+          {/snippet}
           <List>
             {#each group.children as child (child.uuid)}
               <Row
@@ -604,7 +837,30 @@
                 href={resolve('/groups/[uuid]', { uuid: child.uuid })}
                 compact
               >
-                {#snippet start()}<IconTile icon={groupIcon(child.type)} size="sm" />{/snippet}
+                {#snippet start()}
+                  <IconTile icon={groupIcon(child.type)} src={mediaUrl(child.logo)} size="sm" />
+                {/snippet}
+                {#snippet menu()}
+                  <Menu
+                    label={t('groups.sub.actions', { name: child.name })}
+                    items={[
+                      {
+                        label: t('groups.sub.moveOut', { name: group.name }),
+                        icon: FolderOutput,
+                        onselect: () => detach(child)
+                      }
+                    ]}
+                  >
+                    {#snippet trigger(props)}
+                      <IconButton
+                        icon={Ellipsis}
+                        size="sm"
+                        label={t('groups.sub.actions', { name: child.name })}
+                        {...props}
+                      />
+                    {/snippet}
+                  </Menu>
+                {/snippet}
               </Row>
             {/each}
           </List>
@@ -615,6 +871,20 @@
 
   <GroupSheet bind:open={groupOpen} mode={sheetMode} {group} />
   <GroupLogo bind:open={logoOpen} {group} />
+  <SubgroupSheet
+    bind:open={subOpen}
+    parent={group}
+    groups={directory.data?.groups ?? []}
+    exclude={[group.uuid, ...group.path.map((g) => g.uuid), ...group.children.map((c) => c.uuid)]}
+  />
+  {#if membershipOf?.member}
+    <MembershipSheet
+      bind:open={membershipOpen}
+      person={membershipOf}
+      group={membershipOf.member.group ?? group}
+      link={membershipOf.member}
+    />
+  {/if}
   <Composer
     bind:open={composing}
     {start}
@@ -771,6 +1041,48 @@
     width: var(--icon-sm);
     height: var(--icon-sm);
     margin-top: calc(var(--s1) / 2);
+  }
+
+  .facts {
+    display: grid;
+    gap: var(--s4);
+    padding: var(--s2) var(--card-pad) var(--card-pad);
+  }
+
+  .map {
+    display: block;
+    margin-top: var(--s2);
+  }
+
+  .contact {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .add-info {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    min-height: var(--control-h-sm);
+    margin: var(--s1) var(--card-pad) var(--card-pad);
+    padding: 0 var(--s3);
+    border: var(--hairline) dashed var(--border-strong);
+    border-radius: var(--radius-full);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .add-info:hover {
+    border-color: var(--primary);
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .add-info :global(svg) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
   }
 
   .loading {

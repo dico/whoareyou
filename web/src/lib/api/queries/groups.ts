@@ -1,15 +1,19 @@
 import { queryOptions } from '@tanstack/svelte-query';
 import {
   AddressMap,
+  BrregCompany,
   ContactCreated,
+  Gallery,
   GroupCreated,
   GroupDateCreated,
   GroupDirectory,
   GroupLogoSaved,
+  GroupMemberHistory,
   GroupPage,
   type GroupDateInput,
-  GroupMemberHistory,
-  type GroupPatch
+  type GroupPatch,
+  type GroupType,
+  type MemberPatch
 } from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
 import { mutation } from '../mutations.ts';
@@ -34,10 +38,6 @@ export const groupPageQuery = (uuid: string) =>
     staleTime: 30_000
   });
 
-/** Addresses with coordinates and who lives there (the map). */
-export const addressMapQuery = () =>
-  queryOptions({
-    queryKey: ['contacts', 'map'] as const,
 /** Everyone who is or was in a group, with when (the composer's «Merk medlemmer»). */
 export const groupMemberHistoryQuery = (uuid: string) =>
   queryOptions({
@@ -47,6 +47,26 @@ export const groupMemberHistoryQuery = (uuid: string) =>
     staleTime: 30_000
   });
 
+/** The photos on the posts in a group and the groups under it (its Bilder tab). */
+export const groupGalleryQuery = (uuid: string) =>
+  queryOptions({
+    queryKey: ['posts', 'gallery', 'group', uuid] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/posts/gallery?videos=1&subgroups=1&company=${encodeURIComponent(uuid)}`, Gallery, {
+        signal
+      }),
+    staleTime: 60_000
+  });
+
+/** A company in Brønnøysundregistrene by its org number (9 digits), to fill in a group. */
+export function lookUpBrreg(orgNumber: string): Promise<BrregCompany> {
+  return apiGet(`/companies/brreg/${encodeURIComponent(orgNumber)}`, BrregCompany);
+}
+
+/** Addresses with coordinates and who lives there (the map). */
+export const addressMapQuery = () =>
+  queryOptions({
+    queryKey: ['contacts', 'map'] as const,
     queryFn: ({ signal }) => apiGet('/addresses/map', AddressMap, { signal }),
     staleTime: 60_000
   });
@@ -114,17 +134,68 @@ export const addMember = mutation({
     person?: string;
     newPerson?: NewPerson;
     title: string | null;
+    start_date?: string | null;
   }): Promise<string> => {
     const uuid =
       v.person ?? (await apiSend('POST', '/contacts', v.newPerson, ContactCreated)).contact.uuid;
     await apiSend('POST', `/companies/${v.group}/employees`, {
       contact_uuid: uuid,
-      title: v.title
+      title: v.title,
+      start_date: v.start_date ?? null
     });
     return uuid;
   },
   invalidates: () => [['contacts']],
   silent: true
+});
+
+/**
+ * Puts a group under another (`parent` null: at the top). «Legg til undergruppe → Finnes fra
+ * før», «Flytt ut av …» and «Ta ut av …» on a subgroup.
+ */
+export const moveGroup = mutation({
+  fn: (v: { uuid: string; parent: string | null }) =>
+    apiSend('PUT', `/companies/${v.uuid}`, { parent_uuid: v.parent }),
+  invalidates: () => [['contacts']]
+});
+
+/**
+ * Adds a person to a group from their page: one that is there, or a new one made first
+ * (name and kind). Answers with the group's uuid.
+ */
+export const joinGroup = mutation({
+  fn: async (v: {
+    person: string;
+    group?: string;
+    newGroup?: { name: string; type: GroupType };
+    title: string | null;
+    start_date: string | null;
+  }): Promise<string> => {
+    const uuid =
+      v.group ?? (await apiSend('POST', '/companies', v.newGroup, GroupCreated)).company.uuid;
+    await apiSend('POST', `/companies/${uuid}/employees`, {
+      contact_uuid: v.person,
+      title: v.title,
+      start_date: v.start_date
+    });
+    return uuid;
+  },
+  invalidates: () => [['contacts']],
+  silent: true
+});
+
+/** Changes a membership: role, from and until (an end date makes it a former one). */
+export const saveMembership = mutation({
+  fn: (v: { linkId: number; values: MemberPatch }) =>
+    apiSend('PUT', `/companies/employees/${v.linkId}`, v.values),
+  invalidates: () => [['contacts']],
+  silent: true
+});
+
+/** Deletes a membership altogether (not «Avslutt», which keeps them as a former member). */
+export const removeMembership = mutation({
+  fn: (v: { linkId: number }) => apiSend('DELETE', `/companies/employees/${v.linkId}`),
+  invalidates: () => [['contacts']]
 });
 
 /** No longer a member from today: kept as a former member, as in v1. */

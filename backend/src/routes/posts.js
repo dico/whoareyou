@@ -466,7 +466,12 @@ router.get('/gallery', async (req, res, next) => {
     if (company) {
       const companyRow = await db('companies').where({ uuid: company, tenant_id: req.tenantId }).first();
       if (!companyRow) throw new AppError('Company not found', 404);
-      query = query.whereIn('posts.company_id', await groupScopeIds(req, companyRow));
+      // Written in the group, or tagged with it (post_groups), as on the group's timeline
+      const ids = await groupScopeIds(req, companyRow);
+      query = query.where((w) => {
+        w.whereIn('posts.company_id', ids)
+          .orWhereIn('posts.id', db('post_groups').whereIn('company_id', ids).select('post_id'));
+      });
     }
 
     const postIds = await query.select('posts.id');

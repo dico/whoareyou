@@ -8,7 +8,7 @@
   import { createMutation } from '@tanstack/svelte-query';
   import Crop from '@lucide/svelte/icons/crop';
   import ImagePlus from '@lucide/svelte/icons/image-plus';
-  import { mediaUrl } from '#lib/api/media.ts';
+  import { mediaUrl, remoteImage } from '#lib/api/media.ts';
   import { uploadGroupLogo } from '#lib/api/queries/groups.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
@@ -84,6 +84,7 @@
   title={t('groups.logo.title', { name: group.name })}
   {photos}
   ondropfile={take}
+  fetchUrl={remoteImage}
 >
   {#snippet actions()}
     {#if group.logo}

@@ -8,7 +8,17 @@ import { formatAgo, formatDayMonth, nextBirthday } from '#lib/ui/format.ts';
 
 export type Show = 'all' | 'family' | 'following';
 export type Missing = 'birthday' | 'photo' | 'howwemet';
-export type Sort = 'name' | 'mentioned';
+/**
+ * A–Å, Å–A, last mentioned (v1's «Sist kontaktet» is the same: it was set when a post tagged
+ * them), newest (v1's «Nylig lagt til») and last opened by you.
+ */
+export type Sort = 'name' | 'nameDesc' | 'mentioned' | 'added' | 'viewed';
+export const SORTS: readonly Sort[] = ['name', 'nameDesc', 'mentioned', 'added', 'viewed'];
+
+/** A sort from the URL or the device, or the usual one. */
+export function sortFrom(value: string | null): Sort {
+  return SORTS.includes(value as Sort) ? (value as Sort) : 'name';
+}
 
 /** Group filter: a group's uuid, or 'none' for people in no group. */
 export type GroupFilter = string;
@@ -37,7 +47,7 @@ export function filtersFrom(params: Pick<URLSearchParams, 'get'>): Filters {
     group: params.get('group') || null,
     label: /^\d+$/.test(label ?? '') ? Number(label) : null,
     missing: MISSING.includes(missing) ? missing : null,
-    sort: params.get('sort') === 'mentioned' ? 'mentioned' : 'name'
+    sort: sortFrom(params.get('sort'))
   };
 }
 
@@ -119,8 +129,19 @@ export function subline(p: DirectoryPerson): string {
 /** How soon a birthday counts as worth showing instead of when they were last mentioned. */
 export const BIRTHDAY_SOON_DAYS = 14;
 
-/** The right-hand column: a birthday coming up, else when they were last mentioned. */
-export function whenText(p: DirectoryPerson, now = new Date()): { text: string; soon: boolean } {
+/**
+ * The right-hand column: a birthday coming up, else when they were last mentioned. Sorted by
+ * newest or last opened, it says when that was instead.
+ */
+export function whenText(
+  p: DirectoryPerson,
+  now = new Date(),
+  sort: Sort = 'name'
+): { text: string; soon: boolean } {
+  if (sort === 'added' || sort === 'viewed') {
+    const at = sort === 'added' ? p.added_at : p.viewed_at;
+    return { text: at ? formatAgo(at, now) : '', soon: false };
+  }
   if (!p.deceased_date && p.birth_day && p.birth_month) {
     const next = nextBirthday(p.birth_day, p.birth_month, p.birth_year, now);
     if (next.inDays <= BIRTHDAY_SOON_DAYS) {
@@ -245,13 +266,25 @@ export function filterPeople(
       (!filters.missing || isMissing(p, filters.missing)) &&
       words.every((w) => search.get(p.uuid)?.includes(w))
   );
-  if (filters.sort === 'mentioned') {
-    return list.sort((a, b) =>
-      (b.last_mentioned_at ?? '').localeCompare(a.last_mentioned_at ?? '')
-    );
-  }
   const by = collator();
-  return list.sort((a, b) => by.compare(fullName(a), fullName(b)));
+  const byName = (a: DirectoryPerson, b: DirectoryPerson) => by.compare(fullName(a), fullName(b));
+  /** Newest first, those without a time last (by name). */
+  const newest =
+    (key: 'last_mentioned_at' | 'added_at' | 'viewed_at') =>
+    (a: DirectoryPerson, b: DirectoryPerson) =>
+      (b[key] ?? '').localeCompare(a[key] ?? '') || byName(a, b);
+  switch (filters.sort) {
+    case 'mentioned':
+      return list.sort(newest('last_mentioned_at'));
+    case 'added':
+      return list.sort(newest('added_at'));
+    case 'viewed':
+      return list.sort(newest('viewed_at'));
+    case 'nameDesc':
+      return list.sort((a, b) => byName(b, a));
+    default:
+      return list.sort(byName);
+  }
 }
 
 /** The letter a name is filed under (Æ, Ø and Å after Z, as in Norwegian). */

@@ -297,13 +297,21 @@ export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
         .map((id) => tree.byId.get(id))
         .filter((g): g is CompanyRow => Boolean(g))
         .sort((a, b) => a.name.localeCompare(b.name, 'nb'))
-        .map((g) => ({ uuid: g.uuid, name: g.name, type: g.type, member_count: memberCount(g.id) })),
+        .map((g) => ({
+          uuid: g.uuid,
+          name: g.name,
+          type: g.type,
+          logo: g.logo_path,
+          member_count: memberCount(g.id)
+        })),
       address: group.address,
       latitude: coordinate(group.latitude),
       longitude: coordinate(group.longitude),
       website: group.website,
       phone: group.phone,
-      email: group.email
+      email: group.email,
+      org_number: group.org_number,
+      industry: group.industry
     },
     people,
     families: result

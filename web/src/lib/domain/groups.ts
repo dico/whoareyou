@@ -50,6 +50,32 @@ export function membersText(count: number): string {
   return count === 1 ? t('groups.list.memberOne') : t('groups.list.members', { count });
 }
 
+/** What GroupPicker gives back: a group that is there, or a name for a new one. */
+export type PickedGroup = { group: GroupSummary } | { newName: string };
+
+/**
+ * The kinds of group that have an org number, an address and contact details (a company, an
+ * association, a club); a class or a family has them behind «+ Legg til» in the sheet.
+ */
+export const ORGANISATION_TYPES: readonly string[] = ['company', 'association', 'club'];
+
+/** The group and every group under it: never a place to move the group to. */
+export function selfAndBelow(groups: readonly GroupSummary[], uuid: string): string[] {
+  const children = new Map<string, string[]>();
+  for (const g of groups) {
+    if (!g.parent) continue;
+    children.set(g.parent.uuid, [...(children.get(g.parent.uuid) ?? []), g.uuid]);
+  }
+  const found: string[] = [];
+  const walk = (at: string) => {
+    if (found.includes(at)) return;
+    found.push(at);
+    for (const child of children.get(at) ?? []) walk(child);
+  };
+  walk(uuid);
+  return found;
+}
+
 // ── The group list ──────────────────────────────────────────────────────────
 
 export type GroupShow = 'all' | 'yours' | 'following';

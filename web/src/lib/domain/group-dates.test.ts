@@ -58,7 +58,9 @@ const page: GroupPage = {
     longitude: null,
     website: null,
     phone: null,
-    email: null
+    email: null,
+    org_number: null,
+    industry: null
   },
   people: [member('Emil', [17, 12, 1990]), member('Lise', [20, 1, 1985])],
   families: null,

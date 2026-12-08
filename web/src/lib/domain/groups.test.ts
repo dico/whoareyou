@@ -15,6 +15,7 @@ import {
   isoToday,
   parentsOf,
   personLine,
+  selfAndBelow,
   sortPeople,
   typeCounts,
   upcomingBirthdays,
@@ -61,6 +62,21 @@ function person(first_name: string, extra: Partial<GroupPerson> = {}): GroupPers
 
 const ella = { uuid: 'ella', first_name: 'Ella', last_name: 'Nordby', is_self: false };
 const me = { uuid: 'me', first_name: 'Kari', last_name: 'Nordby', is_self: true };
+
+describe('selfAndBelow', () => {
+  it('is the group and every group under it, never a place to move it to', () => {
+    const school = group('Skolen');
+    const trinn = group('3. trinn', { parent: { uuid: 'skolen', name: 'Skolen' } });
+    const klass = group('3B', { parent: { uuid: '3. trinn', name: '3. trinn' } });
+    const other = group('Koret');
+    expect(selfAndBelow([school, trinn, klass, other], 'skolen')).toEqual([
+      'skolen',
+      '3. trinn',
+      '3b'
+    ]);
+    expect(selfAndBelow([school, trinn, klass, other], '3b')).toEqual(['3b']);
+  });
+});
 
 describe('hereText', () => {
   it('says who of yours is in the group, with the verb for the kind of group', () => {
@@ -132,7 +148,9 @@ describe('the group page', () => {
       longitude: null,
       website: null,
       phone: null,
-      email: null
+      email: null,
+      org_number: null,
+      industry: null
     },
     people: [
       person('Ella', {

@@ -7,7 +7,7 @@ import {
   DirectoryGroup,
   DirectoryPerson
 } from '../../../shared/contracts/src/index.ts';
-import { as, createFamily, db, type Member } from './helpers.ts';
+import { as, createFamily, db, settle, type Member } from './helpers.ts';
 
 let ola: Member;
 let kari: Member;
@@ -109,7 +109,7 @@ describe('GET /api/contacts/directory', () => {
       context: { kind: 'note', text: 'Naboen i Fjordgata' }
     });
     expect(dir.groups).toEqual([
-      { uuid: uuids.group, name: 'Fosen IKT', type: 'company', is_followed: false }
+      { uuid: uuids.group, name: 'Fosen IKT', type: 'company', is_followed: false, logo: null }
     ]);
   });
 
@@ -136,5 +136,19 @@ describe('GET /api/contacts/directory', () => {
       (p: { first_name: string }) => p.first_name === 'Gerd'
     );
     expect(gerd.context).toEqual({ kind: 'relation', type: 'parent' });
+  });
+
+  it('says when each person was added, and when you (not the others) last opened their page', async () => {
+    await as(ola).get(`/api/contacts/${uuids.Mona}/profile`).expect(200);
+    await settle(200);
+    const of = async (who: Member, name: string) =>
+      ContactDirectory.parse((await as(who).get('/api/contacts/directory')).body).people.find(
+        (p) => p.first_name === name
+      );
+    const mona = await of(ola, 'Mona');
+    expect(mona?.added_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(mona?.viewed_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect((await of(ola, 'Lise'))?.viewed_at).toBeNull();
+    expect((await of(kari, 'Mona'))?.viewed_at).toBeNull();
   });
 });

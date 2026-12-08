@@ -2,7 +2,9 @@
   Photos shown large, one at a time, in the Sheet: arrows (and the arrow keys) move between
   them, small pictures below jump to one, and `actions` puts buttons for the photo shown in the
   footer («Bruk som profilbilde»). With no photos, `empty` fills the space (an upload button).
-  A person's profile pictures and the photos from their timeline use it.
+  A person's profile pictures and the photos from their timeline use it. A file dropped on it
+  goes to `ondropfile`; with `fetchUrl` so does a picture dragged from a web page (Facebook),
+  fetched first (lib/api/media.ts `remoteImage`), with «Henter bildet …» meanwhile.
   Design: v1's photo viewer (frontend/js/components/photo-viewer.js), in the look of the Sheet.
 -->
 <script lang="ts" module>
@@ -24,8 +26,10 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Play from '@lucide/svelte/icons/play';
   import { t } from '#lib/i18n/i18n.svelte.ts';
+  import { carriesPicture, droppedUrl } from './drop.ts';
   import IconButton from './IconButton.svelte';
   import Sheet from './Sheet.svelte';
+  import { toast } from './toast.svelte.ts';
 
   let {
     open = $bindable(false),
@@ -34,7 +38,8 @@
     index = $bindable(0),
     actions,
     empty,
-    ondropfile
+    ondropfile,
+    fetchUrl
   }: {
     open: boolean;
     title: string;
@@ -47,6 +52,8 @@
     empty?: Snippet;
     /** Lets a file be dropped on the viewer (a new logo or profile picture). */
     ondropfile?: (file: File) => void;
+    /** Fetches a picture dragged from a web page as a file, for `ondropfile`. */
+    fetchUrl?: (url: string) => Promise<File>;
   } = $props();
 
   const count = $derived(photos.length);
@@ -65,22 +72,35 @@
     event.preventDefault();
   }
 
-  // A picture dragged in from the desktop goes to `ondropfile` (a new logo or profile picture).
+  // A picture dragged in from the desktop goes to `ondropfile` (a new logo or profile picture),
+  // and one dragged from a web page too, once `fetchUrl` has fetched it.
   let over = $state(false);
+  let fetching = $state(false);
 
   function dragging(event: DragEvent) {
-    if (!ondropfile || !event.dataTransfer?.types.includes('Files')) return;
+    const types = [...(event.dataTransfer?.types ?? [])];
+    if (!ondropfile || !event.dataTransfer || !carriesPicture(types, Boolean(fetchUrl))) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
     over = true;
   }
 
-  function dropped(event: DragEvent) {
+  async function dropped(event: DragEvent) {
     if (!ondropfile) return;
     event.preventDefault();
     over = false;
     const file = event.dataTransfer?.files[0];
-    if (file) ondropfile(file);
+    if (file) return ondropfile(file);
+    const url = fetchUrl ? droppedUrl(event.dataTransfer) : null;
+    if (!url || !fetchUrl || fetching) return;
+    fetching = true;
+    try {
+      ondropfile(await fetchUrl(url));
+    } catch {
+      toast(t('ui.dropFailed'), { tone: 'bad' });
+    } finally {
+      fetching = false;
+    }
   }
 </script>
 
@@ -161,7 +181,11 @@
     {:else}
       {@render empty?.()}
     {/if}
-    {#if over}<div class="drop-hint" aria-hidden="true">{t('ui.dropPhoto')}</div>{/if}
+    {#if over}
+      <div class="drop-hint" aria-hidden="true">{t('ui.dropPhoto')}</div>
+    {:else if fetching}
+      <div class="drop-hint" role="status">{t('ui.dropFetching')}</div>
+    {/if}
   </div>
 </Sheet>
 

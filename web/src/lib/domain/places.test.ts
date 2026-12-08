@@ -38,6 +38,8 @@ function person(first_name: string, extra: Partial<DirectoryPerson> = {}): Direc
     labels: [],
     last_mentioned_at: null,
     has_how_we_met: false,
+    added_at: null,
+    viewed_at: null,
     ...extra
   };
 }

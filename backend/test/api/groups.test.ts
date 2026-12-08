@@ -176,6 +176,58 @@ describe('writing groups', () => {
   });
 });
 
+describe('subgroups and the company fields (v2)', () => {
+  it('makes a subgroup, lists it on the parent with its logo, and moves it out again', async () => {
+    const school = await group('Haukås skole', 'school');
+    const klass = await group('3B', 'class', { parent_uuid: school });
+    let page = strictPage.parse((await as(ola).get(`/api/companies/${school}/page`)).body);
+    expect(page.group.children).toEqual([{ uuid: klass, name: '3B', type: 'class', logo: null, member_count: 0 }]);
+    expect(strictPage.parse((await as(ola).get(`/api/companies/${klass}/page`)).body).group.path).toEqual([
+      { uuid: school, name: 'Haukås skole' }
+    ]);
+    // «Flytt ut av Haukås skole»: up one level, here to the top.
+    await as(ola).put(`/api/companies/${klass}`).send({ parent_uuid: null }).expect(200);
+    page = strictPage.parse((await as(ola).get(`/api/companies/${school}/page`)).body);
+    expect(page.group.children).toEqual([]);
+  });
+
+  it('keeps org number, industry and address; a new address is looked up, v1’s coordinates are kept', async () => {
+    const uuid = await group('Fosen Utvikling AS', 'company', { org_number: '912345678', address: 'Kråkvågveien 1, 7100 Rissa' });
+    const events = await eventsOf(() =>
+      as(ola)
+        .put(`/api/companies/${uuid}`)
+        .send({ industry: 'Programmering', phone: '72 00 00 00', email: 'post@fosen.no', address: 'Rådhusveien 3, 7100 Rissa' })
+        .expect(200)
+    );
+    expect(events).toEqual([{ type: 'group.changed', uuid }]);
+    const page = strictPage.parse((await as(ola).get(`/api/companies/${uuid}/page`)).body);
+    // GEOCODING=off in the tests: an address that is not found has no pin.
+    expect(page.group).toMatchObject({
+      org_number: '912345678',
+      industry: 'Programmering',
+      phone: '72 00 00 00',
+      email: 'post@fosen.no',
+      address: 'Rådhusveien 3, 7100 Rissa',
+      latitude: null,
+      longitude: null
+    });
+    // v1 geocodes in the browser and sends what it found
+    await as(ola)
+      .put(`/api/companies/${uuid}`)
+      .send({ address: 'Storgata 1, 7100 Rissa', latitude: 63.58, longitude: 9.97 })
+      .expect(200);
+    expect(strictPage.parse((await as(ola).get(`/api/companies/${uuid}/page`)).body).group).toMatchObject({
+      latitude: 63.58,
+      longitude: 9.97
+    });
+  });
+
+  it('looks up only a real org number in Brønnøysund (nothing is sent for a bad one)', async () => {
+    const res = await as(ola).get('/api/companies/brreg/12345').expect(400);
+    expect(res.body.error).toBe('Invalid org number (must be 9 digits)');
+  });
+});
+
 describe('members', () => {
   it('adds, changes and removes a member, and refuses the same member twice', async () => {
     const uuid = await group('Korpset', 'association');
@@ -302,7 +354,7 @@ describe('v2: the group page', () => {
 
   it('includes members of subgroups on the parent group’s page, saying where they are', async () => {
     const p = await page(school);
-    expect(p.group.children).toEqual([{ uuid: klass, name: '3B', type: 'class', member_count: 4 }]);
+    expect(p.group.children).toEqual([{ uuid: klass, name: '3B', type: 'class', logo: null, member_count: 4 }]);
     const ella = p.people.find((x) => x.first_name === 'Ella');
     expect(ella?.member?.group).toEqual({ uuid: klass, name: '3B' });
   });

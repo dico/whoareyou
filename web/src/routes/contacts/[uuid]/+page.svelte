@@ -39,10 +39,13 @@
   import Trash from '@lucide/svelte/icons/trash-2';
   import UserX from '@lucide/svelte/icons/user-x';
   import Users from '@lucide/svelte/icons/users';
+  import UsersRound from '@lucide/svelte/icons/users-round';
   import type {
     ContactAddress,
     ContactField,
+    ContactGroupLink,
     ContactProfile,
+    GroupType,
     ProfileLifeEvent,
     ProfileReminder,
     ProfileRelation
@@ -53,6 +56,7 @@
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { deletePerson, followPerson, profileQuery } from '#lib/api/queries/contacts.ts';
   import { overridesQuery } from '#lib/api/queries/notifications.ts';
+  import { groupDirectoryQuery } from '#lib/api/queries/groups.ts';
   import { galleryQuery } from '#lib/api/queries/posts.ts';
   import { graphQuery } from '#lib/api/queries/relationships.ts';
   import AddressSheet from '#lib/domain/AddressSheet.svelte';
@@ -66,7 +70,9 @@
   import PersonGifts from '#lib/domain/PersonGifts.svelte';
   import PersonLabelsSheet from '#lib/domain/PersonLabelsSheet.svelte';
   import PersonSheet from '#lib/domain/PersonSheet.svelte';
+  import PhotoGallery from '#lib/domain/PhotoGallery.svelte';
   import ProfilePhotos from '#lib/domain/ProfilePhotos.svelte';
+  import MembershipSheet from '#lib/domain/MembershipSheet.svelte';
   import RelationSheet from '#lib/domain/RelationSheet.svelte';
   import ReminderLine from '#lib/domain/ReminderLine.svelte';
   import ReminderSheet from '#lib/domain/ReminderSheet.svelte';
@@ -88,8 +94,6 @@
   import { PanelHidden } from '#lib/ui/panel-hidden.svelte.ts';
   import Menu from '#lib/ui/Menu.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
-  import Photo from '#lib/ui/Photo.svelte';
-  import PhotoViewer from '#lib/ui/PhotoViewer.svelte';
   import ResizeHandle from '#lib/ui/ResizeHandle.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Tabs from '#lib/ui/Tabs.svelte';
@@ -211,6 +215,18 @@
     relationOpen = true;
   }
 
+  // A group or a job: «Legg til i gruppe» (⋯, or «+» on Jobb, Skole, Grupper) or the pencil.
+  let membershipOpen = $state(false);
+  let editMembership = $state<ContactGroupLink>();
+  let membershipType = $state<GroupType>('company');
+  const groupList = createQuery(() => ({ ...groupDirectoryQuery(), enabled: membershipOpen }));
+
+  function openMembership(link?: ContactGroupLink, type: GroupType = 'company') {
+    editMembership = link;
+    membershipType = type;
+    membershipOpen = true;
+  }
+
   function openLife(event?: ProfileLifeEvent) {
     editLife = event;
     lifeOpen = true;
@@ -286,23 +302,6 @@
     return items;
   });
 
-  // The photos from their timeline, large one at a time.
-  let galleryOpen = $state(false);
-  let galleryAt = $state(0);
-  const galleryPhotos = $derived(
-    images.map((image) => ({
-      kind: image.file_type?.startsWith('video/') ? ('video' as const) : ('image' as const),
-      src: mediaUrl(image.file_path),
-      thumb: mediaUrl(
-        image.file_type?.startsWith('video/')
-          ? image.thumbnail_path
-          : (image.thumbnail_path ?? image.file_path)
-      ),
-      alt: image.post_body ? image.post_body.slice(0, 120) : '',
-      caption: image.post_body ? image.post_body.slice(0, 200) : undefined
-    }))
-  );
-
   // A post about them: from «Innlegg», the ⋯ menu or «Skriv noe om …».
   let composing = $state(false);
   let start = $state<ComposerStart>('text');
@@ -349,6 +348,7 @@
       onlabels={() => (labelsOpen = true)}
       onrelation={openRelation}
       permissions={me.data?.permissions}
+      ongroup={openMembership}
     />
     {#if d.sections.family}
       <Card title={t('people.profile.family')} count={familyRelations.length}>
@@ -455,6 +455,11 @@
           mayRelate
             ? { label: t('people.relation.add'), icon: Users, onselect: () => openRelation() }
             : { label: t('people.relation.add'), icon: Users, disabled: true, hint: deniedText() },
+          {
+            label: t('groups.membership.add'),
+            icon: UsersRound,
+            onselect: () => openMembership()
+          },
           { label: t('people.labels.menu'), icon: TagIcon, onselect: () => (labelsOpen = true) },
           {
             label: t('photos.profilePhoto'),
@@ -505,30 +510,11 @@
         {@render side(data)}
       {:else if tab === 'photos'}
         {#if images.length}
-          <ul class="gallery">
-            {#each images as image, i (image.file_path)}
-              <li>
-                <button
-                  type="button"
-                  aria-label={t('ui.photoOf', { n: i + 1, count: images.length })}
-                  onclick={() => {
-                    galleryAt = i;
-                    galleryOpen = true;
-                  }}
-                >
-                  <Photo
-                    src={image.file_type?.startsWith('video/')
-                      ? mediaUrl(image.thumbnail_path)
-                      : mediaUrl(image.thumbnail_path ?? image.file_path)}
-                    video={image.file_type?.startsWith('video/') ? mediaUrl(image.file_path) : null}
-                    play={image.file_type?.startsWith('video/')}
-                    alt={image.post_body ? image.post_body.slice(0, 120) : ''}
-                    ratio="1 / 1"
-                  />
-                </button>
-              </li>
-            {/each}
-          </ul>
+          <PhotoGallery
+            {images}
+            title={t('timeline.tabs.photos')}
+            postHref={(post) => `${tabHref('timeline')}?post=${post}`}
+          />
         {:else if gallery.isSuccess}
           <EmptyState title={t('timeline.photosEmpty')} />
         {/if}
@@ -593,16 +579,21 @@
     {partners}
     exclude={data.relations.map((r) => r.person.uuid)}
   />
+  <MembershipSheet
+    bind:open={membershipOpen}
+    {person}
+    group={editMembership
+      ? { uuid: editMembership.company_uuid, name: editMembership.company_name }
+      : undefined}
+    link={editMembership}
+    groups={groupList.data?.groups ?? []}
+    exclude={data.groups.filter((g) => !g.end_date).map((g) => g.company_uuid)}
+    newType={membershipType}
+  />
   <LifeEventSheet bind:open={lifeOpen} {person} event={editLife} />
   <ReminderSheet bind:open={reminderOpen} {person} reminder={editReminder} />
   <PersonLabelsSheet bind:open={labelsOpen} {person} current={data.labels} />
   <ProfilePhotos bind:open={photosOpen} {person} {name} photos={data.photos} />
-  <PhotoViewer
-    bind:open={galleryOpen}
-    bind:index={galleryAt}
-    title={t('timeline.tabs.photos')}
-    photos={galleryPhotos}
-  />
   {#if notifyOpen && overrides.isSuccess}
     <NotificationOverrideSheet
       bind:open={notifyOpen}
@@ -720,29 +711,6 @@
     margin-bottom: var(--s4);
   }
 
-  .gallery {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-    gap: var(--s2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .gallery button {
-    display: block;
-    width: 100%;
-    padding: 0;
-    overflow: hidden;
-    border: 0;
-    border-radius: var(--radius-md);
-    cursor: pointer;
-  }
-
-  .gallery button:hover {
-    opacity: 0.9;
-  }
-
   @media (width <= 767px) {
     .tags {
       justify-content: center;
@@ -751,11 +719,6 @@
     .tabs {
       margin: 0 calc(-1 * var(--s4)) var(--s4);
       padding: 0 var(--s2);
-    }
-
-    .gallery {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--s1);
     }
   }
 </style>

@@ -11,7 +11,7 @@
   import Trash from '@lucide/svelte/icons/trash-2';
   import UserCheck from '@lucide/svelte/icons/user-check';
   import type { ProfilePhoto } from '#contracts';
-  import { mediaUrl } from '#lib/api/media.ts';
+  import { mediaUrl, remoteImage } from '#lib/api/media.ts';
   import {
     deleteProfilePhoto,
     setProfilePhoto,
@@ -130,7 +130,14 @@
   data-testid="profile-photo-input"
 />
 
-<PhotoViewer bind:open bind:index title={t('photos.profilePhoto')} photos={shown} ondropfile={take}>
+<PhotoViewer
+  bind:open
+  bind:index
+  title={t('photos.profilePhoto')}
+  photos={shown}
+  ondropfile={take}
+  fetchUrl={remoteImage}
+>
   {#snippet actions(at: number)}
     {@const photo = photos[at]}
     {#if photo}

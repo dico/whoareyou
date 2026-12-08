@@ -1,7 +1,8 @@
 <!--
   «Om <navn>» (draft 02): the facts about a person in one card. Bursdag, «Bor» (address, map
   and household), work and school named by what the group is («Skole: Lilleby skole · 4A»),
-  the rest of their groups on one «Grupper» line, what they like and their labels as small
+  the rest of their groups on one «Grupper» line (each with a pencil for the role and dates, and
+  «+» to add one, MembershipSheet), what they like and their labels as small
   chips, other relationships, how you met, Kontaktinfo with its quick field, and the note.
   Facts with nothing in them are left out; Kontaktinfo is always there, since that is where
   a pasted number or link goes. On a computer it sits in the column beside the timeline, on a
@@ -23,6 +24,7 @@
     ContactField,
     ContactGroupLink,
     ContactProfile,
+    GroupType,
     Permissions,
     ProfileRelation
   } from '#contracts';
@@ -47,7 +49,8 @@
     onaddress,
     onlabels,
     onrelation,
-    permissions
+    permissions,
+    ongroup
   }: {
     data: ContactProfile;
     /** PersonSheet: name, birthday, how you met, the note … */
@@ -65,6 +68,8 @@
      * relationship, also «Bare egne»; one is changed by who added it, or with «Alle».
      */
     permissions?: Permissions;
+    /** MembershipSheet: a membership to change, or none to add one (of this kind when new). */
+    ongroup?: (link?: ContactGroupLink, type?: GroupType) => void;
   } = $props();
 
   const mayRelate = $derived(allowed(permissions, 'contacts.edit'));
@@ -105,12 +110,30 @@
 </script>
 
 {#snippet groupLines(groups: ContactGroupLink[])}
-  {#each groups as g (g.link_id)}
-    <div>
-      <a href={resolve('/groups/[uuid]', { uuid: g.company_uuid })}>{g.company_name}</a>
-      {#if groupExtra(g)}<span class="quiet">· {groupExtra(g)}</span>{/if}
-    </div>
-  {/each}
+  <ul class="rels">
+    {#each groups as g (g.link_id)}
+      <li>
+        <span class="who">
+          <a href={resolve('/groups/[uuid]', { uuid: g.company_uuid })}>{g.company_name}</a>
+          {#if groupExtra(g)}<span class="quiet">· {groupExtra(g)}</span>{/if}
+        </span>
+        {#if ongroup}
+          <IconButton
+            icon={Pencil}
+            size="sm"
+            label={t('groups.membership.edit')}
+            onclick={() => ongroup(g)}
+          />
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+{#snippet addGroup(label: string, type: GroupType)}
+  {#if ongroup}
+    <IconButton icon={Plus} size="sm" {label} onclick={() => ongroup(undefined, type)} />
+  {/if}
 {/snippet}
 
 <Card title={t('people.profile.about', { name: person.first_name })}>
@@ -135,16 +158,19 @@
     {/if}
     {#if work.length}
       <Fact icon={groupIcon('company')} label={t('people.about.work')}>
+        {#snippet end()}{@render addGroup(t('groups.membership.addWork'), 'company')}{/snippet}
         {@render groupLines(work)}
       </Fact>
     {/if}
     {#if school.length}
       <Fact icon={groupIcon('school')} label={t('people.about.school')}>
+        {#snippet end()}{@render addGroup(t('groups.membership.addSchool'), 'class')}{/snippet}
         {@render groupLines(school)}
       </Fact>
     {/if}
     {#if otherGroups.length}
       <Fact icon={UsersRound} label={t('people.about.groups')}>
+        {#snippet end()}{@render addGroup(t('groups.membership.add'), 'club')}{/snippet}
         {@render groupLines(otherGroups)}
       </Fact>
     {/if}

@@ -44,7 +44,7 @@ export function mapSearchFor(p: Partial<MapParams>): string {
 
 /** The pin id of an address, as in ?at= and the person page's small map. */
 export const addressPlaceId = (addressId: number) => `a${addressId}`;
-const groupPlaceId = (uuid: string) => `g${uuid}`;
+export const groupPlaceId = (uuid: string) => `g${uuid}`;
 const photoPlaceId = (id: number) => `p${id}`;
 
 export type PlacePerson = {

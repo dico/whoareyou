@@ -37,6 +37,8 @@
     letterOf,
     searchFor,
     searchText,
+    sortFrom,
+    SORTS,
     type Filters,
     type Missing,
     type Show
@@ -64,9 +66,7 @@
   // The sort is remembered on the device: a link without ?sort= uses the last one chosen.
   const SORT_KEY = 'way2-people-sort';
   let savedSort = $state<Filters['sort']>(
-    typeof localStorage !== 'undefined' && localStorage.getItem(SORT_KEY) === 'mentioned'
-      ? 'mentioned'
-      : 'name'
+    sortFrom(typeof localStorage !== 'undefined' ? localStorage.getItem(SORT_KEY) : null)
   );
   function chooseSort(sort: Filters['sort']) {
     savedSort = sort;
@@ -112,7 +112,10 @@
       const letter = letterOf(person);
       const previous = list[i - 1];
       const heading =
-        active.sort === 'name' && (!previous || letterOf(previous) !== letter) ? letter : null;
+        (active.sort === 'name' || active.sort === 'nameDesc') &&
+        (!previous || letterOf(previous) !== letter)
+          ? letter
+          : null;
       return { person, heading };
     })
   );
@@ -148,10 +151,8 @@
     uuid === 'none' ? t('people.groups.none') : (groupNames.get(uuid) ?? '');
   const labelLabel = (id: number) => labelNames.get(id) ?? '';
 
-  const sortChoices = () => [
-    { label: t('people.sort.name'), onselect: () => chooseSort('name') },
-    { label: t('people.sort.mentioned'), onselect: () => chooseSort('mentioned') }
-  ];
+  const sortChoices = () =>
+    SORTS.map((sort) => ({ label: t(`people.sort.${sort}`), onselect: () => chooseSort(sort) }));
   const sortItems = $derived(sortChoices());
 
   /** The same people as a table: the group, label, search and «mangler» carry over. */
@@ -347,6 +348,7 @@
               href={resolve('/contacts/[uuid]', { uuid: person.uuid })}
               {groupNames}
               {onfollow}
+              sort={active.sort}
             />
           {/each}
         </ul>

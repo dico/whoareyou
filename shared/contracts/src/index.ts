@@ -24,3 +24,4 @@ export * from './labels.ts';
 export * from './export.ts';
 export * from './reports.ts';
 export * from './cleanup.ts';
+export * from './media.ts';

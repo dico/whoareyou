@@ -122,7 +122,9 @@ export const CLASS_PAGE = {
     longitude: null,
     website: null,
     phone: null,
-    email: null
+    email: null,
+    org_number: null,
+    industry: null
   },
   people: [
     person('p-aksel', 'Aksel', 'Fossum', [null, null, 2018], member()),

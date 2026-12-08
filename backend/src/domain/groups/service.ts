@@ -17,6 +17,7 @@ import type {
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, ConflictError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
+import { geocodeAddress } from '../../services/geocoding.js';
 import { processImage } from '../../services/image.js';
 import { loadGroupTree, wouldCreateCycle } from '../../utils/group-tree.js';
 import { requirePermission } from '../auth/permissions.ts';
@@ -73,11 +74,26 @@ async function parentIdFor(ctx: MemberCtx, parentUuid: string | null | undefined
   return parent.id;
 }
 
+/**
+ * Where an address is (Nominatim), as the columns: the group's pin on the map. No address,
+ * or one that is not found, has no pin. Off in the tests (GEOCODING=off).
+ */
+async function placeOf(address: string | null): Promise<{ latitude: number | null; longitude: number | null }> {
+  if (!address) return { latitude: null, longitude: null };
+  try {
+    const found = (await geocodeAddress(address, null, null, null)) as { latitude: number; longitude: number } | null;
+    return found ?? { latitude: null, longitude: null };
+  } catch {
+    return { latitude: null, longitude: null };
+  }
+}
+
 /** POST /api/companies. A type that is not known becomes 'company', as in v1. */
 export async function createGroup(anyCtx: Ctx, input: GroupInput) {
   const ctx = requireMember(anyCtx);
   const parentId = await parentIdFor(ctx, input.parent_uuid ?? null);
   const uuid = randomUUID();
+  const place = input.address ? await placeOf(input.address) : null;
   return withTx(ctx, async (tx, emit) => {
     const [id] = (await tx('companies').insert({
       uuid,
@@ -91,6 +107,9 @@ export async function createGroup(anyCtx: Ctx, input: GroupInput) {
       phone: input.phone ?? null,
       email: input.email ?? null,
       notes: input.notes ?? null,
+      org_number: input.org_number ?? null,
+      address: input.address ?? null,
+      ...place,
       created_by: ctx.userId
     })) as [number];
     emit('group.changed', { uuid });
@@ -125,6 +144,15 @@ export async function updateGroup(anyCtx: Ctx, uuid: string, patch: GroupPatch):
   }
   const parentId = await parentIdFor(ctx, patch.parent_uuid, group.id);
   if (parentId !== undefined) changes.parent_id = parentId;
+  // A new address without coordinates (v2) is looked up; v1 sends the ones it found.
+  if (
+    patch.address !== undefined &&
+    patch.address !== group.address &&
+    patch.latitude === undefined &&
+    patch.longitude === undefined
+  ) {
+    Object.assign(changes, await placeOf(patch.address));
+  }
   if (!Object.keys(changes).length) return;
   await withTx(ctx, async (tx, emit) => {
     await tx('companies')

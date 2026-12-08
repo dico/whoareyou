@@ -1,7 +1,8 @@
 <!--
   One person in the person list: face, name, how you know them, groups, a birthday coming up
-  or when they were last mentioned, and «Følg». The whole row opens the person; the face
-  (quick view, PersonPeek) and the star are their own buttons on top. Columns drop away on smaller screens.
+  or when they were last mentioned (added or opened, when the list is sorted by that), and «Følg».
+  The whole row opens the person; the face (quick view, PersonPeek) and the star are their own
+  buttons on top. Columns drop away on smaller screens.
   Design: _design/a-oversikt/06-personer.html ".prow".
 -->
 <script lang="ts">
@@ -12,24 +13,27 @@
   import Avatar from '#lib/ui/Avatar.svelte';
   import Tag from '#lib/ui/Tag.svelte';
   import { peek } from './peek.svelte.ts';
-  import { fullName, subline, whenText } from './people.ts';
+  import { fullName, subline, whenText, type Sort } from './people.ts';
 
   let {
     person,
     href,
     groupNames,
-    onfollow
+    onfollow,
+    sort = 'name'
   }: {
     person: DirectoryPerson;
     href: string;
     /** Group uuid → name, for the tags. */
     groupNames: ReadonlyMap<string, string>;
     onfollow: (person: DirectoryPerson, follow: boolean) => void;
+    /** The list's sort: «Nyeste» and «Sist åpnet» say when instead. */
+    sort?: Sort;
   } = $props();
 
   const name = $derived(fullName(person));
   const sub = $derived(subline(person));
-  const when = $derived(whenText(person));
+  const when = $derived(whenText(person, new Date(), sort));
   // One tag per name: two groups can share a name (two classes «3B»), and real data has
   // people listed twice in the same group.
   const groups = $derived([

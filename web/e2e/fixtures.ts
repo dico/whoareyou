@@ -1,6 +1,7 @@
 // A signed-in browser with the API faked, so the tests need no database and give the same
 // pictures every time. Each test can add its own routes before navigating.
 import { test as base, expect, type Page } from '@playwright/test';
+import { GROUP_DIRECTORY } from './groups.ts';
 import { MEMORIES, TIMELINE, fakePosts } from './posts.ts';
 import { PROFILES, basicProfile } from './profiles.ts';
 import { GRAPH, RELATIONSHIP_TYPES } from './tree.ts';
@@ -99,6 +100,8 @@ function directoryPerson(uuid: string, first_name: string, last_name: string, ex
     labels: [],
     last_mentioned_at: null,
     has_how_we_met: false,
+    added_at: null,
+    viewed_at: null,
     ...extra
   };
 }
@@ -393,6 +396,9 @@ export async function fakeApi(page: Page) {
       }
       // The map's photos and the post a photo opens (other post routes: ./posts.ts)
       if (url.pathname === '/api/posts/map') return route.fulfill({ json: PHOTO_MAP });
+      // The group pickers (a group's parent, «Legg til i gruppe», «Flytt til en gruppe»)
+      if (url.pathname === '/api/companies/directory')
+        return route.fulfill({ json: GROUP_DIRECTORY });
       const view = /^\/api\/posts\/([^/]+)\/view$/.exec(url.pathname);
       if (view) {
         const found = postOf(view[1] ?? '');

@@ -1479,6 +1479,71 @@
       "noneText": "Upload a logo. You can fit it to the square before it is saved.",
       "saved": "The logo is saved",
       "adjusted": "The logo is adjusted"
+    },
+    "pick": {
+      "new": "New group “{name}”",
+      "label": "Group"
+    },
+    "sub": {
+      "add": "Add subgroup",
+      "title": "Subgroup in {name}",
+      "mode": "New or existing",
+      "new": "New",
+      "existing": "Existing",
+      "existingLabel": "Group to put under {name}",
+      "existingHint": "Its members and dates come along.",
+      "newHint": "Fill in the address, logo and the rest on the group afterwards.",
+      "moveHere": "Move here",
+      "open": "Open",
+      "created": "{name} was created under {parent}",
+      "moved": "{name} is now under {parent}",
+      "moveOut": "Move out of {name}",
+      "movedOut": "{name} is no longer under {parent}",
+      "pickMissing": "Pick a group",
+      "actions": "Options for {name}"
+    },
+    "info": {
+      "title": "About {name}",
+      "add": "Address and contact info",
+      "orgNumber": "Org. no.",
+      "industry": "Industry",
+      "address": "Address",
+      "website": "Website",
+      "phone": "Phone",
+      "email": "Email",
+      "map": "Show {name} on the map"
+    },
+    "form": {
+      "parent": "Belongs to",
+      "parentHint": "Empty: the group is at the top.",
+      "more": "Org. no., address and contact info",
+      "brreg": "Look up",
+      "brregLabel": "Look up {nr} in the Brønnøysund Register",
+      "brregFound": "Filled in from Brønnøysund: {name}",
+      "brregNotFound": "{nr} was not found in Brønnøysund",
+      "brregFailed": "Brønnøysund is not answering. Try again later.",
+      "brregInvalid": "An org. no. has nine digits",
+      "addressHint": "Gives the group a pin on the map."
+    },
+    "membership": {
+      "edit": "Change the membership",
+      "title": "{name} in {group}",
+      "role": "Role",
+      "from": "From",
+      "to": "Until",
+      "toHint": "With an end date, {name} is shown as a former member.",
+      "remove": "Remove from the group",
+      "removeConfirm": "Remove {name} from {group}?",
+      "removeText": "The membership is deleted completely. To show {name} as a former member instead, set an end date.",
+      "removeOk": "Remove",
+      "removed": "{name} was removed from {group}",
+      "saved": "Saved",
+      "addTitle": "Add {name} to a group",
+      "add": "Add to group",
+      "addWork": "Add a job",
+      "addSchool": "Add a school or class",
+      "newType": "Type of the new group",
+      "already": "{name} is already in {group}"
     }
   },
   "reminders": {
@@ -3118,6 +3183,8 @@
   "ui": {
     "photos": "Photos",
     "dropPhoto": "Drop the picture here",
+    "dropFetching": "Fetching the picture …",
+    "dropFailed": "Could not fetch the picture. Save it on your computer and drag in the file instead.",
     "photoInput": {
       "choose": "Choose photos",
       "chooseOne": "Choose a photo",
@@ -3307,8 +3374,11 @@
     },
     "sort": {
       "label": "Sort",
-      "name": "Name",
-      "mentioned": "Last mentioned"
+      "name": "Name A–Z",
+      "nameDesc": "Name Z–A",
+      "mentioned": "Last mentioned",
+      "added": "Newest",
+      "viewed": "Last opened"
     },
     "follow": "Follow {name}",
     "unfollow": "Unfollow {name}",

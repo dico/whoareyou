@@ -124,6 +124,28 @@ async function lastMentioned(ctx: MemberCtx): Promise<Map<number, string>> {
   return new Map(rows.map((r) => [r.contact_id, toIso(r.last)]));
 }
 
+/** When each person was added, and when the caller last opened their page. */
+async function addedAndViewed(ctx: MemberCtx): Promise<Map<number, { added: string | null; viewed: string | null }>> {
+  const rows: { id: number; created_at: Date | string | null; viewed_at: Date | string | null }[] = await db(
+    'contacts'
+  )
+    .leftJoin('contact_views as cv', (j) => {
+      j.on('cv.contact_id', 'contacts.id').andOn('cv.user_id', db.raw('?', [ctx.userId]));
+    })
+    .where('contacts.tenant_id', ctx.tenantId)
+    .whereNull('contacts.deleted_at')
+    .select('contacts.id', 'contacts.created_at', 'cv.viewed_at');
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        added: r.created_at === null ? null : toIso(r.created_at),
+        viewed: r.viewed_at === null ? null : toIso(r.viewed_at)
+      }
+    ])
+  );
+}
+
 export function toIso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : value;
 }
@@ -174,7 +196,7 @@ export async function loadCircle(ctx: MemberCtx) {
 /** GET /api/contacts/directory */
 export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
   const ctx = requireMember(anyCtx);
-  const [circle, mentions] = await Promise.all([loadCircle(ctx), lastMentioned(ctx)]);
+  const [circle, mentions, seen] = await Promise.all([loadCircle(ctx), lastMentioned(ctx), addedAndViewed(ctx)]);
   const { contacts, groups, selfId, closeness, memberships, people, groupById } = circle;
 
   // Labels on the people the caller can see.
@@ -232,7 +254,9 @@ export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
         groups: groupsOf.get(c.id) ?? [],
         labels: labelsOf.get(c.id) ?? [],
         last_mentioned_at: mentions.get(c.id) ?? null,
-        has_how_we_met: Boolean(c.how_we_met?.trim())
+        has_how_we_met: Boolean(c.how_we_met?.trim()),
+        added_at: seen.get(c.id)?.added ?? null,
+        viewed_at: seen.get(c.id)?.viewed ?? null
       })),
     groups: groups
       .filter((g) => used.has(g.id))

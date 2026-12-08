@@ -33,6 +33,8 @@ function person(first_name: string, extra: Partial<DirectoryPerson> = {}): Direc
     labels: [],
     last_mentioned_at: null,
     has_how_we_met: false,
+    added_at: null,
+    viewed_at: null,
     ...extra
   };
 }
@@ -117,6 +119,39 @@ describe('filters and counts', () => {
   it('sorts by name the Norwegian way, or by last mentioned', () => {
     expect(names(filterPeople(directory, all, search))).toEqual(['Marte', 'Mona', 'Ola', 'Åse']);
     expect(names(filterPeople(directory, { ...all, sort: 'mentioned' }, search))[0]).toBe('Marte');
+    expect(names(filterPeople(directory, { ...all, sort: 'nameDesc' }, search))).toEqual([
+      'Åse',
+      'Ola',
+      'Mona',
+      'Marte'
+    ]);
+  });
+
+  it('sorts by newest and by last opened, those without a time last by name', () => {
+    const dir = {
+      ...directory,
+      people: directory.people.map((p) =>
+        p.first_name === 'Ola'
+          ? { ...p, added_at: '2026-12-01T10:00:00.000Z', viewed_at: '2026-12-07T10:00:00.000Z' }
+          : p.first_name === 'Åse'
+            ? { ...p, added_at: '2026-12-05T10:00:00.000Z' }
+            : p
+      )
+    };
+    expect(names(filterPeople(dir, { ...all, sort: 'added' }, search))).toEqual([
+      'Åse',
+      'Ola',
+      'Marte',
+      'Mona'
+    ]);
+    expect(names(filterPeople(dir, { ...all, sort: 'viewed' }, search))).toEqual([
+      'Ola',
+      'Marte',
+      'Mona',
+      'Åse'
+    ]);
+    expect(filtersFrom(new URLSearchParams('sort=viewed')).sort).toBe('viewed');
+    expect(filtersFrom(new URLSearchParams('sort=nope')).sort).toBe('name');
   });
 
   it('keeps family and the people you follow apart', () => {

@@ -90,7 +90,11 @@ export const DirectoryPerson = z.object({
   labels: z.array(z.number().int()),
   /** Date of the newest post you can see that is about or tags them. */
   last_mentioned_at: Timestamp.nullable(),
-  has_how_we_met: z.boolean()
+  has_how_we_met: z.boolean(),
+  /** When they were added (the «Nyeste» sort, v1's «Nylig lagt til»). */
+  added_at: Timestamp.nullable(),
+  /** When you last opened their page (per user, contact_views): «Sist sett». */
+  viewed_at: Timestamp.nullable()
 });
 export type DirectoryPerson = z.infer<typeof DirectoryPerson>;
 

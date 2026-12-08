@@ -1,6 +1,6 @@
 <!--
   Adds someone to a group in a Sheet: pick a person (or type a new name) and, for a member, a
-  role («Trener»). As «Legg til familie» it asks for the child; the parents are added on the
+  role («Trener») and when they started. As «Legg til familie» it asks for the child; the parents are added on the
   card afterwards, through RelationSheet.
 -->
 <script lang="ts">
@@ -9,6 +9,7 @@
   import { addMember } from '#lib/api/queries/groups.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
+  import DateInput from '#lib/ui/DateInput.svelte';
   import FormError from '#lib/ui/FormError.svelte';
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
@@ -39,6 +40,7 @@
 
   let picked = $state<Picked | null>(null);
   let role = $state('');
+  let from = $state('');
   let pickError = $state('');
   let failure = $state('');
 
@@ -46,6 +48,7 @@
     if (!open) return;
     picked = null;
     role = '';
+    from = '';
     pickError = '';
     failure = '';
   });
@@ -65,7 +68,8 @@
         ...('person' in chosen
           ? { person: chosen.person.uuid }
           : { newPerson: splitName(chosen.newName) }),
-        title: family ? null : role.trim() || null
+        title: family ? null : role.trim() || null,
+        start_date: family ? null : from || null
       },
       {
         onSuccess: (uuid) => {
@@ -107,6 +111,7 @@
         optional
         bind:value={role}
       />
+      <DateInput label={t('groups.membership.from')} optional bind:value={from} />
     {/if}
   </form>
   {#snippet footer()}

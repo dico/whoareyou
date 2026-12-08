@@ -1479,6 +1479,71 @@
       "noneText": "Last opp en logo. Du får tilpasse den til ruten før den lagres.",
       "saved": "Logoen er lagret",
       "adjusted": "Logoen er justert"
+    },
+    "pick": {
+      "new": "Ny gruppe «{name}»",
+      "label": "Gruppe"
+    },
+    "sub": {
+      "add": "Legg til undergruppe",
+      "title": "Undergruppe i {name}",
+      "mode": "Ny eller fra før",
+      "new": "Ny",
+      "existing": "Finnes fra før",
+      "existingLabel": "Gruppe som skal ligge under {name}",
+      "existingHint": "Medlemmene og datoene følger med.",
+      "newHint": "Adresse, logo og resten fyller du inn på gruppen etterpå.",
+      "moveHere": "Flytt hit",
+      "open": "Åpne",
+      "created": "{name} er opprettet under {parent}",
+      "moved": "{name} ligger nå under {parent}",
+      "moveOut": "Flytt ut av {name}",
+      "movedOut": "{name} ligger ikke lenger under {parent}",
+      "pickMissing": "Velg en gruppe",
+      "actions": "Valg for {name}"
+    },
+    "info": {
+      "title": "Om {name}",
+      "add": "Adresse og kontaktinfo",
+      "orgNumber": "Org.nr.",
+      "industry": "Bransje",
+      "address": "Adresse",
+      "website": "Nettside",
+      "phone": "Telefon",
+      "email": "E-post",
+      "map": "Vis {name} på kartet"
+    },
+    "form": {
+      "parent": "Ligger under",
+      "parentHint": "Tom: gruppen står øverst.",
+      "more": "Org.nr., adresse og kontaktinfo",
+      "brreg": "Slå opp",
+      "brregLabel": "Slå opp {nr} i Brønnøysundregistrene",
+      "brregFound": "Fylt inn fra Brønnøysund: {name}",
+      "brregNotFound": "Fant ikke {nr} i Brønnøysund",
+      "brregFailed": "Brønnøysund svarer ikke nå. Prøv igjen senere.",
+      "brregInvalid": "Et org.nr. har ni sifre",
+      "addressHint": "Gir gruppen en nål på kartet."
+    },
+    "membership": {
+      "edit": "Endre medlemskapet",
+      "title": "{name} i {group}",
+      "role": "Rolle",
+      "from": "Fra",
+      "to": "Til",
+      "toHint": "Med en sluttdato står {name} som tidligere medlem.",
+      "remove": "Fjern fra gruppen",
+      "removeConfirm": "Fjerne {name} fra {group}?",
+      "removeText": "Medlemskapet slettes helt. Vil du heller vise {name} som tidligere medlem, sett en sluttdato.",
+      "removeOk": "Fjern",
+      "removed": "{name} er fjernet fra {group}",
+      "saved": "Lagret",
+      "addTitle": "Legg {name} til i en gruppe",
+      "add": "Legg til i gruppe",
+      "addWork": "Legg til jobb",
+      "addSchool": "Legg til skole eller klasse",
+      "newType": "Type for den nye gruppen",
+      "already": "{name} er allerede med i {group}"
     }
   },
   "reminders": {
@@ -3118,6 +3183,8 @@
   "ui": {
     "photos": "Bilder",
     "dropPhoto": "Slipp bildet her",
+    "dropFetching": "Henter bildet …",
+    "dropFailed": "Fikk ikke hentet bildet. Lagre det på maskinen og dra inn filen i stedet.",
     "photoInput": {
       "choose": "Velg bilder",
       "chooseOne": "Velg bilde",
@@ -3307,8 +3374,11 @@
     },
     "sort": {
       "label": "Sorter",
-      "name": "Navn",
-      "mentioned": "Sist nevnt"
+      "name": "Navn A–Å",
+      "nameDesc": "Navn Å–A",
+      "mentioned": "Sist nevnt",
+      "added": "Nyeste",
+      "viewed": "Sist åpnet"
     },
     "follow": "Følg {name}",
     "unfollow": "Slutt å følge {name}",
