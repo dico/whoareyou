@@ -356,6 +356,11 @@ Grovt anslag: 16–22 økter totalt. Hver fase gir noe som kan brukes eller sjek
 
 ### Fase 7: Bytte og opprydding (1 økt)
 - [ ] v2 på `/` i én deploy, og `frontend/` og døde ruter slettes i samme commit
+  - [ ] v2 får egen `sw.js` (push og varselklikk), `manifest.json`, ikoner (`/img/icon-*.png`, som push og `entrypoint.sh` bruker) og manifest, apple-touch-icon og theme-color i `app.html`
+  - [ ] Språkfilene flyttes fra `frontend/locales` til `web/` (`vite.config.ts`, `Dockerfile`, `docker-compose.yml`)
+  - [ ] nginx: `/signage/` til v2, `/w/`-blokken bort, og `INVITE_PAGE` (`domain/auth/invitations.ts`) uten `/v2`
+  - [ ] Gamle stier sender videre: `/timeline`, `/contacts/:uuid/posts`, `/reset-password`, `/admin/labels|signage|export-data|duplicates|consistency|addresses|relationships`
+  - [ ] Alle lenker til v1 bort: `V1Link`, `V1_FALLBACK`, «Åpne i v1» (innlegg, person, gruppe, minner) og `shell.add.inV1`
 - [ ] Fornyelsestokenet i en httpOnly-cookie, og tilgangstokenet bare i minnet (§10, 2026-12-08)
 - [ ] Oppdater `docs/` (architecture, frontend, design-guidelines)
 - [ ] Sikkerhetsgjennomgang før byttet (eieren, 8. desember), av alt fra prod (`40a73d7`) til main og av byttet selv. Det gjelder innlogging og cookie, tilgang per husstand, roller og «Bare egne», hemmelige gaver, offentlige innganger (`/w/`, infoskjerm, invitasjon), opplasting og mediefiler, SSE, eksport og sikkerhetskopi, systemadministrasjon (IP-lister) og XSS (`{@html}`). Funnene rettes med tester før deploy.
