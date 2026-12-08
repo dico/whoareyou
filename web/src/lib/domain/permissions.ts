@@ -6,6 +6,7 @@ import {
   PERMISSION_ACTIONS,
   type AdjustableRole,
   type HouseholdRole,
+  type MatrixAction,
   type PermissionAction,
   type Permissions,
   type PermissionScope
@@ -71,7 +72,8 @@ export function scopeOptions(
   return ACTION_SCOPES[action].map((scope) => ({ value: scope, label: scopeText(scope) }));
 }
 
-const ACTION_TEXT: Readonly<Record<PermissionAction, { label: MessageKey; hint: MessageKey }>> = {
+// Export is not here: it is for admins only and not in the matrix.
+const ACTION_TEXT: Readonly<Record<MatrixAction, { label: MessageKey; hint: MessageKey }>> = {
   'contacts.create': {
     label: 'permissions.actions.contactsCreate',
     hint: 'permissions.hints.contactsCreate'
@@ -104,12 +106,11 @@ const ACTION_TEXT: Readonly<Record<PermissionAction, { label: MessageKey; hint: 
     label: 'permissions.actions.circlesManage',
     hint: 'permissions.hints.circlesManage'
   },
-  export: { label: 'permissions.actions.export', hint: 'permissions.hints.export' },
   cleanup: { label: 'permissions.actions.cleanup', hint: 'permissions.hints.cleanup' }
 };
 
 /** Each action with its name and a line about it, in the matrix's order. */
-export function actionRows(): { action: PermissionAction; label: string; hint: string }[] {
+export function actionRows(): { action: MatrixAction; label: string; hint: string }[] {
   return PERMISSION_ACTIONS.map((action) => ({
     action,
     label: t(ACTION_TEXT[action].label),

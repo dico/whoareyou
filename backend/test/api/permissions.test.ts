@@ -81,7 +81,7 @@ describe('roles', () => {
       await as(m).get('/api/auth/members').expect(403);
       await as(m).put('/api/auth/tenant').send({ name: 'Nytt navn' }).expect(403);
       await as(m).get('/api/auth/permissions').expect(403);
-      await as(m).put('/api/auth/permissions').send({ role: 'limited', action: 'export', scope: 'all' }).expect(403);
+      await as(m).put('/api/auth/permissions').send({ role: 'limited', action: 'cleanup', scope: 'all' }).expect(403);
       await as(m).put(`/api/auth/members/${admin.uuid}`).set(freshAddress()).send({ role: 'member' }).expect(403);
     }
   });
@@ -189,8 +189,8 @@ describe('gifts and groups', () => {
     await as(member).delete(`/api/companies/${group}`).expect(200);
   });
 
-  it('refuses «egne» where it means nothing (adding, export, clean-up)', async () => {
-    for (const action of ['contacts.create', 'export', 'cleanup'] as const) {
+  it('refuses «egne» where it means nothing (adding, clean-up)', async () => {
+    for (const action of ['contacts.create', 'cleanup'] as const) {
       const res = await setScope({ role: 'limited', action, scope: 'own' }).expect(400);
       expect(res.body.code).toBe('validation');
     }
@@ -211,11 +211,12 @@ describe('labels, circles, export and clean-up', () => {
     await as(limited).post('/api/circles').send({ name: 'Barn', user_uuids: [] }).expect(403);
   });
 
-  it('keeps export for admins until they let members; the log stays with admins', async () => {
+  it('keeps export for admins only: it cannot be given to a role (test/api/export-admin-only.test.ts)', async () => {
     await as(member).get('/api/export/encryption').expect(403);
     await as(admin).get('/api/export/encryption').expect(200);
-    await setScope({ role: 'member', action: 'export', scope: 'all' }).expect(200);
-    await as(member).get('/api/export/encryption').expect(200);
+    const res = await setScope({ role: 'member', action: 'export' as never, scope: 'all' }).expect(400);
+    expect(res.body.code).toBe('validation');
+    await as(member).get('/api/export/encryption').expect(403);
     await as(member).get('/api/export/log').expect(403);
   });
 
@@ -237,7 +238,7 @@ describe('the matrix', () => {
     expect(fresh.roles).toEqual(DEFAULT_PERMISSIONS);
 
     await setScope({ role: 'limited', action: 'posts.delete', scope: 'none' }).expect(200);
-    await setScope({ role: 'member', action: 'export', scope: 'none' }).expect(200); // the default
+    await setScope({ role: 'member', action: 'cleanup', scope: 'none' }).expect(200); // the default
     const rows = await db('household_permissions').where({ tenant_id: family.tenantId });
     expect(rows.map((r) => [r.role, r.action, r.scope])).toEqual([['limited', 'posts.delete', 'none']]);
     const changed = HouseholdPermissions.parse((await as(admin).get('/api/auth/permissions').expect(200)).body);
@@ -273,9 +274,9 @@ describe('households are watertight', () => {
 
   it('keeps each household’s matrix to itself', async () => {
     const other = await createFamily(['Per']);
-    await as(other.members[0]!).put('/api/auth/permissions').send({ role: 'member', action: 'export', scope: 'all' }).expect(200);
+    await as(other.members[0]!).put('/api/auth/permissions').send({ role: 'member', action: 'cleanup', scope: 'all' }).expect(200);
     const mine = HouseholdPermissions.parse((await as(admin).get('/api/auth/permissions').expect(200)).body);
-    expect(mine.roles.member.export).toBe('none');
+    expect(mine.roles.member.cleanup).toBe('none');
   });
 });
 

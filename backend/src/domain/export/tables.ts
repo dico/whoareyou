@@ -118,11 +118,10 @@ export const BACKUP_TABLES: Readonly<Record<string, BackupTable>> = {
   portal_guest_contacts: { scope: parent('portal_guest_id', 'portal_guests') },
   portal_share_links: { scope: tenant, omit: { token_hash: LINK_TOKEN } },
 
-  // Photo books, info screens and the logs of what was done
+  // Photo books, info screens and the export log
   book_jobs: { scope: tenant },
   signage_screens: { scope: tenant, omit: { token: LINK_TOKEN, token_hash: LINK_TOKEN } },
-  export_log: { scope: tenant },
-  audit_log: { scope: tenant }
+  export_log: { scope: tenant }
 };
 
 /** Tables that are not in the backup, and why. */
@@ -137,5 +136,7 @@ export const LEFT_OUT: Readonly<Record<string, string>> = {
   invitations: 'invitation links hold token hashes; invitations are sent again after a restore',
   ip_geo_cache: 'a cache of where IP addresses are',
   knex_migrations: 'the schema’s history; the manifest names the last migration',
-  knex_migrations_lock: 'a lock used while migrating'
+  knex_migrations_lock: 'a lock used while migrating',
+  audit_log:
+    'the security log (sign-ins, IP addresses, devices of every member) is for the server, not a copy in a file'
 };

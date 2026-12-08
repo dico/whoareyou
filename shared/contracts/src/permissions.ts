@@ -46,7 +46,11 @@ export const Permissions = z.object({
   'labels.manage': PermissionScope,
   /** Make, change and delete circles (who sees a post). */
   'circles.manage': PermissionScope,
-  /** Export the household's data and backups. */
+  /**
+   * Export the household's data and backups: admins only, always (the backup has every
+   * member's private and circle posts). In the list so screens can ask, but not in the
+   * matrix: no role can be given it, and a stored grant from before is ignored.
+   */
   export: PermissionScope,
   /** Clean-up: the bin (restore, delete for good), duplicates and merging people. */
   cleanup: PermissionScope
@@ -54,6 +58,7 @@ export const Permissions = z.object({
 export type Permissions = z.infer<typeof Permissions>;
 export type PermissionAction = keyof Permissions;
 
+/** The actions admins can give other roles (the matrix): every action but export. */
 export const PermissionAction = z.enum([
   'contacts.create',
   'contacts.edit',
@@ -63,21 +68,23 @@ export const PermissionAction = z.enum([
   'groups.delete',
   'labels.manage',
   'circles.manage',
-  'export',
   'cleanup'
 ] as const satisfies readonly PermissionAction[]);
+export type MatrixAction = z.infer<typeof PermissionAction>;
 
-/** Every action, in the order the matrix shows them. */
-export const PERMISSION_ACTIONS: readonly PermissionAction[] = PermissionAction.options;
+/** Every action in the matrix, in the order it shows them. */
+export const PERMISSION_ACTIONS: readonly MatrixAction[] = PermissionAction.options;
 
 const ALL_OWN_NONE = ['all', 'own', 'none'] as const;
 const ALL_NONE = ['all', 'none'] as const;
+const ADMINS_ONLY = ['none'] as const;
 
 /**
  * The scopes each action can have. «egne» only where the rows record who made them
  * (created_by): contacts, posts, gift orders, occasions, products, wishes and product links,
  * and groups, labels and circles since migration 097 (older ones have no maker and are
- * nobody's own). Adding, export and clean-up are all or nothing.
+ * nobody's own). Adding and clean-up are all or nothing. Export is for admins only, so other
+ * roles can only have «ingen».
  */
 export const ACTION_SCOPES: Readonly<Record<PermissionAction, readonly PermissionScope[]>> = {
   'contacts.create': ALL_NONE,
@@ -88,7 +95,7 @@ export const ACTION_SCOPES: Readonly<Record<PermissionAction, readonly Permissio
   'groups.delete': ALL_OWN_NONE,
   'labels.manage': ALL_OWN_NONE,
   'circles.manage': ALL_OWN_NONE,
-  export: ALL_NONE,
+  export: ADMINS_ONLY,
   cleanup: ALL_NONE
 };
 

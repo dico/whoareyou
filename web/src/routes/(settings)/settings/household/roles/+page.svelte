@@ -16,7 +16,7 @@
     DEFAULT_PERMISSIONS,
     PermissionScope,
     type AdjustableRole,
-    type PermissionAction
+    type MatrixAction
   } from '#contracts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { permissionsQuery, resetPermissions, setPermission } from '#lib/api/queries/household.ts';
@@ -59,7 +59,7 @@
   ];
 
   /** Whether any role's choice for this action differs from the default. */
-  function changed(action: PermissionAction): boolean {
+  function changed(action: MatrixAction): boolean {
     const now = matrix.data?.roles;
     return Boolean(
       now &&
@@ -67,7 +67,7 @@
     );
   }
 
-  function choose(role: AdjustableRole, action: PermissionAction, label: string, value: string) {
+  function choose(role: AdjustableRole, action: MatrixAction, label: string, value: string) {
     const scope = PermissionScope.parse(value);
     set.mutate(
       { role, action, scope },

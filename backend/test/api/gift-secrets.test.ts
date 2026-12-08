@@ -172,9 +172,6 @@ beforeAll(async () => {
     { title: 'Til pappa', event_uuid: christmas, recipient_uuids: [ola.contactUuid], visibility: 'shared', status: 'purchased' },
     kari
   );
-
-  // Kari may export (members may not by default).
-  await as(ola).put('/api/auth/permissions').send({ role: 'member', action: 'export', scope: 'all' }).expect(200);
 });
 
 afterAll(async () => {
@@ -242,7 +239,14 @@ describe('before the day', () => {
   });
 
   it('her export leaves her presents out; Ola’s has them', async () => {
-    const hers = await exported(kari);
+    // Export is for admins only: Kari exports as an admin, who is not exempt from the secret
+    await db('users').where({ id: kari.id }).update({ role: 'admin' });
+    let hers: string;
+    try {
+      hers = await exported(kari);
+    } finally {
+      await db('users').where({ id: kari.id }).update({ role: 'member' });
+    }
     for (const secret of SECRETS) expect(hers, secret).not.toContain(secret);
     expect(hers).toContain('Til pappa');
     const his = await exported(ola, '?skip_encryption=true');

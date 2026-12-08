@@ -466,9 +466,10 @@ router.get('/log', requireAdmin, async (req, res, next) => {
 // ── GET /api/export/data — instant JSON-only ZIP download ──
 
 // Exports contain the whole household — including other members' private
-// and circle-only posts — so they are a backup tool: 'export' is for admins
-// unless they let others (domain/auth/permissions.ts). The encryption password,
-// skipping it, and the log (with IP addresses) stay with admins.
+// and circle-only posts — so they are a backup tool for admins only: no role
+// can be given 'export', and a grant stored before that is ignored
+// (ACTION_SCOPES in shared/contracts/src/permissions.ts). The encryption
+// password, skipping it, and the log (with IP addresses) are admins' too.
 function requireAdmin(req, res, next) {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
   next();

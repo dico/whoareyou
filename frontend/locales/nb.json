@@ -442,7 +442,7 @@
     "limited": "For eksempel for barn: kan legge til og endre, men slette bare det de selv har lagt inn.",
     "actionsCard": "Hva rollene kan gjøre",
     "adminOnlyRow": "Medlemmer og husstandens innstillinger",
-    "adminOnlyHint": "Invitere, endre roller, klarerte nettverk, AI-tilgang og denne siden",
+    "adminOnlyHint": "Invitere, endre roller, klarerte nettverk, AI-tilgang, eksport og sikkerhetskopi, og denne siden",
     "adminOnly": "Bare administratorer",
     "noOwn": "Grupper, merkelapper, kretser og relasjoner som ble laget før 8. desember 2026, har ingen eier, så de er ikke «egne» for noen.",
     "changed": "Endret fra standard",
