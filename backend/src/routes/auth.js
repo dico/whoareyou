@@ -10,7 +10,7 @@ import { config } from '../config/index.js';
 import { AppError } from '../utils/errors.js';
 import { validateEmail, validateRequired, validatePassword } from '../utils/validation.js';
 import { authenticate } from '../middleware/auth.js';
-import { createSession, hashToken, generateAccessToken, revokeSession } from '../utils/session.js';
+import { createSession, generateAccessToken, revokeSession } from '../utils/session.js';
 import { sendEmail } from '../services/email.js';
 import { isTrustedIp, hasTrustedIpConfig, getClientIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
@@ -36,6 +36,13 @@ import {
   acceptInvitation, lookupInvitation, resendInvitation, revokeInvitation,
 } from '../domain/auth/invitations.ts';
 import { parse } from '../http/parse.ts';
+import {
+  clearRefreshCookie, cookieRequest, readRefreshCookie, sameSite, setRefreshCookie,
+} from '../http/refresh-cookie.ts';
+import {
+  endSessionById, endSessionOfRefreshToken, householdOf, leaveTrustedNetwork, rotateRefreshToken,
+  sessionOfRefreshToken, setSessionHousehold,
+} from '../domain/auth/sessions.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import {
   generateRegistrationOptions, verifyRegistrationResponse,
@@ -54,9 +61,29 @@ function ctxOf(req) {
   return ctxFromRequest(req);
 }
 
+/**
+ * Signed in: the refresh token in the httpOnly cookie, the access token and who it is in the
+ * body (the contract SignedIn). The refresh token is never in a body.
+ */
+function signedIn(req, res, user, { accessToken, refreshToken, expiresAt }, status = 200) {
+  setRefreshCookie(req, res, refreshToken, expiresAt);
+  res.status(status).json({
+    token: accessToken,
+    must_change_password: !!user.must_change_password,
+    user: {
+      uuid: user.uuid,
+      email: user.email,
+      first_name: user.first_name,
+      last_name: user.last_name,
+      role: user.role,
+      is_system_admin: !!user.is_system_admin,
+    },
+  });
+}
+
 // POST /api/auth/register
 // Creates a new tenant + admin user (first user in a household)
-router.post('/register', async (req, res, next) => {
+router.post('/register', sameSite, async (req, res, next) => {
   try {
     // Only the first user of a fresh install, or anyone when a system admin has
     // turned registration on (off by default: the way in is an invitation).
@@ -116,21 +143,7 @@ router.post('/register', async (req, res, next) => {
       };
     });
 
-    const { accessToken, refreshToken, sessionUuid } = await createSession(user, req);
-
-    res.status(201).json({
-      token: accessToken,
-      refreshToken,
-      must_change_password: !!user.must_change_password,
-      user: {
-        uuid: user.uuid,
-        email: user.email,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        role: user.role,
-        is_system_admin: user.is_system_admin,
-      },
-    });
+    signedIn(req, res, user, await createSession(user, req), 201);
   } catch (err) {
     next(err);
   }
@@ -166,7 +179,7 @@ router.post('/reset-password', async (req, res, next) => {
 });
 
 // POST /api/auth/login
-router.post('/login', async (req, res, next) => {
+router.post('/login', sameSite, async (req, res, next) => {
   try {
     validateRequired(['email', 'password'], req.body);
     const email = validateEmail(req.body.email);
@@ -224,7 +237,7 @@ router.post('/login', async (req, res, next) => {
     // Update last login
     await db('users').where({ id: user.id }).update({ last_login_at: db.fn.now() });
 
-    const { accessToken, refreshToken, sessionUuid } = await createSession(user, req, null, { isTrustedIp: trusted });
+    const session = await createSession(user, req, null, { isTrustedIp: trusted });
 
     logAuditFromReq(req, {
       action: 'login.success',
@@ -233,60 +246,44 @@ router.post('/login', async (req, res, next) => {
       details: { method: 'password', trusted },
     });
 
-    res.json({
-      token: accessToken,
-      refreshToken,
-      must_change_password: !!user.must_change_password,
-      user: {
-        uuid: user.uuid,
-        email: user.email,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        role: user.role,
-        is_system_admin: !!user.is_system_admin,
-      },
-    });
+    signedIn(req, res, user, session);
   } catch (err) {
     next(err);
   }
 });
 
-// POST /api/auth/refresh — exchange refresh token for new access token
-router.post('/refresh', async (req, res, next) => {
+// POST /api/auth/refresh — the cookie's refresh token for a new access token. The refresh
+// token is swapped each time (domain/auth/sessions.ts) and the new one set in the cookie.
+// v2 calls it on every page load, since it keeps the access token only in memory.
+router.post('/refresh', cookieRequest, async (req, res, next) => {
   try {
-    const { refreshToken } = req.body;
-    if (!refreshToken) {
-      throw new AppError('Refresh token required', 400);
+    // From the cookie. A refresh token in the body is the one v1 and v2 kept in localStorage
+    // before the cookie: v2 sends it once to move the session into the cookie, then forgets it
+    // (docs/v2-plan.md §10, 2026-12-08).
+    const legacy = typeof req.body?.refreshToken === 'string' ? req.body.refreshToken : null;
+    const raw = readRefreshCookie(req) ?? legacy;
+    const found = raw ? await sessionOfRefreshToken(raw) : null;
+    const user = found && await db('users').where({ id: found.session.user_id, is_active: true }).first();
+    if (!found || !user) {
+      clearRefreshCookie(req, res);
+      throw new AppError('Not signed in', 401);
     }
-
-    const tokenHash = hashToken(refreshToken);
-    const session = await db('sessions')
-      .where({ refresh_token_hash: tokenHash, is_active: true })
-      .where('expires_at', '>', db.fn.now())
-      .first();
-
-    if (!session) {
-      throw new AppError('Invalid or expired session', 401);
-    }
-
-    const user = await db('users').where({ id: session.user_id, is_active: true }).first();
-    if (!user) {
-      throw new AppError('User not found or inactive', 401);
-    }
+    const { session } = found;
 
     // A session created on the trusted network (no 2FA, 365-day lifetime)
     // keeps working when the device leaves home — the login itself was
     // proven by password + being on the home network. It is downgraded to an
     // ordinary session: no longer "trusted", and at most the normal lifetime
     // (30 days) left from now.
+    let expiresAt = new Date(session.expires_at);
     if (session.is_trusted_ip) {
       const clientIp = getClientIp(req);
       const stillTrusted = await isTrustedIp(clientIp, user.id);
       if (!stillTrusted) {
         const cap = new Date();
         cap.setDate(cap.getDate() + config.session.refreshExpiresInDays);
-        const expiresAt = new Date(session.expires_at) < cap ? new Date(session.expires_at) : cap;
-        await db('sessions').where({ id: session.id }).update({ is_trusted_ip: false, expires_at: expiresAt });
+        if (cap < expiresAt) expiresAt = cap;
+        await leaveTrustedNetwork(session.id, expiresAt);
         logAuditFromReq(req, {
           action: 'session.left_trusted_network',
           userId: user.id,
@@ -296,42 +293,42 @@ router.post('/refresh', async (req, res, next) => {
       }
     }
 
-    // Update last activity
-    await db('sessions').where({ id: session.id }).update({ last_activity_at: db.fn.now() });
+    const rotated = await rotateRefreshToken(found);
+    if (rotated) setRefreshCookie(req, res, rotated, expiresAt);
 
-    // Generate new access token (keep same session)
-    const accessToken = generateAccessToken(user, session.uuid);
-
-    res.json({ token: accessToken });
+    // In the household the session switched to, while still a member there.
+    const tenantId = await householdOf(session, user.tenant_id);
+    res.json({ token: generateAccessToken(user, session.uuid, tenantId) });
   } catch (err) {
     next(err);
   }
 });
 
-// POST /api/auth/logout — revoke current session
-router.post('/logout', async (req, res, next) => {
+// POST /api/auth/logout — ends this session and clears the cookie, also when the session is
+// already gone. Without the cookie, the access token says which session.
+router.post('/logout', cookieRequest, async (req, res, next) => {
   try {
-    const { refreshToken } = req.body;
-
-    if (refreshToken) {
-      // Revoke by refresh token
-      const tokenHash = hashToken(refreshToken);
-      const session = await db('sessions')
-        .join('users', 'users.id', 'sessions.user_id')
-        .where({ 'sessions.refresh_token_hash': tokenHash, 'sessions.is_active': true })
-        .first('sessions.id', 'sessions.uuid', 'sessions.user_id', 'users.tenant_id');
-      if (session) {
-        await db('sessions').where({ id: session.id }).update({ is_active: false });
-        logAuditFromReq(req, {
-          action: 'logout',
-          userId: session.user_id,
-          tenantId: session.tenant_id,
-          entityType: 'session',
-          details: { session: session.uuid },
-        });
+    const raw = readRefreshCookie(req);
+    let ended = raw ? await endSessionOfRefreshToken(raw) : null;
+    const bearer = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null;
+    if (!ended && bearer) {
+      try {
+        const payload = jwt.verify(bearer, config.jwt.secret);
+        if (payload.sid && !payload.purpose && !payload.type) ended = await endSessionById(payload.sid, payload.userId);
+      } catch {
+        // An expired or foreign token ends nothing; the cookie is cleared all the same.
       }
     }
-
+    if (ended) {
+      logAuditFromReq(req, {
+        action: 'logout',
+        userId: ended.userId,
+        tenantId: ended.tenantId,
+        entityType: 'session',
+        details: { session: ended.uuid },
+      });
+    }
+    clearRefreshCookie(req, res);
     res.json({ message: 'Logged out' });
   } catch (err) {
     next(err);
@@ -341,7 +338,7 @@ router.post('/logout', async (req, res, next) => {
 // ── Two-Factor Authentication (TOTP) ──
 
 // POST /api/auth/2fa/verify — verify TOTP code during login (completes 2FA challenge)
-router.post('/2fa/verify', async (req, res, next) => {
+router.post('/2fa/verify', sameSite, async (req, res, next) => {
   try {
     const { challengeToken, code } = req.body;
     if (!challengeToken || !code) throw new AppError('Challenge token and code required', 400);
@@ -398,7 +395,7 @@ router.post('/2fa/verify', async (req, res, next) => {
     }
 
     await db('users').where({ id: user.id }).update({ last_login_at: db.fn.now() });
-    const { accessToken, refreshToken } = await createSession(user, req);
+    const session = await createSession(user, req);
     logAuditFromReq(req, {
       action: 'login.success',
       userId: user.id,
@@ -406,22 +403,14 @@ router.post('/2fa/verify', async (req, res, next) => {
       details: { method, trusted: false },
     });
 
-    res.json({
-      token: accessToken,
-      refreshToken,
-      must_change_password: !!user.must_change_password,
-      user: {
-        uuid: user.uuid, email: user.email, first_name: user.first_name,
-        last_name: user.last_name, role: user.role, is_system_admin: !!user.is_system_admin,
-      },
-    });
+    signedIn(req, res, user, session);
   } catch (err) {
     next(err);
   }
 });
 
 // POST /api/auth/2fa/email/verify — complete login with the code sent by email
-router.post('/2fa/email/verify', async (req, res, next) => {
+router.post('/2fa/email/verify', sameSite, async (req, res, next) => {
   try {
     const { challengeToken, code } = req.body;
     if (!challengeToken || !code) throw new AppError('Challenge token and code required', 400);
@@ -437,7 +426,7 @@ router.post('/2fa/email/verify', async (req, res, next) => {
     }
 
     await db('users').where({ id: user.id }).update({ last_login_at: db.fn.now() });
-    const { accessToken, refreshToken } = await createSession(user, req);
+    const session = await createSession(user, req);
     logAuditFromReq(req, {
       action: 'login.success',
       userId: user.id,
@@ -445,15 +434,7 @@ router.post('/2fa/email/verify', async (req, res, next) => {
       details: { method: 'password+email_code', trusted: false },
     });
 
-    res.json({
-      token: accessToken,
-      refreshToken,
-      must_change_password: !!user.must_change_password,
-      user: {
-        uuid: user.uuid, email: user.email, first_name: user.first_name,
-        last_name: user.last_name, role: user.role, is_system_admin: !!user.is_system_admin,
-      },
-    });
+    signedIn(req, res, user, session);
   } catch (err) {
     next(err);
   }
@@ -699,7 +680,7 @@ router.post('/passkey/login-options', async (req, res, next) => {
 });
 
 // POST /api/auth/passkey/login — verify passkey and create session
-router.post('/passkey/login', async (req, res, next) => {
+router.post('/passkey/login', sameSite, async (req, res, next) => {
   try {
     const { credential } = req.body;
     if (!credential) throw new AppError('Credential required', 400);
@@ -746,7 +727,7 @@ router.post('/passkey/login', async (req, res, next) => {
     await db('users').where({ id: user.id }).update({ last_login_at: db.fn.now() });
 
     // Passkey login bypasses 2FA (passkey IS the second factor)
-    const { accessToken, refreshToken } = await createSession(user, req);
+    const session = await createSession(user, req);
     logAuditFromReq(req, {
       action: 'login.success',
       userId: user.id,
@@ -754,14 +735,7 @@ router.post('/passkey/login', async (req, res, next) => {
       details: { method: 'passkey', trusted: false },
     });
 
-    res.json({
-      token: accessToken,
-      refreshToken,
-      user: {
-        uuid: user.uuid, email: user.email, first_name: user.first_name,
-        last_name: user.last_name, role: user.role, is_system_admin: !!user.is_system_admin,
-      },
-    });
+    signedIn(req, res, user, session);
   } catch (err) {
     next(err);
   }
@@ -1014,6 +988,10 @@ router.post('/switch-tenant', authenticate, async (req, res, next) => {
 
     const user = await db('users').where({ id: req.user.id }).first();
     const accessToken = generateAccessToken(user, req.user.sessionId, tenant.id);
+    // The session stays in this household: a refresh (every page load in v2) gives a token for it.
+    if (req.user.sessionId) {
+      await setSessionHousehold(req.user.sessionId, user.id, tenant.id === user.tenant_id ? null : tenant.id);
+    }
 
     logAuditFromReq(req, {
       action: 'tenant.switch',
@@ -1260,11 +1238,11 @@ router.post('/invitation', async (req, res, next) => {
 });
 
 // POST /api/auth/invitation/accept — choose a password and sign in (no login)
-router.post('/invitation/accept', async (req, res, next) => {
+router.post('/invitation/accept', sameSite, async (req, res, next) => {
   try {
     const { userId, tenantId } = await acceptInvitation(parse(InvitationAccept, req.body));
     const user = await db('users').where({ id: userId }).first();
-    const { accessToken, refreshToken } = await createSession(user, req);
+    const session = await createSession(user, req);
     logAuditFromReq(req, {
       action: 'member.invite_accept',
       userId,
@@ -1273,19 +1251,7 @@ router.post('/invitation/accept', async (req, res, next) => {
       entityId: userId,
       details: { method: 'invitation' },
     });
-    res.json({
-      token: accessToken,
-      refreshToken,
-      must_change_password: false,
-      user: {
-        uuid: user.uuid,
-        email: user.email,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        role: user.role,
-        is_system_admin: !!user.is_system_admin,
-      },
-    });
+    signedIn(req, res, { ...user, must_change_password: false }, session);
   } catch (err) {
     next(err);
   }

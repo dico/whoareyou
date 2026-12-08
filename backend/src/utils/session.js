@@ -46,7 +46,8 @@ export function generateAccessToken(user, sessionUuid, activeTenantId = null) {
 }
 
 /**
- * Create a new session for a user. Returns { sessionUuid, accessToken, refreshToken }.
+ * Create a new session for a user. Returns { sessionUuid, accessToken, refreshToken, expiresAt }.
+ * The refresh token goes in the httpOnly cookie (http/refresh-cookie.ts), never in a body.
  */
 export async function createSession(user, req, activeTenantId = null, { isTrustedIp = false } = {}) {
   const sessionUuid = uuidv4();
@@ -92,7 +93,7 @@ export async function createSession(user, req, activeTenantId = null, { isTruste
     time: new Date().toLocaleString('en-GB', { timeZone: 'Europe/Oslo' }),
   }).catch(() => {});
 
-  return { sessionUuid, accessToken, refreshToken };
+  return { sessionUuid, accessToken, refreshToken, expiresAt };
 }
 
 /**

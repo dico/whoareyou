@@ -86,7 +86,8 @@ describe('the audit log', () => {
 
   it('has signing out and ending sessions', async () => {
     const res = await login(await emailOf(kari), PASSWORD).expect(200);
-    await request(app).post('/api/auth/logout').send({ refreshToken: res.body.refreshToken }).expect(200);
+    const cookie = (res.headers['set-cookie'] as unknown as string[])[0]?.split(';')[0] ?? '';
+    await request(app).post('/api/auth/logout').set('Cookie', cookie).set('X-Requested-With', 'fetch').expect(200);
     await settle(200);
     expect((await audits('logout', kari.id)).length).toBe(1);
 
@@ -97,7 +98,7 @@ describe('the audit log', () => {
     await request(app).delete('/api/auth/sessions').set('Authorization', `Bearer ${current}`).expect(200);
     await settle(200);
     expect((await audits('session.revoke', kari.id)).length).toBe(2);
-    expect(other.body.refreshToken).toBeTruthy();
+    expect(other.headers['set-cookie']).toBeTruthy();
   });
 });
 
