@@ -397,6 +397,14 @@
           {person.is_favorite ? t('people.profile.following') : t('people.profile.follow')}
         </Button>
       {/if}
+      <!-- Lives up here so the column's cards line up with the timeline. -->
+      {#if wide.current}
+        <IconButton
+          icon={sideFolded.hidden ? PanelRightOpen : PanelRightClose}
+          label={sideFolded.hidden ? t('ui.showPanel') : t('ui.hidePanel')}
+          onclick={() => sideFolded.set(!sideFolded.hidden)}
+        />
+      {/if}
       <Menu
         label={t('people.profile.more', { name })}
         items={[
@@ -503,43 +511,25 @@
       {/if}
     </div>
 
-    {#if wide.current}
+    {#if wide.current && !sideFolded.hidden}
       <aside
         class="side"
-        class:folded={sideFolded.hidden}
         aria-label={t('people.profile.about', { name: person.first_name })}
-        style:width={sideFolded.hidden ? undefined : `${sideWidth}px`}
+        style:width="{sideWidth}px"
         style:top="{sideTop}px"
         bind:offsetHeight={sideHeight}
       >
-        {#if sideFolded.hidden}
-          <IconButton
-            icon={PanelRightOpen}
-            label={t('ui.showPanel')}
-            size="sm"
-            onclick={() => sideFolded.set(false)}
-          />
-        {:else}
-          <ResizeHandle
-            bind:width={sideWidth}
-            initial={360}
-            min={300}
-            max={560}
-            edge="left"
-            from="tablet"
-            label={t('ui.resize')}
-            storageKey="person-side"
-          />
-          <div class="fold">
-            <IconButton
-              icon={PanelRightClose}
-              label={t('ui.hidePanel')}
-              size="sm"
-              onclick={() => sideFolded.set(true)}
-            />
-          </div>
-          {@render side(data)}
-        {/if}
+        <ResizeHandle
+          bind:width={sideWidth}
+          initial={360}
+          min={300}
+          max={560}
+          edge="left"
+          from="tablet"
+          label={t('ui.resize')}
+          storageKey="person-side"
+        />
+        {@render side(data)}
       </aside>
     {/if}
   </div>
@@ -669,12 +659,6 @@
     position: sticky;
     flex-shrink: 0;
     min-width: 0;
-  }
-
-  .fold {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: var(--s1);
   }
 
   .cards {
