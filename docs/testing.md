@@ -11,6 +11,16 @@ Four kinds of tests, and one rule: **a test of today's behaviour comes before co
 
 If `npm run check` fails in either package, the image is not built, so it never reaches Docker Hub or prod.
 
+## When to run what
+
+whoareyou is a personal app, and the dev server is a shared home server. The owner decided on 2026-12-08: test rarely, and fix what turns up.
+
+- **Text, docs or a typo:** no tests.
+- **While coding:** type checks and the unit tests for what you touched. No full suites, and no e2e unless you are working on that flow.
+- **Before a batch goes to main** (and so to prod): one full run (backend, web-check and e2e) on the merged code. Fix what fails, then push.
+- **Screenshots:** run e2e with `--ignore-snapshots`, except when a page or component was redesigned on purpose. Then use `--update-snapshots` for those specs only, and look at a few of the pictures.
+- **On the dev server**, every run goes through one lock, so only one runs at a time: `flock /tmp/way-test.lock sh <checkout>/scripts/isolated-test.sh …`. Parallel runs hung the server on 2026-12-08.
+
 ## Backend API tests
 
 Run them on the dev server (the database and Node live in Docker there):
