@@ -281,4 +281,23 @@ describe('the gift note («Gavenotat»)', () => {
     await as(kari).put('/api/gifts/notes').send({ type: 'contact', uuid: kari.contactUuid, note: 'x' }).expect(404);
     await as(ola).put('/api/gifts/notes').send({ type: 'contact', uuid: 'nope', note: 'x' }).expect(404);
   });
+
+  it("a group's note is hidden from the group's own members, as a person's is from them", async () => {
+    const group = (await as(ola).post('/api/companies').send({ name: 'Korpset' }).expect(201)).body.company.uuid as string;
+    const idOf = async (table: string, uuid: string) => ((await db(table).where({ uuid }).first('id', 'tenant_id')) as { id: number; tenant_id: number });
+    const karis = await idOf('contacts', kari.contactUuid);
+    await db('contact_companies').insert({ contact_id: karis.id, company_id: (await idOf('companies', group)).id, tenant_id: karis.tenant_id });
+    await as(ola).put('/api/gifts/notes').send({ type: 'company', uuid: group, note: 'Gavekort til noter' }).expect(200);
+    await as(ola)
+      .post(`/api/gifts/events/${lastYear}/recipients`)
+      .send({ recipients: [{ company_uuids: [group] }] })
+      .expect(201);
+
+    // Last year's list: the row itself is no secret any more, only the note is kept from her.
+    const noteFor = async (who: Member) =>
+      (await plan(who, `?event=${lastYear}`)).recipients.flatMap((r) => r.members).find((m) => m.uuid === group)?.notes ?? null;
+    expect(await noteFor(ola)).toBe('Gavekort til noter');
+    expect(await noteFor(kari)).toBeNull();
+    await as(kari).put('/api/gifts/notes').send({ type: 'company', uuid: group, note: 'x' }).expect(404);
+  });
 });

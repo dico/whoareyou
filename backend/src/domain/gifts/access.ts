@@ -261,8 +261,11 @@ export async function surpriseSecrets(ctx: MemberCtx) {
       .pluck('p.id') as Promise<number[]>,
     secretWishIds(ctx, selfId),
     secretRecipientRows(ctx, selfId),
-    // The gift note about the caller is not theirs to read (domain/gifts/notes.ts).
-    db('gift_notes').where({ tenant_id: ctx.tenantId, contact_id: selfId }).pluck('id') as Promise<number[]>
+    // The gift note about the caller, or a group they are in, is not theirs to read (domain/gifts/notes.ts).
+    db('gift_notes')
+      .where('tenant_id', ctx.tenantId)
+      .where((w) => w.where('contact_id', selfId).orWhereIn('company_id', groupsOf(ctx, selfId)))
+      .pluck('id') as Promise<number[]>
   ]);
   return { orders: new Set(orders), products: new Set(products), wishes, rows, notes: new Set(notes) };
 }

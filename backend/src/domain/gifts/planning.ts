@@ -566,7 +566,7 @@ async function planRecipients(
   const contactBy = new Map(contacts.map((c) => [c.uuid, c]));
   const groupBy = new Map(groups.map((g) => [g.uuid, g]));
   // Their gift notes (never the contact note, and not the caller's own).
-  const notes = await giftNotes(ctx, contacts.map((c) => c.id), groups.map((g) => g.id), selfId);
+  const notes = await giftNotes(ctx, contacts.map((c) => c.id), groups.map((g) => g.id), { selfId, groups: myGroups });
   const wishes = await openWishes(ctx, contacts.map((c) => c.id));
   const adults = new Set(familyList.filter((p) => p.adult).map((p) => p.uuid));
   const past = await pastWith(ctx, events, event, date, contacts.map((c) => c.id), groups.map((g) => g.id));
@@ -858,7 +858,7 @@ export async function giftHistory(anyCtx: Ctx, contactUuid: string): Promise<Gif
     count: received.length,
     since: receivedGroups.length ? Number(receivedGroups.at(-1)?.date.slice(0, 4)) : null,
     occasion: nearestOccasion(now, facts),
-    note: (await giftNotes(ctx, [contact.id], [], await selfContactId(ctx))).contacts.get(contact.id) ?? null
+    note: (await giftNotes(ctx, [contact.id], [], await surpriseSubject(ctx))).contacts.get(contact.id) ?? null
   };
 }
 
