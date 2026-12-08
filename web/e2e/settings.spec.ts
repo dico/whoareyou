@@ -271,6 +271,7 @@ test('the hub has a tile per section, and admins get administration in v1', asyn
     /Profil/,
     /Varsler/,
     /Sikkerhet/,
+    /Infoskjerm/,
     /AI-tilgang/,
     /Husstand og medlemmer/,
     /Kretser/,
@@ -291,7 +292,7 @@ test('a member gets no AI keys or administration on the hub', async ({ page }) =
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/v2/settings');
   const tiles = page.getByRole('navigation', { name: 'Innstillinger' }).getByRole('link');
-  await expect(tiles).toHaveText([/Profil/, /Varsler/, /Sikkerhet/]);
+  await expect(tiles).toHaveText([/Profil/, /Varsler/, /Sikkerhet/, /Infoskjerm/]);
 });
 
 test('quick settings on the hub change theme and language at once', async ({ page }) => {

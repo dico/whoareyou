@@ -9,6 +9,7 @@ import House from '@lucide/svelte/icons/house';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import Tags from '@lucide/svelte/icons/tags';
 import Trash2 from '@lucide/svelte/icons/trash-2';
+import Tv from '@lucide/svelte/icons/tv';
 import UserRound from '@lucide/svelte/icons/user-round';
 import UsersRound from '@lucide/svelte/icons/users-round';
 import Wrench from '@lucide/svelte/icons/wrench';
@@ -19,6 +20,7 @@ export type SettingsPath =
   | '/profile'
   | '/settings/notifications'
   | '/settings/security'
+  | '/settings/signage'
   | '/settings/ai-access'
   | '/settings/household'
   | '/settings/circles'
@@ -57,6 +59,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     desc: 'account.sections.securityDesc',
     icon: ShieldCheck,
     tone: 'green'
+  },
+  {
+    path: '/settings/signage',
+    label: 'signage.settingsCardLabel',
+    desc: 'signage.desc',
+    icon: Tv,
+    tone: 'teal'
   },
   {
     path: '/settings/ai-access',

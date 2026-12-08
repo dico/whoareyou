@@ -67,11 +67,11 @@ export const INVITE_PATH = '/invite';
 export const BARE_PATHS: readonly string[] = [SIGN_IN_PATH, INVITE_PATH];
 
 /**
- * Pages for anyone with a link, without a login and without the app around them
- * (routes/(public)): a shared wishlist, /w/<token>.
+ * Pages for anyone with a link, without a login and without the app around them: a shared
+ * wishlist (/w/<token>, routes/(public)) and the TV screen of Infoskjerm (/signage/<token>).
  */
 export function isPublicPath(path: string): boolean {
-  return path.startsWith('/w/');
+  return path.startsWith('/w/') || path.startsWith('/signage/');
 }
 
 export type AddAction = {
@@ -108,6 +108,7 @@ const V1_FALLBACK: Record<string, string> = {
   '/settings/household': '/admin/tenant',
   '/settings/household/security': '/admin/tenant',
   '/settings/trash': '/admin/trash',
+  '/settings/signage': '/admin/signage',
   '/settings/circles': '/admin/tenant',
   '/settings/labels': '/admin/labels',
   '/_ui': '/'

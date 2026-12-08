@@ -16,5 +16,6 @@ export * from './gifts.ts';
 export * from './posts.ts';
 export * from './calendar.ts';
 export * from './household.ts';
+export * from './signage.ts';
 export * from './circles.ts';
 export * from './labels.ts';

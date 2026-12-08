@@ -61,6 +61,7 @@ describe('v1Href', () => {
     expect(v1Href('/settings/household')).toBe('/admin/tenant');
     expect(v1Href('/settings/trash')).toBe('/admin/trash');
     expect(v1Href('/settings/ai-access')).toBe('/settings/ai-access');
+    expect(v1Href('/settings/signage')).toBe('/admin/signage');
   });
 });
 
@@ -82,8 +83,10 @@ describe('v2Href', () => {
 });
 
 describe('isPublicPath', () => {
-  it('is a shared wishlist, and nothing else', () => {
+  it('is a shared wishlist or the TV screen, and nothing else', () => {
     expect(isPublicPath('/w/ab12')).toBe(true);
+    expect(isPublicPath('/signage/abc123')).toBe(true);
+    expect(isPublicPath('/settings/signage')).toBe(false);
     expect(isPublicPath('/w')).toBe(false);
     expect(isPublicPath('/gifts/wishlists')).toBe(false);
     expect(isPublicPath('/')).toBe(false);

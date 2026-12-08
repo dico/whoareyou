@@ -30,6 +30,8 @@
   import { memoriesQuery } from '#lib/api/queries/posts.ts';
   import Composer from '#lib/domain/Composer.svelte';
   import ComposerPrompt from '#lib/domain/ComposerPrompt.svelte';
+  import { clockText, whoseGroup } from '#lib/domain/group-dates.ts';
+  import { groupIcon } from '#lib/domain/groups.ts';
   import { v2Path } from '#lib/domain/nav.ts';
   import { contextText, fullName, isMissing, searchFor, subline } from '#lib/domain/people.ts';
   import {
@@ -105,6 +107,11 @@
       const key = `home.soon.events.${item.event_type}`;
       return `${hasMessage(key) ? t(key) : t('home.soon.events.other')} · ${when}`;
     }
+    // «Ellas klasse, 3B · kl. 17:00» as in draft 01; the day when there is no time
+    if (item.kind === 'group_date') {
+      const at = item.event.time ? clockText(item.event.time) : when;
+      return `${whoseGroup(item.group, item.family)} · ${at}`;
+    }
     const gifts = item.gifts.total
       ? t('home.soon.giftsReady', { ready: item.gifts.ready, total: item.gifts.total })
       : t('home.soon.giftsNone');
@@ -119,6 +126,7 @@
 
   function soonIcon(item: UpcomingItem) {
     if (item.kind === 'gift_event') return item.event.event_type === 'christmas' ? Snowflake : Gift;
+    if (item.kind === 'group_date') return groupIcon(item.group.type);
     if (item.kind === 'anniversary') {
       if (item.event_type === 'passed_away') return Flower2;
       return item.event_type === 'married' || item.event_type === 'engaged' ? Heart : Star;
@@ -128,7 +136,14 @@
 
   function soonHref(item: UpcomingItem): string {
     if (item.kind === 'gift_event') return v2Path('/gifts');
+    if (item.kind === 'group_date') return resolve('/groups/[uuid]', { uuid: item.group.uuid });
     return resolve('/contacts/[uuid]', { uuid: item.person.uuid });
+  }
+
+  function soonKey(item: UpcomingItem): string {
+    if (item.kind === 'gift_event') return `gift-${item.event.uuid}`;
+    if (item.kind === 'group_date') return `group-${item.event.id}`;
+    return `${item.kind}-${item.date}-${item.person.uuid}`;
   }
 
   // ── Påminnelser ──
@@ -194,7 +209,7 @@
     </div>
     {#if items.length}
       <ul class="soon">
-        {#each items as item (`${item.kind}-${item.date}-${item.kind === 'gift_event' ? item.event.uuid : item.person.uuid}`)}
+        {#each items as item (soonKey(item))}
           {@const when = dayParts(item.date)}
           {@const Icon = soonIcon(item)}
           <li>
@@ -209,7 +224,10 @@
                 {:else}
                   <span class="icon-tile"><Icon /></span>
                 {/if}
-                <span class="when" class:plain={item.kind === 'anniversary'}>
+                <span
+                  class="when"
+                  class:plain={item.kind === 'anniversary' || item.kind === 'group_date'}
+                >
                   <b>{when.day}</b><span>{when.month}</span>
                 </span>
               </span>
@@ -220,6 +238,8 @@
               {#if item.kind === 'birthday' && item.gift}
                 {@const status = GIFT_STATUS[item.gift]}
                 <span class="soon-foot"><Status tone={status.tone}>{t(status.key)}</Status></span>
+              {:else if item.kind === 'group_date' && item.event.note}
+                <span class="soon-foot"><Status>{item.event.note}</Status></span>
               {:else if item.kind === 'gift_event' && item.gifts.total}
                 <span class="soon-foot wide">
                   <Progress

@@ -61,10 +61,10 @@ async function fakeGroups(page: Page) {
       const method = route.request().method();
       const newDate = /^\/api\/companies\/([^/]+)\/dates$/.exec(url.pathname);
       if (method === 'POST' && newDate) {
-        const body = route.request().postDataJSON() as Omit<FakeDate, 'id'>;
+        const body = route.request().postDataJSON() as Omit<FakeDate, 'id' | 'group'>;
         const id = ++nextDate;
         dateWrites.push({ method, id: null, body });
-        addDate(newDate[1] ?? '', { id, ...body });
+        addDate(newDate[1] ?? '', { id, group: null, ...body });
         return route.fulfill({ status: 201, json: { id } });
       }
       const oneDate = /^\/api\/companies\/dates\/(\d+)$/.exec(url.pathname);
@@ -309,6 +309,11 @@ test('a group’s own dates: under «Kommer» and in «Hendelser», added, chang
   });
   await expect(events.getByRole('button', { name: /Juleavslutning/ })).toBeVisible();
   await expect(events.getByRole('link', { name: /Ella fyller 9/ })).toBeVisible();
+  // The school's date, marked with the school and changed on its page.
+  await expect(events.getByRole('link', { name: /Vinterkonsert · Lilleby skole/ })).toHaveAttribute(
+    'href',
+    '/v2/groups/g-school?tab=events'
+  );
   const earlier = page.locator('section', {
     has: page.getByRole('heading', { name: 'Tidligere' })
   });
@@ -371,7 +376,14 @@ test('a group’s own dates: under «Kommer» and in «Hendelser», added, chang
   ]);
 
   // One added on another device shows at once.
-  api.addDate('g-class', { id: 200, title: 'Dugnad', date: '2026-12-08', time: null, note: null });
+  api.addDate('g-class', {
+    id: 200,
+    title: 'Dugnad',
+    date: '2026-12-08',
+    time: null,
+    note: null,
+    group: null
+  });
   await api.push([['contacts'], ['companies']]);
   await expect(coming.getByRole('button', { name: /Dugnad/ })).toContainText('Om 3 dager');
 });

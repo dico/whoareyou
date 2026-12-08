@@ -64,6 +64,8 @@ export function keysFor(event: AppEvent): QueryKey[] {
     case 'gift.wishlist.changed':
     case 'gift.share.changed':
       return [['gifts']];
+    case 'signage.changed':
+      return [['signage']];
     // People show when they were last mentioned, and person pages the newest posts
     case 'post.created':
     case 'post.updated':

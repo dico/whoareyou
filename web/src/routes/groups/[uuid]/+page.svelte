@@ -326,7 +326,16 @@
 {/snippet}
 
 {#snippet comingRow(c: Coming)}
-  {#if c.kind === 'date'}
+  {#if c.kind === 'date' && c.event.group}
+    <!-- A parent group's date: changed on that group's page -->
+    <Row
+      title={comingTitle(c)}
+      sub={comingSub(c)}
+      href={`${resolve('/groups/[uuid]', { uuid: c.event.group.uuid })}?tab=events`}
+    >
+      {#snippet start()}<DateBadge date={c.date} />{/snippet}
+    </Row>
+  {:else if c.kind === 'date'}
     <Row title={comingTitle(c)} sub={comingSub(c)} onclick={() => openDate(c.event)}>
       {#snippet start()}<DateBadge date={c.date} />{/snippet}
     </Row>

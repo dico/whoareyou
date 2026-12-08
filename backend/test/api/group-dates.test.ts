@@ -1,9 +1,10 @@
 // A group's own dates («Juleavslutning», «Foreldremøte»): added, changed and removed
 // through v2's routes, each write sending one group.changed; on the group page by day
-// and time, the group's own only; checked input; another family gets a 404; and the
-// dates go with the group when it is deleted.
+// and time, with the dates of the groups above it but not below; checked input; another
+// family gets a 404; the dates go with the group when it is deleted; and «Snart» on Hjem
+// has the dates of the groups your family is in or you follow.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GroupDate, GroupPage } from '../../../shared/contracts/src/index.ts';
+import { GroupDate, GroupPage, Upcoming, UpcomingItem } from '../../../shared/contracts/src/index.ts';
 import { on, type AppEvent } from '../../src/events/bus.ts';
 import { as, createFamily, db, settle, type Member } from './helpers.ts';
 
@@ -76,9 +77,16 @@ describe('a group’s own dates', () => {
     await addDate(klasse, { title: 'Grøt i klassen', date: '2026-12-17', time: '11:30:00' });
 
     expect(await dates()).toEqual([
-      { id: expect.any(Number), title: 'Foreldremøte', date: '2026-12-10', time: null, note: null },
-      { id: expect.any(Number), title: 'Grøt i klassen', date: '2026-12-17', time: '11:30', note: null },
-      { id, title: 'Juleavslutning', date: '2026-12-17', time: '17:00', note: 'I gymsalen, ta med kake' }
+      { id: expect.any(Number), title: 'Foreldremøte', date: '2026-12-10', time: null, note: null, group: null },
+      { id: expect.any(Number), title: 'Grøt i klassen', date: '2026-12-17', time: '11:30', note: null, group: null },
+      {
+        id,
+        title: 'Juleavslutning',
+        date: '2026-12-17',
+        time: '17:00',
+        note: 'I gymsalen, ta med kake',
+        group: null
+      }
     ]);
   });
 
@@ -110,10 +118,14 @@ describe('a group’s own dates', () => {
     expect((await dates()).map((d) => d.id)).not.toContain(first.id);
   });
 
-  it('shows the group’s own dates, not its subgroups’', async () => {
+  it('shows the dates of the groups above, marked with their group, but not those of subgroups', async () => {
     const jentene = await group('3B jentene', { parent_uuid: klasse });
     await addDate(jentene, { title: 'Overnatting', date: '2027-01-15' });
-    expect((await dates(jentene)).map((d) => d.title)).toEqual(['Overnatting']);
+    const below = await dates(jentene);
+    expect(below.find((d) => d.title === 'Overnatting')?.group).toBeNull();
+    const above = (await dates()).map((d) => ({ ...d, group: { uuid: klasse, name: '3B' } }));
+    expect(above.length).toBeGreaterThan(0);
+    expect(below.filter((d) => d.group)).toEqual(above);
     expect((await dates()).map((d) => d.title)).not.toContain('Overnatting');
   });
 
@@ -132,5 +144,59 @@ describe('a group’s own dates', () => {
     const { id } = (await db('companies').where({ uuid: leir }).first('id')) as { id: number };
     await as(ola).delete(`/api/companies/${leir}`).expect(200);
     expect(await db('group_dates').where({ company_id: id })).toEqual([]);
+  });
+});
+
+describe('«Snart» on Hjem', () => {
+  it('has the dates of groups your family is in, the groups above them and groups you follow, saying who is there', async () => {
+    const ella = (await as(ola).post('/api/contacts').send({ first_name: 'Ella' }).expect(201)).body.contact
+      .uuid as string;
+    await as(ola)
+      .post('/api/relationships')
+      .send({ contact_uuid: ella, related_contact_uuid: ola.contactUuid, type: 'parent' })
+      .expect(201);
+    const skole = await group('Lilleby skole', { type: 'school' });
+    const klasse3c = await group('3C', { parent_uuid: skole });
+    await as(ola).post(`/api/companies/${klasse3c}/employees`).send({ contact_uuid: ella }).expect(201);
+    const kor = await group('Koret', { type: 'club' });
+    await as(ola).put(`/api/companies/${kor}`).send({ is_followed: true }).expect(200);
+    const fotball = await group('Fotball', { type: 'team' });
+
+    await addDate(klasse3c, { title: 'Juleavslutning', date: '2026-12-17', time: '17:00', note: 'Ta med kake' });
+    await addDate(skole, { title: 'Julekonsert', date: '2026-12-17', time: '12:00' });
+    await addDate(kor, { title: 'Konsert', date: '2026-12-13' });
+    await addDate(fotball, { title: 'Cup', date: '2026-12-12' });
+    await addDate(klasse3c, { title: 'Vinterferie', date: '2027-02-22' });
+
+    const res = await as(ola).get('/api/calendar/upcoming?from=2026-12-10&days=21').expect(200);
+    const items = Upcoming.parse(res.body).items.filter((i) => i.kind === 'group_date');
+    const strict = UpcomingItem.options.find((o) => o.shape.kind.value === 'group_date');
+    for (const item of items) {
+      strict?.strict().parse(item);
+    }
+    const withElla = [{ uuid: ella, first_name: 'Ella', last_name: null }];
+    expect(items).toEqual([
+      {
+        kind: 'group_date',
+        date: '2026-12-13',
+        event: { id: expect.any(Number), title: 'Konsert', time: null, note: null },
+        group: { uuid: kor, name: 'Koret', type: 'club' },
+        family: []
+      },
+      {
+        kind: 'group_date',
+        date: '2026-12-17',
+        event: { id: expect.any(Number), title: 'Julekonsert', time: '12:00', note: null },
+        group: { uuid: skole, name: 'Lilleby skole', type: 'school' },
+        family: withElla
+      },
+      {
+        kind: 'group_date',
+        date: '2026-12-17',
+        event: { id: expect.any(Number), title: 'Juleavslutning', time: '17:00', note: 'Ta med kake' },
+        group: { uuid: klasse3c, name: '3C', type: 'class' },
+        family: withElla
+      }
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ContextLine, PersonRef } from './contacts.ts';
+import { ContextLine, GroupRef, PersonRef } from './contacts.ts';
 import { Flag, Timestamp } from './common.ts';
 
 const UpcomingPerson = PersonRef.extend({ avatar: z.string().nullable() });
@@ -39,6 +39,20 @@ export const UpcomingItem = z.discriminatedUnion('kind', [
     event: z.object({ uuid: z.string(), name: z.string(), event_type: z.string() }),
     /** Outgoing presents that are bought, out of all that are not cancelled. */
     gifts: z.object({ ready: z.number().int(), total: z.number().int() })
+  }),
+  z.object({
+    kind: z.literal('group_date'),
+    date: z.string(),
+    /** A group's own date: «Juleavslutning», maybe at a time (HH:MM), with a note («Ta med kake»). */
+    event: z.object({
+      id: z.number().int(),
+      title: z.string(),
+      time: z.string().nullable(),
+      note: z.string().nullable()
+    }),
+    group: GroupRef.extend({ type: z.string() }),
+    /** Your family (not you) in the group or a group under it, closest first: «Ellas klasse». */
+    family: z.array(PersonRef)
   })
 ]);
 export type UpcomingItem = z.infer<typeof UpcomingItem>;
@@ -46,8 +60,9 @@ export type UpcomingItem = z.infer<typeof UpcomingItem>;
 /**
  * GET /api/calendar/upcoming?from=YYYY-MM-DD&days=21
  * Birthdays of people close to you, yearly life events marked «remind every
- * year», and gift events (Christmas) in the window, in date order.
- * Group events come with groups (plan phase 6).
+ * year», gift events (Christmas), and the dates of groups you or your family
+ * are in or that you follow (with the dates of the groups above them), in the
+ * window, in date order.
  */
 export const Upcoming = z.object({
   from: z.string(),

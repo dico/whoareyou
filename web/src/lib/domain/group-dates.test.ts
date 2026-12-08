@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupDate, GroupPage, GroupPerson } from '#contracts';
-import { comingSub, comingTitle, comingUp, dateSub, pastDates } from './group-dates.ts';
+import {
+  comingSub,
+  comingTitle,
+  comingUp,
+  dateSub,
+  pastDates,
+  possessive,
+  whoseGroup
+} from './group-dates.ts';
 
 const now = new Date(2026, 11, 5, 12);
 
@@ -26,9 +34,10 @@ function date(
   title: string,
   day: string,
   time: string | null = null,
-  note: string | null = null
+  note: string | null = null,
+  group: GroupDate['group'] = null
 ): GroupDate {
-  return { id, title, date: day, time, note };
+  return { id, title, date: day, time, note, group };
 }
 
 const page: GroupPage = {
@@ -60,6 +69,7 @@ const page: GroupPage = {
     date(2, 'Julebord', '2026-12-05'),
     date(3, 'Grøt', '2026-12-17', '11:30'),
     date(4, 'Juleavslutning', '2026-12-17', '17:00', 'I gymsalen'),
+    date(7, 'Julekonsert', '2026-12-10', null, null, { uuid: 'school', name: 'Lilleby skole' }),
     date(6, 'Vinterferie', '2027-02-22')
   ]
 };
@@ -68,12 +78,13 @@ describe('a group’s own dates', () => {
   it('come with the birthdays, soonest first, the group’s dates first on the same day', () => {
     expect(comingUp(page, now).map(comingTitle)).toEqual([
       'Julebord',
+      'Julekonsert · Lilleby skole',
       'Grøt',
-      'Juleavslutning',
-      'Emil fyller 36'
+      'Juleavslutning'
     ]);
     expect(comingUp(page, now, 366, Infinity).map(comingTitle)).toEqual([
       'Julebord',
+      'Julekonsert · Lilleby skole',
       'Grøt',
       'Juleavslutning',
       'Emil fyller 36',
@@ -92,12 +103,27 @@ describe('a group’s own dates', () => {
     );
     expect(dateSub(date(1, 'Grøt', '2026-12-17', '09:05'))).toBe('Kl. 09:05');
     expect(dateSub(date(1, 'Dugnad', '2026-12-17', null, 'Ta med rive'))).toBe('Ta med rive');
-    const [julebord, grot, , emil] = comingUp(page, now);
+    const [julebord, , grot, , emil] = comingUp(page, now, 60, Infinity);
     expect(julebord && comingSub(julebord, now)).toBe('I dag');
     expect(grot && comingSub(grot, now)).toBe('Kl. 11:30');
     expect(emil && comingSub(emil, now)).toBe('Om 12 dager');
     const [planning, meeting] = pastDates(page, now);
     expect(planning && comingSub(planning, now)).not.toBe('');
     expect(meeting && comingSub(meeting, now)).toBe('Kl. 18:00 · I klasserommet');
+  });
+});
+
+describe('a group date in «Snart»', () => {
+  it('says whose group it is when your family is in it', () => {
+    const ella = { first_name: 'Ella' };
+    const class3b = { name: '3B', type: 'class' };
+    expect(whoseGroup(class3b, [ella])).toBe('Ellas klasse, 3B');
+    expect(whoseGroup(class3b, [ella, { first_name: 'Jonas' }])).toBe("Ella og Jonas' klasse, 3B");
+    expect(whoseGroup({ name: 'Byåsen J2018', type: 'team' }, [ella])).toBe(
+      'Ellas lag, Byåsen J2018'
+    );
+    expect(whoseGroup(class3b, [])).toBe('3B');
+    expect(whoseGroup({ name: 'Fosen IKT', type: 'company' }, [ella])).toBe('Fosen IKT');
+    expect(possessive('Ola')).toBe('Olas');
   });
 });

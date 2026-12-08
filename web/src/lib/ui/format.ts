@@ -31,6 +31,11 @@ export function formatDateTime(at: Date | string): string {
   );
 }
 
+/** 7. des. 2026 */
+export function formatShortDate(at: Date | string): string {
+  return dateFormat({ dateStyle: 'medium' }).format(typeof at === 'string' ? new Date(at) : at);
+}
+
 const relativeCache = new Map<string, Intl.RelativeTimeFormat>();
 
 function relativeFormat(): Intl.RelativeTimeFormat {

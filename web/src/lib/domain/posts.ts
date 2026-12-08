@@ -302,6 +302,8 @@ export function soonTitle(item: UpcomingItem): string {
       });
     case 'gift_event':
       return item.event.name;
+    case 'group_date':
+      return item.event.title;
   }
 }
 

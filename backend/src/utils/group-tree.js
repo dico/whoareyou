@@ -50,6 +50,19 @@ export function ancestorPath(tree, id) {
   return path;
 }
 
+/** The ids above a group, from its parent up to the top. */
+export function ancestorIds(tree, id) {
+  const out = [];
+  const seen = new Set([id]);
+  let cur = tree.byId.get(id);
+  while (cur?.parent_id && !seen.has(cur.parent_id)) {
+    seen.add(cur.parent_id);
+    out.push(cur.parent_id);
+    cur = tree.byId.get(cur.parent_id);
+  }
+  return out;
+}
+
 /** True if making `parentId` the parent of `id` would create a loop. */
 export function wouldCreateCycle(tree, id, parentId) {
   return descendantIds(tree, id).includes(parentId);

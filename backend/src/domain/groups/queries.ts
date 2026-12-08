@@ -4,7 +4,7 @@
 import { db } from '../../db.js';
 import type { GroupDate, GroupDirectory, GroupMembership, GroupPage, GroupPerson } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
-import { ancestorPath, buildGroupTree, descendantIds } from '../../utils/group-tree.js';
+import { ancestorIds, ancestorPath, buildGroupTree, descendantIds } from '../../utils/group-tree.js';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle, toIso } from '../contacts/queries.ts';
 import { groupPostCount } from '../posts/queries.ts';
@@ -139,30 +139,45 @@ function ageOf(birthYear: number | null, month: number | null, day: number | nul
   return now.getFullYear() - birthYear - (birthdayPassed ? 0 : 1);
 }
 
-/** The group's own dates («Juleavslutning»), by day and time. Its subgroups' are on their own pages. */
-function loadDates(ctx: MemberCtx, groupId: number) {
-  return db('group_dates')
-    .where({ tenant_id: ctx.tenantId, company_id: groupId })
+type DateRow = Omit<GroupDate, 'group'> & { company_id: number; group_uuid: string; group_name: string };
+
+/**
+ * The group's own dates («Juleavslutning») and those of the groups above it («Juleavslutning
+ * · Haukås skole»), by day and time. A subgroup's dates are on its own page only.
+ */
+async function loadDates(ctx: MemberCtx, tree: Tree, groupId: number): Promise<GroupDate[]> {
+  const rows = (await db('group_dates')
+    .join('companies', 'group_dates.company_id', 'companies.id')
+    .where('group_dates.tenant_id', ctx.tenantId)
+    .whereIn('group_dates.company_id', [groupId, ...(ancestorIds(tree, groupId) as number[])])
     .select(
-      'id',
-      'title',
-      db.raw("DATE_FORMAT(`date`, '%Y-%m-%d') as `date`"),
-      db.raw("TIME_FORMAT(`time`, '%H:%i') as `time`"),
-      'note'
+      'group_dates.id',
+      'group_dates.title',
+      db.raw("DATE_FORMAT(group_dates.`date`, '%Y-%m-%d') as `date`"),
+      db.raw("TIME_FORMAT(group_dates.`time`, '%H:%i') as `time`"),
+      'group_dates.note',
+      'group_dates.company_id',
+      'companies.uuid as group_uuid',
+      'companies.name as group_name'
     )
-    .orderBy([{ column: 'group_dates.date' }, { column: 'group_dates.time' }, { column: 'id' }]) as Promise<GroupDate[]>;
+    .orderBy([
+      { column: 'group_dates.date' },
+      { column: 'group_dates.time' },
+      { column: 'group_dates.id' }
+    ])) as DateRow[];
+  return rows.map(({ company_id, group_uuid, group_name, ...date }) => ({
+    ...date,
+    group: company_id === groupId ? null : { uuid: group_uuid, name: group_name }
+  }));
 }
 
 /** GET /api/companies/:uuid/page */
 export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
   const ctx = requireMember(anyCtx);
   const group = await findGroup(ctx, uuid);
-  const [circle, companies, dates] = await Promise.all([
-    loadCircle(ctx),
-    loadCompanies(ctx),
-    loadDates(ctx, group.id)
-  ]);
+  const [circle, companies] = await Promise.all([loadCircle(ctx), loadCompanies(ctx)]);
   const tree = treeOf(companies);
+  const dates = await loadDates(ctx, tree, group.id);
   const subtree = below(tree, group.id);
 
   const links = (await db('contact_companies')

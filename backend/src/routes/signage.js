@@ -1,14 +1,17 @@
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
-import crypto from 'crypto';
 import { db } from '../db.js';
-import { AppError } from '../utils/errors.js';
+import { ctxFromRequest } from '../platform/ctx.ts';
+import {
+  createScreen,
+  deleteScreen,
+  hashToken,
+  markScreenSeen,
+  newScreenToken,
+  updateScreen,
+} from '../domain/signage/service.ts';
 
+// Reads here; every write goes through domain/signage/service.ts.
 const router = Router();
-
-function hashToken(token) {
-  return crypto.createHash('sha256').update(token).digest('hex');
-}
 
 function serializeScreen(row, includeToken) {
   const out = {
@@ -61,55 +64,8 @@ router.get('/', async (req, res, next) => {
 // POST /api/signage — create new screen
 router.post('/', async (req, res, next) => {
   try {
-    const { name, contact_uuids } = req.body || {};
-    if (!name?.trim()) throw new AppError('Name is required', 400);
-    if (!Array.isArray(contact_uuids) || !contact_uuids.length) {
-      throw new AppError('At least one contact is required', 400);
-    }
-
-    // Validate contacts belong to tenant
-    const validContacts = await db('contacts')
-      .where({ tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .whereIn('uuid', contact_uuids)
-      .pluck('uuid');
-    if (validContacts.length !== contact_uuids.length) {
-      throw new AppError('One or more contacts not found', 404);
-    }
-
-    const uuid = uuidv4();
-    const token = crypto.randomBytes(48).toString('base64url');
-    const token_hash = hashToken(token);
-
-    const config = {
-      visibility_filter: req.body.visibility_filter === 'shared_family' ? 'shared_family' : 'shared',
-      days_back: Number.isFinite(req.body.days_back) ? Math.max(0, req.body.days_back) || null : null,
-      display_mode: req.body.display_mode === 'feed' ? 'feed' : 'slideshow',
-      slide_interval: Math.min(Math.max(parseInt(req.body.slide_interval) || 15, 5), 120),
-      show_body: !!req.body.show_body,
-      show_contact_name: req.body.show_contact_name !== false,
-      show_reactions: !!req.body.show_reactions,
-      show_comments: !!req.body.show_comments,
-      show_date: req.body.show_date !== false,
-      max_posts: Math.min(Math.max(parseInt(req.body.max_posts) || 3, 1), 6),
-      shuffle: !!req.body.shuffle,
-      include_sensitive: !!req.body.include_sensitive,
-      feed_layout: req.body.feed_layout === 'vertical' ? 'vertical' : 'horizontal',
-      multi_image: ['collage', 'first', 'rotate'].includes(req.body.multi_image) ? req.body.multi_image : 'rotate',
-      image_fit: req.body.image_fit === 'cover' ? 'cover' : 'contain',
-    };
-
-    await db('signage_screens').insert({
-      uuid,
-      tenant_id: req.tenantId,
-      name: name.trim().slice(0, 255),
-      token,
-      token_hash,
-      contact_uuids: JSON.stringify(contact_uuids),
-      ...config,
-    });
-
-    const row = await db('signage_screens').where({ uuid }).first();
+    const id = await createScreen(ctxFromRequest(req), req.body || {});
+    const row = await db('signage_screens').where({ id }).first();
     res.status(201).json({ screen: serializeScreen(row) });
   } catch (err) { next(err); }
 });
@@ -117,62 +73,8 @@ router.post('/', async (req, res, next) => {
 // PATCH /api/signage/:uuid — update screen config
 router.patch('/:uuid', async (req, res, next) => {
   try {
-    const row = await db('signage_screens')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .first();
-    if (!row) throw new AppError('Screen not found', 404);
-
-    const updates = {};
-    if (typeof req.body.name === 'string' && req.body.name.trim()) {
-      updates.name = req.body.name.trim().slice(0, 255);
-    }
-    if (Array.isArray(req.body.contact_uuids) && req.body.contact_uuids.length) {
-      const valid = await db('contacts')
-        .where({ tenant_id: req.tenantId })
-        .whereNull('deleted_at')
-        .whereIn('uuid', req.body.contact_uuids)
-        .pluck('uuid');
-      if (valid.length !== req.body.contact_uuids.length) {
-        throw new AppError('One or more contacts not found', 404);
-      }
-      updates.contact_uuids = JSON.stringify(req.body.contact_uuids);
-    }
-    if (req.body.is_active !== undefined) updates.is_active = !!req.body.is_active;
-    if (req.body.visibility_filter !== undefined) {
-      updates.visibility_filter = req.body.visibility_filter === 'shared_family' ? 'shared_family' : 'shared';
-    }
-    if (req.body.days_back !== undefined) {
-      updates.days_back = Number.isFinite(req.body.days_back) ? Math.max(0, req.body.days_back) || null : null;
-    }
-    if (req.body.display_mode !== undefined) {
-      updates.display_mode = req.body.display_mode === 'feed' ? 'feed' : 'slideshow';
-    }
-    if (req.body.slide_interval !== undefined) {
-      updates.slide_interval = Math.min(Math.max(parseInt(req.body.slide_interval) || 15, 5), 120);
-    }
-    const boolFields = ['show_body', 'show_contact_name', 'show_reactions', 'show_comments', 'show_date', 'shuffle', 'include_sensitive'];
-    for (const f of boolFields) {
-      if (req.body[f] !== undefined) updates[f] = !!req.body[f];
-    }
-    if (req.body.max_posts !== undefined) {
-      updates.max_posts = Math.min(Math.max(parseInt(req.body.max_posts) || 3, 1), 6);
-    }
-    if (req.body.feed_layout !== undefined) {
-      updates.feed_layout = req.body.feed_layout === 'vertical' ? 'vertical' : 'horizontal';
-    }
-    if (req.body.multi_image !== undefined) {
-      updates.multi_image = ['collage', 'first', 'rotate'].includes(req.body.multi_image) ? req.body.multi_image : 'rotate';
-    }
-    if (req.body.image_fit !== undefined) {
-      updates.image_fit = req.body.image_fit === 'cover' ? 'cover' : 'contain';
-    }
-
-    if (Object.keys(updates).length) {
-      updates.updated_at = db.fn.now();
-      await db('signage_screens').where({ id: row.id }).update(updates);
-    }
-
-    const fresh = await db('signage_screens').where({ id: row.id }).first();
+    const id = await updateScreen(ctxFromRequest(req), req.params.uuid, req.body || {});
+    const fresh = await db('signage_screens').where({ id }).first();
     res.json({ screen: serializeScreen(fresh) });
   } catch (err) { next(err); }
 });
@@ -180,10 +82,7 @@ router.patch('/:uuid', async (req, res, next) => {
 // DELETE /api/signage/:uuid
 router.delete('/:uuid', async (req, res, next) => {
   try {
-    const deleted = await db('signage_screens')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .delete();
-    if (!deleted) throw new AppError('Screen not found', 404);
+    await deleteScreen(ctxFromRequest(req), req.params.uuid);
     res.json({ success: true });
   } catch (err) { next(err); }
 });
@@ -191,16 +90,7 @@ router.delete('/:uuid', async (req, res, next) => {
 // POST /api/signage/:uuid/regenerate-token — issue a new token
 router.post('/:uuid/regenerate-token', async (req, res, next) => {
   try {
-    const row = await db('signage_screens')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .first();
-    if (!row) throw new AppError('Screen not found', 404);
-    const token = crypto.randomBytes(48).toString('base64url');
-    await db('signage_screens').where({ id: row.id }).update({
-      token,
-      token_hash: hashToken(token),
-      updated_at: db.fn.now(),
-    });
+    const token = await newScreenToken(ctxFromRequest(req), req.params.uuid);
     res.json({ token });
   } catch (err) { next(err); }
 });
@@ -219,8 +109,7 @@ router.get('/feed/:token', async (req, res, next) => {
     }
 
     // Update last_accessed_at (fire-and-forget)
-    db('signage_screens').where({ id: screen.id })
-      .update({ last_accessed_at: db.fn.now() }).catch(() => {});
+    markScreenSeen(screen.id).catch(() => {});
 
     const contactUuids = parseJson(screen.contact_uuids, []);
     if (!contactUuids.length) {

@@ -21,7 +21,8 @@ describe('sectionsFor', () => {
     expect(sectionsFor(undefined).map((s) => s.path)).toEqual([
       '/profile',
       '/settings/notifications',
-      '/settings/security'
+      '/settings/security',
+      '/settings/signage'
     ]);
   });
 
