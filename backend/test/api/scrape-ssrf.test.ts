@@ -3,7 +3,6 @@
 // the local network: they use platform/remote-image.ts, which checks the DNS answer on
 // every connection and every redirect, and only allows ports 80 and 443.
 // Nothing goes out: DNS and the HTTP client are replaced by a fake internet below.
-import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Page = { status: number; headers: Record<string, string>; body: string };
