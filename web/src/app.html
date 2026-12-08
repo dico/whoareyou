@@ -20,8 +20,12 @@
     <script>
       // Pick the theme before first paint so dark mode never flashes light.
       // 'way2-theme' is 'light', 'dark' or missing (follow the device).
+      // A sandboxed frame (an info screen) has no localStorage: reading it throws there.
       (function () {
-        var t = localStorage.getItem('way2-theme');
+        var t = null;
+        try {
+          t = localStorage.getItem('way2-theme');
+        } catch (e) {}
         var dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       })();
