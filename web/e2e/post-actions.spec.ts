@@ -126,6 +126,8 @@ test('«Flytt» to a person, and back to the timeline', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Flytt' }).click();
   await expect(page.getByText('Flyttet til Leif Nordby')).toBeVisible();
   expect(store(page).changes).toEqual([{ uuid: 't-snow', body: { about_contact_uuid: 'p-leif' } }]);
+  // The sheet closes first (slow under load): a click while it closes doesn't reach the menu
+  await expect(sheet).toBeHidden();
 
   // Now about Leif: «Til tidslinjen» is offered
   await (

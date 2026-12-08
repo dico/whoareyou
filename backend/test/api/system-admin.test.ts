@@ -57,7 +57,12 @@ afterEach(async () => {
   await setSetting('login_country_whitelist', '');
 });
 afterAll(async () => {
-  for (const key of KEYS) await setSetting(key, saved[key] ?? '');
+  // A setting that wasn't there goes away again: '' would read as «off» (portal_enabled)
+  // in the files that run after this one.
+  for (const key of KEYS) {
+    if (saved[key] === null) await db('system_settings').where({ key }).delete();
+    else await setSetting(key, saved[key]!);
+  }
   await db.destroy();
 });
 
