@@ -3,8 +3,11 @@
 // deleted, each write telling open screens (signage.changed); the feed is read by
 // its token without a login, and stops when the screen is off or the link is replaced.
 // Strict contracts, so a field the API adds but the contract lacks fails here.
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { config } from '../../src/config/index.js';
 import {
   ApiErrorBody,
   SignageConfig,
@@ -160,6 +163,24 @@ describe('Infoskjerm', () => {
 
     const seen = strictList.parse((await as(ola).get('/api/signage').expect(200)).body);
     expect(seen.screens[0]?.last_accessed_at).toEqual(expect.any(String));
+  });
+
+  it('shows the pictures by the token in the path, without any cookie (a frame on another site sends none)', async () => {
+    const feed = strictFeed.parse((await feedOf(screen.token ?? '').expect(200)).body);
+    const filePath = feed.posts.find((p) => p.images.length)?.images[0]?.file_path ?? '';
+    const rel = filePath.replace(/^\/uploads\//, '');
+    const abs = path.join(config.uploads.dir, rel);
+    await fs.mkdir(path.dirname(abs), { recursive: true });
+    await fs.writeFile(abs, 'webp');
+    // As the info screen asks for it (web/src/lib/api/queries/signage.ts), from a frame on another site
+    const res = await request(app)
+      .get(`/api/signage/media/${encodeURIComponent(screen.token ?? '')}?path=${encodeURIComponent(rel)}`)
+      .set('Sec-Fetch-Site', 'cross-site')
+      .expect(200);
+    expect(res.headers['content-type']).toBe('image/webp');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    // /uploads itself needs the login (the app's media cookie), which the screen does not have
+    await request(app).get(filePath).expect(401);
   });
 
   it('stops showing when turned off or given a new link', async () => {

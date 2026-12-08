@@ -8,7 +8,7 @@ import rateLimit from 'express-rate-limit';
 import { config } from './config/index.js';
 import { db } from './db.js';
 import { errorHandler } from './http/middleware/error.ts';
-import { authenticate } from './middleware/auth.js';
+import { authenticate, authenticateMedia } from './middleware/auth.js';
 import { tenantScope } from './middleware/tenant.js';
 import { accessControl } from './middleware/access-control.js';
 import authRoutes from './routes/auth.js';
@@ -283,15 +283,14 @@ app.use('/api/export', exportLimiter, authenticate, tenantScope, exportRoutes);
 app.use('/api/books', authenticate, tenantScope, bookRoutes);
 app.use('/api', authenticate, tenantScope, uploadRoutes);
 
-// Protected file serving — auth check + tenant validation
+// Protected file serving — auth check + tenant validation. In the app the media cookie
+// (way_media, http/refresh-cookie.ts), which <img> and <video> send by themselves; scripts and
+// API tokens send the Authorization header. Never a token in the address (?token= is ignored:
+// it ended up in proxy logs, cache keys and the history).
 app.use('/uploads/', (req, res, next) => {
-  if (!req.headers.authorization && req.query.token) {
-    req.headers.authorization = `Bearer ${req.query.token}`;
-  }
-  next();
-}, (req, res, next) => {
   // Try main auth first, fall back to portal auth
-  authenticate(req, res, (err) => {
+  const main = req.headers.authorization ? authenticate : authenticateMedia;
+  main(req, res, (err) => {
     if (err || !req.user) {
       // Try portal auth
       import('./middleware/portal-auth.js').then(({ portalAuthenticate }) => {

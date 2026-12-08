@@ -5,6 +5,8 @@ import { AppError } from '../utils/errors.js';
 import { isApiToken, hashApiToken, checkApiTokenAccess } from '../utils/api-token-policy.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { getClientIp } from '../utils/ip.js';
+import { readMediaCookie } from '../http/refresh-cookie.ts';
+import { householdOf } from '../domain/auth/sessions.ts';
 
 /**
  * API tokens (way_…) for AI agents and scripts. Acts as the creating user,
@@ -98,67 +100,101 @@ export async function authenticate(req, res, next) {
     if (payload.purpose || payload.type || !payload.sid) {
       return next(new AppError('Authentication required', 401));
     }
-    // A revoked or expired session stops at once, not when the access token runs out.
-    const session = await db('sessions')
-      .where({ uuid: payload.sid, user_id: payload.userId, is_active: true })
-      .where('expires_at', '>', new Date())
-      .select('show_sensitive_until')
-      .first();
-    if (!session) {
-      return next(new AppError('Session expired', 401));
-    }
-
-    const user = await db('users')
-      .where({ id: payload.userId, is_active: true })
-      .first();
-
-    if (!user) {
-      return next(new AppError('User not found or inactive', 401));
-    }
-
-    const activeTenantId = payload.tenantId || user.tenant_id;
-
-    // Verify user is a member of the active tenant. The role is the one there: each
-    // household has its own, users.role at home and the membership's elsewhere
-    // (domain/auth/household.ts, roleIn).
-    let role = user.role;
-    if (activeTenantId !== user.tenant_id) {
-      const membership = await db('tenant_members')
-        .where({ user_id: user.id, tenant_id: activeTenantId })
-        .first();
-      if (!membership) {
-        return next(new AppError('Tenant membership revoked', 403));
-      }
-      role = membership.role || 'member';
-    }
-
-    // Read sensitive-mode state from the session row. The toggle lives on
-    // the session, not the user, so each device has its own state. A NULL
-    // or past timestamp means sensitive content is hidden (the default).
-    let showSensitive = false;
-    if (session.show_sensitive_until) {
-      showSensitive = new Date(session.show_sensitive_until) > new Date();
-    }
-
-    req.user = {
-      id: user.id,
-      uuid: user.uuid,
-      homeTenantId: user.tenant_id,
-      tenantId: activeTenantId,
-      email: user.email,
-      role,
-      isSystemAdmin: !!user.is_system_admin,
-      sessionId: payload.sid || null,
-    };
-    req.showSensitive = showSensitive;
-
-    next();
+    next(await signInSession(req, payload));
   } catch (err) {
     if (err.name === 'TokenExpiredError') {
       return next(new AppError('Token expired', 401));
     }
     next(new AppError('Invalid token', 401));
   }
+}
+
+/**
+ * /uploads with the media cookie (http/refresh-cookie.ts): a token with `purpose: 'media'`,
+ * which authenticate refuses, so it opens files and nothing else. Its session must be live,
+ * as for an access token, and the household is the one the session is in now.
+ */
+export async function authenticateMedia(req, res, next) {
+  const raw = readMediaCookie(req);
+  if (!raw) return next(new AppError('Authentication required', 401));
+  let payload;
+  try {
+    payload = jwt.verify(raw, config.jwt.secret);
+  } catch {
+    return next(new AppError('Invalid token', 401));
+  }
+  if (payload.purpose !== 'media' || payload.type || !payload.sid) {
+    return next(new AppError('Authentication required', 401));
+  }
+  try {
+    next(await signInSession(req, { userId: payload.userId, sid: payload.sid, tenantId: 'session' }));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Sets req.user and req.showSensitive for a live session of an active user, in `tenantId`
+ * (null: their own household; 'session': the one the session is in). Returns the error to
+ * pass on, or undefined.
+ */
+async function signInSession(req, { userId, sid, tenantId }) {
+  // A revoked or expired session stops at once, not when the access token runs out.
+  const session = await db('sessions')
+    .where({ uuid: sid, user_id: userId, is_active: true })
+    .where('expires_at', '>', new Date())
+    .select('show_sensitive_until', 'active_tenant_id', 'user_id')
+    .first();
+  if (!session) {
+    return new AppError('Session expired', 401);
+  }
+
+  const user = await db('users')
+    .where({ id: userId, is_active: true })
+    .first();
+
+  if (!user) {
+    return new AppError('User not found or inactive', 401);
+  }
+
+  const activeTenantId = tenantId === 'session'
+    ? await householdOf(session, user.tenant_id)
+    : tenantId || user.tenant_id;
+
+  // Verify user is a member of the active tenant. The role is the one there: each
+  // household has its own, users.role at home and the membership's elsewhere
+  // (domain/auth/household.ts, roleIn).
+  let role = user.role;
+  if (activeTenantId !== user.tenant_id) {
+    const membership = await db('tenant_members')
+      .where({ user_id: user.id, tenant_id: activeTenantId })
+      .first();
+    if (!membership) {
+      return new AppError('Tenant membership revoked', 403);
+    }
+    role = membership.role || 'member';
+  }
+
+  // Read sensitive-mode state from the session row. The toggle lives on
+  // the session, not the user, so each device has its own state. A NULL
+  // or past timestamp means sensitive content is hidden (the default).
+  let showSensitive = false;
+  if (session.show_sensitive_until) {
+    showSensitive = new Date(session.show_sensitive_until) > new Date();
+  }
+
+  req.user = {
+    id: user.id,
+    uuid: user.uuid,
+    homeTenantId: user.tenant_id,
+    tenantId: activeTenantId,
+    email: user.email,
+    role,
+    isSystemAdmin: !!user.is_system_admin,
+    sessionId: sid,
+  };
+  req.showSensitive = showSensitive;
+  return undefined;
 }
 
 // Middleware: require system admin

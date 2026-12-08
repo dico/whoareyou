@@ -2,6 +2,8 @@
 // cookie»): every way in sets it and none puts it in the body, refresh reads it and swaps it,
 // logout clears it, a request from another site or without the header is refused, and an
 // ended session cannot be refreshed. A switched household survives a refresh.
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import jwt from 'jsonwebtoken';
 import * as OTPAuth from 'otpauth';
 import request from 'supertest';
@@ -12,13 +14,15 @@ import { app, createFamily, db, sessionToken, type Member } from './helpers.ts';
 const PASSWORD = 'test-passord-123';
 const CSRF = { 'X-Requested-With': 'fetch' };
 
-let liv: Member, siv: Member, tor: Member;
+let liv: Member, siv: Member, tor: Member, ask: Member;
 let otherTenantId: number;
 
 beforeAll(async () => {
   const family = await createFamily(['Liv', 'Siv', 'Tor']);
   [liv, siv, tor] = family.members as [Member, Member, Member];
-  otherTenantId = (await createFamily(['Ask'])).tenantId;
+  const other = await createFamily(['Ask']);
+  otherTenantId = other.tenantId;
+  [ask] = other.members as [Member];
 });
 
 afterAll(async () => {
@@ -299,6 +303,91 @@ describe('logout', () => {
     const signedIn = await login(await emailOf(liv)).expect(200);
     await request(app).post('/api/auth/logout').set(CSRF).set('Authorization', `Bearer ${signedIn.body.token}`).expect(200);
     await refresh(cookieOf(signedIn)).expect(401);
+  });
+});
+
+describe('the media cookie for /uploads', () => {
+  /** `way_media=<value>` from an answer, to send back. */
+  function mediaOf(res: request.Response): string {
+    const lines = (res.headers['set-cookie'] as unknown as string[] | undefined) ?? [];
+    const line = lines.find((l) => l.startsWith('way_media='));
+    if (!line) throw new Error(`no way_media cookie: ${JSON.stringify(res.headers['set-cookie'])}`);
+    return line.split(';')[0] ?? '';
+  }
+  const mediaLine = (res: request.Response) =>
+    ((res.headers['set-cookie'] as unknown as string[] | undefined) ?? []).find((l) => l.startsWith('way_media='));
+  /** A picture in the folder of `member`'s person, on disk as an upload leaves it. */
+  async function pictureOf(member: Member) {
+    const rel = `contacts/${member.contactUuid}/photo_media_test.webp`;
+    const abs = path.join(config.uploads.dir, rel);
+    await fs.mkdir(path.dirname(abs), { recursive: true });
+    await fs.writeFile(abs, 'webp');
+    return `/uploads/${rel}`;
+  }
+  const fetchFile = (url: string, cookie?: string) => {
+    const r = request(app).get(url);
+    return cookie ? r.set('Cookie', cookie) : r;
+  };
+
+  it('comes with the sign-in: httpOnly, SameSite=Strict, for /uploads only, and opens the household’s files', async () => {
+    const signedIn = await login(await emailOf(liv)).expect(200);
+    const line = mediaLine(signedIn) ?? '';
+    expect(line).toMatch(/; HttpOnly/i);
+    expect(line).toMatch(/; SameSite=Strict/i);
+    expect(line).toMatch(/; Path=\/uploads(;|$)/);
+    expect(Number(/Max-Age=(\d+)/.exec(line)?.[1])).toBe(12 * 3600);
+    const picture = await pictureOf(liv);
+    await fetchFile(picture, mediaOf(signedIn)).expect(200);
+    await fetchFile(picture).expect(401);
+    // The access token in the address is not read any more
+    await fetchFile(`${picture}?token=${encodeURIComponent(signedIn.body.token)}`).expect(401);
+    // Another household's files stay closed
+    await fetchFile(await pictureOf(ask), mediaOf(signedIn)).expect(403);
+  });
+
+  it('opens nothing but /uploads', async () => {
+    const media = mediaOf(await login(await emailOf(liv)).expect(200));
+    const token = decodeURIComponent(media.slice('way_media='.length));
+    expect(jwt.decode(token)).toMatchObject({ purpose: 'media' });
+    await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`).expect(401);
+    await fetchFile(await pictureOf(liv)).set('Authorization', `Bearer ${token}`).expect(401);
+  });
+
+  it('comes with every access token from a refresh, also when the refresh cookie stays', async () => {
+    const c0 = cookieOf(await login(await emailOf(liv)).expect(200));
+    const r1 = await refresh(c0).expect(200);
+    await fetchFile(await pictureOf(liv), mediaOf(r1)).expect(200);
+    const twin = await refresh(c0).expect(200);
+    expect(cookieLine(twin)).toBeUndefined();
+    await fetchFile(await pictureOf(liv), mediaOf(twin)).expect(200);
+  });
+
+  it('stops with the session, and logout clears it', async () => {
+    const signedIn = await login(await emailOf(liv)).expect(200);
+    const media = mediaOf(signedIn);
+    const out = await request(app).post('/api/auth/logout').set(CSRF).set('Cookie', cookieOf(signedIn)).expect(200);
+    expect(mediaLine(out)).toMatch(/^way_media=;.*Expires=Thu, 01 Jan 1970/);
+    expect(mediaLine(out)).toMatch(/; Path=\/uploads/);
+    await fetchFile(await pictureOf(liv), media).expect(401);
+  });
+
+  it('opens the files of the household the session is in', async () => {
+    await db('tenant_members').insert({ user_id: liv.id, tenant_id: otherTenantId, role: 'member' });
+    try {
+      const signedIn = await login(await emailOf(liv)).expect(200);
+      const media = mediaOf(signedIn);
+      const theirs = await pictureOf(ask);
+      await fetchFile(theirs, media).expect(403);
+      await request(app)
+        .post('/api/auth/switch-tenant')
+        .set('Authorization', `Bearer ${signedIn.body.token}`)
+        .send({ tenant_uuid: (await db('tenants').where({ id: otherTenantId }).first('uuid')).uuid })
+        .expect(200);
+      await fetchFile(theirs, media).expect(200);
+      await fetchFile(await pictureOf(liv), media).expect(403);
+    } finally {
+      await db('tenant_members').where({ user_id: liv.id, tenant_id: otherTenantId }).del();
+    }
   });
 });
 

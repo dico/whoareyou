@@ -1,15 +1,13 @@
-// Photos under /uploads need the login, and an <img> cannot send a header, so the access token
-// goes in the query string, as in v1 (frontend/js/utils/auth-url.js). It is the short-lived one
-// (15 minutes), never the refresh token. Only lib/api reads the token.
-import { currentToken } from './auth.ts';
+// Photos, videos and files under /uploads need the login. An <img> cannot send a header, so the
+// server sets an httpOnly cookie for /uploads with every access token (way_media,
+// backend/src/http/refresh-cookie.ts), and the browser sends it by itself. The address carries
+// no token: before, the access token went in ?token=, and with it into proxy logs, cache keys
+// and the history.
 import { apiBlob } from './client.ts';
 
+/** The address of a stored file (or anything else) as it is; null for none. */
 export function mediaUrl(path: string | null | undefined): string | null {
-  if (!path) return null;
-  if (!path.startsWith('/uploads/') || path.includes('token=')) return path;
-  const token = currentToken();
-  if (!token) return path;
-  return `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+  return path || null;
 }
 
 /**

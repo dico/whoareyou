@@ -37,7 +37,7 @@ import {
 } from '../domain/auth/invitations.ts';
 import { parse } from '../http/parse.ts';
 import {
-  clearRefreshCookie, cookieRequest, readRefreshCookie, sameSite, setRefreshCookie,
+  clearRefreshCookie, cookieRequest, readRefreshCookie, sameSite, setMediaCookie, setRefreshCookie,
 } from '../http/refresh-cookie.ts';
 import {
   endReusedSession, endSessionById, endSessionOfRefreshToken, householdOf, leaveTrustedNetwork, noteActivity,
@@ -63,10 +63,12 @@ function ctxOf(req) {
 
 /**
  * Signed in: the refresh token in the httpOnly cookie, the access token and who it is in the
- * body (the contract SignedIn). The refresh token is never in a body.
+ * body (the contract SignedIn), and the media cookie for /uploads. The refresh token is never
+ * in a body.
  */
-function signedIn(req, res, user, { accessToken, refreshToken, expiresAt }, status = 200) {
+function signedIn(req, res, user, { sessionUuid, accessToken, refreshToken, expiresAt }, status = 200) {
   setRefreshCookie(req, res, refreshToken, expiresAt);
+  setMediaCookie(req, res, { userId: user.id, sid: sessionUuid });
   res.status(status).json({
     token: accessToken,
     must_change_password: !!user.must_change_password,
@@ -308,6 +310,8 @@ router.post('/refresh', cookieRequest, async (req, res, next) => {
 
     const rotated = await rotateRefreshToken(found);
     if (rotated) setRefreshCookie(req, res, rotated, expiresAt);
+    // A new media cookie with every access token, also when the refresh cookie stays.
+    setMediaCookie(req, res, { userId: user.id, sid: session.uuid });
     await noteActivity(session.id, { ip: getClientIp(req) || 'unknown', userAgent: req.headers['user-agent'] || '' });
 
     // In the household the session switched to, while still a member there.

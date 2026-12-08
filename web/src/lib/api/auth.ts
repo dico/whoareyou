@@ -38,11 +38,6 @@ export function msUntilExpiry(token: string, now = Date.now()): number {
   }
 }
 
-/** The access token as it is now, without renewing (an <img> address, ./media.ts). */
-export function currentToken(): string | null {
-  return accessToken;
-}
-
 /**
  * Deletes the tokens kept in storage before the cookie, unread. The sessions they belonged to
  * were all ended at the switch (backend migration 119).

@@ -572,7 +572,8 @@ test('the map: a photo pin opens the photo, and the photo opens its post', async
   // The photo opens large in the image viewer, not in a new tab (b1cd0b1)
   await panel.getByRole('button', { name: 'Åpne bildet' }).click();
   const viewer = page.getByRole('dialog', { name: 'Bilde' });
-  await expect(viewer.locator('img')).toHaveAttribute('src', /\/uploads\/posts\/fjord-0\.jpg/);
+  // The address as stored: the login goes in the media cookie, never in ?token= (security.md)
+  await expect(viewer.locator('img')).toHaveAttribute('src', '/uploads/posts/fjord-0.jpg');
   await viewer.getByRole('button', { name: 'Lukk' }).click();
   await expect(viewer).toBeHidden();
   await panel.getByRole('button', { name: 'Åpne innlegget' }).click();
