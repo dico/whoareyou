@@ -8,12 +8,11 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import Camera from '@lucide/svelte/icons/camera';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Flower2 from '@lucide/svelte/icons/flower-2';
   import Gift from '@lucide/svelte/icons/gift';
   import Heart from '@lucide/svelte/icons/heart';
-  import PenLine from '@lucide/svelte/icons/pen-line';
+  import Plus from '@lucide/svelte/icons/plus';
   import Snowflake from '@lucide/svelte/icons/snowflake';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Star from '@lucide/svelte/icons/star';
@@ -49,6 +48,7 @@
   import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
+  import IconButton from '#lib/ui/IconButton.svelte';
   import Card from '#lib/ui/Card.svelte';
   import {
     daysBetween,
@@ -191,14 +191,7 @@
   title={greeting(user?.first_name ?? '', now)}
   phoneTitle={t('home.today')}
   eyebrow={formatToday(now)}
->
-  {#snippet actions()}
-    <Button icon={Camera} onclick={() => compose('photos')}>{t('home.uploadPhotos')}</Button>
-    <Button variant="primary" icon={PenLine} onclick={() => compose('text')}>
-      {t('home.newPost')}
-    </Button>
-  {/snippet}
-</PageHeader>
+/>
 <p class="phone-date">{formatToday(now)}</p>
 
 <div class="home">
@@ -361,6 +354,9 @@
       <h2 id="feed-title">{t('timeline.title')}</h2>
     </div>
     <Timeline bind:scope>
+      {#snippet action()}
+        <IconButton icon={Plus} label={t('home.newPost')} onclick={() => compose('text')} />
+      {/snippet}
       {#snippet composer()}
         <ComposerPrompt onopen={compose} />
       {/snippet}

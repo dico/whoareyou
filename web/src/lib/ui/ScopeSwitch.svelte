@@ -11,7 +11,8 @@
     value = $bindable(),
     label,
     onchange,
-    children
+    children,
+    action
   }: {
     options: SegmentOption<V>[];
     value: V;
@@ -19,12 +20,15 @@
     onchange?: (value: V) => void;
     /** The sentence, e.g. "Familien og de 14 du følger." */
     children?: Snippet;
+    /** At the far right of the row, e.g. a «+» for a new post. */
+    action?: Snippet;
   } = $props();
 </script>
 
 <div class="scope">
   <Segmented {options} bind:value {label} {onchange} />
   {#if children}<p class="what">{@render children()}</p>{/if}
+  {#if action}<div class="action">{@render action()}</div>{/if}
 </div>
 
 <style>
@@ -34,6 +38,10 @@
     align-items: center;
     gap: var(--s2) var(--s3);
     margin-bottom: var(--s3);
+  }
+
+  .action {
+    margin-left: auto;
   }
 
   .what {

@@ -27,7 +27,8 @@
     contact = null,
     group = null,
     showScope = true,
-    composer
+    composer,
+    action
   }: {
     scope?: TimelineScope;
     /** Only posts about or tagging this person. */
@@ -37,6 +38,8 @@
     showScope?: boolean;
     /** Above the posts: the box that opens the composer. */
     composer?: Snippet;
+    /** At the far right of the «Nære | Alle» row. */
+    action?: Snippet;
   } = $props();
 
   const feed = createInfiniteQuery(() => timelineQuery(scope, { contact, group }));
@@ -76,6 +79,7 @@
         { value: 'all', label: t('timeline.scope.all') }
       ]}
       bind:value={scope}
+      {action}
     >
       {#if scope === 'close'}
         {followed === null
