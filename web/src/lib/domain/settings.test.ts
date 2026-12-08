@@ -32,14 +32,15 @@ describe('sectionsFor', () => {
     ]);
   });
 
-  it('shows the household and the bin to admins only', () => {
+  it('shows the household, the bin and clean-up to admins only', () => {
     const member = { role: 'member' as const, is_system_admin: false };
     const admin = { role: 'admin' as const, is_system_admin: false };
     const paths = (user: typeof member | typeof admin) => sectionsFor(user).map((s) => s.path);
     expect(paths(member)).not.toContain('/settings/household');
     expect(paths(member)).not.toContain('/settings/trash');
+    expect(paths(member)).not.toContain('/settings/cleanup');
     expect(paths(admin)).toEqual(
-      expect.arrayContaining(['/settings/household', '/settings/trash'])
+      expect.arrayContaining(['/settings/household', '/settings/trash', '/settings/cleanup'])
     );
   });
 });

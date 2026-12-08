@@ -2886,5 +2886,174 @@
       "partnerOf": "Partner of {name}",
       "relatedTo": "{relation} of {name}"
     }
+  },
+  "cleanup": {
+    "title": "Clean-up",
+    "cardDesc": "People and addresses stored twice, missing family links and relationships that don't add up",
+    "intro": "What may be stored twice or wrongly. Nothing changes until you have seen exactly what will happen and said yes.",
+    "and": "{list} and {last}",
+    "relation": "{a} is {b}'s {type}",
+    "dismissed": "Set aside",
+    "showDismissed": "Show what is set aside",
+    "hideDismissed": "Hide what is set aside",
+    "noDismissed": "Nothing is set aside.",
+    "restore": "Show again",
+    "setAside": "Set aside",
+    "more": "More for {name}",
+    "tabs": {
+      "label": "What to clean up",
+      "people": "People",
+      "addresses": "Addresses",
+      "family": "Family",
+      "relations": "Relationships"
+    },
+    "people": {
+      "title": "May be the same person",
+      "none": "Nobody seems to be stored twice.",
+      "sure": "{n}%",
+      "merge": "Merge",
+      "notSame": "Not the same person",
+      "notSameQuestion": "Are {a} and {b} two different people?",
+      "notSameText": "The pair is no longer shown here. It is under «Set aside» and can be brought back. Neither of them changes.",
+      "restoreQuestion": "Show {a} and {b} as maybe the same person again?",
+      "restoreText": "The pair comes back in the list. Neither of them changes."
+    },
+    "merge": {
+      "title": "Merge two people",
+      "keep": "Who is kept?",
+      "keepOption": "Keep {name}",
+      "loading": "Working out what will happen …",
+      "question": "Merge {merge} ({what}) into {keep}?",
+      "questionEmpty": "Merge {merge} into {keep}?",
+      "moved": "Moved to {keep}: {what}.",
+      "dropped": "{keep} already has these, so they are deleted: {what}.",
+      "betweenOne": "The relationship between them is deleted.",
+      "between": "The {n} relationships between them are deleted.",
+      "filled": "Filled in for {keep}, where empty: {fields}.",
+      "differ": "Different for the two, and {keep}'s is kept: {fields}.",
+      "favorite": "{keep} is followed, as {merge} was.",
+      "sensitive": "{keep} becomes sensitive, as {merge} was.",
+      "visibility": "Visibility: {keep} keeps «{keepVis}». {merge} had «{mergeVis}».",
+      "forgotten": "{n} set-aside suggestions about {merge} are forgotten.",
+      "bin": "{merge} goes to the bin.",
+      "confirm": "Merge",
+      "done": "{merge} was merged into {keep}"
+    },
+    "area": {
+      "posts": {
+        "one": "1 post",
+        "many": "{n} posts"
+      },
+      "photos": {
+        "one": "1 photo",
+        "many": "{n} photos"
+      },
+      "fields": {
+        "one": "1 field",
+        "many": "{n} fields"
+      },
+      "addresses": {
+        "one": "1 address",
+        "many": "{n} addresses"
+      },
+      "groups": {
+        "one": "1 group",
+        "many": "{n} groups"
+      },
+      "labels": {
+        "one": "1 label",
+        "many": "{n} labels"
+      },
+      "relationships": {
+        "one": "1 relationship",
+        "many": "{n} relationships"
+      },
+      "lifeEvents": {
+        "one": "1 life event",
+        "many": "{n} life events"
+      },
+      "gifts": {
+        "one": "1 in gifts",
+        "many": "{n} in gifts"
+      },
+      "reminders": {
+        "one": "1 reminder",
+        "many": "{n} reminders"
+      },
+      "portal": {
+        "one": "1 in the family portal",
+        "many": "{n} in the family portal"
+      },
+      "account": {
+        "one": "1 user link",
+        "many": "{n} user links"
+      },
+      "other": {
+        "one": "1 other thing",
+        "many": "{n} other things"
+      }
+    },
+    "field": {
+      "last_name": "last name",
+      "nickname": "nickname",
+      "birth_year": "birth year",
+      "birth_month": "birth month",
+      "birth_day": "birth day",
+      "deceased_date": "date of death",
+      "how_we_met": "how you met",
+      "notes": "notes"
+    },
+    "addresses": {
+      "title": "The same address more than once",
+      "none": "No address is stored more than once.",
+      "copy": "Copy {n}",
+      "onMap": "on the map",
+      "nobody": "Nobody lives here",
+      "before": "before",
+      "othersOne": "1 you can't see",
+      "others": "{n} you can't see",
+      "merge": "Merge",
+      "mergeAll": "Merge all",
+      "question": "Merge {n} identical addresses into one: {address}?",
+      "keptOnMap": "The copy on the map is kept.",
+      "keptFirst": "The first copy is kept.",
+      "moved": "Moved there: {names}.",
+      "dropped": "Already have the address and only lose the copy: {names}.",
+      "hiddenOne": "1 person you can't see is moved too.",
+      "hidden": "{n} people you can't see are moved too.",
+      "removedOne": "1 copy is deleted.",
+      "removed": "{n} copies are deleted.",
+      "allQuestion": "Merge all {n} addresses that are stored more than once?",
+      "allText": "{copies} copies are deleted, and {links} links to people are moved to the address that is kept. The copy on the map is kept where there is one.",
+      "done": "The addresses were merged",
+      "doneAll": "{n} addresses were merged"
+    },
+    "family": {
+      "title": "Family links that may be missing",
+      "none": "No suggestions. The family hangs together.",
+      "add": "Add",
+      "notWanted": "Not right",
+      "addQuestion": "Add: {sentence}?",
+      "addText": "The relationship is saved and shown on both person pages and in the family tree.",
+      "asideQuestion": "Set aside: {sentence}?",
+      "asideText": "The suggestion is no longer shown here. It is under «Set aside» and can be brought back. No relationship changes.",
+      "restoreQuestion": "Show the suggestion again: {sentence}?",
+      "restoreText": "The suggestion comes back in the list. No relationship changes.",
+      "added": "Added: {sentence}",
+      "noType": "This household does not have that type"
+    },
+    "relations": {
+      "title": "Relationships that don't add up",
+      "stored": "{sentence} (as stored)",
+      "age": "The birth years don't fit: {b} and {a}.",
+      "swap": "Turn around",
+      "swapQuestion": "Turn the relationship around?",
+      "swapText": "Now: {now}. After: {after}.",
+      "remove": "Delete the relationship",
+      "removeQuestion": "Delete the relationship: {sentence}?",
+      "removeText": "The relationship disappears from both person pages and from the family tree. The people are not deleted.",
+      "swapped": "The relationship was turned around",
+      "removed": "The relationship was deleted"
+    }
   }
 }

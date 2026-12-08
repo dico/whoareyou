@@ -1,0 +1,214 @@
+// Opprydding: the words for what a change will do, so the question before it says exactly
+// that («Slå sammen Kari Nordby (2 felt, 3 relasjoner, 5 innlegg) inn i Kari N. Nordby»),
+// and which copy of an address is kept. Pure, so it can be tested without the page.
+import type {
+  AddressDuplicateGroup,
+  ConsistencyIssue,
+  DuplicateAddress,
+  DuplicateReason,
+  MergeArea,
+  MergeField,
+  MergeReport,
+  SuggestionReason
+} from '#contracts';
+import { hasMessage, t, type MessageKey } from '#lib/i18n/i18n.svelte.ts';
+import { fullName, relationLabel } from './people.ts';
+
+export type CleanupTab = 'people' | 'addresses' | 'family' | 'relations';
+export const CLEANUP_TABS: readonly CleanupTab[] = ['people', 'addresses', 'family', 'relations'];
+
+export function tabFrom(value: string | null): CleanupTab {
+  return CLEANUP_TABS.find((tab) => tab === value) ?? 'people';
+}
+
+/** «1 felt», «3 relasjoner». */
+export function areaText(area: MergeArea, n: number): string {
+  return n === 1 ? t(`cleanup.area.${area}.one`) : t(`cleanup.area.${area}.many`, { n });
+}
+
+/** «2 felt, 3 relasjoner og 5 innlegg». */
+export function listText(parts: readonly string[]): string {
+  if (parts.length < 2) return parts[0] ?? '';
+  return t('cleanup.and', { list: parts.slice(0, -1).join(', '), last: parts.at(-1)! });
+}
+
+const fieldsText = (fields: readonly MergeField[]) =>
+  listText(fields.map((f) => t(`cleanup.field.${f}`)));
+
+/** The question: «Slå sammen Kari Nordby (2 felt, 3 relasjoner) inn i Kari N. Nordby?» */
+export function mergeQuestion(report: MergeReport): string {
+  const names = { merge: fullName(report.merge), keep: fullName(report.keep) };
+  const has = report.counts
+    .filter((c) => c.moved + c.dropped > 0)
+    .map((c) => areaText(c.area, c.moved + c.dropped));
+  return has.length
+    ? t('cleanup.merge.question', { ...names, what: has.join(', ') })
+    : t('cleanup.merge.questionEmpty', names);
+}
+
+/** Each thing the merge does, one sentence each, in the order it matters. */
+export function mergeDetails(report: MergeReport): string[] {
+  const keep = fullName(report.keep);
+  const merge = fullName(report.merge);
+  const moved = report.counts.filter((c) => c.moved).map((c) => areaText(c.area, c.moved));
+  const dropped = report.counts.filter((c) => c.dropped).map((c) => areaText(c.area, c.dropped));
+  const lines: string[] = [];
+  if (moved.length) lines.push(t('cleanup.merge.moved', { keep, what: listText(moved) }));
+  if (dropped.length) lines.push(t('cleanup.merge.dropped', { keep, what: listText(dropped) }));
+  if (report.between === 1) lines.push(t('cleanup.merge.betweenOne'));
+  else if (report.between > 1) lines.push(t('cleanup.merge.between', { n: report.between }));
+  if (report.filled.length)
+    lines.push(t('cleanup.merge.filled', { keep, fields: fieldsText(report.filled) }));
+  if (report.differ.length)
+    lines.push(t('cleanup.merge.differ', { keep, fields: fieldsText(report.differ) }));
+  if (report.favorite) lines.push(t('cleanup.merge.favorite', { keep, merge }));
+  if (report.sensitive) lines.push(t('cleanup.merge.sensitive', { keep, merge }));
+  if (report.visibility) {
+    lines.push(
+      t('cleanup.merge.visibility', {
+        keep,
+        merge,
+        keepVis: visibilityText(report.visibility.keep),
+        mergeVis: visibilityText(report.visibility.merge)
+      })
+    );
+  }
+  if (report.forgotten) lines.push(t('cleanup.merge.forgotten', { merge, n: report.forgotten }));
+  lines.push(t('cleanup.merge.bin', { merge }));
+  return lines;
+}
+
+function visibilityText(value: string): string {
+  const key = `visibility.${value}`;
+  return hasMessage(key) ? t(key) : value;
+}
+
+export function reasonsText(reasons: readonly DuplicateReason[]): string {
+  return [...new Set(reasons)].map((r) => t(`duplicates.reason.${r}`)).join(', ');
+}
+
+// ---- Addresses ----
+
+export function addressLine(
+  group: Pick<AddressDuplicateGroup, 'street' | 'postal_code' | 'city'>
+): string {
+  const town = [group.postal_code, group.city].filter(Boolean).join(' ');
+  return [group.street, town].filter(Boolean).join(', ');
+}
+
+/** «Kopi 2 · på kartet: Anne Vik, Bjørn Vik (tidligere) og 1 du ikke ser». */
+export function copyText(copy: DuplicateAddress, n: number): string {
+  const where = copy.has_coords ? ` · ${t('cleanup.addresses.onMap')}` : '';
+  const label = t('cleanup.addresses.copy', { n }) + where;
+  const names = copy.contacts.map(
+    (c) => fullName(c) + (c.moved_out_at ? ` (${t('cleanup.addresses.before')})` : '')
+  );
+  if (copy.others === 1) names.push(t('cleanup.addresses.othersOne'));
+  else if (copy.others > 1) names.push(t('cleanup.addresses.others', { n: copy.others }));
+  return `${label}: ${names.length ? listText(names) : t('cleanup.addresses.nobody')}`;
+}
+
+/** What merging a group does: the copy with a point on the map is kept, else the first (as v1). */
+export function addressMergePlan(group: AddressDuplicateGroup) {
+  const keep = group.addresses.find((a) => a.has_coords) ?? group.addresses[0];
+  const rest = group.addresses.filter((a) => a.id !== keep.id);
+  const there = new Set(keep.contacts.map((c) => c.uuid));
+  const moved: string[] = [];
+  const dropped: string[] = [];
+  for (const copy of rest) {
+    for (const c of copy.contacts) {
+      if (there.has(c.uuid)) {
+        if (!moved.includes(fullName(c))) dropped.push(fullName(c));
+      } else {
+        there.add(c.uuid);
+        moved.push(fullName(c));
+      }
+    }
+  }
+  return {
+    keep: keep.id,
+    merge: rest.map((a) => a.id),
+    keptOnMap: keep.has_coords,
+    moved,
+    dropped: [...new Set(dropped)],
+    hidden: rest.reduce((n, a) => n + a.others, 0)
+  };
+}
+
+/** The question before merging one group, and what it does. */
+export function addressMergeQuestion(group: AddressDuplicateGroup): {
+  title: string;
+  text: string;
+} {
+  const plan = addressMergePlan(group);
+  const lines = [t(plan.keptOnMap ? 'cleanup.addresses.keptOnMap' : 'cleanup.addresses.keptFirst')];
+  if (plan.moved.length) lines.push(t('cleanup.addresses.moved', { names: listText(plan.moved) }));
+  if (plan.dropped.length)
+    lines.push(t('cleanup.addresses.dropped', { names: listText(plan.dropped) }));
+  if (plan.hidden === 1) lines.push(t('cleanup.addresses.hiddenOne'));
+  else if (plan.hidden > 1) lines.push(t('cleanup.addresses.hidden', { n: plan.hidden }));
+  lines.push(
+    plan.merge.length === 1
+      ? t('cleanup.addresses.removedOne')
+      : t('cleanup.addresses.removed', { n: plan.merge.length })
+  );
+  return {
+    title: t('cleanup.addresses.question', {
+      n: group.addresses.length,
+      address: addressLine(group)
+    }),
+    text: lines.join(' ')
+  };
+}
+
+/** The question before merging every group. */
+export function allAddressesQuestion(groups: readonly AddressDuplicateGroup[]): {
+  title: string;
+  text: string;
+} {
+  const plans = groups.map(addressMergePlan);
+  const copies = plans.reduce((n, p) => n + p.merge.length, 0);
+  const links = plans.reduce((n, p) => n + p.moved.length + p.hidden, 0);
+  return {
+    title: t('cleanup.addresses.allQuestion', { n: groups.length }),
+    text: t('cleanup.addresses.allText', { copies, links })
+  };
+}
+
+// ---- Relationships ----
+
+/** «besteforelder»: a relationship type as a word in a sentence. */
+export function typeWord(type: string): string {
+  return relationLabel(type).toLowerCase();
+}
+
+/** «Mor Lie er besteforelder til Sonja Lie». */
+export function relationSentence(
+  a: { first_name: string; last_name: string | null },
+  type: string,
+  b: typeof a
+) {
+  return t('cleanup.relation', { a: fullName(a), type: typeWord(type), b: fullName(b) });
+}
+
+/** Why a family link is suggested: v1's words (relationships.reason.*, in camelCase). */
+export function suggestionReason(reason: SuggestionReason): string {
+  const key = reason.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
+  return hasMessage(`relationships.reason.${key}`)
+    ? t(`relationships.reason.${key}` as MessageKey)
+    : reason;
+}
+
+/** Why an issue is one, in words. */
+export function issueReason(issue: ConsistencyIssue): string {
+  if (issue.type === 'self') return t('consistency.reasons.self');
+  if (issue.type === 'duplicate') return t('consistency.reasons.duplicate');
+  if (issue.type === 'age') {
+    const years = (p: ConsistencyIssue['contact1']) => (p.birth_year ? ` (${p.birth_year})` : '');
+    return t('cleanup.relations.age', {
+      a: fullName(issue.contact1) + years(issue.contact1),
+      b: fullName(issue.contact2) + years(issue.contact2)
+    });
+  }
+  return t(`consistency.reasons.${issue.reason ?? 'generation'}`);
+}
