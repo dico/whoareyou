@@ -615,6 +615,16 @@
     "forgotText": "Enter your e-mail address and we will send a link where you choose a new password. The link works for one hour.",
     "sendLink": "Send link",
     "forgotSent": "If the address belongs to an account, the link is on its way. Check your e-mail.",
+    "passkeyOffer": {
+      "title": "Sign in faster on this device?",
+      "text": "With a passkey you sign in the way you unlock the device, with your face, finger or PIN. Your password works as before.",
+      "create": "Create passkey",
+      "notNow": "Not now",
+      "done": "The passkey is ready. Next time, tap «Sign in with a passkey».",
+      "exists": "This device already has a passkey for you.",
+      "cancelled": "No passkey was created. Try again, or choose «Not now».",
+      "failed": "It did not work: {message}. You can create one later in Settings → Security."
+    },
     "invite": {
       "tab": "Invitation",
       "title": "Join {household}",
@@ -1495,6 +1505,8 @@
       "twoFactorOn": "Two-factor is on",
       "twoFactorOff": "Two-factor is off",
       "passkeyAdded": "Passkey added",
+      "passkeyDevice": "{browser} on {system}",
+      "passkeysAbout": "A passkey belongs to the device or password manager where it was created, and your password still works. If your phone has a passkey, you can sign in on a PC by scanning the QR code the browser shows.",
       "passkeyCreated": "Added {created}",
       "passkeyUsed": "Added {created} · used {used}",
       "lastActive": "active {when}",

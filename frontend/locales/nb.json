@@ -615,6 +615,16 @@
     "forgotText": "Skriv e-postadressen din, så sender vi en lenke der du velger et nytt passord. Lenken virker i én time.",
     "sendLink": "Send lenke",
     "forgotSent": "Hører adressen til en konto, er lenken på vei. Sjekk e-posten.",
+    "passkeyOffer": {
+      "title": "Logg inn raskere på denne enheten?",
+      "text": "Med en passnøkkel logger du inn slik du låser opp enheten, med ansiktet, fingeren eller PIN-koden. Passordet virker som før.",
+      "create": "Lag passnøkkel",
+      "notNow": "Ikke nå",
+      "done": "Passnøkkelen er laget. Neste gang trykker du på «Logg inn med passnøkkel».",
+      "exists": "Denne enheten har allerede en passnøkkel for deg.",
+      "cancelled": "Ingen passnøkkel ble laget. Prøv igjen, eller velg «Ikke nå».",
+      "failed": "Det gikk ikke: {message}. Du kan lage en senere under Innstillinger → Sikkerhet."
+    },
     "invite": {
       "tab": "Invitasjon",
       "title": "Bli med i {household}",
@@ -1495,6 +1505,8 @@
       "twoFactorOn": "Tofaktor er slått på",
       "twoFactorOff": "Tofaktor er slått av",
       "passkeyAdded": "Passnøkkelen er lagt til",
+      "passkeyDevice": "{browser} på {system}",
+      "passkeysAbout": "En passnøkkel hører til enheten eller passordbehandleren der den ble laget, og passordet virker fortsatt. Har telefonen en passnøkkel, kan du logge inn på en PC ved å skanne QR-koden nettleseren viser.",
       "passkeyCreated": "Lagt til {created}",
       "passkeyUsed": "Lagt til {created} · brukt {used}",
       "lastActive": "aktiv {when}",

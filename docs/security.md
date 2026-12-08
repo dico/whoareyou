@@ -124,6 +124,7 @@ After any password-based login (password only, + email code, + TOTP) the login p
 - Registration options are fetched when the step is shown, so the tap opens the system dialog immediately (Safari drops the dialog if a slow fetch comes between tap and `navigator.credentials.create`).
 - «Already registered» (the authenticator matched `excludeCredentials`) is reported as «this device already has a passkey», not as an error.
 - A browser that has created or used a passkey gets the passkey button as the primary login action.
+- **v2** (`web/src/lib/domain/SignIn.svelte`, `passkey-offer.ts`) offers the same after a password sign-in, with the same rules and localStorage keys as v1, so the two agree: «Logg inn raskere på denne enheten?» with «Lag passnøkkel» and «Ikke nå» (30 days). The passkey is named after the browser and device («Chrome på Windows»), so the list in Innstillinger → Sikkerhet says where each one lives. A passkey made on a phone does not sign in on a PC by itself, so each device gets its own offer; Sikkerhet says that a passkey belongs to its device or password manager, that the password still works, and that a phone's passkey signs in on a PC through the QR code the browser shows (WebAuthn hybrid). A passkey is never the only way in: the password is not touched.
 
 ## Tenant Isolation
 - Every data table has `tenant_id`

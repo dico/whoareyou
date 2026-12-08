@@ -1,6 +1,7 @@
 // The steps of signing in (lib/domain/SignIn.svelte): e-mail and password, then maybe a code
 // from the authenticator app or by e-mail, a note that two-factor must be set up first, or a
 // new password when the first one came by e-mail. «Glemt passordet?» is a step of its own.
+// After a password, the device may be offered a passkey (lib/domain/passkey-offer.ts).
 import type { LoginStep, SignedIn } from '#contracts';
 
 export type Step =
@@ -9,7 +10,8 @@ export type Step =
   | { kind: 'emailCode'; challenge: string; hint: string }
   | { kind: 'setup' }
   | { kind: 'newPassword' }
-  | { kind: 'forgot' };
+  | { kind: 'forgot' }
+  | { kind: 'passkeyOffer'; userUuid: string };
 
 /** What the password led to: signed in, or the next step. */
 export function afterPassword(result: LoginStep): SignedIn | Step {
