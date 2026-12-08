@@ -33,7 +33,8 @@ import signageRoutes from './routes/signage.js';
 import circleRoutes from './routes/circles.js';
 import publicWishlistRoutes from './routes/public-wishlists.js';
 import apiTokenRoutes from './routes/api-tokens.js';
-import { filterVisiblePosts } from './utils/visibility.js';
+import { uploadsAccess } from './middleware/uploads-access.js';
+import { uploadHeaders } from './utils/upload-types.js';
 import { eventsRoute } from './http/routes/events.ts';
 import {
   contactDirectoryRoute,
@@ -284,7 +285,6 @@ app.use('/api/books', authenticate, tenantScope, bookRoutes);
 app.use('/api', authenticate, tenantScope, uploadRoutes);
 
 // Protected file serving — auth check + tenant validation
-import path from 'path';
 app.use('/uploads/', (req, res, next) => {
   if (!req.headers.authorization && req.query.token) {
     req.headers.authorization = `Bearer ${req.query.token}`;
@@ -306,58 +306,17 @@ app.use('/uploads/', (req, res, next) => {
       tenantScope(req, res, next);
     }
   });
-}, async (req, res, next) => {
-  // Validate that the requested file belongs to the user's tenant
-  const filePath = req.path; // e.g. /contacts/{uuid}/photo.webp or /posts/{uuid}/media.webp
-  const match = filePath.match(/^\/(contacts|posts|products|books)\/([a-f0-9-]+)\//);
-  if (match) {
-    const [, type, uuid] = match;
-    const table = type === 'contacts' ? 'contacts'
-      : type === 'posts' ? 'posts'
-      : type === 'books' ? 'book_jobs'
-      : 'gift_products';
-    const record = await db(table).where({ uuid, tenant_id: req.tenantId }).first();
-    if (!record) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-    // Book cover files are only served to the book's owner
-    if (type === 'books' && record.user_id !== req.user?.id) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-    // Portal guests can never access book cover files
-    if (type === 'books' && req.portal) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-    // Portal guests: verify the file belongs to an allowed contact
-    // Allow thumbnail avatars for all tenant contacts (needed for comment/reaction avatars)
-    const isThumbnail = /\/_?photo_.*_thumb\.\w+$/.test(filePath);
-    if (req.portal && type === 'contacts' && !isThumbnail && !req.portal.contactIds.includes(record.id)) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-    // Post media follows post visibility: main-app users only get files from
-    // posts they can see (private/circle posts stay with their audience).
-    if (!req.portal && type === 'posts') {
-      const visible = await db('posts').where({ id: record.id })
-        .modify(filterVisiblePosts(req)).first();
-      if (!visible) return res.status(403).json({ error: 'Access denied' });
-    }
-    if (req.portal && type === 'posts') {
-      // Portal guests only ever see shared, non-sensitive, non-deleted posts
-      if (record.visibility !== 'shared' || record.is_sensitive || record.deleted_at) {
-        return res.status(403).json({ error: 'Access denied' });
-      }
-      const postContact = record.contact_id;
-      const tagged = await db('post_contacts').where({ post_id: record.id }).whereIn('contact_id', req.portal.contactIds).first();
-      if (!req.portal.contactIds.includes(postContact) && !tagged) {
-        return res.status(403).json({ error: 'Access denied' });
-      }
-    }
-  }
-  next();
-}, express.static(path.join(process.cwd(), '..', 'uploads'), {
+},
+// The file must belong to something in the caller's household that they may see
+// (middleware/uploads-access.js); unknown folders are refused.
+uploadsAccess,
+// Pictures and videos are shown; anything else is a download, never a page on this
+// origin (utils/upload-types.js).
+express.static(config.uploads.dir, {
   maxAge: '1d',
-  setHeaders: (res) => {
+  setHeaders: (res, filePath) => {
     res.set('Cache-Control', 'private, max-age=86400');
+    res.set(uploadHeaders(filePath));
   },
 }));
 

@@ -10,6 +10,7 @@ import { loadVisiblePost } from '../utils/visibility.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { addMedia, removeMedia, rotateMedia } from '../domain/posts/service.ts';
 import { requirePermission } from '../domain/auth/permissions.ts';
+import { storedExtension } from '../utils/upload-types.js';
 
 const router = Router();
 
@@ -241,8 +242,9 @@ router.post('/posts/:uuid/media', uploadMedia.array('media', 50), async (req, re
         mediumPath = processed.mediumPath;
         fileType = 'image/webp';
       } else {
-        // Video or document — store as-is with original extension
-        const ext = path.extname(file.originalname) || '.bin';
+        // Video or document — stored as sent, under the extension of its allowed type
+        // (never the client's file name: it decides how /uploads serves the file)
+        const ext = storedExtension(file.mimetype);
         const prefix = isVideo ? 'video' : 'doc';
         const outDir = path.join(config.uploads.dir, 'posts', post.uuid);
         await fs.mkdir(outDir, { recursive: true });

@@ -13,6 +13,7 @@ import { processImage } from '../services/image.js';
 import { portalAuthenticate } from '../middleware/portal-auth.js';
 import { getSetting } from '../utils/settings.js';
 import { getClientIp } from '../utils/ip.js';
+import { storedExtension } from '../utils/upload-types.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { CommentInput, PostPatch } from '../contracts.ts';
@@ -423,7 +424,8 @@ router.post('/posts/:uuid/media', portalAuthenticate, portalUpload.array('media'
         thumbnailPath = processed.thumbnailPath;
         fileType = 'image/webp';
       } else {
-        const ext = path.extname(file.originalname) || '.mp4';
+        // The extension of its allowed type, never the client's file name (utils/upload-types.js)
+        const ext = storedExtension(file.mimetype);
         const outDir = path.join(uploadsDir, 'posts', post.uuid);
         await fs.mkdir(outDir, { recursive: true });
         const destName = `video_${timestamp}_${i}${ext}`;
