@@ -121,10 +121,16 @@
     display: flex;
     justify-content: space-between;
     gap: var(--s2);
+    align-items: center;
     margin-bottom: var(--s1);
     font-size: var(--t-xs);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  /* Without a budget there is no bar under it, so the sum stays on the row's middle. */
+  .nums:last-child {
+    margin-bottom: 0;
   }
 
   .spent {

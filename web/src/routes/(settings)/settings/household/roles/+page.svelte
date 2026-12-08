@@ -214,6 +214,11 @@
     gap: var(--s2);
   }
 
+  /* At the right also when the row stacks on a phone, under the names at the top. */
+  .scopes {
+    margin-left: auto;
+  }
+
   .head {
     justify-content: flex-end;
     padding: 0 var(--card-pad) var(--s1);
