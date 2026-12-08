@@ -48,13 +48,15 @@
     min-height: 0;
   }
 
+  /* One photo fills the width; a very tall or wide one is cropped to a sensible height */
   .n1 {
-    grid-template-rows: minmax(0, 360px);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .n1 .cell {
+    width: 100%;
     aspect-ratio: 4 / 3;
-    max-height: 360px;
+    max-height: 420px;
   }
 
   .n2 {

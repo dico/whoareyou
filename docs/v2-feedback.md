@@ -4,7 +4,7 @@ Det eieren ser når v2 brukes med ekte data. Én linje per sak, med hvor den ble
 
 ## 8. desember
 
-- [ ] **Bilder fyller ikke innlegget:** ett bilde i et innlegg er smalere enn innlegget (sett i arket for et minne, «5 år siden · 2021»). Bildet skal fylle hele innholdsbredden i `PostCard`, med en makshøyde for høye bilder.
+- [x] **Bilder fyller ikke innlegget:** ett bilde i et innlegg er smalere enn innlegget (sett i arket for et minne, «5 år siden · 2021»). Bildet skal fylle hele innholdsbredden i `PostCard`, med en makshøyde for høye bilder.
 - [ ] **Sidepaneler til høyre kan skjules:** alle høyre sidepaneler (kart, slektstre, gaver og andre) får en knapp som skjuler og viser dem. Valget huskes per side.
 - [ ] **Kartet står i fokus:** panelet med en lang liste over alle personer gir lite mening (tenk deg 1000 kontakter). Panelet er lukket som standard. Det åpnes når du trykker på en nål eller et sted (med detaljene), eller når du søker (med treffene). Søket øverst er måten å finne en kontakt på.
 - [ ] **Antall uleste varsler som merke:** tallet ved «Varsler» i sidemenyen (og bjella og bunnmenyen på telefon) vises som et fylt merke, en sirkel eller pille med hvit tekst. Rød (aksentfargen) for uleste, som varsler pleier å se ut. Andre tall i menyen forblir grå tekst.
