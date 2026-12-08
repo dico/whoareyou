@@ -17,6 +17,7 @@
   import { signOut } from '#lib/api/session.svelte.ts';
   import AppearanceSettings from '#lib/domain/AppearanceSettings.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
+  import { roleText } from '#lib/domain/permissions.ts';
   import ProfileSheet from '#lib/domain/ProfileSheet.svelte';
   import {
     sensitiveIsForever,
@@ -107,9 +108,7 @@
           <div class="tags">
             {#if user.tenant_name}<Tag>{user.tenant_name}</Tag>{/if}
             <Tag tone={user.role === 'admin' ? 'primary' : 'neutral'}>
-              {t(
-                user.role === 'admin' ? 'account.profile.roleAdmin' : 'account.profile.roleMember'
-              )}
+              {roleText(user.role)}
             </Tag>
           </div>
         </div>
@@ -167,12 +166,7 @@
   {#if tenants.data && tenants.data.tenants.length > 1}
     <Card title={t('settings.households')}>
       {#each tenants.data.tenants as tenant (tenant.uuid)}
-        <SettingRow
-          label={tenant.name}
-          hint={t(
-            tenant.role === 'admin' ? 'account.profile.roleAdmin' : 'account.profile.roleMember'
-          )}
-        >
+        <SettingRow label={tenant.name} hint={roleText(tenant.role)}>
           {#snippet control()}
             {#if tenant.uuid === tenants.data?.current_uuid}
               <Tag tone="primary">{t('settings.current')}</Tag>

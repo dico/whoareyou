@@ -59,7 +59,9 @@ export const TimelinePost = z.object({
    * Shown under «Nære»: about or tagging someone close, in a group you follow,
    * or about nobody in particular (domain/posts/queries.ts).
    */
-  close: z.boolean()
+  close: z.boolean(),
+  /** Written by the signed-in user (created_by): «egne» in the role's permissions. */
+  mine: z.boolean().default(false)
 });
 export type TimelinePost = z.infer<typeof TimelinePost>;
 

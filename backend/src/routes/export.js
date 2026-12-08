@@ -11,6 +11,8 @@ import path from 'path';
 import { getCountryForIp } from '../services/geolocation.js';
 import { getClientIp } from '../utils/ip.js';
 import { backupManifest, backupMedia, readBackup } from '../domain/export/backup.ts';
+import { requirePermission } from '../domain/auth/permissions.ts';
+import { ctxFromRequest } from '../platform/ctx.ts';
 
 async function createExportLog(req, exportType) {
   try {
@@ -411,7 +413,7 @@ function collectMediaPaths(data) {
 
 // ── GET /api/export/encryption — get encryption status ──
 
-router.get('/encryption', requireAdmin, async (req, res, next) => {
+router.get('/encryption', requireExport, async (req, res, next) => {
   try {
     const pass = await encryptionPassword(req.tenantId);
     res.json({ configured: !!pass });
@@ -455,13 +457,19 @@ router.get('/log', requireAdmin, async (req, res, next) => {
 // ── GET /api/export/data — instant JSON-only ZIP download ──
 
 // Exports contain the whole household — including other members' private
-// and circle-only posts — so they are a backup tool for admins only.
+// and circle-only posts — so they are a backup tool: 'export' is for admins
+// unless they let others (domain/auth/permissions.ts). The encryption password,
+// skipping it, and the log (with IP addresses) stay with admins.
 function requireAdmin(req, res, next) {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
   next();
 }
 
-router.get('/data', requireAdmin, async (req, res, next) => {
+function requireExport(req, res, next) {
+  requirePermission(ctxFromRequest(req), 'export').then(() => next(), next);
+}
+
+router.get('/data', requireExport, async (req, res, next) => {
   const logId = await createExportLog(req, 'data');
   try {
     const { zip } = await buildDataZip(req.tenantId, 'data-only');
@@ -492,7 +500,7 @@ router.get('/data', requireAdmin, async (req, res, next) => {
 
 // ── POST /api/export/full — start full export with media ──
 
-router.post('/full', requireAdmin, async (req, res, next) => {
+router.post('/full', requireExport, async (req, res, next) => {
   try {
     // Rate limit: one active job per user
     for (const [id, job] of exportJobs) {

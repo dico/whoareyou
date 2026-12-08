@@ -45,6 +45,19 @@ export const ME = {
     tenant_uuid: '00000000-0000-4000-8000-000000000002',
     show_sensitive: false,
     sensitive_until: null
+  },
+  // An admin may do everything (shared/contracts/src/permissions.ts, ADMIN_PERMISSIONS)
+  permissions: {
+    'contacts.create': 'all',
+    'contacts.edit': 'all',
+    'contacts.delete': 'all',
+    'posts.delete': 'all',
+    'gifts.delete': 'all',
+    'groups.delete': 'all',
+    'labels.manage': 'all',
+    'circles.manage': 'all',
+    export: 'all',
+    cleanup: 'all'
   }
 };
 

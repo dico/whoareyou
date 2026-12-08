@@ -46,6 +46,7 @@
   } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import { deletePerson, followPerson, profileQuery } from '#lib/api/queries/contacts.ts';
   import { overridesQuery } from '#lib/api/queries/notifications.ts';
   import { galleryQuery } from '#lib/api/queries/posts.ts';
@@ -70,6 +71,7 @@
   import { isoToday } from '#lib/domain/groups.ts';
   import { activeReminders } from '#lib/domain/life.ts';
   import { contextText, fullName, type PickPerson } from '#lib/domain/people.ts';
+  import { allowed, deniedText } from '#lib/domain/permissions.ts';
   import type { ComposerStart } from '#lib/domain/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
@@ -96,6 +98,11 @@
 
   const data = $derived(profile.data);
   const person = $derived(data?.person);
+  // Changing or deleting the person is as the role allows: anyone, only people they added, or
+  // nobody (lib/domain/permissions.ts). Addresses and relations are not part of it.
+  const me = createQuery(() => meQuery());
+  const mayEdit = $derived(allowed(me.data?.permissions, 'contacts.edit', person?.mine));
+  const mayDelete = $derived(allowed(me.data?.permissions, 'contacts.delete', person?.mine));
   const name = $derived(person ? fullName(person) : '');
   const v1Page = $derived(`/contacts/${uuid}`);
   const back = $derived({ href: resolve('/contacts'), label: t('people.title') });
@@ -303,6 +310,7 @@
     <PersonAbout
       data={d}
       onedit={() => (personOpen = true)}
+      canEdit={mayEdit}
       onfield={openField}
       onaddress={openAddress}
       onlabels={() => (labelsOpen = true)}
@@ -389,11 +397,15 @@
         label={t('people.profile.more', { name })}
         items={[
           { label: t('timeline.composer.title'), icon: PenLine, onselect: () => compose() },
-          { label: t('people.profile.edit'), icon: Pencil, onselect: () => (personOpen = true) },
+          mayEdit
+            ? { label: t('people.profile.edit'), icon: Pencil, onselect: () => (personOpen = true) }
+            : { label: t('people.profile.edit'), icon: Pencil, disabled: true, hint: deniedText() },
           { separator: true },
           { label: t('lifeEvents.add'), icon: Milestone, onselect: () => openLife() },
           { label: t('people.reminder.add'), icon: BellRing, onselect: () => openReminder() },
-          { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() },
+          mayEdit
+            ? { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() }
+            : { label: t('people.edit.addField'), icon: Phone, disabled: true, hint: deniedText() },
           { label: t('people.edit.addAddress'), icon: House, onselect: () => openAddress() },
           { label: t('people.relation.add'), icon: Users, onselect: openRelation },
           { label: t('people.labels.menu'), icon: TagIcon, onselect: () => (labelsOpen = true) },
@@ -420,7 +432,9 @@
                   label: t('people.profile.delete'),
                   icon: Trash,
                   danger: true,
-                  onselect: () => void drop()
+                  ...(mayDelete
+                    ? { onselect: () => void drop() }
+                    : { disabled: true, hint: deniedText() })
                 }
               ])
         ]}

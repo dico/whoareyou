@@ -22,6 +22,7 @@
   import { lifetimeDays, lifetimeOptions, type InviteLifetime } from './household.ts';
   import InviteLink from './InviteLink.svelte';
   import { fullName, type Picked } from './people.ts';
+  import { roleOptions } from './permissions.ts';
   import PersonPicker from './PersonPicker.svelte';
 
   let {
@@ -69,10 +70,7 @@
     }
   });
 
-  const roles = $derived([
-    { value: 'member', label: t('household.roleMember') },
-    { value: 'admin', label: t('household.roleAdmin') }
-  ]);
+  const roles = $derived(roleOptions());
   const lifetimes = $derived(lifetimeOptions());
   const name = $derived(fullName({ first_name: first.trim(), last_name: last.trim() || null }));
 

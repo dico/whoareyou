@@ -15,7 +15,7 @@ const router = Router();
 
 router.use((req, res, next) => {
   if (req.apiToken) return next(new AppError('Not available to API tokens', 403));
-  if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
+  if (req.user.role !== 'admin') {
     return next(new AppError('Admin access required', 403));
   }
   next();

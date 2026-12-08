@@ -73,10 +73,14 @@
   // Signed in or out (also in v1 in another tab), before the first render
   const stopSession = watchSession(queryClient);
   // Failed writes are reported here, unless the screen shows the error itself
+  // A write the role does not allow (403) says so in words (lib/domain/permissions.ts).
   onMutationError((error) =>
-    toast(t('ui.failed', { message: error instanceof ApiError ? error.message : String(error) }), {
-      tone: 'bad'
-    })
+    toast(
+      error instanceof ApiError && error.status === 403
+        ? t('permissions.denied')
+        : t('ui.failed', { message: error instanceof ApiError ? error.message : String(error) }),
+      { tone: 'bad' }
+    )
   );
   onMount(() => {
     const stopTheme = watchTheme();

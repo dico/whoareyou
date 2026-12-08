@@ -14,6 +14,7 @@ import type {
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { withTx, type Emit } from '../../platform/tx.ts';
+import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from './access.ts';
 import { findContact, type ContactRow } from './detail.ts';
 
@@ -29,6 +30,7 @@ function columnsOf(input: ContactPatch): Record<string, unknown> {
 /** POST /api/contacts */
 export async function createContact(anyCtx: Ctx, input: ContactInput): Promise<ContactRow> {
   const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'contacts.create');
   return withTx(ctx, (tx, emit) => insertContact(tx, emit, ctx, input));
 }
 
@@ -60,6 +62,7 @@ export async function insertContact(
 export async function updateContact(anyCtx: Ctx, uuid: string, patch: ContactPatch): Promise<ContactRow> {
   const ctx = requireMember(anyCtx);
   const contact = await findContact(ctx, uuid);
+  await requirePermission(ctx, 'contacts.edit', contact);
   const changes = columnsOf(patch);
   if (!Object.keys(changes).length) return contact;
   return withTx(ctx, async (tx, emit) => {
@@ -96,6 +99,7 @@ async function requireFieldType(ctx: MemberCtx, id: number): Promise<void> {
 export async function addField(anyCtx: Ctx, uuid: string, input: ContactFieldInput): Promise<ContactField> {
   const ctx = requireMember(anyCtx);
   const contact = await findContact(ctx, uuid);
+  await requirePermission(ctx, 'contacts.edit', contact);
   await requireFieldType(ctx, input.field_type_id);
   return withTx(ctx, async (tx, emit) => {
     const [{ maxSort }] = (await tx('contact_fields')
@@ -131,6 +135,7 @@ export async function updateField(
 ): Promise<ContactField> {
   const ctx = requireMember(anyCtx);
   const contact = await findContact(ctx, uuid);
+  await requirePermission(ctx, 'contacts.edit', contact);
   const field = await findField(ctx, contact.id, fieldId);
   if (patch.field_type_id !== undefined) await requireFieldType(ctx, patch.field_type_id);
   const changes: Record<string, unknown> = {};
@@ -149,6 +154,7 @@ export async function updateField(
 export async function removeField(anyCtx: Ctx, uuid: string, fieldId: number): Promise<void> {
   const ctx = requireMember(anyCtx);
   const contact = await findContact(ctx, uuid);
+  await requirePermission(ctx, 'contacts.edit', contact);
   const field = await findField(ctx, contact.id, fieldId);
   await withTx(ctx, async (tx, emit) => {
     await tx('contact_fields').where({ id: field.id }).del();

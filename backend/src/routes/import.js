@@ -42,7 +42,7 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
     if (!req.body.contact_uuid) throw new AppError('contact_uuid is required', 400);
 
     // Verify admin
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
+    if (req.user.role !== 'admin') {
       throw new AppError('Admin access required', 403);
     }
 
@@ -551,7 +551,7 @@ router.post('/momentgarden/discover-users', async (req, res, next) => {
 // POST /api/import/momentgarden/manual — add a single MG post manually
 router.post('/momentgarden/manual', async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
+    if (req.user.role !== 'admin') {
       throw new AppError('Admin access required', 403);
     }
 

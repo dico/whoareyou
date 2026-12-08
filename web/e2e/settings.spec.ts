@@ -35,7 +35,8 @@ type Sent = { method: string; path: string; body: unknown };
 /** The account's routes, answering like the server and keeping what is sent. */
 async function fakeAccount(page: Page) {
   const sent: Sent[] = [];
-  const me: { user: Record<string, unknown> } = structuredClone(ME);
+  const me: { user: Record<string, unknown>; permissions: Record<string, string> } =
+    structuredClone(ME);
   const prefs = TYPES.map((type) => ({
     type,
     scope: SCOPE[type] ?? 'all',
@@ -292,10 +293,35 @@ test('the hub has a tile per section, and admins get administration in v1', asyn
 test('a member gets no AI keys or administration on the hub', async ({ page }) => {
   const { me } = await fakeAccount(page);
   me.user.role = 'member';
+  // A member's defaults: labels, but not circles, the bin or export (permissions.ts)
+  me.permissions = {
+    ...me.permissions,
+    'circles.manage': 'none',
+    export: 'none',
+    cleanup: 'none'
+  };
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/v2/settings');
   const tiles = page.getByRole('navigation', { name: 'Innstillinger' }).getByRole('link');
-  await expect(tiles).toHaveText([/Profil/, /Varsler/, /Sikkerhet/, /Infoskjerm/]);
+  await expect(tiles).toHaveText([/Profil/, /Varsler/, /Sikkerhet/, /Infoskjerm/, /Merkelapper/]);
+});
+
+test('a system admin who is limited here gets nothing of the household’s', async ({ page }) => {
+  const { me } = await fakeAccount(page);
+  me.user.role = 'limited';
+  me.user.is_system_admin = true;
+  me.permissions = Object.fromEntries(Object.keys(me.permissions).map((k) => [k, 'none']));
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/v2/settings');
+  const tiles = page.getByRole('navigation', { name: 'Innstillinger' }).getByRole('link');
+  // Only v1's Administrasjon, for the system settings there
+  await expect(tiles).toHaveText([
+    /Profil/,
+    /Varsler/,
+    /Sikkerhet/,
+    /Infoskjerm/,
+    /Administrasjon/
+  ]);
 });
 
 test('quick settings on the hub change theme and language at once', async ({ page }) => {

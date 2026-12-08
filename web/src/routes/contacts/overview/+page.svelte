@@ -25,6 +25,7 @@
     saveField,
     savePerson
   } from '#lib/api/queries/contacts.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import { groupDirectoryQuery } from '#lib/api/queries/groups.ts';
   import { labelsQuery } from '#lib/api/queries/labels.ts';
   import { relationshipTypesQuery } from '#lib/api/queries/relationships.ts';
@@ -48,6 +49,7 @@
     type Savers
   } from '#lib/domain/overview.ts';
   import { fullName, relationLabel } from '#lib/domain/people.ts';
+  import { allowed } from '#lib/domain/permissions.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -184,7 +186,15 @@
     removeField: (uuid, fieldId) => unfield.mutateAsync({ uuid, fieldId })
   };
 
-  const columns = $derived(overviewColumns(visible, { fieldTypes: typeList, savers }));
+  // Cells of people the role may not change are locked with the reason (lib/domain/permissions.ts)
+  const me = createQuery(() => meQuery());
+  const columns = $derived(
+    overviewColumns(visible, {
+      fieldTypes: typeList,
+      savers,
+      mayEdit: (mine) => allowed(me.data?.permissions, 'contacts.edit', mine)
+    })
+  );
 
   // ── Filters ──
 

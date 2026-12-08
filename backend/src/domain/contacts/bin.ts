@@ -3,7 +3,8 @@
 // caller could see before they were deleted are listed, restored or deleted
 // (access.ts, contactsInBin). Deleting for good removes the person, their photos and
 // fields, and their links in the other areas through those areas' own services; the
-// posts and addresses stay. Files on disk go after the commit.
+// posts and addresses stay. Files on disk go after the commit. The bin is clean-up
+// (domain/auth/permissions.ts, 'cleanup'): admins, and whoever they let.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../../config/index.js';
@@ -13,6 +14,7 @@ import type { Ctx } from '../../platform/ctx.ts';
 import { NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { unlinkAllAddresses } from '../addresses/service.ts';
+import { requirePermission } from '../auth/permissions.ts';
 import { leaveAllGroups } from '../groups/service.ts';
 import { removeAllLabels } from '../labels/service.ts';
 import { untagEverywhere } from '../posts/service.ts';
@@ -25,6 +27,7 @@ type Binned = { id: number; uuid: string };
 /** GET /api/contacts/tools/trash: the newest first. */
 export async function listBin(anyCtx: Ctx): Promise<{ contacts: TrashedContact[] }> {
   const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   const rows = (await db('contacts')
     .modify(contactsInBin(ctx))
     .select('uuid', 'first_name', 'last_name', 'deleted_at', avatarColumn())
@@ -43,6 +46,7 @@ async function findInBin(ctx: MemberCtx, uuid: string): Promise<Binned> {
 /** POST /api/contacts/tools/restore/:uuid */
 export async function restoreContact(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   const contact = await findInBin(ctx, uuid);
   await withTx(ctx, async (tx, emit) => {
     await tx('contacts').where({ id: contact.id }).update({ deleted_at: null });
@@ -53,12 +57,14 @@ export async function restoreContact(anyCtx: Ctx, uuid: string): Promise<void> {
 /** DELETE /api/contacts/tools/permanent/:uuid */
 export async function purgeContact(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   await purge(ctx, await findInBin(ctx, uuid));
 }
 
 /** DELETE /api/contacts/tools/empty-trash: everyone in the bin the caller may see. Returns how many. */
 export async function emptyBin(anyCtx: Ctx): Promise<number> {
   const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   const binned = (await db('contacts').modify(contactsInBin(ctx)).select('id', 'uuid')) as Binned[];
   for (const contact of binned) await purge(ctx, contact);
   return binned.length;

@@ -28,11 +28,13 @@
   import ContactInfo from './ContactInfo.svelte';
   import { groupIcon } from './groups.ts';
   import { fullName, relationLabel } from './people.ts';
+  import { deniedText } from './permissions.ts';
   import PersonHome from './PersonHome.svelte';
 
   let {
     data,
     onedit,
+    canEdit = true,
     onfield,
     onaddress,
     onlabels
@@ -40,6 +42,8 @@
     data: ContactProfile;
     /** PersonSheet: name, birthday, how you met, the note … */
     onedit: () => void;
+    /** False when the role may not change this person: the button is greyed out. */
+    canEdit?: boolean;
     onfield: (field: ContactField) => void;
     onaddress: (address?: ContactAddress) => void;
     /** The sheet that adds and removes labels. */
@@ -91,7 +95,14 @@
 
 <Card title={t('people.profile.about', { name: person.first_name })}>
   {#snippet action()}
-    <Button size="sm" variant="ghost" icon={Pencil} onclick={onedit}>
+    <Button
+      size="sm"
+      variant="ghost"
+      icon={Pencil}
+      disabled={!canEdit}
+      title={canEdit ? undefined : deniedText()}
+      onclick={onedit}
+    >
       {t('people.edit.edit')}
     </Button>
   {/snippet}

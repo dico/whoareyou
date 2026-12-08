@@ -7,7 +7,7 @@ import type { AddressDuplicateGroup, AddressMerged, AddressMergeInput, AddressRe
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
-import { requireAdmin } from '../auth/household.ts';
+import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, visibleContacts } from '../contacts/access.ts';
 import { toIso } from '../contacts/queries.ts';
 
@@ -88,7 +88,8 @@ export async function addressDuplicates(anyCtx: Ctx): Promise<{ duplicates: Addr
 
 /** POST /api/addresses/merge (admins): `merge_ids` become `keep_id`. */
 export async function mergeAddresses(anyCtx: Ctx, input: AddressMergeInput): Promise<AddressMerged> {
-  const ctx = await requireAdmin(anyCtx);
+  const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   const mergeIds = [...new Set(input.merge_ids)].filter((id) => id !== input.keep_id);
   if (!mergeIds.length) throw new AppError('Nothing to merge', 400);
   const found = (await db('addresses')

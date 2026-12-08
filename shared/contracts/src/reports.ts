@@ -123,7 +123,9 @@ export const ReportRelated = z.object({
   first_name: z.string(),
   last_name: z.string().nullable(),
   deceased: z.boolean(),
-  fields: ReportFields
+  fields: ReportFields,
+  /** Added by the signed-in user (created_by): «egne» in the role's permissions. */
+  mine: z.boolean().default(false)
 });
 export type ReportRelated = z.infer<typeof ReportRelated>;
 
@@ -141,6 +143,8 @@ export const ReportRow = z.object({
   /** Thumbnail path of the primary photo, under /uploads. */
   avatar: z.string().nullable(),
   fields: ReportFields,
+  /** Added by the signed-in user (created_by): «egne» in the role's permissions. */
+  mine: z.boolean().default(false),
   /** The primary (or first) current address. */
   address: z
     .object({ street: z.string(), postal_code: z.string(), city: z.string() })

@@ -8,14 +8,14 @@
   import { meQuery } from '#lib/api/queries/auth.ts';
   import AppearanceSettings from '#lib/domain/AppearanceSettings.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
-  import { ADMIN_SECTION, isAdmin, sectionsFor } from '#lib/domain/settings.ts';
+  import { ADMIN_SECTION, sectionsFor, showsAdministration } from '#lib/domain/settings.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Card from '#lib/ui/Card.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Tile from '#lib/ui/Tile.svelte';
 
   const me = createQuery(() => meQuery());
-  const sections = $derived(sectionsFor(me.data?.user));
+  const sections = $derived(sectionsFor(me.data?.user, me.data?.permissions));
 </script>
 
 <PageHeader title={t('shell.nav.settings')} />
@@ -34,7 +34,7 @@
           />
         </li>
       {/each}
-      {#if isAdmin(me.data?.user)}
+      {#if showsAdministration(me.data?.user)}
         <li>
           <Tile
             href={ADMIN_SECTION.href}

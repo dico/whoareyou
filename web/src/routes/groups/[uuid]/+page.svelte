@@ -34,6 +34,7 @@
     followThisGroup,
     groupPageQuery
   } from '#lib/api/queries/groups.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import { graphQuery } from '#lib/api/queries/relationships.ts';
   import Composer from '#lib/domain/Composer.svelte';
   import ComposerPrompt from '#lib/domain/ComposerPrompt.svelte';
@@ -66,6 +67,7 @@
   import MemberSheet from '#lib/domain/MemberSheet.svelte';
   import { overviewHref } from '#lib/domain/overview.ts';
   import { fold, fullName, type PickPerson } from '#lib/domain/people.ts';
+  import { allowed, deniedText } from '#lib/domain/permissions.ts';
   import type { ComposerStart } from '#lib/domain/posts.ts';
   import RelationSheet from '#lib/domain/RelationSheet.svelte';
   import Timeline from '#lib/domain/Timeline.svelte';
@@ -92,6 +94,7 @@
   const query = createQuery(() => groupPageQuery(uuid));
   const follow = createMutation(() => followThisGroup(uuid));
   const remove = createMutation(() => deleteGroup);
+  const me = createQuery(() => meQuery());
   const end = createMutation(() => endMembership);
 
   const data = $derived(query.data);
@@ -321,7 +324,10 @@
     },
     { separator: true },
     { label: t('shell.v1.open'), icon: Link2, href: `/groups/${uuid}` },
-    { label: t('groups.page.delete'), icon: Trash2, danger: true, onselect: removeGroup }
+    // Groups do not record who made them: all or nothing (lib/domain/permissions.ts)
+    allowed(me.data?.permissions, 'groups.delete')
+      ? { label: t('groups.page.delete'), icon: Trash2, danger: true, onselect: removeGroup }
+      : { label: t('groups.page.delete'), icon: Trash2, disabled: true, hint: deniedText() }
   ]);
 </script>
 

@@ -34,11 +34,10 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
 
   const me = createQuery(() => meQuery());
+  // The household's admins (a system admin who is not one gets 403, as everywhere).
   const admin = $derived(isAdmin(me.data?.user));
-  // The household's sessions are for its admins (a system admin who is not one gets 403).
-  const householdAdmin = $derived(me.data?.user.role === 'admin');
   const security = createQuery(() => ({ ...securityQuery(), enabled: admin }));
-  const sessions = createQuery(() => ({ ...householdSessionsQuery(), enabled: householdAdmin }));
+  const sessions = createQuery(() => ({ ...householdSessionsQuery(), enabled: admin }));
   const save = createMutation(() => saveSecurity);
   const end = createMutation(() => endHouseholdSession);
 
@@ -143,7 +142,7 @@
       </form>
     </Card>
 
-    {#if householdAdmin}
+    {#if admin}
       <Card
         title={t('household.sessions')}
         icon={MonitorSmartphone}

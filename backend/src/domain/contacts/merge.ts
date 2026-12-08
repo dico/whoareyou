@@ -15,8 +15,8 @@ import type { MergeArea, MergeField, MergeReport } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, ConflictError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
-import { requireAdmin } from '../auth/household.ts';
-import { visibleContacts } from './access.ts';
+import { requirePermission } from '../auth/permissions.ts';
+import { requireMember, visibleContacts } from './access.ts';
 import { avatarColumn } from './queries.ts';
 
 type Tx = Knex.Transaction;
@@ -311,7 +311,8 @@ async function runMerge(tx: Tx, tenantId: number, keep: Person, gone: Person): P
 }
 
 async function load(anyCtx: Ctx, keepUuid: string, mergeUuid: string) {
-  const ctx = await requireAdmin(anyCtx);
+  const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   if (!keepUuid || !mergeUuid) throw new AppError('keep_uuid and merge_uuid required', 400);
   if (keepUuid === mergeUuid) throw new AppError('A person cannot be merged with themselves', 400);
   return { ctx, keep: await findPerson(ctx, keepUuid), gone: await findPerson(ctx, mergeUuid) };

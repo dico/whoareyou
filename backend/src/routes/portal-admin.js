@@ -9,7 +9,7 @@ const router = Router();
 
 // All routes require admin role
 router.use((req, res, next) => {
-  if (req.user.role !== 'admin' && !req.user.isSystemAdmin) {
+  if (req.user.role !== 'admin') {
     return next(new AppError('Admin access required', 403));
   }
   next();

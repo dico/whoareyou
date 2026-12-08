@@ -30,6 +30,7 @@ import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { hashShareToken } from '../../routes/public-wishlists.js';
 import { processImage } from '../../services/image.js';
+import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { selfContactId, visibleOrders } from './access.ts';
 import { findEvent, findProduct, findWishlist } from './queries.ts';
@@ -102,7 +103,7 @@ async function idOf(ctx: MemberCtx, table: 'gift_products' | 'gift_events', uuid
   return row ?? null;
 }
 
-type OrderRow = { id: number; uuid: string; visibility: string; status: GiftStatus };
+type OrderRow = { id: number; uuid: string; visibility: string; status: GiftStatus; created_by: number | null };
 
 /** A gift the caller can see, or 404: a private idea or a surprise cannot be changed by others. */
 async function findVisibleOrder(ctx: MemberCtx, uuid: string): Promise<OrderRow> {
@@ -110,7 +111,7 @@ async function findVisibleOrder(ctx: MemberCtx, uuid: string): Promise<OrderRow>
   const row = (await db('gift_orders')
     .modify(visibleOrders(ctx, selfId))
     .where('gift_orders.uuid', uuid)
-    .first('gift_orders.id', 'gift_orders.uuid', 'gift_orders.visibility', 'gift_orders.status')) as
+    .first('gift_orders.id', 'gift_orders.uuid', 'gift_orders.visibility', 'gift_orders.status', 'gift_orders.created_by')) as
     | OrderRow
     | undefined;
   if (!row) throw new NotFoundError('Gift not found');
@@ -168,6 +169,8 @@ export async function updateProduct(anyCtx: Ctx, uuid: string, patch: GiftProduc
 /** DELETE /api/gifts/products/:uuid. Gifts keep their title; wishes keep theirs. */
 export async function deleteProduct(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
+  const product = await findProduct(ctx, uuid);
+  await requirePermission(ctx, 'gifts.delete', { created_by: product.created_by as number | null });
   await withTx(ctx, async (tx, emit) => {
     const n = await tx('gift_products').where({ uuid, tenant_id: ctx.tenantId }).del();
     if (!n) throw new NotFoundError('Product not found');
@@ -285,6 +288,8 @@ export async function updateEvent(anyCtx: Ctx, uuid: string, patch: GiftEventPat
 /** DELETE /api/gifts/events/:uuid. Its gifts stay, without an occasion. */
 export async function deleteEvent(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
+  const event = await findEvent(ctx, uuid);
+  await requirePermission(ctx, 'gifts.delete', { created_by: event.created_by as number | null });
   await withTx(ctx, async (tx, emit) => {
     const n = await tx('gift_events').where({ uuid, tenant_id: ctx.tenantId }).del();
     if (!n) throw new NotFoundError('Event not found');
@@ -392,6 +397,7 @@ export async function setOrderStatus(anyCtx: Ctx, uuid: string, status: GiftStat
 export async function deleteOrder(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
   const order = await findVisibleOrder(ctx, uuid);
+  await requirePermission(ctx, 'gifts.delete', order);
   await withTx(ctx, async (tx, emit) => {
     const contacts = await peopleOn(tx, [order.id]);
     await tx('gift_orders').where({ id: order.id }).del();

@@ -15,6 +15,7 @@
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import { deleteGift, familyQuery, saveGift } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
@@ -39,6 +40,7 @@
     type PickedThing
   } from './gifts.ts';
   import { fullName, type PickPerson, type Picked } from './people.ts';
+  import { allowed, deniedText } from './permissions.ts';
 
   type Company = { uuid: string; name: string; avatar: string | null };
 
@@ -65,6 +67,9 @@
   const family = createQuery(() => ({ ...familyQuery(), enabled: open }));
   const save = createMutation(() => saveGift);
   const remove = createMutation(() => deleteGift);
+  // Deleting is as the role allows (lib/domain/permissions.ts); «Egne» is decided by the server.
+  const me = createQuery(() => meQuery());
+  const mayDelete = $derived(allowed(me.data?.permissions, 'gifts.delete'));
 
   /** The family as people (those linked to a person), for «fra dere». */
   const familyPeople = $derived(
@@ -372,7 +377,14 @@
     {/if}
     {#if gift}
       <div class="danger">
-        <Button variant="ghost" icon={Trash} onclick={drop} loading={remove.isPending}>
+        <Button
+          variant="ghost"
+          icon={Trash}
+          onclick={drop}
+          loading={remove.isPending}
+          disabled={!mayDelete}
+          title={mayDelete ? undefined : deniedText()}
+        >
           {t('gifts.deleteGift')}
         </Button>
       </div>

@@ -11,10 +11,22 @@ import { ContactFieldInput, ContactFieldPatch, ContactInput, ContactPatch, Dupli
 import { addField, createContact, removeField, updateContact, updateField } from '../domain/contacts/service.ts';
 import { contactDetailRoute, savedContact } from '../http/routes/contacts.ts';
 import { emptyBin, listBin, purgeContact, restoreContact } from '../domain/contacts/bin.ts';
+import { requirePermission } from '../domain/auth/permissions.ts';
 import { dismissDuplicate, dismissedDuplicates, findDuplicates, restoreDuplicate } from '../domain/contacts/duplicates.ts';
 import { mergeContacts, mergePreview } from '../domain/contacts/merge.ts';
 
 const router = Router();
+
+// The tools (the bin, duplicates and merging people) are clean-up: admins, and whoever they
+// let (domain/auth/permissions.ts). The bin's services check it too.
+router.use('/tools', async (req, res, next) => {
+  try {
+    await requirePermission(ctxFromRequest(req), 'cleanup');
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 // GET /api/contacts — list contacts
 router.get('/', async (req, res, next) => {
@@ -276,6 +288,8 @@ router.delete('/:uuid', async (req, res, next) => {
     if (!contact) {
       throw new AppError('Contact not found', 404);
     }
+    // The role's permission: everyone, only people they added, or nobody (domain/auth/permissions.ts)
+    await requirePermission(ctxFromRequest(req), 'contacts.delete', contact);
 
     // Prevent deleting contacts linked to user accounts
     const linkedMember = await db('tenant_members')

@@ -549,6 +549,11 @@ export type ColumnContext = {
   fieldTypes: readonly ContactFieldType[];
   savers: Savers;
   now?: Date;
+  /**
+   * Whether the user may change a person (the role's contacts.edit; `mine`: they added the
+   * person). A cell they may not change is locked with «Du har ikke tilgang». Left out: yes.
+   */
+  mayEdit?: (mine: boolean) => boolean;
 };
 
 /**
@@ -558,6 +563,8 @@ export type ColumnContext = {
 export function overviewColumns(keys: readonly string[], ctx: ColumnContext): Column<ReportRow>[] {
   const { savers } = ctx;
   const now = ctx.now ?? new Date();
+  const mayEdit = ctx.mayEdit ?? (() => true);
+  const denied = (mine: boolean) => (mayEdit(mine) ? null : t('permissions.denied'));
   const typeOf = new Map(ctx.fieldTypes.map((ft) => [ft.name, ft]));
   const person = t('people.table.groups.person');
 
@@ -580,6 +587,7 @@ export function overviewColumns(keys: readonly string[], ctx: ColumnContext): Co
       text: (r) => birthdayText(birthdayOf(r)),
       // Calendar order, as v1's «Bursdag»
       sortValue: (r) => (r.birth_month && r.birth_day ? r.birth_month * 100 + r.birth_day : null),
+      locked: (r) => denied(r.mine),
       edit: {
         parts: (r) => [
           {
@@ -621,6 +629,7 @@ export function overviewColumns(keys: readonly string[], ctx: ColumnContext): Co
       group: person,
       width: 150,
       text: (r) => r.last_name ?? '',
+      locked: (r) => denied(r.mine),
       edit: {
         parts: (r) => [{ key: 'last_name', value: r.last_name ?? '' }],
         save: async (r, changed) => {
@@ -682,6 +691,7 @@ export function overviewColumns(keys: readonly string[], ctx: ColumnContext): Co
       values: (r) => (r.fields[field] ?? []).map((v) => v.value),
       ...(type
         ? {
+            locked: (r: ReportRow) => denied(r.mine),
             edit: {
               parts: (r) => valueParts([{ uuid: r.uuid, values: r.fields[field] ?? [] }]),
               check: (value) => checkValue(field, value),
@@ -698,6 +708,8 @@ export function overviewColumns(keys: readonly string[], ctx: ColumnContext): Co
     if (p?.kind !== 'relation') continue;
     const { role, field } = p;
     const related = (r: ReportRow) => r.relations?.[role] ?? [];
+    // Only the related people the user may change get a part to fill in
+    const editable = (r: ReportRow) => related(r).filter((o) => mayEdit(o.mine));
     const roleText = relationLabel(role);
     const base = {
       key,
@@ -727,13 +739,15 @@ export function overviewColumns(keys: readonly string[], ctx: ColumnContext): Co
         !type
           ? t('people.table.locked.unknownField')
           : related(r).length
-            ? null
+            ? editable(r).length
+              ? null
+              : t('permissions.denied')
             : t('people.table.locked.noRelated', { role: roleText.toLowerCase() }),
       ...(type && {
         edit: {
           parts: (r: ReportRow) =>
             valueParts(
-              related(r).map((o) => ({
+              editable(r).map((o) => ({
                 uuid: o.uuid,
                 label: o.first_name,
                 values: o.fields[field] ?? []

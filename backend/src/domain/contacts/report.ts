@@ -319,6 +319,7 @@ async function loadRelations(
     first_name: string;
     last_name: string | null;
     deceased_date: Date | string | null;
+    created_by: number | null;
   }[] = await db('contacts')
     .modify(visibleContacts(ctx))
     .whereIn('contacts.id', otherIds)
@@ -327,7 +328,8 @@ async function loadRelations(
       'contacts.uuid',
       'contacts.first_name',
       'contacts.last_name',
-      'contacts.deceased_date'
+      'contacts.deceased_date',
+      'contacts.created_by'
     );
   const personById = new Map(people.map((p) => [p.id, p]));
   const fieldNames = [...new Set(columns.flatMap((c) => c.fields))];
@@ -350,7 +352,8 @@ async function loadRelations(
       first_name: p.first_name,
       last_name: p.last_name,
       deceased: Boolean(p.deceased_date),
-      fields: fieldsById.get(p.id) ?? {}
+      fields: fieldsById.get(p.id) ?? {},
+      mine: p.created_by === ctx.userId
     });
   }
   return out;
@@ -368,6 +371,7 @@ type PersonRow = {
   deceased_date: Date | string | null;
   is_favorite: number | boolean;
   avatar: string | null;
+  created_by: number | null;
 };
 
 /** POST /api/reports/contacts */
@@ -398,6 +402,7 @@ export async function contactReport(
       'contacts.birth_year',
       'contacts.deceased_date',
       'contacts.is_favorite',
+      'contacts.created_by',
       avatarColumn()
     )
     .orderBy(['contacts.first_name', 'contacts.last_name'])
@@ -428,7 +433,8 @@ export async function contactReport(
       deceased_date: c.deceased_date === null ? null : toIso(c.deceased_date),
       is_favorite: Boolean(c.is_favorite),
       avatar: c.avatar,
-      fields: fields.get(c.id) ?? {}
+      fields: fields.get(c.id) ?? {},
+      mine: c.created_by === ctx.userId
     };
     if (has('address')) row.address = addresses.get(c.id) ?? null;
     if (groups) row.groups = groups.get(c.id) ?? [];

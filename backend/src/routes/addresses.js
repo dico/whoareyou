@@ -8,6 +8,7 @@ import {
   addAddress, linkAddress, moveIn, moveOut, unlinkAddress, updateAddress,
 } from '../domain/addresses/service.ts';
 import { addressMap } from '../domain/addresses/queries.ts';
+import { requirePermission } from '../domain/auth/permissions.ts';
 import { addressDuplicates, mergeAddresses } from '../domain/addresses/duplicates.ts';
 
 const router = Router();
@@ -66,6 +67,8 @@ router.get('/duplicates', async (req, res, next) => {
 // POST /api/addresses/merge — the copies become one (admins, domain/addresses)
 router.post('/merge', async (req, res, next) => {
   try {
+    // Clean-up (domain/auth/permissions.ts), as merging people
+    await requirePermission(ctxFromRequest(req), 'cleanup');
     res.json(await mergeAddresses(ctxFromRequest(req), parse(AddressMergeInput, req.body)));
   } catch (err) {
     next(err);

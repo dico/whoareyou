@@ -38,17 +38,12 @@ export async function roleIn(userId: number, tenantId: number): Promise<Househol
 
 /**
  * An admin of this household, signed in with a session (never an API token): the role in
- * this household (roleIn). A system admin counts as an admin, except for the household's
- * sessions (`systemAdmins: false`), which v1 shows to admins only.
+ * this household (roleIn). Households are watertight: being an admin in another household,
+ * or a system admin, gives nothing here. System administration (/api/system) is its own.
  */
-export async function requireAdmin(anyCtx: Ctx, { systemAdmins = true } = {}): Promise<UserCtx> {
+export async function requireAdmin(anyCtx: Ctx): Promise<UserCtx> {
   const ctx = requireUser(anyCtx);
-  const user = (await db('users').where({ id: ctx.userId }).first('is_system_admin')) as
-    | { is_system_admin: number | boolean }
-    | undefined;
-  const admin =
-    (await roleIn(ctx.userId, ctx.tenantId)) === 'admin' || (systemAdmins && Boolean(user?.is_system_admin));
-  if (!admin) throw new ForbiddenError('Admin access required');
+  if ((await roleIn(ctx.userId, ctx.tenantId)) !== 'admin') throw new ForbiddenError('Admin access required');
   return ctx;
 }
 
@@ -132,7 +127,7 @@ const iso = (d: Date | string) => new Date(d).toISOString();
  * users whose home it is), the newest activity first. `currentSessionId` marks this device.
  */
 export async function householdSessions(anyCtx: Ctx, currentSessionId: string | null): Promise<HouseholdSessions> {
-  const ctx = await requireAdmin(anyCtx, { systemAdmins: false });
+  const ctx = await requireAdmin(anyCtx);
   const members = (await db('tenant_members').where({ tenant_id: ctx.tenantId }).select('user_id')) as {
     user_id: number;
   }[];
@@ -207,7 +202,7 @@ export async function endHouseholdSession(
   uuid: string,
   currentSessionId: string | null
 ): Promise<{ userId: number }> {
-  const ctx = await requireAdmin(anyCtx, { systemAdmins: false });
+  const ctx = await requireAdmin(anyCtx);
   // Only a session of someone in this household: an admin elsewhere cannot end it.
   const session = (await db('sessions')
     .join('tenant_members', 'sessions.user_id', 'tenant_members.user_id')

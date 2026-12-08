@@ -3,22 +3,26 @@
   login, and those invited), and what an admin can do with each from the ⋯ menu: edit,
   change the role, turn sign-in on or off, link them to their person, send a new invitation
   link or withdraw it. «Legg til medlem» invites by link. The list flows with the page.
-  Household security (trusted networks, who is signed in) is its own page.
+  Household security (trusted networks, who is signed in) and «Roller og tilgang» (what
+  members and limited members may do) are their own pages.
 -->
 <script lang="ts">
+  import type { Component } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import House from '@lucide/svelte/icons/house';
   import Link2 from '@lucide/svelte/icons/link-2';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Send from '@lucide/svelte/icons/send';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
+  import ShieldHalf from '@lucide/svelte/icons/shield-half';
   import UserCheck from '@lucide/svelte/icons/user-check';
+  import UserLock from '@lucide/svelte/icons/user-lock';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import UserRound from '@lucide/svelte/icons/user-round';
   import UserX from '@lucide/svelte/icons/user-x';
   import Users from '@lucide/svelte/icons/users';
   import X from '@lucide/svelte/icons/x';
-  import type { MemberAccount } from '#contracts';
+  import type { HouseholdRole, MemberAccount } from '#contracts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import {
     changeMember,
@@ -127,19 +131,17 @@
           )
       });
     }
-    items.push(
-      m.role === 'admin'
-        ? {
-            label: t('household.makeMember'),
-            icon: Users,
-            onselect: () => change.mutate({ uuid: m.uuid, role: 'member' })
-          }
-        : {
-            label: t('household.makeAdmin'),
-            icon: ShieldCheck,
-            onselect: () => change.mutate({ uuid: m.uuid, role: 'admin' })
-          }
-    );
+    // The other roles (lib/domain/permissions.ts)
+    const roles: { role: HouseholdRole; label: string; icon: Component }[] = [
+      { role: 'admin', label: t('household.makeAdmin'), icon: ShieldCheck },
+      { role: 'member', label: t('household.makeMember'), icon: Users },
+      { role: 'limited', label: t('household.makeLimited'), icon: UserLock }
+    ];
+    for (const { role, label, icon } of roles) {
+      if (role !== m.role) {
+        items.push({ label, icon, onselect: () => change.mutate({ uuid: m.uuid, role }) });
+      }
+    }
     if (m.invitation) {
       items.push(
         { separator: true },
@@ -234,6 +236,13 @@
           href={v2Path('/settings/household/security')}
         >
           {#snippet start()}<ShieldCheck />{/snippet}
+        </Row>
+        <Row
+          title={t('household.rolesLink')}
+          sub={t('household.rolesLinkDesc')}
+          href={v2Path('/settings/household/roles')}
+        >
+          {#snippet start()}<ShieldHalf />{/snippet}
         </Row>
       </List>
     </Card>

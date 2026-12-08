@@ -1,14 +1,12 @@
 import { z } from 'zod';
 import { Timestamp } from './common.ts';
 import { PersonRef } from './contacts.ts';
+import { HouseholdRole } from './permissions.ts';
 
 // The household (v1 calls it the tenant): its name, the members with and without login,
 // invitations, roles, trusted networks, the household's sessions, and the bin for people
 // and posts. Admins only, except GET /api/auth/household. The routes are v1's; v1 and v2
 // call the same services (domain/auth/household.ts and members.ts, domain/contacts, domain/posts).
-
-export const HouseholdRole = z.enum(['admin', 'member']);
-export type HouseholdRole = z.infer<typeof HouseholdRole>;
 
 /** An answer that only says it went well (v1's routes). */
 export const Done = z.object({ message: z.string() });
