@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // GET /api/events (SSE): who gets which message, and when the stream ends.
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
@@ -146,8 +147,16 @@ describe('GET /api/events', () => {
 
   it('ends the stream when the access token expires', async () => {
     const user = await db('users').where({ id: ola.id }).first();
+    const sid = crypto.randomUUID();
+    await db('sessions').insert({
+      uuid: sid,
+      user_id: user.id,
+      refresh_token_hash: `test-${sid}`,
+      is_active: true,
+      expires_at: new Date(Date.now() + 86_400_000)
+    });
     const shortLived = jwt.sign(
-      { userId: user.id, tenantId: user.tenant_id, homeTenantId: user.tenant_id, sid: null },
+      { userId: user.id, tenantId: user.tenant_id, homeTenantId: user.tenant_id, sid },
       process.env.JWT_SECRET!,
       { expiresIn: 2 }
     );

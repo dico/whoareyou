@@ -1,7 +1,8 @@
 // Test fixtures. Families are made through the real routes (register, invite),
 // so the tests start from the same state the app creates. Only the access token
-// is minted directly, with the app's own generateAccessToken, which skips the
-// login flow and its 2FA.
+// is minted directly, with the app's own generateAccessToken and a session row of its
+// own (authenticate only lets a live session in), which skips the login flow and its 2FA.
+import crypto from 'node:crypto';
 import request from 'supertest';
 import app from '../../src/app.js';
 import { db } from '../../src/db.js';
@@ -23,6 +24,21 @@ export type Family = { tenantId: number; members: Member[] };
 
 let seq = 0;
 const PASSWORD = 'test-passord-123';
+
+/** An access token for `user` with a live session row, as after a login. */
+export async function sessionToken(user: { id: number; tenant_id: number }): Promise<string> {
+  const sessionId = crypto.randomUUID();
+  await db('sessions').insert({
+    uuid: sessionId,
+    user_id: user.id,
+    refresh_token_hash: `test-${sessionId}`,
+    device_label: 'Test',
+    ip_address: '127.0.0.1',
+    is_active: true,
+    expires_at: new Date(Date.now() + 86_400_000)
+  });
+  return generateAccessToken(user, sessionId);
+}
 
 /**
  * A tenant whose first name registers (admin) and invites the rest (members with login).
@@ -46,7 +62,7 @@ export async function createFamily(firstNames: string[]): Promise<Family> {
     });
   if (reg.status !== 201) throw new Error(`register failed: ${reg.status} ${JSON.stringify(reg.body)}`);
   const owner = await db('users').where({ uuid: reg.body.user.uuid }).first();
-  const ownerToken = generateAccessToken(owner, null);
+  const ownerToken = await sessionToken(owner);
 
   for (const name of others) {
     const res = await request(app)
@@ -69,16 +85,17 @@ export async function createFamily(firstNames: string[]): Promise<Family> {
     .orderBy('users.id')
     .select('users.*', 'contacts.uuid as contact_uuid');
 
-  return {
-    tenantId: owner.tenant_id,
-    members: rows.map((u) => ({
+  const members: Member[] = [];
+  for (const u of rows) {
+    members.push({
       id: u.id,
       uuid: u.uuid,
       name: `${u.first_name} ${u.last_name}`,
-      token: generateAccessToken(u, null),
+      token: await sessionToken(u),
       contactUuid: u.contact_uuid
-    }))
-  };
+    });
+  }
+  return { tenantId: owner.tenant_id, members };
 }
 
 /** supertest request authenticated as `member`. */

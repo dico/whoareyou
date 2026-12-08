@@ -234,6 +234,9 @@ describe('changing a member', () => {
     await editMember(ola, kari.uuid, { password: 'kort' }).expect(400);
     await editMember(ola, kari.uuid, { password: 'nytt-passord-1' }).expect(200);
     expect((await db('sessions').where({ uuid: sessionId }).first('is_active')).is_active).toBeFalsy();
+    // Every session is ended, the fixture's too, so her old token no longer gets in.
+    await as(kari).get('/api/auth/me').expect(401);
+    kari.token = (await withSession(kari)).token;
   });
 
   it('resetting two-factor needs the admin’s own password', async () => {

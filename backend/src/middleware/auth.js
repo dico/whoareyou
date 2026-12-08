@@ -91,6 +91,23 @@ export async function authenticate(req, res, next) {
     const token = header.slice(7);
     const payload = jwt.verify(token, config.jwt.secret);
 
+    // Only a session's access token gets in. The same secret also signs the login
+    // challenges (`purpose`: '2fa', '2fa_setup_required', the e-mail code) and portal
+    // tokens (`type`), which have no `sid`: without this check, the challenge you get
+    // after the password alone worked as a full login and skipped 2FA.
+    if (payload.purpose || payload.type || !payload.sid) {
+      return next(new AppError('Authentication required', 401));
+    }
+    // A revoked or expired session stops at once, not when the access token runs out.
+    const session = await db('sessions')
+      .where({ uuid: payload.sid, user_id: payload.userId, is_active: true })
+      .where('expires_at', '>', new Date())
+      .select('show_sensitive_until')
+      .first();
+    if (!session) {
+      return next(new AppError('Session expired', 401));
+    }
+
     const user = await db('users')
       .where({ id: payload.userId, is_active: true })
       .first();
@@ -119,14 +136,8 @@ export async function authenticate(req, res, next) {
     // the session, not the user, so each device has its own state. A NULL
     // or past timestamp means sensitive content is hidden (the default).
     let showSensitive = false;
-    if (payload.sid) {
-      const session = await db('sessions')
-        .where({ uuid: payload.sid })
-        .select('show_sensitive_until')
-        .first();
-      if (session?.show_sensitive_until) {
-        showSensitive = new Date(session.show_sensitive_until) > new Date();
-      }
+    if (session.show_sensitive_until) {
+      showSensitive = new Date(session.show_sensitive_until) > new Date();
     }
 
     req.user = {

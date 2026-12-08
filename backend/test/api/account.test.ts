@@ -15,6 +15,8 @@ import {
   TwoFactorStatus
 } from '../../../shared/contracts/src/index.ts';
 import { on, type AppEvent } from '../../src/events/bus.ts';
+import jwt from 'jsonwebtoken';
+import { config } from '../../src/config/index.js';
 import { generateAccessToken } from '../../src/utils/session.js';
 import { app, as, createFamily, db, type Member } from './helpers.ts';
 import request from 'supertest';
@@ -110,8 +112,13 @@ describe('sensitive mode', () => {
     expect((await db('sessions').where({ uuid: sessionId }).first()).show_sensitive_until).toBeNull();
   });
 
-  it('needs a session', async () => {
-    await as(kari).post('/api/auth/sensitive-mode').send({ enabled: true }).expect(400);
+  it('needs a session: a token without one does not get in at all', async () => {
+    const bare = jwt.sign({ userId: kari.id }, config.jwt.secret, { expiresIn: '5m' });
+    await request(app)
+      .post('/api/auth/sensitive-mode')
+      .set('Authorization', `Bearer ${bare}`)
+      .send({ enabled: true })
+      .expect(401);
   });
 });
 
