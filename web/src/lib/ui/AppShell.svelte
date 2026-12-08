@@ -80,7 +80,7 @@
     <link.icon />
     <span class="text">{link.label}</span>
     {#if link.badge}
-      <span class="count"><Badge count={link.count ?? 0} /></span>
+      <span class="count"><Badge count={link.count ?? 0} label={String(link.count)} /></span>
     {:else if link.count}<span class="count">{link.count}</span>{/if}
   </a>
 {/snippet}

@@ -162,8 +162,9 @@ for (const [device, width] of WIDTHS) {
     await fakeGroups(page);
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/v2/map');
-    await expect(page.getByRole('complementary').getByText('8 personer på 7 steder')).toBeVisible();
     await expect(page.locator('.leaflet-marker-icon').first()).toBeVisible();
+    // The panel is closed until a pin is picked or someone searches
+    await expect(page.locator('aside[aria-label]')).toHaveCount(0);
     await expect(page).toHaveScreenshot(`map-page-${device}-light.png`);
   });
 }
@@ -425,9 +426,9 @@ test('the map: a pin opens who lives there, and a name opens the person', async 
 test('on a phone the pins and the credit stay above the folded panel', async ({ page }) => {
   await fakeGroups(page);
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto('/v2/map');
-  const panel = page.getByRole('complementary');
-  await expect(panel.getByText('8 personer på 7 steder')).toBeVisible();
+  await page.goto('/v2/map?q=a');
+  const panel = page.locator('aside[aria-label]');
+  await expect(panel).toBeVisible();
   const pins = page.getByRole('region', { name: 'Kart' }).locator('.leaflet-marker-icon');
   await expect(pins.first()).toBeVisible();
   // The fit is animated: wait until the lowest pin has settled above the panel
@@ -449,11 +450,11 @@ test('the map: Nære leaves out people who are not close', async ({ page }) => {
   await fakeGroups(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/v2/map');
-  await expect(page.getByRole('complementary').getByText('8 personer på 7 steder')).toBeVisible();
+  await expect(page.getByText('8 personer på 7 steder')).toBeVisible();
   await page.getByRole('link', { name: 'Nære' }).click();
   await expect(page).toHaveURL(/show=close/);
   // You, Ola and Ella; Mona (followed); Leif (family); the team you follow and Ella's school.
-  await expect(page.getByRole('complementary').getByText('5 personer på 5 steder')).toBeVisible();
+  await expect(page.getByText('5 personer på 5 steder')).toBeVisible();
 });
 
 test('the map keeps your view when layers, Nære or the search change', async ({ page }) => {
@@ -551,7 +552,7 @@ test('the map: photos on one spot open as a list, follow Nære and can be hidden
   );
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/v2/map');
-  const side = page.getByRole('complementary');
+  const side = page.locator('.summary');
   await expect(side.getByText('8 personer på 7 steder · 5 bilder')).toBeVisible();
 
   // Zooming in cannot split them, so the pile lists them
