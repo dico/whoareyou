@@ -23,13 +23,6 @@ export const NotificationItem = z.object({
 });
 export type NotificationItem = z.infer<typeof NotificationItem>;
 
-/** GET /api/notifications?unread_only&limit (v1's bell). */
-export const NotificationList = z.object({
-  notifications: z.array(NotificationItem),
-  unread_count: z.number().int()
-});
-export type NotificationList = z.infer<typeof NotificationList>;
-
 /**
  * GET /api/notifications/feed?limit (v2's list and bell). `about_others`: it is
  * about people, and none of them is close to you (family and those you

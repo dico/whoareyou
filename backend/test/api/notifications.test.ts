@@ -181,6 +181,12 @@ describe('GET /api/notifications/feed', () => {
 });
 
 describe('reading', () => {
+  /** Unread notifications, about anyone (none of these is about a person). */
+  const unread = async (m: Member) => {
+    const { body } = await as(m).get('/api/notifications/feed').expect(200);
+    return (body.unread as number) + (body.unread_others as number);
+  };
+
   it('marks some or all as read, for the user only, and tells only them', async () => {
     await reset();
     for (const title of ['En', 'To', 'Tre']) {
@@ -193,15 +199,15 @@ describe('reading', () => {
       as(kari).post('/api/notifications/mark-read').send({ ids: [mine[0]?.id] }).expect(200)
     );
     expect(events.map((e) => [e.type, e.data])).toEqual([['notification.changed', { userId: kari.id }]]);
-    expect((await as(kari).get('/api/notifications').expect(200)).body.unread_count).toBe(2);
+    expect(await unread(kari)).toBe(2);
 
     // Someone else's ids change nothing
     await as(ola).post('/api/notifications/mark-read').send({ ids: [mine[1]?.id] }).expect(200);
-    expect((await as(kari).get('/api/notifications').expect(200)).body.unread_count).toBe(2);
+    expect(await unread(kari)).toBe(2);
 
     await as(kari).post('/api/notifications/mark-read').send({}).expect(200);
-    expect((await as(kari).get('/api/notifications').expect(200)).body.unread_count).toBe(0);
-    expect((await as(ola).get('/api/notifications').expect(200)).body.unread_count).toBe(1);
+    expect(await unread(kari)).toBe(0);
+    expect(await unread(ola)).toBe(1);
   });
 });
 

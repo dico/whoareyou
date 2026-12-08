@@ -88,19 +88,6 @@ function item(row: Row): NotificationItem {
   return { ...row, is_read: Boolean(row.is_read), created_at: toIso(row.created_at) };
 }
 
-/** GET /api/notifications (v1's bell): the newest, and how many are unread. */
-export async function listNotifications(anyCtx: Ctx, options: { unreadOnly: boolean; limit: number }) {
-  const ctx = requireMember(anyCtx);
-  const mine = { user_id: ctx.userId, tenant_id: ctx.tenantId };
-  const q = db('notifications').where(mine);
-  if (options.unreadOnly) q.where('is_read', false);
-  const [rows, [{ count }]] = await Promise.all([
-    q.select(...COLUMNS).orderBy('created_at', 'desc').limit(options.limit) as Promise<Row[]>,
-    db('notifications').where({ ...mine, is_read: false }).count('id as count') as Promise<{ count: number }[]>
-  ]);
-  return { notifications: rows.map(item), unread_count: Number(count) };
-}
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONTACT_LINK = /^\/contacts\/([0-9a-f-]{36})(?:[/?#]|$)/i;
 const POST_TYPES = new Set(['family_post', 'family_comment']);

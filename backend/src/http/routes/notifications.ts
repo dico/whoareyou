@@ -1,6 +1,6 @@
 // /api/notifications: the list, read marks, each user's rules and overrides,
 // and push devices. Thin: read the request, call domain/notifications, answer.
-// Used by v1 and v2 alike; mounted in app.js under authenticate + tenantScope.
+// Mounted in app.js under authenticate + tenantScope.
 // API tokens never get here (utils/api-token-policy.js).
 import { Router, type Request } from 'express';
 import {
@@ -10,7 +10,7 @@ import {
   PushSubscriptionInput,
   PushUnsubscribeInput
 } from '../../contracts.ts';
-import { feed, listNotifications, listOverrides, listPrefs, prefMeta } from '../../domain/notifications/queries.ts';
+import { feed, listOverrides, listPrefs, prefMeta } from '../../domain/notifications/queries.ts';
 import {
   markRead,
   removeOverride,
@@ -20,7 +20,6 @@ import {
   unsubscribePush
 } from '../../domain/notifications/service.ts';
 import { ctxFromRequest } from '../../platform/ctx.ts';
-import { generateNotificationsForTenant } from '../../services/notification-generate.js';
 import { getVapidKeys, sendPushToUser } from '../../services/notification-push.js';
 import { parse } from '../parse.ts';
 
@@ -32,21 +31,7 @@ function limitOf(req: Request, fallback: number, max: number): number {
   return Math.min(Number.isFinite(n) && n > 0 ? n : fallback, max);
 }
 
-// GET /api/notifications?unread_only&limit (v1's bell)
-router.get('/', async (req, res, next) => {
-  try {
-    res.json(
-      await listNotifications(ctxFromRequest(req), {
-        unreadOnly: req.query.unread_only === 'true',
-        limit: limitOf(req, 20, 100)
-      })
-    );
-  } catch (err) {
-    next(err);
-  }
-});
-
-// GET /api/notifications/feed?limit (v2's list and bell)
+// GET /api/notifications/feed?limit (the app's list and bell)
 router.get('/feed', async (req, res, next) => {
   try {
     res.json(await feed(ctxFromRequest(req), limitOf(req, 50, 100)));
@@ -61,16 +46,6 @@ router.post('/mark-read', async (req, res, next) => {
     const { ids } = parse(MarkNotificationsRead, req.body);
     await markRead(ctxFromRequest(req), ids);
     res.json({ message: 'Marked as read' });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// POST /api/notifications/generate: today's date notifications for the family (also a timed job)
-router.post('/generate', async (req, res, next) => {
-  try {
-    const generated = await generateNotificationsForTenant(ctxFromRequest(req).tenantId);
-    res.json({ message: `Generated ${generated} notifications` });
   } catch (err) {
     next(err);
   }

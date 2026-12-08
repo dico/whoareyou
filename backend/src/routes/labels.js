@@ -225,23 +225,4 @@ router.post('/:id/contacts', async (req, res, next) => {
   }
 });
 
-// DELETE /api/labels/:id/contacts/:contactUuid — remove label from contact
-router.delete('/:id/contacts/:contactUuid', async (req, res, next) => {
-  try {
-    await manageableLabel(req, req.params.id);
-    const contact = await db('contacts')
-      .where({ uuid: req.params.contactUuid, tenant_id: req.tenantId })
-      .first();
-    if (!contact) throw new AppError('Contact not found', 404);
-
-    await db('contact_labels')
-      .where({ contact_id: contact.id, label_id: req.params.id })
-      .del();
-
-    res.json({ message: 'Label removed' });
-  } catch (err) {
-    next(err);
-  }
-});
-
 export default router;

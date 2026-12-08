@@ -10,8 +10,6 @@ import {
   HealthResponse,
   Me,
   NotificationFeed,
-  NotificationItem,
-  NotificationList,
   NotificationOverride,
   NotificationOverrides,
   NotificationPref,
@@ -95,16 +93,13 @@ describe('contracts match the API', () => {
     const tenantId = (await db('users').where({ id: ola.id }).first('tenant_id')).tenant_id as number;
     await tryCreateNotification(ola.id, tenantId, 'reminder', { title: 'Ring tannlegen', body: '', link: '/' });
 
-    const list = await as(ola).get('/api/notifications').expect(200);
-    NotificationList.extend({ notifications: NotificationItem.strict().array() }).strict().parse(list.body);
-    expect(list.body).toMatchObject({ unread_count: 1, notifications: [{ title: 'Ring tannlegen', is_read: false }] });
-
     const feed = await as(ola).get('/api/notifications/feed').expect(200);
     NotificationFeed.extend({
       notifications: NotificationFeed.shape.notifications.element.strict().array()
     })
       .strict()
       .parse(feed.body);
+    expect(feed.body).toMatchObject({ unread: 1, notifications: [{ title: 'Ring tannlegen', is_read: false }] });
 
     const prefs = await as(ola).get('/api/notifications/prefs').expect(200);
     NotificationPrefs.extend({ prefs: NotificationPref.strict().array() }).strict().parse(prefs.body);
