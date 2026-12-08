@@ -205,10 +205,15 @@ describe('changing a member', () => {
     await as(kari).get('/api/auth/members').expect(403);
   });
 
-  it('deactivating stops their access at once, and activating gives it back', async () => {
+  it('deactivating stops their access at once and ends their sessions; activating lets them sign in again', async () => {
+    const { sessionId } = await withSession(kari);
     await editMember(ola, kari.uuid, { is_active: false }).expect(200);
     await as(kari).get('/api/auth/me').expect(401);
+    expect((await db('sessions').where({ uuid: sessionId }).first('is_active')).is_active).toBeFalsy();
     await editMember(ola, kari.uuid, { is_active: true }).expect(200);
+    // The old sessions stay ended: turning login on again does not bring them back.
+    await as(kari).get('/api/auth/me').expect(401);
+    kari.token = (await withSession(kari)).token;
     await as(kari).get('/api/auth/me').expect(200);
   });
 

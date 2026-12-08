@@ -404,7 +404,12 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
     // The membership's role is the role here (at home it follows users.role).
     if (patch.role !== undefined) await membership.clone().update({ role: patch.role });
     if (linkTo !== undefined) await membership.clone().update({ linked_contact_id: linkTo });
-    if (patch.password) await tx('sessions').where({ user_id: member.id, is_active: true }).update({ is_active: false });
+    // A new password, or login turned off, signs them out everywhere. Turned off, the sessions
+    // must be ended (not only refused while the account is off): turning login on again
+    // would otherwise bring every old session back.
+    if (patch.password || patch.is_active === false) {
+      await tx('sessions').where({ user_id: member.id, is_active: true }).update({ is_active: false });
+    }
     emit('household.changed', {});
     emit('account.changed', { userId: member.id });
   });
