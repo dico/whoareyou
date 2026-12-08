@@ -8,6 +8,8 @@ export type ShellLink = {
   current: boolean;
   /** A quiet number after the label (unread notifications, people). */
   count?: number;
+  /** The count is unread: a filled red Badge, not grey text. */
+  badge?: boolean;
 };
 
 /** One choice in the «Legg til» sheet. */

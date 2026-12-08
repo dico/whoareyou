@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import type { Component } from 'svelte';
+  import Badge from './Badge.svelte';
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
   type Props = Omit<HTMLButtonAttributes, 'children'> & {
@@ -29,14 +30,16 @@
 
   // The same extra attributes (aria-*, data-*, onclick) also fit a link.
   const linkRest = $derived(rest as HTMLAnchorAttributes);
-  const badgeText = $derived(typeof badge === 'number' && badge > 0 ? String(badge) : '');
+  const badgeCount = $derived(typeof badge === 'number' ? badge : 0);
   const showBadge = $derived(badge === true || (typeof badge === 'number' && badge > 0));
 </script>
 
 {#snippet content()}
   <Icon />
   {#if showBadge}
-    <span class="badge" class:count={badgeText !== ''} aria-hidden="true">{badgeText}</span>
+    <span class="badge" class:count={badgeCount > 0} aria-hidden="true">
+      {#if badgeCount > 0}<Badge count={badgeCount} />{/if}
+    </span>
   {/if}
 {/snippet}
 
@@ -120,6 +123,7 @@
     }
   }
 
+  /* A dot, or the number as a filled Badge on the corner */
   .badge {
     position: absolute;
     top: 6px;
@@ -132,16 +136,11 @@
   }
 
   .badge.count {
-    top: 2px;
-    right: 1px;
+    top: 0;
+    right: -2px;
     width: auto;
-    min-width: 17px;
-    height: 17px;
-    padding: 0 4px;
-    color: var(--on-primary);
-    font-size: var(--t-2xs);
-    font-weight: 650;
-    line-height: 17px;
-    text-align: center;
+    height: auto;
+    background: none;
+    box-shadow: none;
   }
 </style>

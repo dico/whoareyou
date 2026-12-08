@@ -10,6 +10,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Avatar from './Avatar.svelte';
+  import Badge from './Badge.svelte';
   import IconButton from './IconButton.svelte';
   import ResizeHandle from './ResizeHandle.svelte';
   import Sheet from './Sheet.svelte';
@@ -78,7 +79,9 @@
   <a class="nav-item" href={link.href} aria-current={link.current ? 'page' : undefined}>
     <link.icon />
     <span class="text">{link.label}</span>
-    {#if link.count}<span class="count">{link.count}</span>{/if}
+    {#if link.badge}
+      <span class="count"><Badge count={link.count ?? 0} /></span>
+    {:else if link.count}<span class="count">{link.count}</span>{/if}
   </a>
 {/snippet}
 
@@ -86,6 +89,7 @@
   <a href={link.href} aria-current={link.current ? 'page' : undefined}>
     <link.icon />
     <span>{link.label}</span>
+    {#if link.badge && link.count}<span class="bnb"><Badge count={link.count} /></span>{/if}
   </a>
 {/snippet}
 
@@ -500,6 +504,17 @@
       color: var(--text-3);
       font-size: var(--t-2xs);
       font-weight: 500;
+    }
+
+    .bottomnav a {
+      position: relative;
+    }
+
+    /* The unread count sits on the icon's corner */
+    .bnb {
+      position: absolute;
+      top: 2px;
+      left: calc(50% + 4px);
     }
 
     .bottomnav a[aria-current='page'] {

@@ -111,6 +111,8 @@
     {
       ...link(MORE_PATH, t('shell.nav.more'), Ellipsis),
       // "Mer" is lit for its own page and for every menu item that is not in the bottom bar.
+      count: notifications.data?.unread,
+      badge: true,
       current: onMorePage || NAV.some((item) => !inBar(item) && isCurrent(item, path))
     }
   ]);
@@ -118,7 +120,8 @@
   const secondaryLinks: ShellLink[] = $derived([
     {
       ...link(NOTIFICATIONS_PATH, t('shell.nav.notifications'), Bell),
-      count: notifications.data?.unread
+      count: notifications.data?.unread,
+      badge: true
     },
     link(SETTINGS_PATH, t('shell.nav.settings'), Settings)
   ]);
