@@ -177,7 +177,7 @@
     place-items: center;
     border: 2px dashed var(--primary);
     border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    background: color-mix(in sRGB, var(--surface) 85%, transparent);
     color: var(--primary);
     font-weight: 600;
     pointer-events: none;

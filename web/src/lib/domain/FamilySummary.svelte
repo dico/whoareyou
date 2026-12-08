@@ -146,8 +146,7 @@
     transition: background var(--fast);
   }
 
-  .head:hover,
-  .members a:hover {
+  .head:hover {
     background: var(--surface-hover);
   }
 
@@ -198,7 +197,11 @@
     display: flex;
     align-items: center;
     gap: var(--s3);
-    padding: var(--s1) var(--card-pad) var(--s1) calc(var(--card-pad) + var(--s6, 24px));
+    padding: var(--s1) var(--card-pad) var(--s1) calc(var(--card-pad) + var(--s6));
+  }
+
+  .members a:hover {
+    background: var(--surface-hover);
   }
 
   .name {
