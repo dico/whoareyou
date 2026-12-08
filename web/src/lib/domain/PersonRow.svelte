@@ -1,7 +1,7 @@
 <!--
   One person in the person list: face, name, how you know them, groups, a birthday coming up
-  or when they were last mentioned, and «Følg». The whole row opens the person; the star is
-  its own button on top. Columns drop away on smaller screens.
+  or when they were last mentioned, and «Følg». The whole row opens the person; the face
+  (quick view, PersonPeek) and the star are their own buttons on top. Columns drop away on smaller screens.
   Design: _design/a-oversikt/06-personer.html ".prow".
 -->
 <script lang="ts">
@@ -11,6 +11,7 @@
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Tag from '#lib/ui/Tag.svelte';
+  import { peek } from './peek.svelte.ts';
   import { fullName, subline, whenText } from './people.ts';
 
   let {
@@ -39,7 +40,15 @@
 </script>
 
 <li class="prow" class:dead={person.deceased_date}>
-  <span class="face"><Avatar {name} src={mediaUrl(person.avatar)} /></span>
+  <button
+    type="button"
+    class="face"
+    aria-label={t('people.peek.of', { name })}
+    title={t('people.peek.title')}
+    onclick={() => peek(person.uuid)}
+  >
+    <Avatar {name} src={mediaUrl(person.avatar)} />
+  </button>
   <span class="who">
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the caller -->
     <a class="name" {href}>{name}</a>
@@ -86,6 +95,22 @@
   .prow:has(.name:focus-visible) {
     outline: 2px solid var(--primary);
     outline-offset: -2px;
+  }
+
+  /* The face opens the quick view; it sits above the row's link, like the star. */
+  .face {
+    position: relative;
+    display: grid;
+    border-radius: var(--radius-full);
+  }
+
+  .face:hover {
+    outline: 3px solid var(--surface-2);
+  }
+
+  .face:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 
   .who {

@@ -25,6 +25,7 @@
   import { addressMapQuery, groupDirectoryQuery } from '#lib/api/queries/groups.ts';
   import { photoMapQuery, postViewQuery } from '#lib/api/queries/posts.ts';
   import { groupIcon } from '#lib/domain/groups.ts';
+  import { peekLink } from '#lib/domain/peek.svelte.ts';
   import { fullName } from '#lib/domain/people.ts';
   import {
     MAP_LAYERS,
@@ -362,7 +363,12 @@
             <div class="plist">
               <List>
                 {#each people as p (p.uuid)}
-                  <Row title={fullName(p)} href={toPerson(p.uuid)} compact>
+                  <Row
+                    title={fullName(p)}
+                    href={toPerson(p.uuid)}
+                    onclick={peekLink(p.uuid)}
+                    compact
+                  >
                     {#snippet start()}<Avatar
                         name={fullName(p)}
                         src={mediaUrl(p.avatar)}
@@ -381,6 +387,7 @@
                     title={fullName(p)}
                     sub={p.label ?? undefined}
                     href={toPerson(p.uuid)}
+                    onclick={peekLink(p.uuid)}
                     compact
                   >
                     {#snippet start()}<Avatar

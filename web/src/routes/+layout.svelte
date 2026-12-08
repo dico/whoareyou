@@ -37,6 +37,7 @@
   } from '#lib/domain/nav.ts';
   import V1Link from '#lib/domain/V1Link.svelte';
   import GlobalSearch from '#lib/domain/GlobalSearch.svelte';
+  import PersonPeek from '#lib/domain/PersonPeek.svelte';
   import SignIn from '#lib/domain/SignIn.svelte';
   import { onMutationError, queryClient } from '#lib/api/query-client.ts';
   import { startRealtime } from '#lib/api/realtime.svelte.ts';
@@ -210,6 +211,7 @@
       {@render children()}
     </AppShell>
     <GlobalSearch bind:open={searching} />
+    <PersonPeek />
   {/if}
   <Toaster />
   <ConfirmDialog />

@@ -2847,6 +2847,13 @@
       "noMatch": "Ingen treff",
       "noMatchText": "Ingen her passer med søket og filteret."
     },
+    "peek": {
+      "title": "Hurtigvisning",
+      "of": "Hurtigvisning av {name}",
+      "open": "Åpne siden",
+      "back": "Tilbake",
+      "moreFamily": "og {n} til i familien"
+    },
     "profile": {
       "howWeKnow": "Slik kjenner dere hverandre",
       "recent": "Siste fra tidslinjen",

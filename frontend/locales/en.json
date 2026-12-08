@@ -2847,6 +2847,13 @@
       "noMatch": "No matches",
       "noMatchText": "Nobody here matches the search and filter."
     },
+    "peek": {
+      "title": "Quick view",
+      "of": "Quick view of {name}",
+      "open": "Open the page",
+      "back": "Back",
+      "moreFamily": "and {n} more in the family"
+    },
     "profile": {
       "howWeKnow": "How you know each other",
       "recent": "Latest from the timeline",
