@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="text-scale" content="scale" />
     <meta name="robots" content="noindex, nofollow" />
+    <!-- First, so the built page's Content-Security-Policy (a meta tag, vite.config.ts) covers
+         everything after it, the theme script included -->
+    %sveltekit.head%
     <link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
     <!-- Installed on a phone (home screen): name, icons, and the colour of the bars (--bg) -->
     <link rel="manifest" href="%sveltekit.assets%/manifest.json" />
@@ -23,7 +26,6 @@
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       })();
     </script>
-    %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="hover">
     <div style="display: contents">%sveltekit.body%</div>
