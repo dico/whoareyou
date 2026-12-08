@@ -4,6 +4,8 @@
   a big family stays short. Design: _design/a-oversikt/02-person.html "Familie".
 -->
 <script lang="ts">
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import { SvelteSet } from 'svelte/reactivity';
   import type { ProfileRelation } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
@@ -57,6 +59,12 @@
     return hasMessage(key) ? t(key) : relationLabel(type);
   }
 
+  // Which groups are unfolded (by type).
+  const open = new SvelteSet<string>();
+  function toggle(type: string) {
+    if (!open.delete(type)) open.add(type);
+  }
+
   function sub(r: ProfileRelation): string {
     return r.person.deceased ? `${relationLabel(r.type)} · †` : relationLabel(r.type);
   }
@@ -71,28 +79,137 @@
     </Row>
   {/each}
   {#each groups as group (group.type)}
-    <Row
-      title={plural(group.type)}
-      sub={formatList(group.list.map((r) => r.person.first_name))}
-      href={group.list.length === 1 ? hrefFor(group.list[0].person.uuid) : undefined}
-      compact
-    >
-      {#snippet start()}
-        <AvatarStack
-          people={group.list.map((r) => ({
-            name: fullName(r.person),
-            src: mediaUrl(r.person.avatar)
-          }))}
-          max={3}
-          size="xs"
-        />
-      {/snippet}
-      {#snippet end()}<span class="n">{group.list.length}</span>{/snippet}
-    </Row>
+    {#snippet faces()}
+      <AvatarStack
+        people={group.list.map((r) => ({
+          name: fullName(r.person),
+          src: mediaUrl(r.person.avatar)
+        }))}
+        max={3}
+        size="xs"
+      />
+    {/snippet}
+    {#if group.list.length === 1}
+      <Row
+        title={plural(group.type)}
+        sub={formatList(group.list.map((r) => r.person.first_name))}
+        href={hrefFor(group.list[0].person.uuid)}
+        compact
+      >
+        {#snippet start()}{@render faces()}{/snippet}
+        {#snippet end()}<span class="n">1</span>{/snippet}
+      </Row>
+    {:else}
+      <li class="group">
+        <button
+          type="button"
+          class="head"
+          aria-expanded={open.has(group.type)}
+          onclick={() => toggle(group.type)}
+        >
+          <span class="start">{@render faces()}</span>
+          <span class="main">
+            <span class="title">{plural(group.type)}</span>
+            <span class="sub">{formatList(group.list.map((r) => r.person.first_name))}</span>
+          </span>
+          <span class="n">{group.list.length}</span>
+          <ChevronDown class="chev" size={16} aria-hidden="true" />
+        </button>
+        {#if open.has(group.type)}
+          <ul class="members">
+            {#each group.list as r (r.relationship_id)}
+              <li>
+                <a href={hrefFor(r.person.uuid)}>
+                  <Avatar name={fullName(r.person)} src={mediaUrl(r.person.avatar)} size="xs" />
+                  <span class="name">{fullName(r.person)}</span>
+                  <span class="rel">{sub(r)}</span>
+                </a>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </li>
+    {/if}
   {/each}
 </List>
 
 <style>
+  .head {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    width: 100%;
+    min-height: var(--tap);
+    padding: var(--s2) var(--card-pad);
+    text-align: left;
+    transition: background var(--fast);
+  }
+
+  .head:hover,
+  .members a:hover {
+    background: var(--surface-hover);
+  }
+
+  .start {
+    display: flex;
+    flex-shrink: 0;
+  }
+
+  .main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .title {
+    overflow: hidden;
+    font-weight: 550;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sub {
+    overflow: hidden;
+    color: var(--text-2);
+    font-size: var(--t-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .head :global(.chev) {
+    flex-shrink: 0;
+    color: var(--text-3);
+    transition: transform var(--fast);
+  }
+
+  .head[aria-expanded='true'] :global(.chev) {
+    transform: rotate(180deg);
+  }
+
+  .members {
+    margin: 0;
+    padding: 0 0 var(--s2);
+    list-style: none;
+  }
+
+  .members a {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s1) var(--card-pad) var(--s1) calc(var(--card-pad) + var(--s6, 24px));
+  }
+
+  .name {
+    font-size: var(--t-sm);
+  }
+
+  .rel {
+    margin-left: auto;
+    color: var(--text-3);
+    font-size: var(--t-xs);
+  }
+
   .n {
     color: var(--text-3);
     font-size: var(--t-sm);

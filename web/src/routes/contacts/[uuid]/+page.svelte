@@ -44,8 +44,10 @@
     ContactField,
     ContactProfile,
     ProfileLifeEvent,
-    ProfileReminder
+    ProfileReminder,
+    ProfileRelation
   } from '#contracts';
+  import type { EditRelation } from '#lib/domain/relations.ts';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
@@ -187,7 +189,20 @@
     addressOpen = true;
   }
 
-  function openRelation() {
+  let editRelation = $state<EditRelation>();
+  let editOther = $state<PickPerson>();
+
+  function openRelation(relation?: ProfileRelation) {
+    // Changing one: the row as stored, and who is at its other end. Adding clears both.
+    editRelation = relation ? { id: relation.relationship_id, ...relation.stored } : undefined;
+    editOther = relation
+      ? {
+          uuid: relation.person.uuid,
+          first_name: relation.person.first_name,
+          last_name: relation.person.last_name,
+          avatar: relation.person.avatar
+        }
+      : undefined;
     relationsWanted = true;
     relationOpen = true;
   }
@@ -272,8 +287,13 @@
   let galleryAt = $state(0);
   const galleryPhotos = $derived(
     images.map((image) => ({
+      kind: image.file_type?.startsWith('video/') ? ('video' as const) : ('image' as const),
       src: mediaUrl(image.file_path),
-      thumb: mediaUrl(image.thumbnail_path ?? image.file_path),
+      thumb: mediaUrl(
+        image.file_type?.startsWith('video/')
+          ? image.thumbnail_path
+          : (image.thumbnail_path ?? image.file_path)
+      ),
       alt: image.post_body ? image.post_body.slice(0, 120) : '',
       caption: image.post_body ? image.post_body.slice(0, 200) : undefined
     }))
@@ -318,6 +338,7 @@
       onfield={openField}
       onaddress={openAddress}
       onlabels={() => (labelsOpen = true)}
+      onrelation={openRelation}
     />
     {#if d.sections.family}
       <Card title={t('people.profile.family')} count={familyRelations.length}>
@@ -327,7 +348,7 @@
             label={t('people.relation.add')}
             size="sm"
             variant="ghost"
-            onclick={openRelation}
+            onclick={() => openRelation()}
           />
           <Button
             size="sm"
@@ -419,7 +440,7 @@
             ? { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() }
             : { label: t('people.edit.addField'), icon: Phone, disabled: true, hint: deniedText() },
           { label: t('people.edit.addAddress'), icon: House, onselect: () => openAddress() },
-          { label: t('people.relation.add'), icon: Users, onselect: openRelation },
+          { label: t('people.relation.add'), icon: Users, onselect: () => openRelation() },
           { label: t('people.labels.menu'), icon: TagIcon, onselect: () => (labelsOpen = true) },
           {
             label: t('photos.profilePhoto'),
@@ -482,7 +503,11 @@
                   }}
                 >
                   <Photo
-                    src={mediaUrl(image.thumbnail_path ?? image.file_path)}
+                    src={image.file_type?.startsWith('video/')
+                      ? mediaUrl(image.thumbnail_path)
+                      : mediaUrl(image.thumbnail_path ?? image.file_path)}
+                    video={image.file_type?.startsWith('video/') ? mediaUrl(image.file_path) : null}
+                    play={image.file_type?.startsWith('video/')}
                     alt={image.post_body ? image.post_body.slice(0, 120) : ''}
                     ratio="1 / 1"
                   />
@@ -546,6 +571,8 @@
   <RelationSheet
     bind:open={relationOpen}
     {person}
+    relation={editRelation}
+    other={editOther}
     people={pickable}
     {partners}
     exclude={data.relations.map((r) => r.person.uuid)}

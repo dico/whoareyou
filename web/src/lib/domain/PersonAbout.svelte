@@ -14,10 +14,17 @@
   import Handshake from '@lucide/svelte/icons/handshake';
   import Heart from '@lucide/svelte/icons/heart';
   import Pencil from '@lucide/svelte/icons/pencil';
+  import Plus from '@lucide/svelte/icons/plus';
   import TagIcon from '@lucide/svelte/icons/tag';
   import Users from '@lucide/svelte/icons/users';
   import UsersRound from '@lucide/svelte/icons/users-round';
-  import type { ContactAddress, ContactField, ContactGroupLink, ContactProfile } from '#contracts';
+  import type {
+    ContactAddress,
+    ContactField,
+    ContactGroupLink,
+    ContactProfile,
+    ProfileRelation
+  } from '#contracts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -37,7 +44,8 @@
     canEdit = true,
     onfield,
     onaddress,
-    onlabels
+    onlabels,
+    onrelation
   }: {
     data: ContactProfile;
     /** PersonSheet: name, birthday, how you met, the note … */
@@ -48,6 +56,8 @@
     onaddress: (address?: ContactAddress) => void;
     /** The sheet that adds and removes labels. */
     onlabels: () => void;
+    /** RelationSheet: a relationship to change or remove, or none to add one. */
+    onrelation: (relation?: ProfileRelation) => void;
   } = $props();
 
   const person = $derived(data.person);
@@ -157,16 +167,36 @@
     {/if}
     {#if others.length}
       <Fact icon={Users} label={t('people.about.relations')}>
-        <span class="inline">
+        {#snippet end()}
+          <IconButton
+            icon={Plus}
+            size="sm"
+            label={t('people.relation.add')}
+            disabled={!canEdit}
+            title={canEdit ? undefined : deniedText()}
+            onclick={() => onrelation()}
+          />
+        {/snippet}
+        <ul class="rels">
           {#each others as r (r.relationship_id)}
-            <span>
-              <a href={resolve('/contacts/[uuid]', { uuid: r.person.uuid })}>
-                {fullName(r.person)}
-              </a>
-              <span class="quiet">({relationLabel(r.type).toLocaleLowerCase()})</span>
-            </span>
+            <li>
+              <span class="who">
+                <a href={resolve('/contacts/[uuid]', { uuid: r.person.uuid })}>
+                  {fullName(r.person)}
+                </a>
+                <span class="quiet">{relationLabel(r.type).toLocaleLowerCase()}</span>
+              </span>
+              <IconButton
+                icon={Pencil}
+                size="sm"
+                label={t('people.relation.edit')}
+                disabled={!canEdit}
+                title={canEdit ? undefined : deniedText()}
+                onclick={() => onrelation(r)}
+              />
+            </li>
           {/each}
-        </span>
+        </ul>
       </Fact>
     {/if}
     {#if person.how_we_met}
@@ -208,8 +238,25 @@
     white-space: pre-line;
   }
 
-  .inline > span:not(:last-child)::after {
-    content: ',';
+  .rels {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rels li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+  }
+
+  .who {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--s2);
+    min-width: 0;
   }
 
   .note {

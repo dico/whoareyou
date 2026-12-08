@@ -167,6 +167,8 @@ export const ContactRelationship = z.object({
   last_name: z.string().nullable(),
   related_is_sensitive: Flag,
   relationship: z.string(),
+  /** The type's own name, as stored (`relationship` is the inverse name when is_inverse). */
+  stored_type: z.string(),
   relationship_type_id: z.number().int(),
   category: z.string(),
   notes: z.string().nullable(),
@@ -253,6 +255,8 @@ export const ProfileRelation = z.object({
   relationship_id: z.number().int(),
   type: z.string(),
   category: z.string(),
+  /** The row as stored (A→B, type T: B is A's T), for editing it. */
+  stored: z.object({ a: z.string(), b: z.string(), type: z.string() }),
   person: PersonRef.extend({
     avatar: z.string().nullable(),
     birth_year: z.number().int().nullable(),

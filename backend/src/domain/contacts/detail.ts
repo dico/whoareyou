@@ -104,6 +104,7 @@ export async function relationshipsOf(ctx: MemberCtx, contactId: number) {
         'other.last_name',
         'other.is_sensitive as related_is_sensitive',
         `relationship_types.${inverse ? 'inverse_name' : 'name'} as relationship`,
+        'relationship_types.name as stored_type',
         'relationship_types.id as relationship_type_id',
         'relationship_types.category',
         'relationships.notes',

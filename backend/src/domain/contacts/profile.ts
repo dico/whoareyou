@@ -278,6 +278,11 @@ export async function contactProfile(anyCtx: Ctx, uuid: string): Promise<{ id: n
       relationship_id: Number(r.relationship_id),
       type: String(r.relationship),
       category: String(r.category),
+      stored: {
+        a: r.is_inverse ? String(r.uuid) : contact.uuid,
+        b: r.is_inverse ? contact.uuid : String(r.uuid),
+        type: String(r.stored_type)
+      },
       person: {
         uuid: String(r.uuid),
         first_name: String(r.first_name),
