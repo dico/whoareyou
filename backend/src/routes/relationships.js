@@ -1,11 +1,17 @@
 import { Router } from 'express';
-import { findReversedRelationships } from '../utils/relationship-direction.js';
 import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
-import { RelationshipInput, RelationshipPatch } from '../contracts.ts';
+import { RelationshipInput, RelationshipPatch, SuggestionDismissal } from '../contracts.ts';
 import { addRelationship, removeRelationship, updateRelationship } from '../domain/relationships/service.ts';
+import { consistencyIssues } from '../domain/relationships/consistency.ts';
+import {
+  dismissSuggestion,
+  dismissedSuggestions,
+  familySuggestions,
+  restoreSuggestion
+} from '../domain/relationships/suggestions.ts';
 
 const router = Router();
 
@@ -36,366 +42,40 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-// GET /api/relationships/suggestions — infer missing relationships from existing data
+// Opprydding (domain/relationships/suggestions.ts and consistency.ts): only relationships
+// between people the caller may see.
+// GET /api/relationships/suggestions — family links that seem to be missing
 router.get('/suggestions', async (req, res, next) => {
   try {
-    // Load all relationships + contacts in tenant
-    const allRels = await db('relationships')
-      .join('relationship_types', 'relationships.relationship_type_id', 'relationship_types.id')
-      .where('relationships.tenant_id', req.tenantId)
-      .select('relationships.contact_id', 'relationships.related_contact_id', 'relationship_types.name as type', 'relationship_types.id as type_id');
-
-    const contacts = await db('contacts')
-      .where({ tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .select('id', 'uuid', 'first_name', 'last_name',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`));
-
-    const contactMap = new Map(contacts.map(c => [c.id, c]));
-
-    // Build adjacency: id → [{otherId, type}]
-    const adj = new Map();
-    for (const r of allRels) {
-      if (!adj.has(r.contact_id)) adj.set(r.contact_id, []);
-      if (!adj.has(r.related_contact_id)) adj.set(r.related_contact_id, []);
-      adj.get(r.contact_id).push({ otherId: r.related_contact_id, type: r.type });
-      adj.get(r.related_contact_id).push({ otherId: r.contact_id, type: r.type === 'parent' ? 'child' : r.type === 'child' ? 'parent' : r.type });
-    }
-
-    // Build existing relationship set for dedup
-    const existingSet = new Set();
-    for (const r of allRels) {
-      existingSet.add(`${Math.min(r.contact_id, r.related_contact_id)}-${Math.max(r.contact_id, r.related_contact_id)}`);
-    }
-
-    const suggestions = [];
-    const suggestionSet = new Set();
-
-    function addSuggestion(id1, id2, suggestedType, reason) {
-      if (id1 === id2) return;
-      const key = `${Math.min(id1, id2)}-${Math.max(id1, id2)}`;
-      if (existingSet.has(key) || suggestionSet.has(key)) return;
-      const c1 = contactMap.get(id1);
-      const c2 = contactMap.get(id2);
-      if (!c1 || !c2) return;
-      suggestionSet.add(key);
-      suggestions.push({
-        contact1: { uuid: c1.uuid, first_name: c1.first_name, last_name: c1.last_name, avatar: c1.avatar || null },
-        contact2: { uuid: c2.uuid, first_name: c2.first_name, last_name: c2.last_name, avatar: c2.avatar || null },
-        suggested_type: suggestedType,
-        reason,
-      });
-    }
-
-    // Get type IDs for creating relationships
-    const typesByName = {};
-    const allTypes = await db('relationship_types').select('id', 'name');
-    for (const t of allTypes) typesByName[t.name] = t.id;
-
-    for (const [personId, rels] of adj) {
-      const parents = rels.filter(r => r.type === 'parent').map(r => r.otherId);
-      const children = rels.filter(r => r.type === 'child').map(r => r.otherId);
-      const partners = rels.filter(r => ['spouse', 'partner', 'boyfriend_girlfriend', 'cohabitant'].includes(r.type)).map(r => r.otherId);
-
-      // Rule 1: Children of same parent → siblings
-      if (children.length >= 2) {
-        for (let i = 0; i < children.length; i++) {
-          for (let j = i + 1; j < children.length; j++) {
-            addSuggestion(children[i], children[j], 'sibling', 'siblings');
-          }
-        }
-      }
-
-      // Rule 2: Parents of parent → grandparent to children
-      if (parents.length > 0 && children.length > 0) {
-        // This person's parents are grandparents to this person's children
-        // But we need: this person's parents' parents → grandparents of THIS person
-      }
-
-      // Rule 3: Partner + children → partner is also parent of children
-      // But only if child doesn't already have 2 parents
-      for (const partnerId of partners) {
-        for (const childId of children) {
-          const partnerRels = adj.get(partnerId) || [];
-          const alreadyParent = partnerRels.some(r => r.otherId === childId && (r.type === 'child' || r.type === 'parent'));
-          if (alreadyParent) continue;
-
-          // Count how many parents the child already has
-          const childRels = adj.get(childId) || [];
-          const existingParents = childRels.filter(r => r.type === 'parent').length;
-          if (existingParents >= 2) continue;
-
-          addSuggestion(partnerId, childId, 'parent', 'partner_children');
-        }
-      }
-
-      // Rule 4: Parent's parent → grandparent
-      for (const parentId of parents) {
-        const parentRels = adj.get(parentId) || [];
-        const grandparents = parentRels.filter(r => r.type === 'parent').map(r => r.otherId);
-        for (const gpId of grandparents) {
-          addSuggestion(gpId, personId, 'grandparent', 'grandparent');
-        }
-      }
-
-      // Rule 5: Parent's sibling → uncle/aunt
-      for (const parentId of parents) {
-        const parentRels = adj.get(parentId) || [];
-        const parentSiblings = parentRels.filter(r => r.type === 'sibling').map(r => r.otherId);
-        for (const uncleId of parentSiblings) {
-          addSuggestion(uncleId, personId, 'uncle_aunt', 'uncle_aunt');
-        }
-      }
-
-      // Rule 6: Sibling's children → nephew/niece (I am uncle/aunt to them)
-      const siblings = rels.filter(r => r.type === 'sibling').map(r => r.otherId);
-      for (const sibId of siblings) {
-        const sibRels = adj.get(sibId) || [];
-        const niblings = sibRels.filter(r => r.type === 'child').map(r => r.otherId);
-        for (const nibId of niblings) {
-          addSuggestion(personId, nibId, 'uncle_aunt', 'nephew_niece');
-        }
-      }
-
-      // Rule 7: Parent's sibling's children → cousin
-      for (const parentId of parents) {
-        const parentRels = adj.get(parentId) || [];
-        const parentSiblings = parentRels.filter(r => r.type === 'sibling').map(r => r.otherId);
-        for (const uncleId of parentSiblings) {
-          const uncleRels = adj.get(uncleId) || [];
-          const cousins = uncleRels.filter(r => r.type === 'child').map(r => r.otherId);
-          for (const cousinId of cousins) {
-            if (cousinId !== personId) {
-              addSuggestion(personId, cousinId, 'cousin', 'cousin');
-            }
-          }
-        }
-      }
-
-      // Rule 8: Partner's parents → in-law (sviger)
-      for (const partnerId of partners) {
-        const partnerRels = adj.get(partnerId) || [];
-        const inLaws = partnerRels.filter(r => r.type === 'parent').map(r => r.otherId);
-        for (const inLawId of inLaws) {
-          addSuggestion(inLawId, personId, 'in-law', 'in_law');
-        }
-      }
-
-      // Rule 9: Grandparent's partner (if grandparent exists but partner not linked)
-      for (const parentId of parents) {
-        const parentRels = adj.get(parentId) || [];
-        const grandparents = parentRels.filter(r => r.type === 'parent').map(r => r.otherId);
-        for (const gpId of grandparents) {
-          const gpRels = adj.get(gpId) || [];
-          const gpPartners = gpRels.filter(r => ['spouse', 'partner', 'cohabitant'].includes(r.type)).map(r => r.otherId);
-          for (const gpPartnerId of gpPartners) {
-            addSuggestion(gpPartnerId, personId, 'grandparent', 'grandparent_partner');
-          }
-        }
-      }
-    }
-
-    // Add type_id to suggestions
-    // Filter out dismissed suggestions
-    const dismissed = await db('dismissed_suggestions')
-      .where({ tenant_id: req.tenantId })
-      .select('contact1_id', 'contact2_id', 'suggested_type');
-    const dismissedSet = new Set(dismissed.map(d =>
-      `${Math.min(d.contact1_id, d.contact2_id)}-${Math.max(d.contact1_id, d.contact2_id)}-${d.suggested_type}`
-    ));
-
-    const filtered = suggestions.filter(s => {
-      const c1 = contactMap.get(s.contact1.uuid)?.id || 0;
-      const c2 = contactMap.get(s.contact2.uuid)?.id || 0;
-      // contactMap uses uuid as key? No, it uses id. Let me look up ids from uuids.
-      return true; // We'll filter by uuid below
-    });
-
-    // Build id lookup from suggestions
-    const result = suggestions
-      .filter(s => {
-        const id1 = contacts.find(c => c.uuid === s.contact1.uuid)?.id;
-        const id2 = contacts.find(c => c.uuid === s.contact2.uuid)?.id;
-        if (!id1 || !id2) return true;
-        const key = `${Math.min(id1, id2)}-${Math.max(id1, id2)}-${s.suggested_type}`;
-        return !dismissedSet.has(key);
-      })
-      .map(s => ({
-        ...s,
-        type_id: typesByName[s.suggested_type] || null,
-      }));
-
-    res.json({ suggestions: result });
-  } catch (err) {
-    next(err);
-  }
+    res.json(await familySuggestions(ctxFromRequest(req)));
+  } catch (err) { next(err); }
 });
 
-// POST /api/relationships/suggestions/dismiss — dismiss a suggestion
+// POST /api/relationships/suggestions/dismiss — set a suggestion aside
 router.post('/suggestions/dismiss', async (req, res, next) => {
   try {
-    const { contact1_uuid, contact2_uuid, suggested_type } = req.body;
-    if (!contact1_uuid || !contact2_uuid || !suggested_type) {
-      throw new AppError('contact1_uuid, contact2_uuid, and suggested_type required', 400);
-    }
-    const c1 = await db('contacts').where({ uuid: contact1_uuid, tenant_id: req.tenantId }).first();
-    const c2 = await db('contacts').where({ uuid: contact2_uuid, tenant_id: req.tenantId }).first();
-    if (!c1 || !c2) throw new AppError('Contact not found', 404);
-
-    await db('dismissed_suggestions').insert({
-      tenant_id: req.tenantId,
-      contact1_id: Math.min(c1.id, c2.id),
-      contact2_id: Math.max(c1.id, c2.id),
-      suggested_type,
-      dismissed_by: req.user.id,
-    }).catch(() => {}); // ignore duplicate
-
-    res.json({ message: 'Suggestion dismissed' });
+    res.json(await dismissSuggestion(ctxFromRequest(req), parse(SuggestionDismissal, req.body)));
   } catch (err) { next(err); }
 });
 
-// POST /api/relationships/suggestions/restore — undismiss a suggestion
+// POST /api/relationships/suggestions/restore — bring it back
 router.post('/suggestions/restore', async (req, res, next) => {
   try {
-    const { contact1_uuid, contact2_uuid, suggested_type } = req.body;
-    const c1 = await db('contacts').where({ uuid: contact1_uuid, tenant_id: req.tenantId }).first();
-    const c2 = await db('contacts').where({ uuid: contact2_uuid, tenant_id: req.tenantId }).first();
-    if (!c1 || !c2) throw new AppError('Contact not found', 404);
-
-    await db('dismissed_suggestions')
-      .where({ tenant_id: req.tenantId, contact1_id: Math.min(c1.id, c2.id), contact2_id: Math.max(c1.id, c2.id), suggested_type })
-      .del();
-
-    res.json({ message: 'Suggestion restored' });
+    res.json(await restoreSuggestion(ctxFromRequest(req), parse(SuggestionDismissal, req.body)));
   } catch (err) { next(err); }
 });
 
-// GET /api/relationships/suggestions/dismissed — list dismissed suggestions
+// GET /api/relationships/suggestions/dismissed — suggestions set aside
 router.get('/suggestions/dismissed', async (req, res, next) => {
   try {
-    const dismissed = await db('dismissed_suggestions')
-      .where({ 'dismissed_suggestions.tenant_id': req.tenantId })
-      .join('contacts as c1', 'dismissed_suggestions.contact1_id', 'c1.id')
-      .join('contacts as c2', 'dismissed_suggestions.contact2_id', 'c2.id')
-      .select(
-        'c1.uuid as contact1_uuid', 'c1.first_name as contact1_first', 'c1.last_name as contact1_last',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = c1.id AND cp.is_primary = true LIMIT 1) as contact1_avatar`),
-        'c2.uuid as contact2_uuid', 'c2.first_name as contact2_first', 'c2.last_name as contact2_last',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = c2.id AND cp.is_primary = true LIMIT 1) as contact2_avatar`),
-        'dismissed_suggestions.suggested_type', 'dismissed_suggestions.created_at'
-      )
-      .orderBy('dismissed_suggestions.created_at', 'desc');
-
-    res.json({ dismissed });
+    res.json(await dismissedSuggestions(ctxFromRequest(req)));
   } catch (err) { next(err); }
 });
 
-// GET /api/relationships/consistency — check for relationship inconsistencies
+// GET /api/relationships/consistency — relationships that do not add up
 router.get('/consistency', async (req, res, next) => {
   try {
-    const issues = [];
-
-    // Get all relationships with contact details
-    const rels = await db('relationships')
-      .join('relationship_types', 'relationships.relationship_type_id', 'relationship_types.id')
-      .join('contacts as c1', 'relationships.contact_id', 'c1.id')
-      .join('contacts as c2', 'relationships.related_contact_id', 'c2.id')
-      .where({ 'relationships.tenant_id': req.tenantId })
-      .whereNull('c1.deleted_at')
-      .whereNull('c2.deleted_at')
-      .select(
-        'relationships.id as rel_id',
-        'c1.id as c1_id', 'c1.uuid as c1_uuid', 'c1.first_name as c1_first', 'c1.last_name as c1_last', 'c1.birth_year as c1_birth',
-        'c2.id as c2_id', 'c2.uuid as c2_uuid', 'c2.first_name as c2_first', 'c2.last_name as c2_last', 'c2.birth_year as c2_birth',
-        'relationship_types.name as type', 'relationship_types.inverse_name',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = c1.id AND cp.is_primary = true LIMIT 1) as c1_avatar`),
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = c2.id AND cp.is_primary = true LIMIT 1) as c2_avatar`)
-      );
-
-    const seen = new Set();
-    for (const r of rels) {
-      // Self-relationship
-      if (r.c1_id === r.c2_id) {
-        issues.push({ type: 'self', severity: 'high', rel_id: r.rel_id,
-          contact1: { uuid: r.c1_uuid, first_name: r.c1_first, last_name: r.c1_last, avatar: r.c1_avatar },
-          contact2: { uuid: r.c2_uuid, first_name: r.c2_first, last_name: r.c2_last, avatar: r.c2_avatar },
-          rel_type: r.type, message: 'Person is related to themselves' });
-        continue;
-      }
-
-      // Duplicate check
-      const dupKey = `${Math.min(r.c1_id, r.c2_id)}-${Math.max(r.c1_id, r.c2_id)}-${r.type}`;
-      if (seen.has(dupKey)) {
-        issues.push({ type: 'duplicate', severity: 'medium', rel_id: r.rel_id,
-          contact1: { uuid: r.c1_uuid, first_name: r.c1_first, last_name: r.c1_last, avatar: r.c1_avatar },
-          contact2: { uuid: r.c2_uuid, first_name: r.c2_first, last_name: r.c2_last, avatar: r.c2_avatar },
-          rel_type: r.type, message: 'Duplicate relationship' });
-      }
-      seen.add(dupKey);
-
-      // Age-based checks (only if both have birth years)
-      if (r.c1_birth && r.c2_birth) {
-        const ageDiff = r.c2_birth - r.c1_birth;
-
-        // Convention: c2 (related) IS type OF c1 (contact)
-        // For parent: c2 is parent of c1 → c2 should be older (lower birth year)
-        if (r.type === 'parent' && r.c2_birth > r.c1_birth) {
-          issues.push({ type: 'age', severity: 'high', rel_id: r.rel_id,
-            contact1: { uuid: r.c1_uuid, first_name: r.c1_first, last_name: r.c1_last, avatar: r.c1_avatar },
-            contact2: { uuid: r.c2_uuid, first_name: r.c2_first, last_name: r.c2_last, avatar: r.c2_avatar },
-            rel_type: r.type, message: `Parent ${r.c2_first} (${r.c2_birth}) is younger than child ${r.c1_first} (${r.c1_birth})` });
-        }
-
-        // Parent too young (less than 12 years older)
-        if (r.type === 'parent' && r.c2_birth <= r.c1_birth && (r.c1_birth - r.c2_birth) < 12) {
-          issues.push({ type: 'age', severity: 'medium', rel_id: r.rel_id,
-            contact1: { uuid: r.c1_uuid, first_name: r.c1_first, last_name: r.c1_last, avatar: r.c1_avatar },
-            contact2: { uuid: r.c2_uuid, first_name: r.c2_first, last_name: r.c2_last, avatar: r.c2_avatar },
-            rel_type: r.type, message: `Parent only ${Math.abs(ageDiff)} years older than child` });
-        }
-
-        // Grandparent younger than grandchild (c2 is grandparent, should be older)
-        if (r.type === 'grandparent' && r.c2_birth > r.c1_birth) {
-          issues.push({ type: 'age', severity: 'high', rel_id: r.rel_id,
-            contact1: { uuid: r.c1_uuid, first_name: r.c1_first, last_name: r.c1_last, avatar: r.c1_avatar },
-            contact2: { uuid: r.c2_uuid, first_name: r.c2_first, last_name: r.c2_last, avatar: r.c2_avatar },
-            rel_type: r.type, message: `Grandparent (${r.c1_birth}) is younger than grandchild (${r.c2_birth})` });
-        }
-
-        // Spouse with huge age gap (>40 years)
-        if (r.type === 'spouse' && Math.abs(ageDiff) > 40) {
-          issues.push({ type: 'age', severity: 'low', rel_id: r.rel_id,
-            contact1: { uuid: r.c1_uuid, first_name: r.c1_first, last_name: r.c1_last, avatar: r.c1_avatar },
-            contact2: { uuid: r.c2_uuid, first_name: r.c2_first, last_name: r.c2_last, avatar: r.c2_avatar },
-            rel_type: r.type, message: `Spouse age gap: ${Math.abs(ageDiff)} years` });
-        }
-      }
-    }
-
-    // Direction check: rows that only fit the rest of the family (and/or
-    // the birth years) if they are reversed. See utils/relationship-direction.js.
-    const reversed = findReversedRelationships(rels);
-    const byRel = new Map(issues.map(i => [i.rel_id, i]));
-    for (const r of rels) {
-      const hit = reversed.get(r.rel_id);
-      if (!hit) continue;
-      const existing = byRel.get(r.rel_id);
-      if (existing) {
-        existing.suggest_swap = true;
-        existing.reason = existing.reason || hit.reason;
-        continue;
-      }
-      issues.push({ type: 'direction', severity: hit.severity, rel_id: r.rel_id, reason: hit.reason, suggest_swap: true,
-        contact1: { uuid: r.c1_uuid, first_name: r.c1_first, last_name: r.c1_last, avatar: r.c1_avatar },
-        contact2: { uuid: r.c2_uuid, first_name: r.c2_first, last_name: r.c2_last, avatar: r.c2_avatar },
-        rel_type: r.type, message: `${r.c2_first} is stored as ${r.type} of ${r.c1_first}; the family suggests the reverse` });
-    }
-
-    // Sort: high severity first
-    const sevOrder = { high: 0, medium: 1, low: 2 };
-    issues.sort((a, b) => (sevOrder[a.severity] ?? 9) - (sevOrder[b.severity] ?? 9));
-
-    res.json({ issues });
+    res.json(await consistencyIssues(ctxFromRequest(req)));
   } catch (err) { next(err); }
 });
 

@@ -21,3 +21,4 @@ export * from './circles.ts';
 export * from './labels.ts';
 export * from './export.ts';
 export * from './reports.ts';
+export * from './cleanup.ts';

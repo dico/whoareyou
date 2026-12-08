@@ -3,11 +3,12 @@ import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
-import { AddressInput, AddressLink, AddressMoveOut, AddressPatch } from '../contracts.ts';
+import { AddressInput, AddressLink, AddressMergeInput, AddressMoveOut, AddressPatch } from '../contracts.ts';
 import {
   addAddress, linkAddress, moveIn, moveOut, unlinkAddress, updateAddress,
 } from '../domain/addresses/service.ts';
 import { addressMap } from '../domain/addresses/queries.ts';
+import { addressDuplicates, mergeAddresses } from '../domain/addresses/duplicates.ts';
 
 const router = Router();
 
@@ -53,82 +54,19 @@ router.get('/search', async (req, res, next) => {
   }
 });
 
-// GET /api/addresses/duplicates — find duplicate addresses
+// GET /api/addresses/duplicates — the same address stored more than once (domain/addresses)
 router.get('/duplicates', async (req, res, next) => {
   try {
-    const allAddresses = await db('addresses')
-      .where({ tenant_id: req.tenantId })
-      .select('id', 'street', 'street2', 'postal_code', 'city', 'country', 'latitude', 'longitude');
-
-    const groups = new Map();
-    for (const addr of allAddresses) {
-      const key = `${addr.street.trim().toLowerCase()}|${(addr.postal_code || '').trim()}|${(addr.city || '').trim().toLowerCase()}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(addr);
-    }
-
-    const duplicates = [];
-    for (const [, addrs] of groups) {
-      if (addrs.length < 2) continue;
-      const addressIds = addrs.map(a => a.id);
-      const contacts = await db('contact_addresses')
-        .join('contacts', 'contact_addresses.contact_id', 'contacts.id')
-        .whereIn('contact_addresses.address_id', addressIds)
-        .where('contact_addresses.tenant_id', req.tenantId)
-        .whereNull('contacts.deleted_at')
-        .select('contact_addresses.address_id', 'contacts.uuid', 'contacts.first_name', 'contacts.last_name', 'contact_addresses.moved_out_at');
-
-      const contactsByAddr = {};
-      for (const c of contacts) {
-        if (!contactsByAddr[c.address_id]) contactsByAddr[c.address_id] = [];
-        contactsByAddr[c.address_id].push(c);
-      }
-
-      duplicates.push({
-        street: addrs[0].street,
-        postal_code: addrs[0].postal_code,
-        city: addrs[0].city,
-        addresses: addrs.map(a => ({
-          id: a.id,
-          has_coords: !!(a.latitude && a.longitude),
-          contacts: contactsByAddr[a.id] || [],
-        })),
-      });
-    }
-
-    res.json({ duplicates, total: duplicates.length });
+    res.json(await addressDuplicates(ctxFromRequest(req)));
   } catch (err) {
     next(err);
   }
 });
 
-// POST /api/addresses/merge — merge duplicate addresses into one
+// POST /api/addresses/merge — the copies become one (admins, domain/addresses)
 router.post('/merge', async (req, res, next) => {
   try {
-    const { keep_id, merge_ids } = req.body;
-    if (!keep_id || !merge_ids?.length) {
-      throw new AppError('keep_id and merge_ids are required');
-    }
-
-    const keepAddr = await db('addresses').where({ id: keep_id, tenant_id: req.tenantId }).first();
-    if (!keepAddr) throw new AppError('Address to keep not found', 404);
-
-    await db.transaction(async (trx) => {
-      for (const mergeId of merge_ids) {
-        const links = await trx('contact_addresses').where({ address_id: mergeId, tenant_id: req.tenantId });
-        for (const link of links) {
-          const existing = await trx('contact_addresses').where({ contact_id: link.contact_id, address_id: keep_id }).first();
-          if (existing) {
-            await trx('contact_addresses').where({ id: link.id }).del();
-          } else {
-            await trx('contact_addresses').where({ id: link.id }).update({ address_id: keep_id });
-          }
-        }
-        await trx('addresses').where({ id: mergeId, tenant_id: req.tenantId }).del();
-      }
-    });
-
-    res.json({ message: `Merged ${merge_ids.length} addresses into ${keep_id}` });
+    res.json(await mergeAddresses(ctxFromRequest(req), parse(AddressMergeInput, req.body)));
   } catch (err) {
     next(err);
   }
