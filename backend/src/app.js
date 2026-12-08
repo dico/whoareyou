@@ -200,15 +200,15 @@ app.get('/api/contacts/:uuid/profile', authenticate, tenantScope, contactProfile
 app.get('/api/relationships/graph', authenticate, tenantScope, relationshipGraphRoute);
 app.post('/api/reports/contacts', authenticate, tenantScope, contactReportRoute);
 app.get('/api/companies/directory', authenticate, tenantScope, groupDirectoryRoute);
-app.get('/api/companies/:uuid/page', authenticate, tenantScope, groupPageRoute);
 app.get('/api/companies/tools/duplicates', authenticate, tenantScope, groupDuplicatesRoute);
 app.get('/api/companies/tools/dismissed-duplicates', authenticate, tenantScope, dismissedGroupDuplicatesRoute);
 app.post('/api/companies/tools/dismiss-duplicate', authenticate, tenantScope, setGroupDuplicateAsideRoute(false));
 app.post('/api/companies/tools/restore-duplicate', authenticate, tenantScope, setGroupDuplicateAsideRoute(true));
 app.get('/api/companies/tools/merge-preview', authenticate, tenantScope, groupMergePreviewRoute);
 app.post('/api/companies/tools/merge', authenticate, tenantScope, mergeGroupsRoute);
-app.post('/api/companies/:uuid/dates', authenticate, tenantScope, addGroupDateRoute);
+app.get('/api/companies/:uuid/page', authenticate, tenantScope, groupPageRoute);
 app.get('/api/companies/:uuid/member-history', authenticate, tenantScope, groupMemberHistoryRoute);
+app.post('/api/companies/:uuid/dates', authenticate, tenantScope, addGroupDateRoute);
 app.put('/api/companies/dates/:dateId', authenticate, tenantScope, updateGroupDateRoute);
 app.delete('/api/companies/dates/:dateId', authenticate, tenantScope, deleteGroupDateRoute);
 app.get('/api/gifts/planning', authenticate, tenantScope, giftPlanningRoute);

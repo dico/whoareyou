@@ -181,12 +181,12 @@ export const ContactRelationship = z.object({
   start_date: Timestamp.nullable(),
   end_date: Timestamp.nullable(),
   is_inverse: z.union([z.literal(0), z.literal(1)]),
+  /** 1 when the caller added it: with «Bare egne» they may change or remove only these. */
+  mine: z.union([z.literal(0), z.literal(1)]),
   avatar: z.string().nullable()
 });
 export type ContactRelationship = z.infer<typeof ContactRelationship>;
 
-  /** 1 when the caller added it: with «Bare egne» they may change or remove only these. */
-  mine: z.union([z.literal(0), z.literal(1)]),
 /** Where the person lives or lived. Current addresses first. */
 export const ContactAddress = z.object({
   address_id: z.number().int(),
@@ -265,12 +265,12 @@ export const ProfileRelation = z.object({
   category: z.string(),
   /** The row as stored (A→B, type T: B is A's T), for editing it. */
   stored: z.object({ a: z.string(), b: z.string(), type: z.string() }),
+  /** The caller added it: with «Bare egne» they may change or remove only these. */
+  mine: z.boolean().default(false),
   person: PersonRef.extend({
     avatar: z.string().nullable(),
     birth_year: z.number().int().nullable(),
     deceased: z.boolean()
-  /** The caller added it: with «Bare egne» they may change or remove only these. */
-  mine: z.boolean().default(false),
   })
 });
 export type ProfileRelation = z.infer<typeof ProfileRelation>;
