@@ -4,6 +4,7 @@
 // comes from the backend.
 import type {
   DirectoryPerson,
+  GroupPerson,
   MemoryPost,
   PostPerson,
   TimelinePost,
@@ -122,6 +123,19 @@ export function peopleOnPost(
   return [...out.values()];
 }
 
+/** Who a post in a group can tag from «Medlemmer»: current members, here and in subgroups, not you. */
+export function groupMembers(people: readonly GroupPerson[]): GroupPerson[] {
+  return people.filter((p) => p.member !== null && !p.is_self);
+}
+
+/**
+ * Who «Merk alle» tags: not sensitive people (tagging one makes the whole post sensitive,
+ * so v1 left them out too) nor those who have died. Each can still be tagged on their own.
+ */
+export function everyoneToTag(members: readonly GroupPerson[]): GroupPerson[] {
+  return members.filter((p) => !p.sensitive && !p.deceased);
+}
+
 /** The day on the composer's chip: «I dag», «I går», «28. nov.», or with the year. */
 export function dayLabel(day: string | null, now = new Date()): string {
   if (!day) return t('timeline.composer.today');
@@ -186,6 +200,81 @@ export function coverOf(post: { media: readonly Media[] }): string | null {
 
 /** How many photos a post has. */
 export const photoCount = (post: { media: readonly Media[] }) => post.media.filter(isImage).length;
+
+// ── Documents ───────────────────────────────────────────────────────────────
+
+/** What «Legg ved dokument» offers (v1's list; routes/uploads.js checks the type again). */
+export const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv';
+const DOCUMENT_NAME = /\.(pdf|docx?|xlsx?|txt|csv)$/i;
+
+const isMedia = (type: string) => type.startsWith('image/') || type.startsWith('video/');
+
+/** A file on a post that is not a photo or a video: a PDF, a spreadsheet. */
+export const isDocument = (m: { file_type: string }) => !isMedia(m.file_type);
+
+/**
+ * Picked or dropped files sorted for the composer: photos and videos, documents, and the
+ * ones that cannot go on a post (another kind, or empty, which v1 skipped too).
+ */
+export function sortFiles(files: readonly File[]): {
+  photos: File[];
+  documents: File[];
+  refused: File[];
+} {
+  const out = { photos: [] as File[], documents: [] as File[], refused: [] as File[] };
+  for (const file of files) {
+    if (!file.size) out.refused.push(file);
+    else if (isMedia(file.type)) out.photos.push(file);
+    else if (DOCUMENT_NAME.test(file.name)) out.documents.push(file);
+    else out.refused.push(file);
+  }
+  return out;
+}
+
+export type DocumentKind = 'text' | 'sheet' | 'file';
+
+/** A file's name on a post: the name it had, or the end of its path. */
+export const fileName = (m: { file_path: string; original_name: string | null }) =>
+  m.original_name ?? m.file_path.split('/').pop() ?? m.file_path;
+
+/** A document as a row: the kind in capitals («PDF») and which icon. */
+export function documentOf(name: string): { ext: string; kind: DocumentKind } {
+  const ext = /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toLowerCase() ?? '';
+  const kind = /^(xlsx?|csv)$/.test(ext)
+    ? 'sheet'
+    : /^(pdf|docx?|txt)$/.test(ext)
+      ? 'text'
+      : 'file';
+  return { ext: ext.toUpperCase(), kind };
+}
+
+// ── Links ───────────────────────────────────────────────────────────────────
+
+const URL_IN_TEXT = /https?:\/\/[^\s<>"]+/i;
+
+/**
+ * The first web address in the text, for the composer's link card (v1 took the first too).
+ * Punctuation after it is the sentence's, and so is a closing bracket it did not open.
+ */
+export function firstUrl(text: string): string | null {
+  const found = URL_IN_TEXT.exec(text)?.[0];
+  if (!found) return null;
+  let url = found.replace(/[.,;:!?'"»”)]+$/u, (tail) =>
+    found.includes('(') && tail.startsWith(')') ? ')' : ''
+  );
+  if (!/^https?:\/\/[^/?#]+\.[^/?#]/i.test(url)) url = '';
+  return url || null;
+}
+
+/** The site a link card names: what the page calls itself, or its host without «www.». */
+export function siteOf(link: { url: string; site_name: string | null }): string {
+  if (link.site_name) return link.site_name;
+  try {
+    return new URL(link.url).hostname.replace(/^www\./, '');
+  } catch {
+    return link.url;
+  }
+}
 
 // ── Memories ────────────────────────────────────────────────────────────────
 

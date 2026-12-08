@@ -1,12 +1,14 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/svelte-query';
 import {
   Gallery,
+  LinkPreviewFound,
   MediaAdded,
   MemoryDay,
   PhotoMap,
   PostCreated,
   PostView,
   TimelinePage,
+  type LinkPreview,
   type PostVisibility,
   type TimelineScope
 } from '#contracts';
@@ -70,6 +72,19 @@ export const postViewQuery = (uuid: string) =>
     staleTime: 30_000
   });
 
+/**
+ * The card for a link in the composer's text (v1's scraper). Not under ['posts']: a page
+ * does not change because a post did, so it is fetched once per address.
+ */
+export const linkPreviewQuery = (url: string) =>
+  queryOptions({
+    queryKey: ['link-preview', url] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/posts/link-preview?url=${encodeURIComponent(url)}`, LinkPreviewFound, { signal }),
+    staleTime: Infinity,
+    retry: false
+  });
+
 /** What the composer sends (POST /api/posts, see PostInput). */
 export type NewPost = {
   body: string;
@@ -82,6 +97,10 @@ export type NewPost = {
   circle_uuid?: string;
   /** The day it happened (YYYY-MM-DD); left out for now. */
   post_date?: string;
+  /** Hidden unless sensitive content is on. */
+  is_sensitive?: boolean;
+  /** The card for the first link in the text, as the composer showed it. */
+  link_preview?: LinkPreview;
 };
 
 /**

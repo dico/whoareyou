@@ -828,7 +828,8 @@
       "commentInV1": "Kommenter i den gamle versjonen",
       "private": "Bare deg",
       "photo": "Bilde {n} av {count}",
-      "more": "{count} bilder til"
+      "more": "{count} bilder til",
+      "files": "Vedlegg"
     },
     "composer": {
       "button": "Innlegg",
@@ -858,7 +859,22 @@
       "shared": "Innlegget er delt",
       "empty": "Skriv noe eller legg til bilder",
       "failed": "Kunne ikke dele innlegget: {message}",
-      "photosFailed": "Innlegget er delt, men bildene kom ikke med: {message}"
+      "photosFailed": "Innlegget er delt, men bildene kom ikke med: {message}",
+      "sensitive": "Sensitivt",
+      "sensitiveMark": "Sensitivt: vises bare når sensitivt innhold er på",
+      "sharedSensitive": "Innlegget er delt. Det er sensitivt, så du ser det når sensitivt innhold er på.",
+      "members": "Merk medlemmer",
+      "membersOf": "Medlemmer i {name}",
+      "membersAll": "Merk alle ({count})",
+      "membersClear": "Fjern alle",
+      "membersFilter": "Finn et medlem",
+      "membersEmpty": "Ingen medlemmer å merke",
+      "addDocument": "Legg ved dokument",
+      "documents": "Dokumenter",
+      "removeDocument": "Fjern {name}",
+      "refused": "Kan ikke legges ved: {names}. Et dokument kan være PDF, Word, Excel, tekst eller CSV, og filen kan ikke være tom.",
+      "attachmentsFailed": "Innlegget er delt, men vedleggene kom ikke med: {message}",
+      "linkRemove": "Fjern lenkekortet"
     },
     "tabs": {
       "label": "Om {name}",

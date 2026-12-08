@@ -224,6 +224,15 @@ export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
 
   const shown = new Set(members.map((c) => c.id));
   for (const f of result?.families ?? []) for (const p of f.parents) shown.add(p);
+  // Sensitive people are only seen in sensitive mode, so only then is there anyone to mark
+  const sensitive = new Set<number>(
+    ctx.showSensitive && shown.size
+      ? ((await db('contacts')
+          .whereIn('id', [...shown])
+          .where({ tenant_id: ctx.tenantId, is_sensitive: true })
+          .pluck('id')) as number[])
+      : []
+  );
 
   const uuidOf = (id: number) => circle.people.get(id)?.uuid ?? '';
   const byName = (a: number, b: number) =>
@@ -253,6 +262,7 @@ export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
       deceased: Boolean(c.deceased_date),
       family: circle.closeness.family.has(c.id) && c.id !== circle.selfId,
       is_self: c.id === circle.selfId,
+      sensitive: sensitive.has(c.id),
       member: membershipOf(c.id)
     }));
 

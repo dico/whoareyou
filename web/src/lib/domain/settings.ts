@@ -190,3 +190,13 @@ export function sensitiveMinutes(choice: SensitiveDuration, now = new Date()): n
 export function sensitiveIsForever(until: string | null, now = Date.now()): boolean {
   return until !== null && new Date(until).getTime() - now > FIVE_YEARS_MS;
 }
+
+/** Sensitive content shows on this device now (the backend's rule: on, and the end is ahead). */
+export function sensitiveModeOn(
+  user: { show_sensitive: boolean; sensitive_until: string | null } | null | undefined,
+  now = Date.now()
+): boolean {
+  return Boolean(
+    user?.show_sensitive && user.sensitive_until && new Date(user.sensitive_until).getTime() > now
+  );
+}

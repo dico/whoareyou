@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { DirectoryPerson, MemoryPost, PostPerson, UpcomingItem } from '#contracts';
+import type {
+  DirectoryPerson,
+  GroupPerson,
+  MemoryPost,
+  PostPerson,
+  UpcomingItem
+} from '#contracts';
 import {
   dayLabel,
   dayParts,
+  documentOf,
+  everyoneToTag,
+  fileName,
+  firstUrl,
+  groupMembers,
   greeting,
   groupByYear,
   headline,
@@ -12,7 +23,9 @@ import {
   peopleOnPost,
   plainText,
   restOf,
+  siteOf,
   soonTitle,
+  sortFiles,
   suggestPeople,
   titleOf,
   toMarkup,
@@ -104,6 +117,81 @@ describe('the composer', () => {
     expect(dayLabel('2026-12-04', now)).toBe('I går');
     expect(dayLabel('2026-11-28', now)).toBe('28. nov.');
     expect(dayLabel('2024-11-28', now)).toBe('28. november 2024');
+  });
+
+  it('tags a group’s members, but «Merk alle» skips sensitive people and those who have died', () => {
+    const member = { link_id: 1, title: null, start_date: null, group: null };
+    const in3B = (first_name: string, extra: Partial<GroupPerson> = {}): GroupPerson => ({
+      uuid: first_name,
+      first_name,
+      last_name: null,
+      avatar: null,
+      birth_day: null,
+      birth_month: null,
+      birth_year: null,
+      deceased: false,
+      family: false,
+      is_self: false,
+      sensitive: false,
+      member,
+      ...extra
+    });
+    const people = [
+      in3B('Ella'),
+      in3B('Kari', { is_self: true }),
+      in3B('Marte', { member: null }),
+      in3B('Hemmelig', { sensitive: true }),
+      in3B('Leif', { deceased: true })
+    ];
+    const members = groupMembers(people);
+    expect(members.map((p) => p.first_name)).toEqual(['Ella', 'Hemmelig', 'Leif']);
+    expect(everyoneToTag(members).map((p) => p.first_name)).toEqual(['Ella']);
+  });
+});
+
+describe('documents', () => {
+  const file = (name: string, type: string, size = 10) =>
+    new File([new Uint8Array(size)], name, { type });
+
+  it('sorts files into photos, documents and what cannot go on a post', () => {
+    const photo = file('IMG_1.jpg', 'image/jpeg');
+    const film = file('klipp.mov', 'video/quicktime');
+    const pdf = file('Innkalling.PDF', 'application/pdf');
+    const sheet = file('liste.xlsx', '');
+    const empty = file('tom.pdf', 'application/pdf', 0);
+    const zip = file('alt.zip', 'application/zip');
+    const sorted = sortFiles([photo, film, pdf, sheet, empty, zip]);
+    expect(sorted.photos).toEqual([photo, film]);
+    expect(sorted.documents).toEqual([pdf, sheet]);
+    expect(sorted.refused).toEqual([empty, zip]);
+  });
+
+  it('names a document by its original name, with the kind in capitals', () => {
+    expect(fileName({ file_path: '/uploads/x/a1b2.pdf', original_name: 'Innkalling.pdf' })).toBe(
+      'Innkalling.pdf'
+    );
+    expect(fileName({ file_path: '/uploads/x/a1b2.csv', original_name: null })).toBe('a1b2.csv');
+    expect(documentOf('Innkalling.pdf')).toEqual({ ext: 'PDF', kind: 'text' });
+    expect(documentOf('liste.CSV')).toEqual({ ext: 'CSV', kind: 'sheet' });
+    expect(documentOf('notat')).toEqual({ ext: '', kind: 'file' });
+  });
+});
+
+describe('links', () => {
+  it('finds the first web address, without the punctuation after it', () => {
+    expect(firstUrl('Se https://nrk.no/sport/a-1.123, og så')).toBe('https://nrk.no/sport/a-1.123');
+    expect(firstUrl('(les http://example.com/side)')).toBe('http://example.com/side');
+    expect(firstUrl('https://en.wikipedia.org/wiki/Oslo_(by).')).toBe(
+      'https://en.wikipedia.org/wiki/Oslo_(by)'
+    );
+    expect(firstUrl('første https://a.no så https://b.no')).toBe('https://a.no');
+    expect(firstUrl('ingen lenke her, bare www.nrk.no')).toBeNull();
+    expect(firstUrl('https://')).toBeNull();
+  });
+
+  it('names the site, or its host without www', () => {
+    expect(siteOf({ url: 'https://www.nrk.no/x', site_name: 'NRK' })).toBe('NRK');
+    expect(siteOf({ url: 'https://www.nrk.no/x', site_name: null })).toBe('nrk.no');
   });
 });
 

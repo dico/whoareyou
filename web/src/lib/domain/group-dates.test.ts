@@ -25,6 +25,7 @@ function member(first_name: string, birth: [number, number, number]): GroupPerso
     deceased: false,
     family: false,
     is_self: false,
+    sensitive: false,
     member: { link_id: 1, title: null, start_date: null, group: null }
   };
 }

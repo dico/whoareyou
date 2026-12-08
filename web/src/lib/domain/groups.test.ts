@@ -53,6 +53,7 @@ function person(first_name: string, extra: Partial<GroupPerson> = {}): GroupPers
     deceased: false,
     family: false,
     is_self: false,
+    sensitive: false,
     member: { link_id: 1, title: null, start_date: null, group: null },
     ...extra
   };

@@ -1,11 +1,12 @@
 <!--
   Writing a post, laid out like v1's composer in v2's look: you and who it is for («Kari
-  Nordby → Ella»), who sees it and the day as chips, a big text field where «@» suggests
-  people (close people first), the photos and people on it, and a toolbar for photos, people
-  and place with «Del». A dialog on a desktop; on a phone the whole screen, with «Del» at the
-  top where the keyboard cannot cover it. Opened from Hjem, the + sheet, a person's page
-  (about them) and a group's page (in the group). Mentions are saved as v1's @[uuid:Name], so
-  v1 shows them too.
+  Nordby → Ella»), who sees it and the day as chips (and «Sensitivt» when it is), a big text
+  field where «@» suggests people (close people first), a card for the first link in the text,
+  the photos, documents and people on it, and a toolbar for photos, documents, people, the
+  group's members (in a group), place and «Sensitivt», with «Del». A dialog on a desktop; on
+  a phone the whole screen, with «Del» at the top where the keyboard cannot cover it. Opened
+  from Hjem, the + sheet, a person's page (about them) and a group's page (in the group).
+  Mentions are saved as v1's @[uuid:Name], so v1 shows them too.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -14,20 +15,25 @@
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
   import Camera from '@lucide/svelte/icons/camera';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import Globe from '@lucide/svelte/icons/globe';
   import House from '@lucide/svelte/icons/house';
   import ImagePlus from '@lucide/svelte/icons/image-plus';
   import Lock from '@lucide/svelte/icons/lock';
   import MapPin from '@lucide/svelte/icons/map-pin';
+  import Paperclip from '@lucide/svelte/icons/paperclip';
+  import Search from '@lucide/svelte/icons/search';
   import UserPlus from '@lucide/svelte/icons/user-plus';
+  import Users from '@lucide/svelte/icons/users';
   import UsersRound from '@lucide/svelte/icons/users-round';
   import X from '@lucide/svelte/icons/x';
-  import type { DirectoryPerson, PostVisibility } from '#contracts';
+  import type { DirectoryPerson, GroupPerson, PostVisibility } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { myCirclesQuery } from '#lib/api/queries/circles.ts';
-  import { sharePost, type NewPost } from '#lib/api/queries/posts.ts';
+  import { groupPageQuery } from '#lib/api/queries/groups.ts';
+  import { linkPreviewQuery, sharePost, type NewPost } from '#lib/api/queries/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -37,24 +43,33 @@
   import FormError from '#lib/ui/FormError.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
+  import List from '#lib/ui/List.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
   import PhotoInput from '#lib/ui/PhotoInput.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Textarea from '#lib/ui/Textarea.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import DocumentRow from './DocumentRow.svelte';
+  import LinkCard from './LinkCard.svelte';
   import { isoToday } from './groups.ts';
-  import { contextText, fullName } from './people.ts';
+  import { contextText, fold, fullName } from './people.ts';
   import {
+    DOCUMENT_ACCEPT,
     dayLabel,
+    everyoneToTag,
+    firstUrl,
+    groupMembers,
     mentionAt,
     mentionsIn,
     peopleOnPost,
+    sortFiles,
     suggestPeople,
     toMarkup,
     type ComposerStart,
     type Mention
   } from './posts.ts';
+  import { sensitiveModeOn } from './settings.ts';
 
   let {
     open = $bindable(false),
@@ -76,6 +91,11 @@
   const me = createQuery(meQuery);
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: open }));
   const circleList = createQuery(() => ({ ...myCirclesQuery(), enabled: open }));
+  // A post in a group can tag its members (v1's «Tagg medlemmer»); the page has them already
+  const groupPage = createQuery(() => ({
+    ...groupPageQuery(group?.uuid ?? ''),
+    enabled: open && Boolean(group)
+  }));
   const people: DirectoryPerson[] = $derived(directory.data?.people ?? []);
   const user = $derived(me.data?.user);
   const myName = $derived(user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '');
@@ -88,11 +108,20 @@
   let mentions = $state<Mention[]>([]);
   let tags = $state<Mention[]>([]);
   let files = $state<File[]>([]);
+  /** PDFs and other files that are not photos (v1's «Legg ved dokument»). */
+  let documents = $state<File[]>([]);
   let place = $state('');
   let placeOpen = $state(false);
   let tagOpen = $state(false);
   let tagQuery = $state('');
+  let membersOpen = $state(false);
+  /** The link the card is for, a moment after typing stops; and the cards taken away. */
+  let linkUrl = $state<string | null>(null);
+  let linkRemoved = $state<string[]>([]);
+  let memberQuery = $state('');
   let audience = $state<Audience>({ visibility: 'shared' });
+  /** Hidden unless sensitive content is on (v1's «Sensitivt»). */
+  let sensitive = $state(false);
   let day = $state('');
   let today = $state(isoToday());
   let failure = $state('');
@@ -103,6 +132,7 @@
   let area = $state<HTMLTextAreaElement>();
   let placeInput = $state<HTMLInputElement>();
   let dayInput = $state<HTMLInputElement>();
+  let docInput = $state<HTMLInputElement>();
   let tagRow = $state<HTMLDivElement>();
   /** What the toolbar asks of the photo field (its exported functions). */
   type PhotoField = {
@@ -112,6 +142,17 @@
   };
   let photos = $state<PhotoField>();
 
+  // A card for the first link in the text, as v1 showed while writing; it can be removed
+  const wantLink = $derived.by(() => {
+    const url = linkUrl;
+    return open && url !== null && !linkRemoved.includes(url);
+  });
+  const linkCard = createQuery(() => ({
+    ...linkPreviewQuery(linkUrl ?? ''),
+    enabled: wantLink
+  }));
+  const link = $derived(wantLink && linkCard.data?.title ? linkCard.data : null);
+
   // A fresh form each time it opens, before the sheet shows it; then the right place in focus.
   $effect.pre(() => {
     if (!open) return;
@@ -120,11 +161,17 @@
       mentions = [];
       tags = [];
       files = [];
+      documents = [];
       place = '';
       placeOpen = start === 'place';
       tagOpen = false;
       tagQuery = '';
+      membersOpen = false;
+      memberQuery = '';
+      linkUrl = null;
+      linkRemoved = [];
       audience = { visibility: 'shared' };
+      sensitive = false;
       day = '';
       today = isoToday();
       failure = '';
@@ -139,6 +186,13 @@
     });
   });
 
+  // The address is looked up when typing pauses, not at every letter of it
+  $effect(() => {
+    const found = firstUrl(text);
+    const wait = setTimeout(() => (linkUrl = found), 600);
+    return () => clearTimeout(wait);
+  });
+
   const named = $derived(mentionsIn(text, mentions));
   const onPost = $derived(peopleOnPost(named, tags, about?.uuid));
   const others = $derived(people.filter((p) => p.uuid !== about?.uuid));
@@ -151,6 +205,14 @@
         )
       : []
   );
+  const members = $derived(group ? groupMembers(groupPage.data?.people ?? []) : []);
+  const everyone = $derived(everyoneToTag(members));
+  const isTagged = (uuid: string) => onPost.some((m) => m.uuid === uuid);
+  const allTagged = $derived(everyone.length > 0 && everyone.every((p) => isTagged(p.uuid)));
+  const shownMembers = $derived.by(() => {
+    const q = fold(memberQuery.trim());
+    return q ? members.filter((p) => fold(fullName(p)).includes(q)) : members;
+  });
   const target = $derived(about?.first_name ?? group?.name ?? null);
   const placeholder = $derived(
     about
@@ -161,7 +223,7 @@
   );
   /** Opened for photos and none chosen yet: the photo box comes first. */
   const photosFirst = $derived(start === 'photos' && files.length === 0);
-  const dirty = $derived(text.trim() !== '' || files.length > 0);
+  const dirty = $derived(text.trim() !== '' || files.length > 0 || documents.length > 0);
   const dayText = $derived(dayLabel(day || null));
 
   const avatarOf = (uuid: string) => mediaUrl(people.find((p) => p.uuid === uuid)?.avatar);
@@ -271,11 +333,31 @@
     tags = tags.filter((m) => m.uuid !== uuid);
   }
 
-  function tag(person: DirectoryPerson) {
+  function tag(person: { uuid: string; first_name: string; last_name: string | null }) {
     if (!tags.some((m) => m.uuid === person.uuid)) {
       tags = [...tags, { uuid: person.uuid, name: fullName(person) }];
     }
     tagQuery = '';
+  }
+
+  function toggleMember(person: GroupPerson) {
+    if (isTagged(person.uuid)) untag(person.uuid);
+    else tag(person);
+  }
+
+  /** «Merk alle», or «Fjern alle» once everyone is on. */
+  function tagEveryone() {
+    if (allTagged) {
+      const off = new Set(everyone.map((p) => p.uuid));
+      mentions = mentions.filter((m) => !off.has(m.uuid));
+      tags = tags.filter((m) => !off.has(m.uuid));
+    } else {
+      for (const person of everyone) if (!isTagged(person.uuid)) tag(person);
+    }
+  }
+
+  function toggleMembers() {
+    membersOpen = !membersOpen;
   }
 
   async function toggleTag() {
@@ -320,7 +402,23 @@
     if (!hasFiles(event)) return;
     event.preventDefault();
     dragging = false;
-    photos?.add(event.dataTransfer?.files);
+    addFiles(event.dataTransfer?.files);
+  }
+
+  /** Dropped or attached files: photos to the photos, documents to the list, the rest refused. */
+  function addFiles(list: FileList | null | undefined) {
+    const sorted = sortFiles(Array.from(list ?? []));
+    if (sorted.photos.length) photos?.add(sorted.photos);
+    if (sorted.documents.length) documents = [...documents, ...sorted.documents];
+    failure = sorted.refused.length
+      ? t('timeline.composer.refused', { names: sorted.refused.map((f) => f.name).join(', ') })
+      : '';
+  }
+
+  function attached(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    addFiles(input.files);
+    input.value = '';
   }
 
   /** Before closing by hand: written text and chosen photos are not thrown away by mistake. */
@@ -340,7 +438,7 @@
     if (share.isPending) return;
     failure = '';
     const body = toMarkup(text, named).trim();
-    if (!body && !files.length) {
+    if (!body && !files.length && !documents.length) {
       failure = t('timeline.composer.empty');
       area?.focus();
       return;
@@ -355,13 +453,22 @@
     if (about) post.about_contact_uuid = about.uuid;
     if (group) post.company_uuid = group.uuid;
     if (day && day !== today) post.post_date = day;
+    if (sensitive) post.is_sensitive = true;
+    if (link) post.link_preview = link;
+    const withDocuments = documents.length > 0;
     share.mutate(
-      { post, files },
+      { post, files: [...files, ...documents] },
       {
         onSuccess: ({ photosError }) => {
           open = false;
           if (photosError) {
-            toast(t('timeline.composer.photosFailed', { message: photosError }), { tone: 'bad' });
+            const key = withDocuments
+              ? 'timeline.composer.attachmentsFailed'
+              : 'timeline.composer.photosFailed';
+            toast(t(key, { message: photosError }), { tone: 'bad' });
+          } else if (post.is_sensitive && !sensitiveModeOn(user)) {
+            // It is hidden from the timeline here, so say where it went
+            toast(t('timeline.composer.sharedSensitive'), { tone: 'ok' });
           } else {
             toast(t('timeline.composer.shared'), { tone: 'ok' });
           }
@@ -439,6 +546,14 @@
               }}
             />
           </span>
+          {#if sensitive}
+            <Chip
+              label={t('timeline.composer.sensitive')}
+              icon={EyeOff}
+              active
+              onremove={() => (sensitive = false)}
+            />
+          {/if}
         </div>
       </div>
     </div>
@@ -488,6 +603,29 @@
       />
     </div>
 
+    {#if link}
+      <LinkCard {link} onremove={() => (linkRemoved = [...linkRemoved, link.url])} />
+    {/if}
+
+    {#if documents.length}
+      <List inset label={t('timeline.composer.documents')}>
+        {#each documents as file, i (file)}
+          <DocumentRow
+            name={file.name}
+            onremove={() => (documents = documents.filter((_, j) => j !== i))}
+          />
+        {/each}
+      </List>
+    {/if}
+    <input
+      bind:this={docInput}
+      type="file"
+      accept={DOCUMENT_ACCEPT}
+      multiple
+      hidden
+      onchange={attached}
+    />
+
     {#if onPost.length}
       <div class="chips" role="group" aria-label={t('timeline.composer.people')}>
         {#each onPost as m (m.uuid)}
@@ -527,6 +665,58 @@
         </div>
         <IconButton icon={X} label={t('ui.close')} onclick={() => (tagOpen = false)} />
       </div>
+    {/if}
+
+    {#if membersOpen && group}
+      {@const title = t('timeline.composer.membersOf', { name: group.name })}
+      <section class="members" aria-label={title}>
+        <div class="members-head">
+          <span class="members-title">{title}</span>
+          {#if everyone.length}
+            <Button size="sm" variant="tinted" onclick={tagEveryone}>
+              {allTagged
+                ? t('timeline.composer.membersClear')
+                : t('timeline.composer.membersAll', { count: everyone.length })}
+            </Button>
+          {/if}
+          <IconButton
+            icon={X}
+            size="sm"
+            label={t('ui.close')}
+            onclick={() => (membersOpen = false)}
+          />
+        </div>
+        {#if members.length > 12}
+          <Input
+            label={t('timeline.composer.membersFilter')}
+            hideLabel
+            placeholder={t('timeline.composer.membersFilter')}
+            icon={Search}
+            bind:value={memberQuery}
+            autocomplete="off"
+            onkeydown={(event: KeyboardEvent) => {
+              if (event.key === 'Enter') event.preventDefault();
+            }}
+          />
+        {/if}
+        {#if groupPage.isPending}
+          <p class="quiet">{t('ui.loading')}</p>
+        {:else if !members.length}
+          <p class="quiet">{t('timeline.composer.membersEmpty')}</p>
+        {:else}
+          <div class="chips">
+            {#each shownMembers as person (person.uuid)}
+              <Chip
+                label={fullName(person)}
+                avatar={{ name: fullName(person), src: mediaUrl(person.avatar) }}
+                active={isTagged(person.uuid)}
+                aria-pressed={isTagged(person.uuid)}
+                onclick={() => toggleMember(person)}
+              />
+            {/each}
+          </div>
+        {/if}
+      </section>
     {/if}
 
     {#if placeOpen}
@@ -574,16 +764,35 @@
           />
         </span>
         <IconButton
+          icon={Paperclip}
+          label={t('timeline.composer.addDocument')}
+          onclick={() => docInput?.click()}
+        />
+        <IconButton
           icon={UserPlus}
           label={t('timeline.composer.tag')}
           aria-pressed={tagOpen}
           onclick={toggleTag}
         />
+        {#if group}
+          <IconButton
+            icon={Users}
+            label={t('timeline.composer.members')}
+            aria-pressed={membersOpen}
+            onclick={toggleMembers}
+          />
+        {/if}
         <IconButton
           icon={MapPin}
           label={t('timeline.composer.addPlace')}
           aria-pressed={placeOpen}
           onclick={showPlace}
+        />
+        <IconButton
+          icon={EyeOff}
+          label={t('timeline.composer.sensitiveMark')}
+          aria-pressed={sensitive}
+          onclick={() => (sensitive = !sensitive)}
         />
       </div>
       <span class="wide">
@@ -729,6 +938,34 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
+  }
+
+  /* A group's members to tag, one tap each or all at once */
+  .members {
+    display: grid;
+    gap: var(--s2);
+    padding: var(--s3);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  .members-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .members-title {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-2);
+    font-size: var(--t-sm);
+    font-weight: 550;
+  }
+
+  .quiet {
+    color: var(--text-3);
+    font-size: var(--t-sm);
   }
 
   .row {
