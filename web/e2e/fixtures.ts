@@ -1,6 +1,6 @@
 // A signed-in browser with the API faked, so the tests need no database and give the same
 // pictures every time. Each test can add its own routes before navigating.
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import { GROUP_DIRECTORY } from './groups.ts';
 import { MEMORIES, TIMELINE, fakePosts } from './posts.ts';
 import { PROFILES, basicProfile } from './profiles.ts';
@@ -30,6 +30,18 @@ const LIFE_EVENT_TYPES = ['married', 'moved', 'new_job', 'child_born', 'other'].
 /** A token v2 accepts without asking the server (it only reads exp). */
 const payload = Buffer.from(JSON.stringify({ userId: 1, exp: 4102444800 })).toString('base64url');
 export const FAKE_TOKEN = `e30.${payload}.sig`;
+
+/**
+ * Browsers (all their tabs) with the session cookie: the faked POST /api/auth/refresh gives
+ * them FAKE_TOKEN, the others a 401. v2 keeps the access token in memory and asks on every
+ * page load, so this is what «signed in» means to a test.
+ */
+const withCookie = new WeakSet<BrowserContext>();
+
+export function setSignedIn(context: BrowserContext, on: boolean): void {
+  if (on) withCookie.add(context);
+  else withCookie.delete(context);
+}
 
 export const ME = {
   user: {
@@ -281,6 +293,15 @@ export async function fakeApi(page: Page) {
     (url) => url.pathname.startsWith('/api/'),
     async (route) => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/api/auth/refresh') {
+        return withCookie.has(page.context())
+          ? route.fulfill({ json: { token: FAKE_TOKEN } })
+          : route.fulfill({ status: 401, json: { error: 'Not signed in', code: 'unauthorized' } });
+      }
+      if (url.pathname === '/api/auth/logout') {
+        setSignedIn(page.context(), false);
+        return route.fulfill({ json: { message: 'Logged out' } });
+      }
       if (url.pathname === '/api/auth/me') return route.fulfill({ json: ME });
       if (url.pathname === '/api/contacts/search/global') {
         const q = url.searchParams.get('q') ?? '';
@@ -419,19 +440,13 @@ export const test = base.extend<Options>({
   signedIn: [true, { option: true }],
   page: async ({ page, theme, signedIn }, use) => {
     await page.addInitScript(
-      ({ theme, signedIn, token }) => {
+      ({ theme }) => {
         localStorage.setItem('way2-theme', theme);
         localStorage.setItem('locale', 'nb');
-        if (signedIn) {
-          localStorage.setItem('token', token);
-          localStorage.setItem('refreshToken', 'fake');
-        } else {
-          localStorage.removeItem('token');
-          localStorage.removeItem('refreshToken');
-        }
       },
-      { theme, signedIn, token: FAKE_TOKEN }
+      { theme }
     );
+    setSignedIn(page.context(), signedIn);
     // Maps get empty tiles: no network, and the same pictures every time.
     await page.route(/tile\.openstreetmap\.org/, (route) =>
       route.fulfill({ contentType: 'image/png', body: TILE })

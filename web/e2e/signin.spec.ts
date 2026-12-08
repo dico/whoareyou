@@ -9,7 +9,6 @@ type Sent = { path: string; body: unknown };
 
 const signedIn = (first_name: string, extra: object = {}) => ({
   token: FAKE_TOKEN,
-  refreshToken: 'fake',
   must_change_password: false,
   user: {
     uuid: `u-${first_name.toLowerCase()}`,
@@ -138,7 +137,10 @@ test('a wrong password says so; the code from the app signs in and the page come
   await page.getByRole('button', { name: 'Bekreft' }).click();
 
   await expect(home(page)).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('refreshToken'))).toBe('fake');
+  // The access token is kept in memory only (the refresh token is the server's cookie).
+  expect(
+    await page.evaluate(() => [localStorage.getItem('token'), localStorage.getItem('refreshToken')])
+  ).toEqual([null, null]);
   expect(sent.at(-1)).toEqual({
     path: '/auth/2fa/verify',
     body: { challengeToken: 'challenge-kari', code: '123456' }

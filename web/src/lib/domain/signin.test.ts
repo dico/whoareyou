@@ -4,7 +4,6 @@ import { afterPassword, cleanCode, isSignedIn } from './signin.ts';
 
 const signedIn: SignedIn = {
   token: 't',
-  refreshToken: 'r',
   must_change_password: false,
   user: {
     uuid: 'u1',

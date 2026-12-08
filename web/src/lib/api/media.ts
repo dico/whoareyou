@@ -1,11 +1,13 @@
-// Photos under /uploads need the login, and an <img> cannot send a header, so the token goes
-// in the query string, as in v1 (frontend/js/utils/auth-url.js). Only lib/api reads the token.
+// Photos under /uploads need the login, and an <img> cannot send a header, so the access token
+// goes in the query string, as in v1 (frontend/js/utils/auth-url.js). It is the short-lived one
+// (15 minutes), never the refresh token. Only lib/api reads the token.
+import { currentToken } from './auth.ts';
 import { apiBlob } from './client.ts';
 
 export function mediaUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (!path.startsWith('/uploads/') || path.includes('token=')) return path;
-  const token = localStorage.getItem('token');
+  const token = currentToken();
   if (!token) return path;
   return `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
 }

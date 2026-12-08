@@ -67,9 +67,9 @@ export const invitationQuery = (token: string) =>
 export const acceptInvitation = (body: InvitationAccept) =>
   apiOpen('/auth/invitation/accept', body, SignedIn);
 
-/** Keeps the login (for v1 too). The page shows once `enter` is called. */
+/** Keeps the access token (the refresh token came as a cookie). The page shows once `enter` is called. */
 export function keep(signedIn: SignedIn): void {
-  storeLogin(signedIn.token, signedIn.refreshToken);
+  storeLogin(signedIn.token);
 }
 
 /** Shows the app: the page behind the sign-in screen, with everything fetched again. */

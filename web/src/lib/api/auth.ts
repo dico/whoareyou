@@ -1,19 +1,23 @@
-// The access token, shared with v1 until the switch (docs/v2-plan.md §6):
-// the same localStorage keys, so signing in to one signs in to both.
-// v1 does not rotate the refresh token, so both apps may refresh at once.
-// Only this file and the other files in lib/api read the token.
+// The login. The refresh token is in an httpOnly cookie that script cannot read (the server
+// sets it when someone signs in, docs/security.md «Session cookie»); the access token is kept
+// here, in memory only, and fetched with the cookie on every page load. Nothing about the
+// login is in localStorage or sessionStorage. Only this file and the other files in lib/api
+// read the token.
+//
+// Tabs share the cookie, not the access token: each tab renews its own. Signing in or out,
+// or switching household, is told to the other tabs over a BroadcastChannel
+// (./session.svelte.ts listens).
 
-const TOKEN_KEY = 'token';
-const REFRESH_KEY = 'refreshToken';
-/** Renew when less than this is left, like v1 does. */
+/** Renew when less than this is left. */
 const RENEW_MARGIN_MS = 60_000;
+/** The header the server asks for on refresh and logout (backend/src/http/refresh-cookie.ts). */
+const CSRF = { 'X-Requested-With': 'fetch' } as const;
+/** The keys v1 and v2 kept the tokens under before the cookie. */
+const OLD_KEYS = ['token', 'refreshToken'] as const;
 
-/** A token is stored (it may still need renewing). */
-export function hasLogin(): boolean {
-  return Boolean(localStorage.getItem(TOKEN_KEY) || localStorage.getItem(REFRESH_KEY));
-}
+let accessToken: string | null = null;
 
-/** No valid login: the refresh token is missing or the server rejected it. */
+/** No valid login: there is no cookie, or the server rejected it. */
 export class SignedOutError extends Error {
   constructor() {
     super('Not signed in');
@@ -34,32 +38,59 @@ export function msUntilExpiry(token: string, now = Date.now()): number {
   }
 }
 
+/** The access token as it is now, without renewing (an <img> address, ./media.ts). */
+export function currentToken(): string | null {
+  return accessToken;
+}
+
+/**
+ * The refresh token kept in localStorage before the cookie, taken out of storage so it is
+ * sent once (to move the session into the cookie) and never kept again. The old access token
+ * is dropped.
+ */
+function takeOldRefreshToken(): string | null {
+  try {
+    const old = localStorage.getItem('refreshToken');
+    for (const key of OLD_KEYS) {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    }
+    return old;
+  } catch {
+    return null;
+  }
+}
+
+/** One refresh at a time across the tabs, so they swap the cookie in turn. */
+function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  return locks ? locks.request('way-refresh', work) : work();
+}
+
 let renewing: Promise<string> | null = null;
 
 /**
- * Exchange the refresh token for a new access token. Concurrent callers share
- * one request. Throws SignedOutError when the session is gone (and clears the
- * tokens, as v1 does); network errors are thrown as they are.
+ * A new access token for the cookie's session. Concurrent callers share one request. Throws
+ * SignedOutError when there is no session (and forgets the token); network errors are
+ * thrown as they are.
  */
 export function renewToken(): Promise<string> {
-  renewing ??= (async () => {
-    const refreshToken = localStorage.getItem(REFRESH_KEY);
-    if (!refreshToken) throw new SignedOutError();
+  renewing ??= oneAtATime(async () => {
+    const old = takeOldRefreshToken();
     const res = await fetch('/api/auth/refresh', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken })
+      headers: { Accept: 'application/json', ...CSRF, 'Content-Type': 'application/json' },
+      body: JSON.stringify(old ? { refreshToken: old } : {})
     });
     if (res.status === 400 || res.status === 401) {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(REFRESH_KEY);
+      accessToken = null;
       throw new SignedOutError();
     }
     if (!res.ok) throw new Error(`Could not renew the login (HTTP ${res.status})`);
     const { token } = (await res.json()) as { token: string };
-    localStorage.setItem(TOKEN_KEY, token);
+    accessToken = token;
     return token;
-  })().finally(() => {
+  }).finally(() => {
     renewing = null;
   });
   return renewing;
@@ -67,38 +98,70 @@ export function renewToken(): Promise<string> {
 
 /** A token that is valid for at least another minute, renewing it if needed. */
 export async function freshToken(): Promise<string> {
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (token && msUntilExpiry(token) > RENEW_MARGIN_MS) return token;
-  if (!token && !localStorage.getItem(REFRESH_KEY)) throw new SignedOutError();
+  if (accessToken && msUntilExpiry(accessToken) > RENEW_MARGIN_MS) return accessToken;
   return renewToken();
 }
 
-/** After signing in (v2's sign-in screen, an invitation): both tokens, for v1 and v2 alike. */
-export function storeLogin(token: string, refreshToken: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(REFRESH_KEY, refreshToken);
+/** What tabs tell each other (./session.svelte.ts). */
+export type AuthMessage = 'signed-in' | 'signed-out' | 'switched';
+
+const CHANNEL = 'way-auth';
+let channel: BroadcastChannel | null = null;
+
+function openChannel(): BroadcastChannel | null {
+  if (typeof BroadcastChannel === 'undefined') return null;
+  channel ??= new BroadcastChannel(CHANNEL);
+  return channel;
 }
 
-/** After switching household: the new access token, for v1 and v2 alike. */
+/** Calls `listener` with what other tabs say. Returns the stop function. */
+export function onAuthMessage(listener: (message: AuthMessage) => void): () => void {
+  const ch = openChannel();
+  if (!ch) return () => {};
+  const onMessage = (event: MessageEvent<unknown>) => {
+    const data = event.data;
+    if (data === 'signed-in' || data === 'signed-out' || data === 'switched') listener(data);
+  };
+  ch.addEventListener('message', onMessage);
+  return () => ch.removeEventListener('message', onMessage);
+}
+
+function tell(message: AuthMessage): void {
+  openChannel()?.postMessage(message);
+}
+
+/** A message from another tab: forget this tab's access token (the next call renews it). */
+export function forgetToken(): void {
+  accessToken = null;
+}
+
+/** After signing in (v2's sign-in screen, an invitation). The cookie came with the answer. */
+export function storeLogin(token: string): void {
+  accessToken = token;
+  tell('signed-in');
+}
+
+/** After switching household: the new access token (the session remembers the household). */
 export function setAccessToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
+  accessToken = token;
+  tell('switched');
 }
 
-/**
- * Ends this session on the server and forgets the login here, as v1's «Logg ut» does (v1 in
- * this browser is signed out too).
- */
+/** Ends this session on the server (which clears the cookie) and forgets the login here. */
 export async function endSession(): Promise<void> {
-  const refreshToken = localStorage.getItem(REFRESH_KEY);
+  const token = accessToken;
+  accessToken = null;
   try {
     await fetch('/api/auth/logout', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken })
+      headers: {
+        Accept: 'application/json',
+        ...CSRF,
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      }
     });
   } catch {
-    // Offline: the login is forgotten here all the same.
+    // Offline: the login is forgotten here all the same, and the session ends on its own.
   }
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_KEY);
+  tell('signed-out');
 }

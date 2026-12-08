@@ -1,5 +1,5 @@
 // How the shared pieces behave: keyboard, focus, closing, and what happens without a login.
-import { FAKE_TOKEN, test, expect } from './fixtures.ts';
+import { fakeApi, setSignedIn, test, expect } from './fixtures.ts';
 
 test.describe('Sheet', () => {
   test('Escape closes it and gives focus back to the button that opened it', async ({ page }) => {
@@ -128,11 +128,34 @@ test.describe('without a login', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeVisible();
     const other = await page.context().newPage();
     await other.goto('/v2/_ui');
-    await other.evaluate((token) => {
-      localStorage.setItem('token', token);
-      localStorage.setItem('refreshToken', 'fake');
-    }, FAKE_TOKEN);
+    // The other tab signs in: the browser has the cookie, and the tab says so (lib/api/auth.ts).
+    setSignedIn(page.context(), true);
+    await other.evaluate(() => new BroadcastChannel('way-auth').postMessage('signed-in'));
     await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeHidden();
     await expect(page.getByRole('heading', { level: 1, name: /, Kari$/ })).toBeVisible();
+  });
+});
+
+test.describe('signed in', () => {
+  test('nothing about the login is kept in the page storage', async ({ page }) => {
+    await page.goto('/v2/');
+    await expect(page.getByRole('heading', { level: 1, name: /, Kari$/ })).toBeVisible();
+    const kept = await page.evaluate(() => [
+      ...Object.keys(localStorage),
+      ...Object.keys(sessionStorage)
+    ]);
+    expect(kept.filter((key) => /token/i.test(key))).toEqual([]);
+  });
+
+  test('signing out in another tab shows the sign-in screen here', async ({ page }) => {
+    await page.goto('/v2/');
+    await expect(page.getByRole('heading', { level: 1, name: /, Kari$/ })).toBeVisible();
+    const other = await page.context().newPage();
+    await fakeApi(other);
+    await other.goto('/v2/_ui');
+    // The other tab signs out: the cookie is gone, and the tab says so (lib/api/auth.ts).
+    setSignedIn(page.context(), false);
+    await other.evaluate(() => new BroadcastChannel('way-auth').postMessage('signed-out'));
+    await expect(page.getByRole('heading', { level: 1, name: 'Logg inn' })).toBeVisible();
   });
 });

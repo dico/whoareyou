@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetToken, renewToken, storeLogin } from './auth.ts';
 import { ApiError, apiSend } from './client.ts';
 import { mutation } from './mutations.ts';
 import { session } from './session.svelte.ts';
@@ -36,7 +37,11 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 beforeEach(() => {
-  vi.stubGlobal('localStorage', fakeStorage({ token, refreshToken: 'r' }));
+  // No other tabs to tell in a test
+  vi.stubGlobal('BroadcastChannel', undefined);
+  vi.stubGlobal('localStorage', fakeStorage({}));
+  vi.stubGlobal('sessionStorage', fakeStorage({}));
+  storeLogin(token);
   session.signedOut = false;
 });
 
@@ -75,11 +80,33 @@ describe('apiSend', () => {
   });
 
   it('marks the session signed out when the login cannot be renewed', async () => {
-    vi.stubGlobal('localStorage', fakeStorage({ refreshToken: 'gone' }));
-    stubFetch(json({ error: 'Invalid refresh token', code: 'unauthorized' }, 401));
+    forgetToken();
+    stubFetch(json({ error: 'Not signed in', code: 'unauthorized' }, 401));
     const error = await apiSend('DELETE', '/labels/1').catch((e: unknown) => e);
     expect(error).toMatchObject({ status: 401, code: 'unauthorized' });
     expect(session.signedOut).toBe(true);
+  });
+
+  it('renews with the cookie and keeps the new token in memory only', async () => {
+    forgetToken();
+    const calls = stubFetch(json({ token }), json({ id: 1 }, 201));
+    await apiSend('POST', '/labels', { name: 'x' });
+    expect(calls[0]?.url).toBe('/api/auth/refresh');
+    expect(calls[0]?.init.headers).toMatchObject({ 'X-Requested-With': 'fetch' });
+    expect(calls[0]?.init.body).toBe('{}');
+    expect(calls[1]?.init.headers).toMatchObject({ Authorization: `Bearer ${token}` });
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('sends a refresh token left in localStorage once, and clears the old keys', async () => {
+    forgetToken();
+    vi.stubGlobal('localStorage', fakeStorage({ token: 'old', refreshToken: 'left-over' }));
+    const calls = stubFetch(json({ token }), json({ token }));
+    await renewToken();
+    await renewToken();
+    expect(calls[0]?.init.body).toBe('{"refreshToken":"left-over"}');
+    expect(calls[1]?.init.body).toBe('{}');
+    expect(localStorage.length).toBe(0);
   });
 });
 

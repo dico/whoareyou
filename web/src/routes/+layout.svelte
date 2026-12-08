@@ -75,8 +75,8 @@
     if (isLocale(language)) void setLocale(language);
   });
 
-  // Signed in or out (also in v1 in another tab), before the first render
-  const stopSession = watchSession(queryClient);
+  // Signed in or out (also in another tab), asked before the first render; public pages don't ask
+  const stopSession = watchSession(queryClient, { check: !publicPage });
   // Failed writes are reported here, unless the screen shows the error itself
   // A write the role does not allow (403) says so in words (lib/domain/permissions.ts).
   onMutationError((error) =>
@@ -196,6 +196,8 @@
 <QueryClientProvider client={queryClient}>
   {#if publicPage || bare}
     {@render children()}
+  {:else if session.checking && path !== STYLE_GUIDE_PATH}
+    <!-- Asking the server whether there is a login (a moment): neither the page nor the sign-in screen yet -->
   {:else if showSignIn}
     <SignIn />
   {:else}

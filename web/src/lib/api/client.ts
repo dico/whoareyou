@@ -1,6 +1,6 @@
 // The only place in web/ that calls the API (ESLint keeps fetch inside lib/api).
 // Pages and components read through queries in ./queries and write through
-// mutations there. Every call carries the shared login (./auth.ts) and is
+// mutations there. Every call carries the access token (./auth.ts, kept in memory) and is
 // retried once with a renewed token on 401.
 import { ApiErrorBody, type ErrorCode } from '#contracts';
 import { SignedOutError, freshToken, renewToken } from './auth.ts';
