@@ -194,10 +194,11 @@
 </svelte:head>
 
 <QueryClientProvider client={queryClient}>
-  {#if publicPage || bare}
+  {#if publicPage || (bare && !session.checking)}
     {@render children()}
   {:else if session.checking && path !== STYLE_GUIDE_PATH}
-    <!-- Asking the server whether there is a login (a moment): neither the page nor the sign-in screen yet -->
+    <!-- Asking the server whether there is a login (a moment): no page and no sign-in screen
+         yet, also not /login or /invite, which act on whether someone is signed in -->
   {:else if showSignIn}
     <SignIn />
   {:else}
