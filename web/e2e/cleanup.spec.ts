@@ -319,7 +319,7 @@ test('a missing family link is added the right way round', async ({ page }) => {
   const api = await fakeCleanup(page);
   await page.goto('/v2/settings/cleanup?tab=family');
 
-  await page.getByRole('button', { name: 'Legg til', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Legg til', exact: true }).click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByText('Legg til: Mor Lie er besteforelder til Sonja Lie?')).toBeVisible();
   expect(api.writes()).toEqual([]);
