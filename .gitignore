@@ -1,6 +1,3 @@
-# Dev-tools (separate repository)
-dev-tools/
-
 # Dependencies
 node_modules/
 # Keep package-lock.json in git (do not ignore it)

@@ -95,7 +95,7 @@ Norwegian Business Register lookup for auto-populating company data.
 
 ## MomentGarden — Manual Post Insert
 
-For posts that weren't included in the ZIP export (text-only posts, corrupted images), use these SQL templates via dev-tools database or container exec.
+For posts that weren't included in the ZIP export (text-only posts, corrupted images), use these SQL templates via `docker exec` in the app container.
 
 ### 1. Find contact and author IDs
 
@@ -192,10 +192,8 @@ One-time migration script for users coming from Monica.
 # From inside the container:
 node src/migrate-monica.js
 
-# Or via dev-tools API:
-curl -X POST "http://SERVER:PORT/containers/whoareyou-app/exec" \
-  -H "Content-Type: application/json" \
-  -d '{"command": "node src/migrate-monica.js"}'
+# Or from the server:
+docker exec -w /app/backend whoareyou-app node src/migrate-monica.js
 ```
 
 Configure `TARGET_TENANT_ID` and `TARGET_USER_ID` at the top of the script.

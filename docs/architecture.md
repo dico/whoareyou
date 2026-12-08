@@ -14,7 +14,6 @@
 | Push | web-push | VAPID keys in `system_settings` |
 | Maps | Leaflet + OpenStreetMap/Nominatim | No API key required |
 | Deployment | Docker (Alpine + nginx) | Single container: nginx + Node.js |
-| Dev tools | FastAPI bridge | AI-assisted debugging (port 7601) |
 
 ## Project Structure
 
@@ -45,7 +44,6 @@ whoareyou/
 │   ├── src/migrations/       # Knex migrations
 │   └── test/                 # unit/ and api/ (Vitest)
 ├── docs/                     # This documentation
-├── dev-tools/                # AI-assisted debugging tools
 ├── scripts/                  # isolated-test.sh
 ├── nginx.conf                # nginx in the container: /api, /uploads, includes v2.conf
 ├── nginx.v2.conf             # The app from the built files (prod)
