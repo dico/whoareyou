@@ -58,25 +58,35 @@
 {/if}
 
 <style>
+  /* The veil and «Vis» share one cell: the secret is never narrower than its button, so a
+     short title does not leave the pill hanging over a sliver of blur. */
   .secret {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
+    display: inline-grid;
+    grid-template-columns: minmax(0, auto);
+    place-items: center;
     min-width: 0;
     max-width: 100%;
   }
 
+  .secret > * {
+    grid-area: 1 / 1;
+  }
+
   .block {
-    display: block;
+    display: grid;
+    justify-items: stretch;
   }
 
   .veil {
     display: inline-flex;
     align-items: center;
+    justify-self: stretch;
     gap: var(--s2);
     min-width: 0;
+    min-height: 24px;
     overflow: hidden;
-    filter: blur(6px);
+    filter: blur(5px);
+    opacity: 0.85;
     user-select: none;
   }
 
@@ -85,14 +95,14 @@
   }
 
   .show {
-    position: absolute;
-    top: 50%;
-    left: 50%;
+    z-index: 1;
+    justify-self: center;
     display: inline-flex;
     align-items: center;
     gap: var(--s1);
-    padding: 2px var(--s2);
-    border: var(--hairline) solid var(--border);
+    min-height: 24px;
+    padding: 2px var(--s3) 2px var(--s2);
+    border: var(--hairline) solid var(--border-strong);
     border-radius: var(--radius-full);
     background: var(--surface);
     color: var(--text-2);
@@ -100,7 +110,6 @@
     font-weight: 600;
     white-space: nowrap;
     box-shadow: var(--shadow-sm);
-    transform: translate(-50%, -50%);
   }
 
   .show:hover {
@@ -109,6 +118,7 @@
   }
 
   .show.compact {
+    min-height: 0;
     padding: 2px;
   }
 

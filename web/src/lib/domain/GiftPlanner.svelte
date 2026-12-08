@@ -8,7 +8,10 @@
   and the bar says how many gifts from how many givers, with «Per mottaker | Per giver».
   The occasion's page under Gaver › Anledninger (/gifts/events/<uuid>; /gifts leads here for
   the next one). The occasion is the heading, and its ⌄ switches to another. ?modus=fatt opens
-  «Fått» (the default from the occasion's day on), ?add=gift (the + sheet) the gift sheet.
+  «Fått» (the default from the occasion's day on), ?add=gift (the + sheet) the gift sheet, and
+  ?person=<uuid> (the person page's gift card) opens that person's row and scrolls to it, or
+  shows their history in a sheet when they are not on the list. ⋯ also has «Last ned CSV» and
+  «Skriv ut» (gift-export.ts, GiftPrint).
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -18,6 +21,7 @@
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import { MediaQuery, SvelteSet } from 'svelte/reactivity';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Download from '@lucide/svelte/icons/download';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Eye from '@lucide/svelte/icons/eye';
   import EyeOff from '@lucide/svelte/icons/eye-off';
@@ -27,13 +31,14 @@
   import List from '@lucide/svelte/icons/list';
   import ListPlus from '@lucide/svelte/icons/list-plus';
   import Plus from '@lucide/svelte/icons/plus';
+  import Printer from '@lucide/svelte/icons/printer';
   import Settings2 from '@lucide/svelte/icons/settings-2';
   import Wallet from '@lucide/svelte/icons/wallet';
   import type { GiftCard, GiftOccasion, PlanRecipient } from '#contracts';
-  import { ApiError } from '#lib/api/client.ts';
   import {
     addRecipients,
     deleteRecipient,
+    historyQuery,
     planningQuery,
     saveGift,
     saveRecipient,
@@ -52,12 +57,15 @@
   import type { MenuItem } from '#lib/ui/menu.ts';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Popover from '#lib/ui/Popover.svelte';
-  import { allShown, hideAll, revealAll } from '#lib/ui/secret.svelte.ts';
+  import { allShown, hideAll, isShown, revealAll } from '#lib/ui/secret.svelte.ts';
   import Segmented from '#lib/ui/Segmented.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import EventSheet from './EventSheet.svelte';
+  import { downloadCsv, exportCsv, exportDate, exportRows } from './gift-export.ts';
+  import GiftHistory from './GiftHistory.svelte';
+  import GiftPrint from './GiftPrint.svelte';
   import GiftSheet from './GiftSheet.svelte';
   import GiftsNav from './GiftsNav.svelte';
   import LinkGiverSheet from './LinkGiverSheet.svelte';
@@ -84,6 +92,7 @@
     type Step
   } from './gift-plan.ts';
   import { nextChristmas, occasionIcon, occasionLabel, occasionLine } from './gifts.ts';
+  import { fullName } from './people.ts';
 
   let { event }: { event: string } = $props();
 
@@ -231,12 +240,19 @@
     renameOpen = false;
   }
 
+  /** Off the list, with their gifts and ideas at the occasion (it says how many first). */
   async function remove(r: PlanRecipient) {
     if (!r.uuid) return;
     const name = recipientName(r);
+    const count = r.gifts.filter((g) => g.event_uuid === occasion?.uuid).length;
     const ok = await confirmDialog({
       title: t('gifts.planner.removeConfirm', { name }),
-      text: t('gifts.planner.removeText', { name }),
+      text:
+        count === 0
+          ? t('gifts.planner.removeTextNone', { name })
+          : count === 1
+            ? t('gifts.planner.removeTextOne', { name })
+            : t('gifts.planner.removeText', { name, count }),
       confirmLabel: t('gifts.planner.remove'),
       danger: true
     });
@@ -247,18 +263,75 @@
         onSuccess: () => {
           sheetKey = null;
           toast(t('gifts.planner.removed', { name }));
-        },
-        onError: (err) => {
-          if (err instanceof ApiError && err.status === 409)
-            toast(t('gifts.planner.removeBlocked'), { tone: 'bad' });
         }
       }
     );
   }
 
+  // ── ?person=<uuid>: from the person page's gift card ─────────────────────
+  /** Someone asked for who is not on the list: their history, in a sheet. */
+  let historyFor = $state<string | null>(null);
+  /** The row just opened for them, marked for a moment. */
+  let flash = $state<string | null>(null);
+  const historyOf = createQuery(() => ({
+    ...historyQuery(historyFor ?? ''),
+    enabled: Boolean(historyFor)
+  }));
+
+  function showRow(r: PlanRecipient) {
+    if (phone.current) sheetKey = r.key;
+    else open.add(r.key);
+    flash = r.key;
+    setTimeout(() => (flash = null), 2400);
+    requestAnimationFrame(() =>
+      document
+        .getElementById(`plan-row-${r.key}`)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    );
+  }
+
+  $effect(() => {
+    const asked = page.url.searchParams.get('person');
+    if (!asked || !data) return;
+    untrack(() => {
+      const r = recipients.find((x) => x.members.some((m) => m.uuid === asked));
+      if (r) showRow(r);
+      else historyFor = asked;
+      void go(r && modus === 'fatt' ? { modus: 'gitt' } : {}, true);
+    });
+  });
+
+  async function addAsked() {
+    const uuid = historyFor;
+    if (!uuid || !occasion) return;
+    await add({ contact_uuids: [uuid] });
+    historyFor = null;
+    const fresh = (await plan.refetch()).data?.recipients ?? [];
+    const r = fresh.find((x) => x.members.some((m) => m.uuid === uuid));
+    if (r) showRow(r);
+  }
+
+  // ── CSV and print ───────────────────────────────────────────────────────
+  /** Blurred now (Secret): such a recipient's gifts stay hidden in the file and on paper. */
+  const veiled = (r: PlanRecipient) => !isShown(r.key);
+  const rows = $derived(data ? exportRows(data, veiled) : []);
+  function hiddenNote() {
+    if (rows.some((r) => r.secret)) toast(t('gifts.export.hiddenNote'));
+  }
+  function exportFile() {
+    if (!data?.occasion) return;
+    downloadCsv(data.occasion.name, exportCsv(data, rows));
+    hiddenNote();
+  }
+  function printList() {
+    hiddenNote();
+    print();
+  }
+
   // ── Sheets (one at a time) ────────────────────────────────────────────────
   let giftOpen = $state(false);
   let giftEdit = $state<GiftCard | null>(null);
+  let giftCopy = $state(false);
   let swapOpen = $state(false);
   let swapGift = $state<GiftCard | null>(null);
   let mergeOpen = $state(false);
@@ -273,10 +346,20 @@
 
   function addGift() {
     giftEdit = null;
+    giftCopy = false;
     giftOpen = true;
   }
   function editGift(gift: GiftCard) {
+    sheetKey = null;
     giftEdit = gift;
+    giftCopy = false;
+    giftOpen = true;
+  }
+  /** «Dupliser»: the same gift as a new one, for someone else or another occasion. */
+  function copyGift(gift: GiftCard) {
+    sheetKey = null;
+    giftEdit = gift;
+    giftCopy = true;
     giftOpen = true;
   }
   function swapProduct(gift: GiftCard) {
@@ -344,6 +427,8 @@
       icon: Wallet,
       onselect: editEvent
     },
+    { label: t('gifts.export.csv'), icon: Download, onselect: exportFile },
+    { label: t('gifts.export.print'), icon: Printer, onselect: printList },
     // Gifts for the household are blurred (Secret); this shows them all for now.
     ...(recipients.some((r) => r.hidden_from)
       ? [
@@ -511,6 +596,7 @@
       view={gotView}
       {recipients}
       onedit={editGift}
+      oncopy={copyGift}
       onswap={swapProduct}
       onmerge={mergeProduct}
       onlink={linkGiver}
@@ -544,6 +630,7 @@
       {#each recipients as r (r.key)}
         <PlanRow
           {r}
+          highlight={flash === r.key}
           event={occasion.uuid}
           shared={data.shared_ideas}
           open={open.has(r.key) || sheetKey === r.key}
@@ -552,6 +639,8 @@
           onbudget={setBudget}
           onrename={rename}
           onremove={remove}
+          onedit={editGift}
+          oncopy={copyGift}
         />
       {/each}
     </div>
@@ -565,6 +654,30 @@
 {#if occasion}
   <RecipientSheet bind:open={addOpen} onadd={add} />
 {/if}
+
+{#if data?.occasion}
+  <GiftPrint plan={data} {rows} date={exportDate(data)} />
+{/if}
+
+<!-- Someone from their person page who is not on the list: what they got and gave. -->
+<Sheet
+  open={Boolean(historyFor)}
+  title={historyOf.data ? fullName(historyOf.data.person) : t('gifts.history')}
+  description={occasion ? t('gifts.planner.notOnList', { name: occasion.name }) : undefined}
+  onclose={() => (historyFor = null)}
+>
+  {#if historyFor}
+    <GiftHistory uuid={historyFor} {occasion} head={false} onedit={editGift} />
+  {/if}
+  {#snippet footer()}
+    <Button onclick={() => (historyFor = null)}>{t('common.close')}</Button>
+    {#if occasion}
+      <Button variant="primary" icon={Plus} loading={addRecs.isPending} onclick={addAsked}>
+        {t('gifts.planner.addToList')}
+      </Button>
+    {/if}
+  {/snippet}
+</Sheet>
 
 {#if phone.current && occasion}
   <Sheet
@@ -591,7 +704,14 @@
           />
         {/if}
       </div>
-      <PlanDetail r={sheetRow} event={occasion.uuid} shared={data?.shared_ideas ?? []} inSheet />
+      <PlanDetail
+        r={sheetRow}
+        event={occasion.uuid}
+        shared={data?.shared_ideas ?? []}
+        inSheet
+        onedit={editGift}
+        oncopy={copyGift}
+      />
     {/if}
   </Sheet>
 {/if}
@@ -622,6 +742,7 @@
 <GiftSheet
   bind:open={giftOpen}
   gift={giftEdit}
+  copy={giftCopy}
   occasion={occasion?.uuid ?? null}
   occasions={data?.occasions ?? []}
   onswap={swapProduct}

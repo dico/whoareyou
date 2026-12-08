@@ -5,7 +5,8 @@
   puts «Legg til «tekst»» last: a name that is nobody yet («Naboen», «Tante Berit»), kept as
   typed. Used for every recipient and giver on the gift pages, and for linking a typed giver.
   `first` is offered before the rest (the household, the occasion's list) and `names` are
-  names typed before. With `multiple` off a new pick takes the old one's place.
+  names typed before. With `multiple` off a new pick takes the old one's place. `oneLine`
+  keeps the chips on one line, for a field in a row («Fra» beside «Gave» in «Fått»).
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -33,6 +34,7 @@
     exclude = [],
     hint,
     error,
+    oneLine = false,
     onpick,
     onkeydown,
     input = $bindable(),
@@ -51,6 +53,7 @@
     exclude?: readonly string[];
     hint?: string;
     error?: string;
+    oneLine?: boolean;
     onpick?: (who: Who) => void;
     onkeydown?: (event: KeyboardEvent) => void;
     input?: HTMLInputElement;
@@ -135,6 +138,7 @@
     onselect={pick}
     onadd={allowNew ? addTyped : undefined}
     {chips}
+    {oneLine}
     onremove={(key: string) => (value = value.filter((x) => x.uuid !== key))}
     {onkeydown}
   >

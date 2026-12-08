@@ -2,14 +2,15 @@
   The gift card on a person page. Only there when they have gifts or wishes, or for someone
   you give gifts to when an occasion is less than six weeks away (the rule is the backend's:
   profile sectionsFor()). Shows what
-  is planned for them, the last thing you gave them and what the history noticed, with a link
-  to their whole history on the gift page.
+  is planned for them, the last thing you gave them, their gift note («Gavenotat», written on
+  the gift page) and what the history noticed, with a link to them on the gift page.
   Design: _design/a-oversikt/02-person.html (the «Gaver» card).
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { createQuery } from '@tanstack/svelte-query';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import NotebookPen from '@lucide/svelte/icons/notebook-pen';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import type { GiftCard } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
@@ -102,6 +103,13 @@
         {/if}
       </ul>
     {/if}
+    {#if data.note}
+      <!-- The gift note («Gavenotat»): written on the gift page, never shown to them. -->
+      <p class="note" title={t('gifts.planner.noteInfo')}>
+        <NotebookPen />
+        <span><b>{t('gifts.planner.noteShort')}</b> {data.note}</span>
+      </p>
+    {/if}
     {#if insight}
       <p class="insight">
         <Sparkles />
@@ -179,6 +187,30 @@
   .sub {
     color: var(--text-2);
     font-size: var(--t-sm);
+  }
+
+  .note {
+    display: flex;
+    gap: var(--s2);
+    align-items: flex-start;
+    margin: 0 var(--card-pad) var(--s3);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+    line-height: 1.5;
+    white-space: pre-line;
+  }
+
+  .note b {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .note :global(.lucide) {
+    flex-shrink: 0;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    margin-top: calc(var(--s1) / 2);
+    color: var(--text-3);
   }
 
   .insight {

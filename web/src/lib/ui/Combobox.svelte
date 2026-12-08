@@ -6,7 +6,8 @@
   `onadd` puts «Legg til «tekst»» last in the list (or first, `addFirst`, where Enter should
   take what was typed: the gift field). `chips` makes it a multi-select: what is picked stands
   as chips inside the same frame, before the text, and Backspace in an empty field takes the
-  last one away (WhoPicker: recipients and givers).
+  last one away (WhoPicker: recipients and givers). `oneLine` keeps the chips on one line, as
+  tall as the other fields in a row: they shrink, and the full name is in their `title`.
 -->
 <script lang="ts" generics="T">
   import type { Component, Snippet } from 'svelte';
@@ -39,6 +40,7 @@
     addIcon: AddIcon = Plus,
     chips,
     onremove,
+    oneLine = false,
     disabled = false,
     onkeydown: keydown,
     input = $bindable()
@@ -69,6 +71,8 @@
     /** Multi-select: what is picked, as chips in the frame. */
     chips?: readonly ComboChip[];
     onremove?: (key: string) => void;
+    /** The chips stay on one line (a field in a row of fields). */
+    oneLine?: boolean;
     disabled?: boolean;
     /** Keys the list does not use (Enter with the list closed, Backspace). */
     onkeydown?: (event: KeyboardEvent) => void;
@@ -190,9 +194,10 @@
   {#snippet children(props)}
     {#if chips}
       <!-- The picked ones and the text share the frame, and wrap inside it. -->
-      <span class="tokens" class:some={chips.length}>
+      <span class="tokens" class:some={chips.length} class:one-line={oneLine}>
         {#each chips as c (c.key)}
           <Chip
+            title={oneLine ? c.label : undefined}
             label={c.label}
             avatar={c.avatar}
             icon={c.icon}
@@ -271,6 +276,22 @@
   .tokens.some > :global(input) {
     flex: 1 1 6rem;
     min-height: 28px;
+  }
+
+  /* One line: the chips shrink (their names end in «…») and the text keeps room to type. */
+  .tokens.one-line {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .tokens.one-line > :global(.chip) {
+    flex: 0 1 auto;
+    min-width: 3.5rem;
+  }
+
+  .tokens.one-line.some > :global(input) {
+    flex: 1 0 3rem;
+    min-width: 3rem;
   }
 
   .add-text {

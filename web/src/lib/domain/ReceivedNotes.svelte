@@ -12,6 +12,7 @@
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
   import Camera from '@lucide/svelte/icons/camera';
+  import Copy from '@lucide/svelte/icons/copy';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Link2 from '@lucide/svelte/icons/link-2';
   import Merge from '@lucide/svelte/icons/merge';
@@ -59,6 +60,7 @@
     recipients,
     view = 'to',
     onedit,
+    oncopy,
     onswap,
     onmerge,
     onlink
@@ -71,6 +73,8 @@
     /** Per mottaker (to) or per giver (from); switched in the page's bar. */
     view?: 'to' | 'from';
     onedit: (gift: GiftCard) => void;
+    /** «Dupliser»: the same gift for someone else, or another occasion (GiftSheet). */
+    oncopy: (gift: GiftCard) => void;
     onswap: (gift: GiftCard) => void;
     onmerge: (gift: GiftCard) => void;
     onlink: (name: string) => void;
@@ -224,8 +228,8 @@
       return w ? giversOf([w]) : { giver_text: s.title };
     }
     if (!g.givers.length) return { giver_text: g.giver_name };
+    // Linked people are the giver; the name once typed for them is not carried along.
     return {
-      giver_text: g.giver_name,
       giver_uuids: g.givers.filter((p) => p.type === 'contact').map((p) => p.uuid),
       giver_company_uuids: g.givers.filter((p) => p.type === 'company').map((p) => p.uuid)
     };
@@ -388,6 +392,7 @@
     const name = unlinked(g);
     return [
       { label: t('gifts.planner.got.edit'), icon: PenLine, onselect: () => onedit(g) },
+      { label: t('gifts.sheet.copy'), icon: Copy, onselect: () => oncopy(g) },
       {
         label: g.product_uuid ? t('gifts.swapProduct') : t('gifts.planner.got.linkProduct'),
         icon: Package,
@@ -527,6 +532,7 @@
                 label={t('gifts.planner.got.giver')}
                 placeholder={t('gifts.planner.got.giverPlaceholder')}
                 allowNew
+                oneLine
                 first={listed}
                 names={typed}
                 bind:value={who}
@@ -537,6 +543,7 @@
                 label={t('gifts.planner.got.to')}
                 placeholder={t('gifts.planner.got.toPlaceholder')}
                 groups={false}
+                oneLine
                 first={familyWho}
                 bind:value={who}
                 bind:input={whoInput}

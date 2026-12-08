@@ -2,8 +2,8 @@
   Gaver: the way in. With an occasion coming (or going on), it goes straight to that
   occasion's page (/gifts/events/<uuid>), which has the section's tabs, so Ønskelister and
   Produkter are one click away. Old links keep working: ?event=<uuid> goes to that occasion,
-  and ?add=gift and ?modus= come along. Without any occasion it says so, with a way to plan
-  the next Christmas (and the + sheet's ?add=gift still opens the gift sheet).
+  and ?add=gift, ?modus= and ?person= (the person page's gift card) come along. Without any
+  occasion it says so, with a way to plan the next Christmas (and the + sheet's ?add=gift still opens the gift sheet).
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -32,8 +32,8 @@
     // A one-off copy to build a link from, not state.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const next = new URLSearchParams(page.url.search);
+    // ?person= comes along: the occasion's page opens that person's row (GiftPlanner).
     next.delete('event');
-    next.delete('person');
     const query = next.toString();
     const path = resolve('/gifts/events/[uuid]', { uuid });
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolved

@@ -37,7 +37,7 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 
 - Bruk `Toolbar`: søkefelt som vokser, og knapper og `Segmented` ved siden av. **Alle har samme høyde** (`--control-h`), og raden brytes på telefon.
 - Søketeksten passer til stedet: «Søk etter navn», ikke en generell tekst som ikke passer i en firmagruppe.
-- Sjeldne handlinger (CSV, eksport, utskrift, «Ta med fra …») går i ⋯.
+- Sjeldne handlinger (CSV, eksport, utskrift, «Ta med fra …») går i ⋯. En utskrift er en egen, enkel tabell (`GiftPrint`: bare lista, uten meny og knapper, svart på hvitt også i mørk modus), og CSV og utskrift har det samme innholdet (`gift-export.ts`).
 
 ## 5. Knapper og handlinger
 
@@ -52,6 +52,8 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 - **Et redigeringsark inneholder bare det som redigeres.** Historikk og bruk (hvem fikk produktet) hører hjemme i visningen av tingen, ikke i «Endre».
 - **En ting som brukes mange steder har en egen side** (et produkt: `/gifts/products/<uuid>`), med bilde, fakta, «Endre» (`secondary`) og historikken. Et klikk på kortet i lista åpner siden, ikke redigeringsarket.
 - **Et felt som er tomt, men som vi vet noe om, fylles ut og sier hvorfra** (prisen fra siste gave: «Sist betalt 7 990 (Jul 2026)»).
+- **«Dupliser»** står i tingens ⋯ og i redigeringsarket. Det åpner det samme arket som en kopi («Kopi av gaven», med en linje om at originalen blir som den er), så man bytter mottaker eller anledning før man lagrer. Det som hører til originalen (notatet, at den er kjøpt), blir ikke med.
+- **En lenke til en ting på en side** (`/gifts?person=<uuid>`) åpner tingen der den står, ruller fram til den og markerer den et øyeblikk. Står den ikke der, åpnes det som finnes om den (historikken), med «Legg til på listen».
 
 ## 6. Lister, rader og kort
 
@@ -63,16 +65,17 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 - **Status hører til tingen, ikke raden.** Har en mottaker to valgte gaver, har hver gave sin egen status (en `Status button` med meny i den åpne raden). Raden viser den laveste og «1 av 2 bestilt», og et klikk åpner raden i stedet for å endre alle i stillhet.
 - **Kort med bilde** (produkter) har samme form: et kvadratisk bilde like bredt som kortet (`Thumb size="fill"`, hele bildet på lys bunn), navnet på to linjer, og tall nederst.
 - **Fliser i et rutenett er like høye** (innstillingene: `Tile` med `icon`). Tittel og beskrivelse står på én linje hver, med ellipse og hele teksten i `title`. Beskrivelsen er kort, om lag 30 tegn, så den får plass på en telefon også: hva du finner der («Passord, tofaktor og enheter»), ikke en forklaring.
+- **Et av/på-valg per rad** som er viktig å se (et ønske som bare er for husstanden), er en liten knapp ved siden av raden: et stille ikon når det er av, og en farget pille med ord («Bare hjemme») når det er på. På telefon står ordene under tittelen, så tittelen får plassen. Det samme valget står også i arket, med en forklaring.
 - **Over budsjett** er gult (`--warn`), synlig men ikke alarm. Rødt er for feil og sletting.
 - **En oppsummeringslinje** («9 gaver fra 5 givere», budsjettlinjen) har tall og valg, aldri en forklaring i setninger. Tomt er «Ingen gaver ennå»; hvordan man gjør det, står i (i). **Ingenting ser ut som et felt uten å være et.**
-- **Gaver til noen i husstanden er skjult** (`Secret`): navnet, bildet og prisen er uskarpe, med en liten «Vis» (øye). «Vis» gjelder den mottakeren til man forlater siden; «Vis alle gavene» står i anledningens ⋯. Alt skjules igjen når fanen skjules eller skjermen står urørt noen minutter. Antall, budsjett og steg kan stå synlige. Innholdet er skjult for skjermlesere også (`aria-hidden`, og «Skjult gave til Ailo» på knappen).
+- **Gaver til noen i husstanden er skjult** (`Secret`): navnet, bildet og prisen er uskarpe, med en liten «Vis» (øye). «Vis» gjelder den mottakeren til man forlater siden; «Vis alle gavene» står i anledningens ⋯. Alt skjules igjen når fanen skjules eller skjermen står urørt noen minutter. Antall, budsjett og steg kan stå synlige. Innholdet er skjult for skjermlesere også (`aria-hidden` og `inert`, og «Skjult gave til Ailo. Vis» på knappen). Det uskarpe er aldri smalere enn «Vis»-knappen, så en kort tittel ikke blir en tynn stripe under pillen. Det som er skjult på skjermen, er også skjult i CSV og utskrift («Skjult gave»), til man har trykket «Vis».
 
 ## 7. Velgere og skjema
 
 | Behov | Komponent |
 |---|---|
 | Velg person, gruppe eller produkt med søk | `Combobox` / `PersonPicker` (stylet liste, piltaster, «Legg til "…"»). **Aldri** en `<datalist>` fra nettleseren. |
-| Mottakere og givere (én eller flere) | `WhoPicker`: `Combobox` med `chips`. De valgte står som brikker inne i feltet, som har samme høyde og ramme, og feltet står åpent for én til. Backspace tar bort den siste. «Ailo og Veronica» er én mottaker; «Ailo og Teo» ga den sammen. |
+| Mottakere og givere (én eller flere) | `WhoPicker`: `Combobox` med `chips`. De valgte står som brikker inne i feltet, som har samme høyde og ramme, og feltet står åpent for én til. Backspace tar bort den siste. «Ailo og Veronica» er én mottaker; «Ailo og Teo» ga den sammen. Står feltet i en rad med andre felt (Fått: «Fra» ved siden av «Gave»), brukes `oneLine`: brikkene kortes ned med hele navnet i `title`, så feltet aldri blir høyere enn naboen. |
 | Gave eller idé | `ProductPicker` med `onpick` (hurtigfeltet): det som er skrevet kommer først («Ny: «ull»», så Enter lagrer fritekst), så produktene med bilde og pris, og en lenke gir «Hent produktet fra lenken». Gjelder «Gave» i Fått og «Ny idé eller lenke» i Gitt; gavearket bruker samme `ProductPicker`, med det valgte vist under. |
 | To eller tre gjensidig utelukkende valg | `Segmented` |
 | Mange faste valg | `Select` |

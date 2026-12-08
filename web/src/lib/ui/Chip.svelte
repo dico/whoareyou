@@ -34,12 +34,14 @@
     onclick,
     onremove,
     active = false,
+    title,
     ...rest
   }: Props = $props();
 </script>
 
 <span
   class="chip"
+  {title}
   class:lead={avatar || Icon}
   class:removable={onremove}
   class:trail={IconEnd}

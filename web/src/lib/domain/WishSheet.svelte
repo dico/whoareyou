@@ -1,6 +1,7 @@
 <!--
   Add or change a wish on someone's wishlist, in a Sheet: what it is (ProductPicker, so a
-  shop link becomes a product with picture and price), why, and whether it has come true.
+  shop link becomes a product with picture and price), why, whether it is on the shared links
+  («Med på delte lenker», off: only for the household) and whether it has come true.
   A person without a wishlist gets one with the first wish.
 -->
 <script lang="ts">
@@ -40,6 +41,7 @@
   let thing = $state<PickedThing | null>(null);
   let notes = $state('');
   let fulfilled = $state(false);
+  let onLinks = $state(true);
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
 
@@ -62,6 +64,7 @@
       : null;
     notes = wish?.notes ?? '';
     fulfilled = Boolean(wish?.is_fulfilled);
+    onLinks = wish ? Boolean(wish.on_shared_links) : true;
     errors = {};
     failure = '';
   }
@@ -89,7 +92,9 @@
           title,
           product_uuid: thing && 'product' in thing ? thing.product.uuid : null,
           notes: notes.trim() || null,
-          ...(wish ? { is_fulfilled: fulfilled } : {})
+          on_shared_links: onLinks,
+          // A mark someone else made (bought for you) is not yours to change.
+          ...(wish && !wish.bought_by_other ? { is_fulfilled: fulfilled } : {})
         }
       });
       open = false;
@@ -129,7 +134,14 @@
       optional
       rows={2}
     />
-    {#if wish}
+    <Toggle
+      label={t('gifts.wish.onLinks')}
+      hint={t('gifts.wish.onLinksHint')}
+      bind:checked={onLinks}
+    />
+    {#if wish?.bought_by_other}
+      <p class="bought">{t('gifts.wish.boughtByOtherHint')}</p>
+    {:else if wish}
       <Toggle label={t('gifts.sheet.fulfilled')} bind:checked={fulfilled} />
     {/if}
   </form>
@@ -150,5 +162,10 @@
   .form {
     display: grid;
     gap: var(--s4);
+  }
+
+  .bought {
+    color: var(--text-2);
+    font-size: var(--t-sm);
   }
 </style>

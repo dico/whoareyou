@@ -194,9 +194,12 @@ export function giverKey(g: GiftCard): string {
   return 'none';
 }
 
-/** The giver as the note shows them: as typed, or the people's names. */
+/**
+ * The giver as the note shows them: the people's names, or the name as typed when it is
+ * nobody yet. A typed name that was linked to people is not shown as an alias for them.
+ */
 export function giverLabel(g: GiftCard): string {
-  return g.giver_name || membersName(g.givers) || t('gifts.planner.got.unknownGiver');
+  return membersName(g.givers) || g.giver_name || t('gifts.planner.got.unknownGiver');
 }
 
 /** Which family members got it, as one key (someone else, «+ Mottaker»: those people). */

@@ -62,10 +62,12 @@ export const wishlistsQuery = () =>
     staleTime: 60_000
   });
 
-export const wishlistQuery = (uuid: string) =>
+/** `bought`: on your own list, show what others marked as bought by hand («Vis det som er kjøpt»). */
+export const wishlistQuery = (uuid: string, bought = false) =>
   queryOptions({
-    queryKey: ['gifts', 'wishlist', uuid] as const,
-    queryFn: ({ signal }) => apiGet(`/gifts/wishlists/${uuid}`, WishlistDetail, { signal }),
+    queryKey: ['gifts', 'wishlist', uuid, bought] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/gifts/wishlists/${uuid}${bought ? '?bought=1' : ''}`, WishlistDetail, { signal }),
     staleTime: 30_000
   });
 
@@ -253,13 +255,14 @@ export const linkGiver = mutation({
   invalidates: () => [ALL]
 });
 
-/** The note about a person or group (contacts.notes, companies.notes): «Notat om …». */
+/**
+ * The gift note about a person or group («Gavenotat»: sizes, likes), kept apart from their
+ * contact note and for every occasion (gift_notes). Empty removes it.
+ */
 export const saveGiftNote = mutation({
   fn: (v: { type: 'contact' | 'company'; uuid: string; notes: string | null }) =>
-    apiSend('PUT', `/${v.type === 'contact' ? 'contacts' : 'companies'}/${v.uuid}`, {
-      notes: v.notes
-    }),
-  invalidates: () => [ALL, ['contacts']]
+    apiSend('PUT', '/gifts/notes', { type: v.type, uuid: v.uuid, note: v.notes ?? '' }),
+  invalidates: () => [ALL]
 });
 
 // ── Occasions ───────────────────────────────────────────────────────────────
@@ -368,6 +371,7 @@ export type WishValues = {
   priority?: number;
   notes?: string | null;
   is_fulfilled?: boolean;
+  on_shared_links?: boolean;
 };
 
 /** A new wish (no id) or a change to one. */

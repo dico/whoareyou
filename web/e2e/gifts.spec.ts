@@ -203,7 +203,7 @@ test('wishlists: ours and others’, with the fulfilled ones tucked away', async
     { contact_uuid: 'p-ola', name: 'Ønskeliste' }
   ]);
   expect(sentTo('POST', '/api/gifts/wishlists/new-uuid/items')).toEqual([
-    { title: 'Hodelykt', product_uuid: null, notes: null }
+    { title: 'Hodelykt', product_uuid: null, notes: null, on_shared_links: true }
   ]);
 });
 

@@ -130,6 +130,8 @@
   let digest = $state(false);
   let pickerQuery = $state('');
   let picked = $state<Person[]>([{ name: 'Marte Lien' }]);
+  let oneLineQuery = $state('');
+  let oneLinePicked = $state(['Aud Nordby', 'Leif Nordby', 'Mormor Ingeborg']);
   const matches = $derived(
     people.filter(
       (p) =>
@@ -747,6 +749,19 @@
             />
           {/each}
         </div>
+        <!-- WhoPicker's field in a row of fields (Fått: «Fra» beside «Gave»): one line. -->
+        <Combobox
+          label="Fra (chips, oneLine)"
+          hint="Brikkene står inne i feltet og kortes ned, med hele navnet i title."
+          bind:query={oneLineQuery}
+          items={[]}
+          key={(p: Person) => p.name}
+          text={(p: Person) => p.name}
+          onselect={() => {}}
+          chips={oneLinePicked.map((name) => ({ key: name, label: name, avatar: { name } }))}
+          onremove={(name: string) => (oneLinePicked = oneLinePicked.filter((n) => n !== name))}
+          oneLine
+        />
         <Toggle label="Varsle meg" hint="Når noen skriver om familien." bind:checked={notify} />
         <Toggle label="Ukentlig sammendrag" bind:checked={digest} />
       </div>
@@ -991,6 +1006,10 @@
           </Secret>
           <Secret key="demo-2" label="Skjult gave til Ailo" compact>
             <span>7 990</span>
+          </Secret>
+          <!-- A short title: the blur is never narrower than «Vis». -->
+          <Secret key="demo-3" label="Skjult gave til Ella">
+            <span>Lue</span>
           </Secret>
         </div>
         <PhotoInput

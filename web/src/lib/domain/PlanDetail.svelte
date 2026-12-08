@@ -2,7 +2,8 @@
   An open recipient on the gift plan (draft 03c, C): the ideas with the picked ones marked
   (more than one may be picked), a field for a new idea or a shop link, «Fra felles idéer…»,
   the note about them («Gjelder alle anledninger»: the person's own note), and «Tidligere år»
-  folded to one line. In the row on a large screen, in a sheet on a phone.
+  folded to one line. In the row on a large screen, in a sheet on a phone. Each idea's ⋯ has
+  «Endre gaven» and «Dupliser» (the page opens GiftSheet: onedit, oncopy).
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -11,8 +12,11 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Circle from '@lucide/svelte/icons/circle';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import Copy from '@lucide/svelte/icons/copy';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Info from '@lucide/svelte/icons/info';
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
+  import PenLine from '@lucide/svelte/icons/pen-line';
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
   import type { GiftCard, PlanRecipient, RecipientMember } from '#contracts';
@@ -49,7 +53,9 @@
     r,
     event,
     shared,
-    inSheet = false
+    inSheet = false,
+    onedit,
+    oncopy
   }: {
     r: PlanRecipient;
     /** The occasion's uuid. */
@@ -58,6 +64,9 @@
     shared: readonly GiftCard[];
     /** In a sheet: menus open as popovers. */
     inSheet?: boolean;
+    /** «Endre gaven» and «Dupliser» in an idea's ⋯ (the page has the sheet). */
+    onedit?: (gift: GiftCard) => void;
+    oncopy?: (gift: GiftCard) => void;
   } = $props();
 
   const save = createMutation(() => saveGift);
@@ -92,6 +101,15 @@
         else status.mutate({ uuid: g.uuid, status: s });
       }
     }));
+  }
+
+  function giftItems(g: GiftCard): MenuItem[] {
+    return [
+      ...(onedit
+        ? [{ label: t('gifts.planner.got.edit'), icon: PenLine, onselect: () => onedit(g) }]
+        : []),
+      ...(oncopy ? [{ label: t('gifts.sheet.copy'), icon: Copy, onselect: () => oncopy(g) }] : [])
+    ];
   }
 
   async function removeIdea(g: GiftCard) {
@@ -182,7 +200,8 @@
     if (next !== kroner(g.price)) save.mutate({ uuid: g.uuid, values: { price: next } });
   }
 
-  // ── The note: the person's own (contacts.notes), for every occasion ──
+  // ── The gift note («Gavenotat», gift_notes): about the person, for every occasion; never
+  // their contact note, and the person does not see it themselves ──
   const notes = $state<Record<string, string>>({});
   $effect.pre(() => {
     for (const m of r.members) if (!(m.uuid in notes)) notes[m.uuid] = m.notes ?? '';
@@ -289,6 +308,26 @@
                 >
                   <X />
                 </button>
+              {/if}
+              {#if onedit || oncopy}
+                <Menu
+                  label={t('gifts.planner.got.more', { title: giftTitle(g) })}
+                  items={giftItems(g)}
+                  align="end"
+                  {inSheet}
+                >
+                  {#snippet trigger(props)}
+                    <button
+                      type="button"
+                      class="remove more"
+                      aria-label={t('gifts.planner.got.more', { title: giftTitle(g) })}
+                      title={t('gifts.planner.got.more', { title: giftTitle(g) })}
+                      {...props}
+                    >
+                      <Ellipsis />
+                    </button>
+                  {/snippet}
+                </Menu>
               {/if}
             </li>
           {/each}
@@ -548,6 +587,12 @@
 
   .remove:focus-visible,
   li:hover .remove {
+    opacity: 1;
+  }
+
+  .remove.more:hover,
+  .remove.more[aria-expanded='true'] {
+    color: var(--text);
     opacity: 1;
   }
 

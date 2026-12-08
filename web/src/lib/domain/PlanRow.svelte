@@ -44,10 +44,13 @@
     shared,
     open,
     inline,
+    highlight = false,
     ontoggle,
     onbudget,
     onrename,
-    onremove
+    onremove,
+    onedit,
+    oncopy
   }: {
     r: PlanRecipient;
     event: string;
@@ -55,10 +58,15 @@
     open: boolean;
     /** Opens in place (large screens); otherwise the page shows a sheet. */
     inline: boolean;
+    /** Just opened from a link (?person=): marked for a moment. */
+    highlight?: boolean;
     ontoggle: () => void;
     onbudget: (r: PlanRecipient, budget: number | null) => Promise<unknown> | void;
     onrename: (r: PlanRecipient) => void;
     onremove: (r: PlanRecipient) => void;
+    /** An idea's «Endre gaven» and «Dupliser» (PlanDetail). */
+    onedit?: (gift: GiftCard) => void;
+    oncopy?: (gift: GiftCard) => void;
   } = $props();
 
   const status = createMutation(() => setGiftStatus);
@@ -110,7 +118,7 @@
   ]);
 </script>
 
-<article class="row" class:open={open && inline}>
+<article id="plan-row-{r.key}" class="row" class:open={open && inline} class:highlight>
   <div
     class="line"
     role="button"
@@ -221,7 +229,7 @@
     </span>
   </div>
   {#if open && inline}
-    <PlanDetail {r} {event} {shared} />
+    <PlanDetail {r} {event} {shared} {onedit} {oncopy} />
   {/if}
 </article>
 
@@ -237,6 +245,19 @@
   .row.open {
     margin: var(--s2) 0;
     border-color: var(--border-strong);
+  }
+
+  .row.highlight {
+    border-color: var(--primary);
+    outline: 3px solid var(--primary-subtle);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .row {
+      transition:
+        border-color var(--fast),
+        outline-color 0.6s;
+    }
   }
 
   .line {
@@ -428,11 +449,12 @@
 
   @media (width <= 767px) {
     .line {
-      grid-template-columns: 40px minmax(0, 1fr) 30px;
+      /* The status gets the width it needs beside the budget, never on top of it. */
+      grid-template-columns: 40px minmax(0, 1fr) auto 30px;
       grid-template-areas:
-        'av who menu'
-        'av gift gift'
-        'av budget status';
+        'av who who menu'
+        'av gift gift gift'
+        'av budget status status';
       row-gap: var(--s1);
       padding: var(--s3);
     }

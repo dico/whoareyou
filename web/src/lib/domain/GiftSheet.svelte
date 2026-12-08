@@ -3,12 +3,16 @@
   occasion (none makes it a loose idea), status, price and a note. A gift you give is from
   the family unless you say otherwise, and a new gift is shared with the family (hidden from
   its recipient until it is given). Changing one shows «Bytt produkt» (the caller opens
-  SwapProductSheet: only one sheet is open at a time) and «Slett».
+  SwapProductSheet: only one sheet is open at a time), «Dupliser» and «Slett». «Dupliser» (or
+  `copy` from a gift's ⋯) makes the form a new gift with the same product, people, occasion
+  and price, to change the recipient or occasion before saving; a gift you give starts as an
+  idea again, and the note stays with the original (v1's «Dupliser»).
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+  import Copy from '@lucide/svelte/icons/copy';
   import type { GiftCard, GiftDirection, GiftOccasion, GiftStatus } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
@@ -47,6 +51,7 @@
     recipient,
     occasion = null,
     occasions,
+    copy = false,
     onswap
   }: {
     open: boolean;
@@ -57,6 +62,8 @@
     /** A new gift's occasion (null: a loose idea). */
     occasion?: string | null;
     occasions: readonly GiftOccasion[];
+    /** Open `gift` as a copy: saving makes a new gift. */
+    copy?: boolean;
     onswap?: (gift: GiftCard) => void;
   } = $props();
 
@@ -104,6 +111,8 @@
   let price = $state('');
   let notes = $state('');
   let shared = $state(false);
+  /** The form is a copy of `gift`: saving makes a new one. */
+  let copying = $state(false);
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
   // Givers were set by hand (or come with the gift): the family default stays out of it.
@@ -150,6 +159,17 @@
     shared = gift ? gift.visibility !== 'private' : true;
     giversTouched = Boolean(gift);
     pricedFrom = gift?.product_uuid ?? '';
+    errors = {};
+    failure = '';
+    copying = false;
+    if (gift && copy) duplicate();
+  }
+
+  /** The same gift as a new one: a gift you give is an idea again, and the note stays. */
+  function duplicate() {
+    copying = true;
+    if (direction === 'outgoing') status = 'idea';
+    notes = '';
     errors = {};
     failure = '';
   }
@@ -234,7 +254,7 @@
     if (Object.keys(errors).length) return;
     save.mutate(
       {
-        uuid: gift?.uuid,
+        uuid: copying ? undefined : gift?.uuid,
         values: {
           title,
           product_uuid: thing && 'product' in thing ? thing.product.uuid : null,
@@ -247,7 +267,11 @@
           recipient_uuids: recipients.map((p) => p.uuid),
           giver_uuids: givers.map((p) => p.uuid),
           recipient_company_uuids: recipientGroups.map((g) => g.uuid),
-          giver_company_uuids: giverGroups.map((g) => g.uuid)
+          giver_company_uuids: giverGroups.map((g) => g.uuid),
+          // A copy keeps a giver typed in «Fått» («Naboen»), as long as no one is picked instead.
+          ...(copying && gift?.giver_name && !givers.length && !giverGroups.length
+            ? { giver_name: gift.giver_name }
+            : {})
         }
       },
       {
@@ -278,8 +302,9 @@
 
 <Sheet
   bind:open
-  title={gift ? t('gifts.editGift') : t('gifts.newGift')}
-  remove={gift && mayDelete
+  title={copying ? t('gifts.sheet.copyTitle') : gift ? t('gifts.editGift') : t('gifts.newGift')}
+  description={copying ? t('gifts.sheet.copyHint') : undefined}
+  remove={gift && !copying && mayDelete
     ? { label: t('gifts.deleteGift'), onclick: () => void drop(), loading: remove.isPending }
     : undefined}
 >
@@ -295,10 +320,15 @@
       ]}
     />
     <ProductPicker label={t('gifts.gift')} bind:value={thing} error={errors.title} />
-    {#if gift && onswap && thing && 'product' in thing}
+    {#if gift && !copying}
       <div class="swap">
-        <Button size="sm" variant="ghost" icon={ArrowLeftRight} onclick={() => onswap(gift)}>
-          {t('gifts.swapProduct')}
+        {#if onswap && thing && 'product' in thing}
+          <Button size="sm" variant="ghost" icon={ArrowLeftRight} onclick={() => onswap(gift)}>
+            {t('gifts.swapProduct')}
+          </Button>
+        {/if}
+        <Button size="sm" variant="ghost" icon={Copy} onclick={duplicate}>
+          {t('gifts.sheet.copy')}
         </Button>
       </div>
     {/if}
@@ -368,6 +398,9 @@
   }
 
   .swap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
     margin-top: calc(-1 * var(--s2));
   }
 </style>
