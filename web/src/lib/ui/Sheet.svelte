@@ -39,7 +39,8 @@
     open: boolean;
     title: string;
     description?: string;
-    size?: 'md' | 'lg';
+    /** `photo`: the whole screen, black in both themes (PhotoViewer). */
+    size?: 'md' | 'lg' | 'photo';
     /** On a phone: the whole screen instead of a sheet from the bottom (room to write). */
     full?: boolean;
     onclose?: () => void;
@@ -133,7 +134,7 @@
   // Drag down on the top of the sheet (phone) to close it. Not a full-screen one.
   let dragStart = $state<number | null>(null);
   function startDrag(event: PointerEvent) {
-    if (event.pointerType !== 'touch' || full) return;
+    if (event.pointerType !== 'touch' || full || size === 'photo') return;
     dragStart = event.clientY;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   }
@@ -312,6 +313,64 @@
     margin-right: auto;
   }
 
+  /* Photos: the whole screen, black like the infoskjerm in both themes. The colours inside
+     follow, so buttons, captions and the empty state read on black. It fades in, no slide. */
+  .sheet.photo {
+    --bg: var(--screen-bg);
+    --surface: var(--screen-card);
+    --surface-2: var(--screen-button);
+    --surface-hover: var(--screen-button);
+    --text: var(--screen-text);
+    --text-2: var(--screen-date);
+    --text-3: var(--screen-date-quiet);
+    --border: var(--screen-button);
+    --border-strong: var(--screen-date-quiet);
+
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    background: var(--screen-bg);
+    box-shadow: none;
+    color-scheme: dark;
+    transform: none;
+  }
+
+  @starting-style {
+    .sheet.photo[open] {
+      transform: none;
+    }
+  }
+
+  .photo .panel {
+    height: 100%;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+
+  .photo .head {
+    padding: var(--s2) var(--s2) var(--s1) var(--s4);
+  }
+
+  .photo h2 {
+    font-family: inherit;
+    font-size: var(--t-md);
+    font-weight: 600;
+    letter-spacing: normal;
+  }
+
+  .photo .content {
+    display: flex;
+    flex-direction: column;
+    padding: 0 var(--s2) var(--s2);
+    overflow: hidden;
+  }
+
+  .photo .foot {
+    padding: var(--s2) var(--s4) var(--s3);
+  }
+
   @media (width <= 767px) {
     .sheet {
       width: 100%;
@@ -396,6 +455,30 @@
     }
 
     .full .grabber {
+      display: none;
+    }
+
+    /* Photos stay the whole screen on a phone too, without the grabber */
+    .sheet.photo {
+      height: 100dvh;
+      max-height: none;
+      margin: 0;
+      border-radius: 0;
+      transform: none;
+    }
+
+    @starting-style {
+      .sheet.photo[open] {
+        transform: none;
+      }
+    }
+
+    .photo .head {
+      padding-top: var(--s2);
+      touch-action: auto;
+    }
+
+    .photo .grabber {
       display: none;
     }
   }

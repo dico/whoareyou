@@ -52,7 +52,16 @@
     type Audience
   } from './post-edit.ts';
   import { editPost, movePost } from './post-sheets.svelte.ts';
-  import { fileName, headline, isDocument, isImage, isVideo, nameOf, parseBody } from './posts.ts';
+  import {
+    displayPathOf,
+    fileName,
+    headline,
+    isDocument,
+    isImage,
+    isVideo,
+    nameOf,
+    parseBody
+  } from './posts.ts';
 
   let {
     post,
@@ -115,11 +124,7 @@
       return {
         kind: video ? ('video' as const) : ('image' as const),
         // A video has a poster only when it was made; otherwise the grid shows its first frame
-        src: mediaUrl(
-          video
-            ? (m.medium_path ?? m.thumbnail_path)
-            : (m.medium_path ?? m.thumbnail_path ?? m.file_path)
-        ),
+        src: mediaUrl(video ? (m.medium_path ?? m.thumbnail_path) : displayPathOf(m)),
         href: mediaUrl(m.file_path),
         alt: t(video ? 'timeline.post.video' : 'timeline.post.photo', {
           n: i + 1,

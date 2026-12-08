@@ -287,12 +287,27 @@ type Media = {
   thumbnail_path: string | null;
 };
 
-/** The first photo of a post, at the size for a card (a path for mediaUrl), or null. */
-export function coverOf(post: { media: readonly Media[] }): string | null {
-  const m =
-    post.media.find(isImage) ??
-    post.media.find((v) => isVideo(v) && (v.medium_path ?? v.thumbnail_path));
-  return m ? (m.medium_path ?? m.thumbnail_path ?? m.file_path) : null;
+/**
+ * A photo at a size for showing it larger than a small square: the medium version (800 px),
+ * else the full one. Never the thumbnail, a 200 px square crop that is blurry and cut off
+ * when stretched (photos from before migration 078 and the imports have no medium version).
+ */
+export function displayPathOf(m: Media): string {
+  return m.medium_path ?? m.file_path;
+}
+
+/**
+ * The first photo of a post (a path for mediaUrl), or null: `card` size for tiles and cards,
+ * `full` for a large one (the «Dagens minne» picture). A video without a photo gives its poster.
+ */
+export function coverOf(
+  post: { media: readonly Media[] },
+  size: 'card' | 'full' = 'card'
+): string | null {
+  const image = post.media.find(isImage);
+  if (image) return size === 'full' ? image.file_path : displayPathOf(image);
+  const video = post.media.find((v) => isVideo(v) && (v.medium_path ?? v.thumbnail_path));
+  return video ? (video.medium_path ?? video.thumbnail_path) : null;
 }
 
 /**

@@ -221,7 +221,7 @@
   </EmptyState>
 {:else}
   {#if highlight}
-    {@const image = coverOf(highlight)}
+    {@const image = coverOf(highlight, 'full')}
     {@const video = mediaUrl(coverVideoOf(highlight))}
     {@const who = whoOn(highlight, selfUuid)}
     {@const rest = restOf(highlight.body)}

@@ -1,6 +1,7 @@
 <!--
-  Photos shown large, one at a time, in the Sheet: arrows (and the arrow keys) move between
-  them, small pictures below jump to one, and `actions` puts buttons for the photo shown in the
+  Photos shown large, one at a time, over the whole screen on black (the Sheet's `photo` size):
+  arrows (the arrow keys, or a swipe on a phone) move between them, small pictures below jump to
+  one, a click beside the photo closes, and `actions` puts buttons for the photo shown in the
   footer («Bruk som profilbilde»). With no photos, `empty` fills the space (an upload button).
   A person's profile pictures and the photos from their timeline use it. A file dropped on it
   goes to `ondropfile`; with `fetchUrl` so does a picture dragged from a web page (Facebook),
@@ -72,6 +73,25 @@
     event.preventDefault();
   }
 
+  // A swipe sideways on a touch screen moves to the next or previous photo.
+  let swipeFrom: { x: number; y: number } | null = null;
+  function swipeStart(event: PointerEvent) {
+    swipeFrom = event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null;
+  }
+  function swipeEnd(event: PointerEvent) {
+    if (!swipeFrom) return;
+    const dx = event.clientX - swipeFrom.x;
+    const dy = event.clientY - swipeFrom.y;
+    swipeFrom = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+  }
+
+  // A click on the black around the photo closes, as in other photo viewers. Escape and ×
+  // do the same from the keyboard.
+  function besidePhoto(event: MouseEvent) {
+    if (event.target === event.currentTarget) open = false;
+  }
+
   // A picture dragged in from the desktop goes to `ondropfile` (a new logo or profile picture),
   // and one dragged from a web page too, once `fetchUrl` has fetched it.
   let over = $state(false);
@@ -108,7 +128,7 @@
 
 {#snippet foot()}{@render actions?.(at)}{/snippet}
 
-<Sheet bind:open {title} size="lg" footer={actions ? foot : undefined}>
+<Sheet bind:open {title} size="photo" footer={actions ? foot : undefined}>
   <div
     class="drop"
     class:over
@@ -122,7 +142,16 @@
   >
     {#if photo}
       <figure class="stage">
-        <div class="frame">
+        <!-- Clicking beside the photo and swiping are shortcuts; ×, Escape and the arrows
+             do the same for everyone. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div
+          class="frame"
+          onclick={besidePhoto}
+          onpointerdown={swipeStart}
+          onpointerup={swipeEnd}
+          onpointercancel={() => (swipeFrom = null)}
+        >
           {#if photo.kind === 'video' && photo.src}
             {#key photo.src}
               <!-- svelte-ignore a11y_media_has_caption -->
@@ -190,8 +219,14 @@
 </Sheet>
 
 <style>
+  /* The viewer fills the screen: the photo takes all the height the caption and strip leave */
   .drop {
     position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
   }
 
   .drop-hint {
@@ -208,26 +243,38 @@
   }
 
   .stage {
-    display: grid;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     gap: var(--s2);
+    min-height: 0;
     margin: 0;
   }
 
   .frame {
     position: relative;
-    display: grid;
-    place-items: center;
+    flex: 1;
     min-height: 12rem;
     overflow: hidden;
-    border-radius: var(--radius-md);
-    background: var(--surface-2);
+    touch-action: pan-y pinch-zoom;
   }
 
-  .frame img,
-  .frame video {
+  /* As large as the screen allows, never stretched past the photo's own size */
+  .frame img {
+    position: absolute;
+    inset: 0;
     display: block;
     max-width: 100%;
-    max-height: min(65vh, 40rem);
+    max-height: 100%;
+    margin: auto;
+    object-fit: contain;
+  }
+
+  .frame video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
   }
 
@@ -237,7 +284,6 @@
     translate: 0 -50%;
     border-radius: var(--radius-full);
     background: var(--surface);
-    box-shadow: var(--shadow-sm);
   }
 
   .prev {
@@ -252,6 +298,7 @@
     display: flex;
     gap: var(--s3);
     justify-content: space-between;
+    padding: 0 var(--s2);
     color: var(--text-2);
     font-size: var(--t-sm);
   }
@@ -264,9 +311,11 @@
 
   .strip {
     display: flex;
+    flex-shrink: 0;
     gap: var(--s2);
+    justify-content: safe center;
     margin: var(--s2) 0 0;
-    padding: 0 0 var(--s1);
+    padding: 0 var(--s2) var(--s1);
     overflow-x: auto;
     list-style: none;
   }
