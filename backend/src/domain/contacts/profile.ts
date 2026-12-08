@@ -224,24 +224,17 @@ async function remindersOf(ctx: MemberCtx, contactId: number) {
   }[];
   const now = today();
   return rows
-    .map((r) => {
+    .flatMap((r) => {
       const day = dayOf(r.reminder_date);
       let next = day;
       if (r.is_recurring) {
         next = `${now.slice(0, 4)}${day.slice(4)}`;
         if (next < now) next = `${Number(now.slice(0, 4)) + 1}${day.slice(4)}`;
       }
-      return {
-        id: r.id,
-        title: r.title,
-        next_date: next,
-        is_recurring: Boolean(r.is_recurring),
-        // A yearly one ticked off for this occurrence is left out until the next.
-        done: Boolean(r.is_recurring) && r.completed_year === Number(next.slice(0, 4))
-      };
+      // A yearly one ticked off for this occurrence is left out until the next.
+      if (r.is_recurring && r.completed_year === Number(next.slice(0, 4))) return [];
+      return [{ id: r.id, title: r.title, next_date: next, is_recurring: Boolean(r.is_recurring) }];
     })
-    .filter((r) => !r.done)
-    .map(({ done: _done, ...r }) => r)
     .sort((a, b) => a.next_date.localeCompare(b.next_date));
 }
 
