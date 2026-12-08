@@ -1691,7 +1691,7 @@
       "emailTaken": "Another user has this e-mail address",
       "sensitiveOff": "Hidden on this device",
       "sensitiveFor": "For how long when you turn it on",
-      "logoutHint": "Signs out on this device, in the old version too"
+      "logoutHint": "Signs out on this device"
     },
     "notifications": {
       "pushTitle": "Push on this device",
@@ -3048,9 +3048,9 @@
       "passwordResetHint": "A link by e-mail from the sign-in page",
       "needsMail": "Needs e-mail to be set up",
       "registration": "Open registration",
-      "registrationHint": "Anyone can make a new household in the old version. v2 never offers it.",
+      "registrationHint": "Lets anyone make a new household through the API. The app has no page for it: new households are made under Households.",
       "portal": "Family portal",
-      "portalHint": "Guests such as grandparents, in households that turn it on (old version)",
+      "portalHint": "Guests such as grandparents, in households that turn it on. The portal's pages come later.",
       "saved": "Saved"
     },
     "email": {

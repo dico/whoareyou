@@ -451,7 +451,7 @@
   ];
 </script>
 
-<PageHeader title="Stilguide" eyebrow="Komponentene i v2 (lib/ui)" showOnPhone>
+<PageHeader title="Stilguide" eyebrow="Komponentene i appen (lib/ui)" showOnPhone>
   {#snippet actions()}
     <Segmented
       options={THEMES}

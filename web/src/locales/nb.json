@@ -1691,7 +1691,7 @@
       "emailTaken": "En annen bruker har denne e-postadressen",
       "sensitiveOff": "Skjult på denne enheten",
       "sensitiveFor": "Hvor lenge når du slår det på",
-      "logoutHint": "Logger ut på denne enheten, også i gamle versjonen"
+      "logoutHint": "Logger ut på denne enheten"
     },
     "notifications": {
       "pushTitle": "Push på denne enheten",
@@ -3048,9 +3048,9 @@
       "passwordResetHint": "En lenke på e-post fra innloggingssiden",
       "needsMail": "Krever at e-post er satt opp",
       "registration": "Åpen registrering",
-      "registrationHint": "Hvem som helst kan lage en ny husstand i den gamle versjonen. v2 tilbyr det aldri.",
+      "registrationHint": "Lar hvem som helst lage en ny husstand gjennom API-et. Appen har ingen side for det: nye husstander lages under Husstander.",
       "portal": "Familieportalen",
-      "portalHint": "Gjester som besteforeldre, i husstander som slår den på (gamle versjonen)",
+      "portalHint": "Gjester som besteforeldre, i husstander som slår den på. Sidene for portalen kommer senere.",
       "saved": "Lagret"
     },
     "email": {
