@@ -64,7 +64,11 @@ export async function generateNotificationsForTenant(tenantId) {
       }).orWhere(function () {
         this.where('is_recurring', true)
           .whereRaw('MONTH(reminder_date) = ?', [todayMonth + 1])
-          .whereRaw('DAY(reminder_date) = ?', [todayDay]);
+          .whereRaw('DAY(reminder_date) = ?', [todayDay])
+          .where(function () {
+            // Done for this year only: ticked off for this year's occurrence
+            this.whereNull('completed_year').orWhere('completed_year', '!=', Number(todayStr.slice(0, 4)));
+          });
       });
     })
     .leftJoin('contacts', 'reminders.contact_id', 'contacts.id')

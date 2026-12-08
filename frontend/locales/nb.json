@@ -2610,6 +2610,8 @@
     "table": {
       "edit": "Rediger i tabellen",
       "columns": "Kolonner",
+      "fillOn": "Fyll bredden: på. Trykk for nøyaktige bredder",
+      "fillOff": "Nøyaktige bredder. Trykk for å fylle bredden",
       "shown": "Vises",
       "more": "Flere kolonner",
       "move": "Flytt {column}",
@@ -2760,6 +2762,9 @@
       "title": "Grupper",
       "none": "Uten gruppe"
     },
+    "labels": {
+      "title": "Merkelapper"
+    },
     "missing": {
       "title": "Mangler",
       "birthday": "Bursdag, i familien",
@@ -2834,7 +2839,7 @@
     "info": {
       "title": "Kontaktinfo",
       "add": "Legg til kontaktinfo",
-      "placeholder": "E-post, telefon eller lenke",
+      "placeholder": "Lim inn e-post, telefon, lenke",
       "type": "Type",
       "pickType": "Velg hva det er (trykk på «Type»)",
       "open": "Åpne",
@@ -3057,10 +3062,8 @@
       "sure": "{n} %",
       "merge": "Slå sammen",
       "notSame": "Ikke samme person",
-      "notSameQuestion": "Er {a} og {b} to forskjellige personer?",
-      "notSameText": "Paret vises ikke her lenger. Det ligger under «Satt til side» og kan hentes fram igjen. Ingen av dem endres.",
-      "restoreQuestion": "Vis {a} og {b} som mulig samme person igjen?",
-      "restoreText": "Paret kommer tilbake i listen. Ingen av dem endres."
+      "asideDone": "{a} og {b} er satt til side",
+      "restored": "{a} og {b} vises som mulig samme person igjen"
     },
     "merge": {
       "title": "Slå sammen to personer",
@@ -3179,10 +3182,8 @@
       "notWanted": "Ikke riktig",
       "addQuestion": "Legg til: {sentence}?",
       "addText": "Relasjonen lagres og vises på begge personsidene og i slektstreet.",
-      "asideQuestion": "Sett til side: {sentence}?",
-      "asideText": "Forslaget vises ikke her lenger. Det ligger under «Satt til side» og kan hentes fram igjen. Ingen relasjoner endres.",
-      "restoreQuestion": "Vis forslaget igjen: {sentence}?",
-      "restoreText": "Forslaget kommer tilbake i listen. Ingen relasjoner endres.",
+      "asideDone": "Satt til side: {sentence}",
+      "restored": "Vises igjen: {sentence}",
       "added": "Lagt til: {sentence}",
       "noType": "Typen finnes ikke i denne husstanden"
     },

@@ -261,23 +261,15 @@ test('two people are merged after the sheet has said exactly what happens', asyn
   await expect(page.getByRole('link', { name: 'Kari N. Nordby' })).toBeHidden();
 });
 
-test('«not the same person» asks first, and sets the pair aside', async ({ page }) => {
+test('«not the same person» sets the pair aside at once, with undo', async ({ page }) => {
   const api = await fakeCleanup(page);
   await page.goto('/v2/settings/cleanup');
 
   await page.getByRole('button', { name: 'Flere valg for Jon Berg · Jonathan Berg' }).click();
   await page.getByRole('menuitem', { name: 'Ikke samme person' }).click();
-  const dialog = page.getByRole('alertdialog');
-  await expect(
-    dialog.getByText('Er Jon Berg og Jonathan Berg to forskjellige personer?')
-  ).toBeVisible();
-  await dialog.getByRole('button', { name: 'Avbryt' }).click();
-  expect(api.writes()).toEqual([]);
-
-  await page.getByRole('button', { name: 'Flere valg for Jon Berg · Jonathan Berg' }).click();
-  await page.getByRole('menuitem', { name: 'Ikke samme person' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Sett til side' }).click();
-  await expect(page.getByText('Jonathan Berg')).toBeHidden();
+  await expect(page.getByRole('alertdialog')).toBeHidden();
+  await expect(page.getByText('Jon Berg og Jonathan Berg er satt til side')).toBeVisible();
+  await expect(page.getByText('Jonathan Berg', { exact: true })).toBeHidden();
   expect(api.writes()).toEqual([
     {
       method: 'POST',

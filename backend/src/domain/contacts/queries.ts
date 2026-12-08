@@ -2,7 +2,7 @@
 // contact tables, see domain/ownership.ts).
 import { db } from '../../db.js';
 import { getLinkedContactId } from '../../utils/tenant.js';
-import type { ContactDirectory, ContextLine, DirectoryGroup } from '../../contracts.ts';
+import type { ContactDirectory, ContextLine, DirectoryGroup, DirectoryLabel } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { visiblePosts } from '../posts/access.ts';
 import { requireMember, visibleContacts, type MemberCtx } from './access.ts';
@@ -170,6 +170,29 @@ export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
   const [circle, mentions] = await Promise.all([loadCircle(ctx), lastMentioned(ctx)]);
   const { contacts, groups, selfId, closeness, memberships, people, groupById } = circle;
 
+  // Labels on the people the caller can see.
+  const labelRows = (await db('contact_labels')
+    .join('labels', 'contact_labels.label_id', 'labels.id')
+    .where('labels.tenant_id', ctx.tenantId)
+    .whereIn(
+      'contact_labels.contact_id',
+      contacts.map((c) => c.id)
+    )
+    .select(
+      'contact_labels.contact_id',
+      'labels.id',
+      'labels.name',
+      'labels.color',
+      'labels.category'
+    )) as (DirectoryLabel & { contact_id: number })[];
+  const labelsOf = new Map<number, number[]>();
+  const labelById = new Map<number, DirectoryLabel>();
+  for (const row of labelRows) {
+    const mine = labelsOf.get(row.contact_id) ?? [];
+    if (!mine.includes(row.id)) labelsOf.set(row.contact_id, [...mine, row.id]);
+    labelById.set(row.id, { id: row.id, name: row.name, color: row.color, category: row.category });
+  }
+
   const groupsOf = new Map<number, string[]>();
   const used = new Set<number>();
   for (const m of memberships) {
@@ -200,6 +223,7 @@ export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
         followed: closeness.followed.has(c.id),
         context: circle.contextOf(c.id),
         groups: groupsOf.get(c.id) ?? [],
+        labels: labelsOf.get(c.id) ?? [],
         last_mentioned_at: mentions.get(c.id) ?? null,
         has_how_we_met: Boolean(c.how_we_met?.trim())
       })),
@@ -213,6 +237,7 @@ export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
           is_followed: Boolean(g.is_followed)
         })
       )
-      .sort((a, b) => a.name.localeCompare(b.name, 'nb'))
+      .sort((a, b) => a.name.localeCompare(b.name, 'nb')),
+    labels: [...labelById.values()].sort((a, b) => a.name.localeCompare(b.name, 'nb'))
   };
 }

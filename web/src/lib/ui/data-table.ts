@@ -326,4 +326,21 @@ export function saveWidths(storageKey: string | undefined, widths: Record<string
   else localStorage.removeItem(key);
 }
 
+/** «Fyll bredden»: whether the table fills its box, kept per table; on unless turned off. */
+export function loadFill(storageKey: string | undefined): boolean {
+  if (!storageKey) return true;
+  try {
+    return localStorage.getItem(`way2-table-fill:${storageKey}`) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function saveFill(storageKey: string | undefined, fill: boolean) {
+  if (!storageKey) return;
+  const key = `way2-table-fill:${storageKey}`;
+  if (fill) localStorage.removeItem(key);
+  else localStorage.setItem(key, '0');
+}
+
 export const clampWidth = (w: number) => Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, w)));

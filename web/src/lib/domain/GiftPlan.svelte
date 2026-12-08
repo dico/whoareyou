@@ -221,12 +221,8 @@
     {#if data?.occasions.length}
       <Menu label={t('gifts.plan.pickOccasion')} items={occasionItems}>
         {#snippet trigger(props)}
-          <Button {...props}>
-            <span class="pick">
-              <OccasionIcon />
-              {occasion ? occasionLabel(occasion) : t('gifts.plan.pickOccasion')}
-              <ChevronDown />
-            </span>
+          <Button {...props} icon={OccasionIcon} iconEnd={ChevronDown}>
+            {occasion ? occasionLabel(occasion) : t('gifts.plan.pickOccasion')}
           </Button>
         {/snippet}
       </Menu>
@@ -479,16 +475,6 @@
 />
 
 <style>
-  .pick {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s2);
-  }
-
-  .pick :global(.lucide) {
-    color: var(--text-3);
-  }
-
   .phone-event {
     display: none;
   }

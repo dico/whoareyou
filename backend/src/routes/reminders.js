@@ -31,6 +31,7 @@ router.get('/', async (req, res, next) => {
       .select(
         'reminders.id', 'reminders.title', 'reminders.reminder_date',
         'reminders.is_recurring', 'reminders.is_birthday', 'reminders.is_completed',
+        'reminders.completed_year',
         'reminders.created_at',
         'contacts.uuid as contact_uuid', 'contacts.first_name as contact_first_name',
         'contacts.last_name as contact_last_name'
@@ -41,13 +42,17 @@ router.get('/', async (req, res, next) => {
     const today = new Date();
     const result = reminders.map(r => {
       let nextDate = r.reminder_date;
+      let isCompleted = Boolean(r.is_completed);
       if (r.is_recurring && r.reminder_date) {
         const d = new Date(r.reminder_date);
         const next = new Date(today.getFullYear(), d.getMonth(), d.getDate());
         if (next < today) next.setFullYear(today.getFullYear() + 1);
         nextDate = next.toISOString().split('T')[0];
+        // A yearly reminder is done for one year only.
+        if (r.completed_year === next.getFullYear()) isCompleted = true;
       }
-      return { ...r, next_date: nextDate };
+      const { completed_year, ...rest } = r;
+      return { ...rest, is_completed: isCompleted, next_date: nextDate };
     }).sort((a, b) => new Date(a.next_date) - new Date(b.next_date));
 
     res.json({ reminders: result });
@@ -102,7 +107,24 @@ router.put('/:id', async (req, res, next) => {
     if (req.body.title !== undefined) updates.title = req.body.title.trim();
     if (req.body.reminder_date !== undefined) updates.reminder_date = req.body.reminder_date;
     if (req.body.is_recurring !== undefined) updates.is_recurring = !!req.body.is_recurring;
-    if (req.body.is_completed !== undefined) updates.is_completed = !!req.body.is_completed;
+    if (req.body.is_completed !== undefined) {
+      const done = !!req.body.is_completed;
+      const recurring = updates.is_recurring ?? !!reminder.is_recurring;
+      if (done && recurring) {
+        // Done for this year's occurrence (or next year's, when this year's has passed).
+        // The reminder itself lives on and comes back the year after.
+        const now = new Date();
+        const d = new Date(updates.reminder_date ?? reminder.reminder_date);
+        const next = new Date(now.getFullYear(), d.getMonth(), d.getDate());
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (next < startOfToday) next.setFullYear(now.getFullYear() + 1);
+        updates.completed_year = next.getFullYear();
+        updates.is_completed = false;
+      } else {
+        updates.is_completed = done;
+        updates.completed_year = null;
+      }
+    }
 
     if (Object.keys(updates).length) {
       await db('reminders').where({ id: reminder.id }).update(updates);

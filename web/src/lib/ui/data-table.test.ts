@@ -5,7 +5,9 @@ import {
   changedParts,
   filterRows,
   isPrintable,
+  loadFill,
   loadWidths,
+  saveFill,
   missingCount,
   moveFor,
   moveKey,
@@ -132,6 +134,25 @@ describe('columns', () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null });
     expect(loadWidths('t')).toEqual({ a: 200 });
     expect(loadWidths(undefined)).toEqual({});
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('fill the width', () => {
+  it('is on unless turned off for that table', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k)
+    });
+    expect(loadFill('t')).toBe(true);
+    saveFill('t', false);
+    expect(loadFill('t')).toBe(false);
+    expect(loadFill('other')).toBe(true);
+    saveFill('t', true);
+    expect(loadFill('t')).toBe(true);
+    expect(loadFill(undefined)).toBe(true);
     vi.unstubAllGlobals();
   });
 });

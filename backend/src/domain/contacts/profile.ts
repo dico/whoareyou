@@ -215,11 +215,12 @@ async function lifeEventsOf(ctx: MemberCtx, contactId: number, visible: Visible)
 async function remindersOf(ctx: MemberCtx, contactId: number) {
   const rows = (await db('reminders')
     .where({ tenant_id: ctx.tenantId, contact_id: contactId, is_completed: false, is_birthday: false })
-    .select('id', 'title', 'reminder_date', 'is_recurring')) as {
+    .select('id', 'title', 'reminder_date', 'is_recurring', 'completed_year')) as {
     id: number;
     title: string;
     reminder_date: Date | string;
     is_recurring: number | boolean;
+    completed_year: number | null;
   }[];
   const now = today();
   return rows
@@ -230,8 +231,17 @@ async function remindersOf(ctx: MemberCtx, contactId: number) {
         next = `${now.slice(0, 4)}${day.slice(4)}`;
         if (next < now) next = `${Number(now.slice(0, 4)) + 1}${day.slice(4)}`;
       }
-      return { id: r.id, title: r.title, next_date: next, is_recurring: Boolean(r.is_recurring) };
+      return {
+        id: r.id,
+        title: r.title,
+        next_date: next,
+        is_recurring: Boolean(r.is_recurring),
+        // A yearly one ticked off for this occurrence is left out until the next.
+        done: Boolean(r.is_recurring) && r.completed_year === Number(next.slice(0, 4))
+      };
     })
+    .filter((r) => !r.done)
+    .map(({ done: _done, ...r }) => r)
     .sort((a, b) => a.next_date.localeCompare(b.next_date));
 }
 

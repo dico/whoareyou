@@ -12,15 +12,11 @@ import { renderTenantAdmin } from './pages/admin-tenant.js';
 import { renderSecurityAdmin } from './pages/admin-security.js';
 import { renderSystemAdmin } from './pages/admin-system.js';
 import { renderAddressDetail } from './pages/address-detail.js';
-import { renderDuplicates } from './pages/admin-duplicates.js';
-import { renderConsistencyReport } from './pages/admin-consistency.js';
 import { renderExportData } from './pages/admin-export.js';
 import { renderTrash } from './pages/admin-trash.js';
-import { renderAddressMerge } from './pages/admin-addresses.js';
 import { renderCompanies } from './pages/companies.js';
 import { renderCompanyDetail } from './pages/company-detail.js';
 import { renderLabelAdmin } from './pages/admin-labels.js';
-import { renderRelationshipSuggestions } from './pages/admin-relationships.js';
 import { renderIntegrations } from './pages/admin-integrations.js';
 import { renderMomentGarden } from './pages/admin-momentgarden.js';
 import { renderMgAuthors } from './pages/admin-mg-authors.js';
@@ -57,14 +53,14 @@ const routes = {
   '/admin/tenant': () => renderTenantAdmin(),
   '/admin/security': () => renderSecurityAdmin(),
   '/admin/system': () => renderSystemAdmin(),
-  '/admin/duplicates': () => renderDuplicates(),
-  '/admin/consistency': () => renderConsistencyReport(),
+  '/admin/duplicates': () => window.location.replace('/v2/settings/cleanup?tab=people'),
+  '/admin/consistency': () => window.location.replace('/v2/settings/cleanup?tab=relations'),
   '/admin/export-data': () => renderExportData(),
   '/admin/signage': () => renderSignage(),
   '/admin/trash': () => renderTrash(),
-  '/admin/addresses': () => renderAddressMerge(),
+  '/admin/addresses': () => window.location.replace('/v2/settings/cleanup?tab=addresses'),
   '/admin/labels': () => renderLabelAdmin(),
-  '/admin/relationships': () => renderRelationshipSuggestions(),
+  '/admin/relationships': () => window.location.replace('/v2/settings/cleanup?tab=family'),
   '/admin/integrations': () => renderIntegrations(),
   '/admin/integrations/momentgarden': () => renderMomentGarden(),
   '/admin/integrations/momentgarden/authors': () => renderMgAuthors(),

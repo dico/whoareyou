@@ -96,6 +96,7 @@ function directoryPerson(uuid: string, first_name: string, last_name: string, ex
     followed: false,
     context: null,
     groups: [],
+    labels: [],
     last_mentioned_at: null,
     has_how_we_met: false,
     ...extra
@@ -118,6 +119,7 @@ export const DIRECTORY = {
     { ...TEAM, type: 'team', is_followed: false },
     { ...WORK, type: 'company', is_followed: false }
   ],
+  labels: [],
   people: [
     directoryPerson('p-ola', 'Ola', 'Nordby', {
       family: true,

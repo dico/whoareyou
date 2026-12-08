@@ -30,6 +30,7 @@ function person(first_name: string, extra: Partial<DirectoryPerson> = {}): Direc
     followed: false,
     context: null,
     groups: [],
+    labels: [],
     last_mentioned_at: null,
     has_how_we_met: false,
     ...extra
@@ -38,6 +39,7 @@ function person(first_name: string, extra: Partial<DirectoryPerson> = {}): Direc
 
 const directory: ContactDirectory = {
   self_uuid: 'me',
+  labels: [{ id: 7, name: 'Nabo', color: null, category: null }],
   groups: [{ uuid: 'g1', name: '3B, Lilleby', type: 'class', is_followed: false }],
   people: [
     person('Åse', { family: true, context: { kind: 'relation', type: 'spouse' }, avatar: 'a.jpg' }),
@@ -56,7 +58,7 @@ const directory: ContactDirectory = {
   ]
 };
 
-const all: Filters = { q: '', show: 'all', group: null, missing: null, sort: 'name' };
+const all: Filters = { q: '', show: 'all', group: null, label: null, missing: null, sort: 'name' };
 const names = (list: DirectoryPerson[]) => list.map((p) => p.first_name);
 const groupNames = new Map([['g1', '3B, Lilleby']]);
 const search = new Map(directory.people.map((p) => [p.uuid, searchText(p, groupNames)]));
@@ -90,6 +92,7 @@ describe('filters in the URL', () => {
       q: 'mor',
       show: 'family',
       group: 'g1',
+      label: 7,
       missing: 'photo',
       sort: 'mentioned'
     };
@@ -122,6 +125,17 @@ describe('filters and counts', () => {
       'Åse'
     ]);
     expect(names(filterPeople(directory, { ...all, show: 'following' }, search))).toEqual(['Mona']);
+  });
+
+  it('filters by label and counts people per label', () => {
+    const labelled: ContactDirectory = {
+      ...directory,
+      people: directory.people.map((p) => (p.first_name === 'Mona' ? { ...p, labels: [7] } : p))
+    };
+    const text = new Map(labelled.people.map((p) => [p.uuid, searchText(p, groupNames)]));
+    expect(names(filterPeople(labelled, { ...all, label: 7 }, text))).toEqual(['Mona']);
+    expect(countFacets(labelled.people, all).labels.get(7)).toBe(1);
+    expect(countFacets(labelled.people, { ...all, label: 7 }).show.all).toBe(1);
   });
 
   it('finds what is missing', () => {

@@ -1,6 +1,6 @@
 <!--
-  Personer (draft 06): everyone at once, with search, Alle / Familie / Følger, groups and
-  «mangler», and how you know each person on every row. Filters live in the URL, so the back
+  Personer (draft 06): everyone at once, with search, Alle / Familie / Følger, groups,
+  labels and «mangler», and how you know each person on every row. Filters live in the URL, so the back
   button works and a filtered list can be linked; the search box updates the URL as you type.
 -->
 <script lang="ts">
@@ -13,6 +13,7 @@
   import CircleDashed from '@lucide/svelte/icons/circle-dashed';
   import ImageIcon from '@lucide/svelte/icons/image';
   import Link2 from '@lucide/svelte/icons/link-2';
+  import TagIcon from '@lucide/svelte/icons/tag';
   import Network from '@lucide/svelte/icons/network';
   import Search from '@lucide/svelte/icons/search';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -78,6 +79,7 @@
   const active: Filters = $derived({ ...filters, q: query });
   const data = $derived(directory.data);
   const groupNames = $derived(new Map(data?.groups.map((g) => [g.uuid, g.name]) ?? []));
+  const labelNames = $derived(new Map(data?.labels.map((l) => [l.id, l.name]) ?? []));
   const search = $derived(
     new Map(data?.people.map((p) => [p.uuid, searchText(p, groupNames)]) ?? [])
   );
@@ -125,6 +127,7 @@
 
   const groupLabel = (uuid: string) =>
     uuid === 'none' ? t('people.groups.none') : (groupNames.get(uuid) ?? '');
+  const labelLabel = (id: number) => labelNames.get(id) ?? '';
 
   const sortChoices = () => [
     { label: t('people.sort.name'), href: hrefWith({ sort: 'name' }) },
@@ -132,13 +135,14 @@
   ];
   const sortItems = $derived(sortChoices());
 
-  /** The same people as a table: the group, the search and «mangler» carry over. */
+  /** The same people as a table: the group, label, search and «mangler» carry over. */
   const tableHref = $derived.by(() => {
     const out: OverviewFilter[] = [];
     if (active.group && active.group !== 'none') {
       const name = groupNames.get(active.group);
       out.push({ type: 'group', uuid: active.group, ...(name && { name }), subgroups: true });
     }
+    if (active.label) out.push({ type: 'label', id: active.label });
     if (active.q.trim()) out.push({ type: 'name', value: active.q.trim() });
     if (active.missing === 'birthday' || active.missing === 'photo') {
       out.push({ type: 'field', field: active.missing, mode: 'missing' });
@@ -161,6 +165,16 @@
       icon: CircleDashed,
       href: hrefWith({ group: filters.group === 'none' ? null : 'none' })
     },
+    ...(data?.labels.length
+      ? [
+          { heading: t('people.labels.title') },
+          ...data.labels.map((l) => ({
+            label: `${l.name} (${counts?.labels.get(l.id) ?? 0})`,
+            icon: TagIcon,
+            href: hrefWith({ label: filters.label === l.id ? null : l.id })
+          }))
+        ]
+      : []),
     { heading: t('people.missing.title') },
     ...MISSING.map((m) => ({
       label: `${missingLabel(m.value)} (${counts?.missing[m.value] ?? 0})`,
@@ -244,10 +258,13 @@
   </div>
 </div>
 
-{#if filters.group || filters.missing}
+{#if filters.group || filters.label || filters.missing}
   <div class="chips">
     {#if filters.group}
       <Chip label={groupLabel(filters.group)} onremove={() => showWith({ group: null })} />
+    {/if}
+    {#if filters.label}
+      <Chip label={labelLabel(filters.label)} onremove={() => showWith({ label: null })} />
     {/if}
     {#if filters.missing}
       <Chip label={missingLabel(filters.missing)} onremove={() => showWith({ missing: null })} />
@@ -336,6 +353,23 @@
           </Row>
         </List>
       </Card>
+      {#if data.labels.length}
+        <Card title={t('people.labels.title')}>
+          <List>
+            {#each data.labels as label (label.id)}
+              <Row
+                title={label.name}
+                href={hrefWith({ label: filters.label === label.id ? null : label.id })}
+                current={filters.label === label.id}
+                compact
+              >
+                {#snippet start()}<span class="tile grey"><TagIcon /></span>{/snippet}
+                {#snippet end()}<span class="n">{counts.labels.get(label.id) ?? 0}</span>{/snippet}
+              </Row>
+            {/each}
+          </List>
+        </Card>
+      {/if}
       <Card title={t('people.missing.title')}>
         <List>
           {#each MISSING as m (m.value)}
