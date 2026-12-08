@@ -391,6 +391,18 @@ describe('the media cookie for /uploads', () => {
   });
 });
 
+describe('limits', () => {
+  /** Whether the answer came through the general API limit (1000 requests per 15 minutes). */
+  const limited = (res: request.Response) =>
+    Object.entries(res.headers).some(([name, value]) => /ratelimit/i.test(name) && String(value).includes('1000'));
+
+  it('the routes under /api/auth that need no login are under the general API limit too', async () => {
+    expect(limited(await refresh().expect(401))).toBe(true);
+    expect(limited(await request(app).post('/api/auth/passkey/login-options').send({}).expect(200))).toBe(true);
+    expect(limited(await request(app).get('/api/auth/me').expect(401))).toBe(true);
+  });
+});
+
 describe('requests from another site', () => {
   it('refresh and logout need the X-Requested-With header', async () => {
     const cookie = cookieOf(await login(await emailOf(liv)).expect(200));

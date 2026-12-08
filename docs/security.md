@@ -145,6 +145,7 @@ For users without TOTP logging in from outside the trusted network. Implemented 
 - Login without password
 - Bypasses 2FA (hardware auth is stronger)
 - Requires HTTPS
+- The challenges between the options and the answer are kept in memory for five minutes (`http/challenge-store.ts`). `/passkey/login-options` needs no login, so the store is swept as it goes and holds at most 10 000 (the oldest goes), and the route is under the general API limit
 
 ### Passkey offer after login
 After a password sign-in (password only, + email code, + TOTP) the sign-in screen may show one extra, skippable step: «Logg inn raskere på denne enheten?» with «Lag passnøkkel» and «Ikke nå». Logic in `web/src/lib/domain/SignIn.svelte` and `passkey-offer.ts`, the browser part in `web/src/lib/api/passkey.ts`.
@@ -385,7 +386,7 @@ Token-based, read-only display for TVs — conceptually similar to portal share 
 - Tests (`backend/test/api/scrape-ssrf.test.ts`) replace DNS and the HTTP client, so nothing goes out
 
 ## Rate Limiting
-- All API: 1000 req/15 min
+- All API: 1000 req/15 min, `/api/auth` included (8 Dec 2026; before, `/refresh`, `/passkey/login-options` and the rest under `/api/auth` without a stricter limit had none). The info screen's `/api/signage/feed` and `/api/signage/media` have limits of their own instead
 - Auth endpoints: 20 req/15 min (login, register, 2FA, forgot-password, invite, member-edit (where an admin turns off a member's two-factor), invitation lookup, accept and resend, and the routes that check your own password: `/2fa/disable` and `/change-password`)
 - The codes from the authenticator app have a limit per account as well (Two-Factor Authentication above)
 - Portal API: 200 req/15 min

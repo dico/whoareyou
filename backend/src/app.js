@@ -167,7 +167,12 @@ app.get('/api', (req, res) => {
 app.use('/api', accessControl);
 app.use('/uploads', accessControl);
 
-// Auth routes — login/register have strict rate limit, rest uses general API limit
+// General API rate limit, /api/auth included (refresh, passkey options and the rest that
+// need no login had none before, 8 Dec 2026). The info screen's feed and pictures are
+// left out (above); the screen calls nothing under /api/auth.
+app.use('/api', apiLimiter);
+
+// Auth routes — login/register have a strict rate limit as well
 app.post('/api/auth/login', loginLimiter);
 app.post('/api/auth/register', loginLimiter);
 app.post('/api/auth/2fa/verify', loginLimiter);
@@ -187,9 +192,6 @@ app.post('/api/auth/invitation/accept', loginLimiter);
 app.post('/api/portal/auth/login', loginLimiter);
 app.post('/api/portal/auth/link', loginLimiter);
 app.use('/api/auth', authRoutes);
-
-// General API rate limit
-app.use('/api', apiLimiter);
 
 // Successful writes through v1 routes → 'v1.changed' events (until v1 is gone)
 app.use('/api', v1Bridge);

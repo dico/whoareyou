@@ -44,6 +44,7 @@ import {
   rotateRefreshToken, sessionOfRefreshToken, setSessionHousehold,
 } from '../domain/auth/sessions.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
+import { ChallengeStore } from '../http/challenge-store.ts';
 import {
   generateRegistrationOptions, verifyRegistrationResponse,
   generateAuthenticationOptions, verifyAuthenticationResponse,
@@ -568,8 +569,9 @@ router.get('/2fa/status', authenticate, async (req, res, next) => {
 
 // ── Passkeys (WebAuthn) ──
 
-// Temporary challenge store (in-memory, keyed by user ID or session)
-const challengeStore = new Map();
+// Challenges between the options and the answer: in memory, five minutes, swept and capped
+// (http/challenge-store.ts), since /passkey/login-options needs no login.
+const challengeStore = new ChallengeStore();
 
 // POST /api/auth/passkey/register-options — start passkey registration
 router.post('/passkey/register-options', authenticate, async (req, res, next) => {
@@ -594,7 +596,7 @@ router.post('/passkey/register-options', authenticate, async (req, res, next) =>
       },
     });
 
-    challengeStore.set(`reg_${req.user.id}`, { challenge: options.challenge, expires: Date.now() + 5 * 60 * 1000 });
+    challengeStore.set(`reg_${req.user.id}`, options.challenge);
 
     res.json(options);
   } catch (err) {
@@ -605,12 +607,12 @@ router.post('/passkey/register-options', authenticate, async (req, res, next) =>
 // POST /api/auth/passkey/register — verify and store passkey
 router.post('/passkey/register', authenticate, async (req, res, next) => {
   try {
-    const stored = challengeStore.get(`reg_${req.user.id}`);
-    if (!stored || Date.now() > stored.expires) throw new AppError('Challenge expired', 400);
+    const challenge = challengeStore.get(`reg_${req.user.id}`);
+    if (!challenge) throw new AppError('Challenge expired', 400);
 
     const verification = await verifyRegistrationResponse({
       response: req.body.credential,
-      expectedChallenge: stored.challenge,
+      expectedChallenge: challenge,
       expectedOrigin: config.webauthn.origin,
       expectedRPID: config.webauthn.rpID,
     });
@@ -689,7 +691,7 @@ router.post('/passkey/login-options', async (req, res, next) => {
       allowCredentials,
     });
 
-    challengeStore.set(`auth_${options.challenge}`, { challenge: options.challenge, expires: Date.now() + 5 * 60 * 1000 });
+    challengeStore.set(`auth_${options.challenge}`, options.challenge);
 
     res.json(options);
   } catch (err) {
@@ -711,12 +713,12 @@ router.post('/passkey/login', sameSite, async (req, res, next) => {
     if (!user) throw new AppError('User not found or inactive', 401);
 
     // Find the challenge
-    const stored = challengeStore.get(`auth_${req.body.challenge}`);
-    if (!stored || Date.now() > stored.expires) throw new AppError('Challenge expired', 400);
+    const challenge = challengeStore.get(`auth_${req.body.challenge}`);
+    if (!challenge) throw new AppError('Challenge expired', 400);
 
     const verification = await verifyAuthenticationResponse({
       response: credential,
-      expectedChallenge: stored.challenge,
+      expectedChallenge: challenge,
       expectedOrigin: config.webauthn.origin,
       expectedRPID: config.webauthn.rpID,
       credential: {
