@@ -18,6 +18,8 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
   - Høyrekolonnen er **fast** når man ruller (`position: sticky`, som på personsiden og Hjem). Er den høyere enn vinduet, ruller den med til bunnen vises, og blir så stående.
   - Høyrekolonnen **kan skjules**, og valget huskes (`PanelHidden`).
   - Panelene kan **gjøres bredere** ved å dra (`ResizeHandle`).
+  - **Det første kortet i hver kolonne står på samme linje øverst.** En overskrift som bare står over den ene kolonnen, skyver kortene ned og gjør siden skjev; legg den i kortet, eller dropp den.
+- **Vis ikke det som sjelden trengs.** Delte lenker, historikk og innstillinger hører hjemme bak en knapp eller et ark (gjerne med et tall på knappen), ikke i et kort som alltid står der.
 - **Ingen rulling inni rulling** på vanlige sider. Unntaket er arbeidsflatene: slektstreet, kartet og tabellen.
 - **En arbeidsflate som hører til en side** (rutenettet på gavesiden) er en **dokk festet nederst i vinduet**. Den er lukket som standard, kan dras høyere, og har fullskjerm som dekker hele vinduet. Den ligger aldri midt på siden.
 - **Telefon:** én kolonne. Høyrekolonnen blir en fane eller et ark, og arbeidsflater som ikke virker på telefon, skjules.
@@ -40,13 +42,16 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 ## 5. Knapper og handlinger
 
 - **Én primærknapp per visning.** Den viktigste handlingen er `primary`; resten er `secondary` (med kant) eller `tinted`.
-- **En knapp med bare tekst skal se ut som en knapp.** `ghost` brukes til ikonknapper (`IconButton`) og knapper med ikon i verktøylinjer, aldri til en tekst som ellers ser ut som vanlig tekst (WCAG: det må synes at noe er klikkbart). «Endre» ved en lenke er `secondary` eller en `IconButton` med blyant.
+- **En knapp med bare tekst skal se ut som en knapp.** `ghost` brukes til ikonknapper (`IconButton`) og knapper med ikon i verktøylinjer, aldri til en tekst som ellers ser ut som vanlig tekst (WCAG: det må synes at noe er klikkbart). «Endre» ved en lenke er `secondary` eller en `IconButton` med blyant. `Button` passer på dette selv: en `ghost` uten ikon får en tynn kant («quiet»), så «Avbryt» og lignende alltid ser klikkbare ut.
+- **Små valg i en rad** («+ budsjett») er en stiplet pille, ikke grå tekst.
 - **«Legg til» er alltid synlig** der det gir mening: «+ Mottaker», «+ Gave», «+ Legg til». Et tomt-felt i en tom tilstand er ikke nok når listen har innhold.
 - **Felt som ikke trengs hele tiden** ligger bak en liten «+ Legg til» og åpnes ved behov, som kontaktinfo på personsiden.
 - **Sletting** spør først (`confirmDialog`), eller skjer med en gang med «Angre» i en toast. Alt som er raskt å gjøre om, gjøres med en gang med «Angre».
 - **Ja/Nei** på forslag (Opprydding), med ⋯ for alternativer («Legg til som …»).
-- **Ark med skjema:** «Slett …» er en rød `danger`-knapp **til venstre i bunnlinjen**, og «Avbryt» og «Lagre» står til høyre. Den står aldri som en grå knapp inne i skjemaet. Det er én løsning i `Sheet`, brukt i alle redigeringsark.
+- **Ark med skjema:** «Slett …» er en rød `danger`-knapp **til venstre i bunnlinjen**, og «Avbryt» og «Lagre» står til høyre. Den står aldri som en grå knapp inne i skjemaet. Det er én løsning i `Sheet`, brukt i alle redigeringsark: `remove={{ label, onclick, loading }}` (og `icon` for «Slutt å dele» eller «Fjern relasjonen»). På telefon står den på en egen linje under.
 - **Et redigeringsark inneholder bare det som redigeres.** Historikk og bruk (hvem fikk produktet) hører hjemme i visningen av tingen, ikke i «Endre».
+- **En ting som brukes mange steder har en egen side** (et produkt: `/gifts/products/<uuid>`), med bilde, fakta, «Endre» (`secondary`) og historikken. Et klikk på kortet i lista åpner siden, ikke redigeringsarket.
+- **Et felt som er tomt, men som vi vet noe om, fylles ut og sier hvorfra** (prisen fra siste gave: «Sist betalt 7 990 (Jul 2026)»).
 
 ## 6. Lister, rader og kort
 
@@ -55,6 +60,9 @@ Reglene for hvordan v2 ser ut og oppfører seg. Komponentene står i katalogen i
 - **Grupper av ting** (tanter og onkler) foldes ut der de står, i stedet for å lenke ingen steder.
 - **Antall** står stille til høyre (`.n`), ikke som egen tekst.
 - **Tomme tilstander** (`EmptyState`) sier hva som mangler, og har handlingen som fyller det.
+- **Status hører til tingen, ikke raden.** Har en mottaker to valgte gaver, har hver gave sin egen status (en `Status button` med meny i den åpne raden). Raden viser den laveste og «1 av 2 bestilt», og et klikk åpner raden i stedet for å endre alle i stillhet.
+- **Kort med bilde** (produkter) har samme form: et kvadratisk bilde like bredt som kortet (`Thumb size="fill"`, hele bildet på lys bunn), navnet på to linjer, og tall nederst.
+- **Over budsjett** er gult (`--warn`), synlig men ikke alarm. Rødt er for feil og sletting.
 
 ## 7. Velgere og skjema
 
