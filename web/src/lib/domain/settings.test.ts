@@ -4,7 +4,8 @@ import {
   SENSITIVE_FOREVER_MINUTES,
   sectionsFor,
   sensitiveIsForever,
-  sensitiveMinutes
+  sensitiveMinutes,
+  sensitiveModeOn
 } from './settings.ts';
 
 describe('sectionsFor', () => {
@@ -74,5 +75,15 @@ describe('sensitive mode', () => {
     expect(sensitiveIsForever('2076-12-05T00:00:00.000Z', now)).toBe(true);
     expect(sensitiveIsForever('2026-12-06T00:00:00.000Z', now)).toBe(false);
     expect(sensitiveIsForever(null, now)).toBe(false);
+  });
+
+  it('is on only while switched on and the end is ahead', () => {
+    const now = Date.UTC(2026, 11, 5);
+    const until = (iso: string | null, on = true) => ({ show_sensitive: on, sensitive_until: iso });
+    expect(sensitiveModeOn(until('2026-12-06T00:00:00.000Z'), now)).toBe(true);
+    expect(sensitiveModeOn(until('2026-12-04T00:00:00.000Z'), now)).toBe(false);
+    expect(sensitiveModeOn(until('2026-12-06T00:00:00.000Z', false), now)).toBe(false);
+    expect(sensitiveModeOn(until(null), now)).toBe(false);
+    expect(sensitiveModeOn(undefined, now)).toBe(false);
   });
 });

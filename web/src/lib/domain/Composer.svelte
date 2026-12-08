@@ -14,6 +14,7 @@
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
   import Camera from '@lucide/svelte/icons/camera';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import Globe from '@lucide/svelte/icons/globe';
   import House from '@lucide/svelte/icons/house';
   import ImagePlus from '@lucide/svelte/icons/image-plus';
@@ -55,6 +56,7 @@
     type ComposerStart,
     type Mention
   } from './posts.ts';
+  import { sensitiveModeOn } from './settings.ts';
 
   let {
     open = $bindable(false),
@@ -93,6 +95,8 @@
   let tagOpen = $state(false);
   let tagQuery = $state('');
   let audience = $state<Audience>({ visibility: 'shared' });
+  /** Hidden unless sensitive content is on (v1's «Sensitivt»). */
+  let sensitive = $state(false);
   let day = $state('');
   let today = $state(isoToday());
   let failure = $state('');
@@ -125,6 +129,7 @@
       tagOpen = false;
       tagQuery = '';
       audience = { visibility: 'shared' };
+      sensitive = false;
       day = '';
       today = isoToday();
       failure = '';
@@ -355,6 +360,7 @@
     if (about) post.about_contact_uuid = about.uuid;
     if (group) post.company_uuid = group.uuid;
     if (day && day !== today) post.post_date = day;
+    if (sensitive) post.is_sensitive = true;
     share.mutate(
       { post, files },
       {
@@ -362,6 +368,9 @@
           open = false;
           if (photosError) {
             toast(t('timeline.composer.photosFailed', { message: photosError }), { tone: 'bad' });
+          } else if (post.is_sensitive && !sensitiveModeOn(user)) {
+            // It is hidden from the timeline here, so say where it went
+            toast(t('timeline.composer.sharedSensitive'), { tone: 'ok' });
           } else {
             toast(t('timeline.composer.shared'), { tone: 'ok' });
           }
@@ -439,6 +448,14 @@
               }}
             />
           </span>
+          {#if sensitive}
+            <Chip
+              label={t('timeline.composer.sensitive')}
+              icon={EyeOff}
+              active
+              onremove={() => (sensitive = false)}
+            />
+          {/if}
         </div>
       </div>
     </div>
@@ -584,6 +601,12 @@
           label={t('timeline.composer.addPlace')}
           aria-pressed={placeOpen}
           onclick={showPlace}
+        />
+        <IconButton
+          icon={EyeOff}
+          label={t('timeline.composer.sensitiveMark')}
+          aria-pressed={sensitive}
+          onclick={() => (sensitive = !sensitive)}
         />
       </div>
       <span class="wide">

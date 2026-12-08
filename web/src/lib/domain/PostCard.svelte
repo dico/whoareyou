@@ -1,12 +1,13 @@
 <!--
   One post in the timeline (draft 01): who wrote it and who it is about («Kari med Jonas og
   Ella»), when and where (and in which group), the text with mentions as links, photos, a link
-  card, and likes and comments. The ⋯ menu opens the post in v1 or deletes it.
+  card, and likes and comments. A sensitive post says so next to the time. The ⋯ menu opens the post in v1 or deletes it.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import Heart from '@lucide/svelte/icons/heart';
   import Link2 from '@lucide/svelte/icons/link-2';
   import Lock from '@lucide/svelte/icons/lock';
@@ -113,6 +114,9 @@
         {/if}
         {#if post.visibility === 'private'}
           <span class="dot">·</span><Lock /><span>{t('timeline.post.private')}</span>
+        {/if}
+        {#if post.is_sensitive}
+          <span class="dot">·</span><EyeOff /><span>{t('sensitive.markShort')}</span>
         {/if}
       </p>
     </div>

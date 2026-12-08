@@ -82,6 +82,8 @@ export type NewPost = {
   circle_uuid?: string;
   /** The day it happened (YYYY-MM-DD); left out for now. */
   post_date?: string;
+  /** Hidden unless sensitive content is on. */
+  is_sensitive?: boolean;
 };
 
 /**

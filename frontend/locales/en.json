@@ -848,7 +848,10 @@
       "shared": "The post is shared",
       "empty": "Write something or add photos",
       "failed": "Could not share the post: {message}",
-      "photosFailed": "The post is shared, but the photos did not come along: {message}"
+      "photosFailed": "The post is shared, but the photos did not come along: {message}",
+      "sensitive": "Sensitive",
+      "sensitiveMark": "Sensitive: shown only when sensitive content is on",
+      "sharedSensitive": "The post is shared. It is sensitive, so you see it when sensitive content is on."
     },
     "tabs": {
       "label": "About {name}",

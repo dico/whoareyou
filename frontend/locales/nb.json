@@ -848,7 +848,10 @@
       "shared": "Innlegget er delt",
       "empty": "Skriv noe eller legg til bilder",
       "failed": "Kunne ikke dele innlegget: {message}",
-      "photosFailed": "Innlegget er delt, men bildene kom ikke med: {message}"
+      "photosFailed": "Innlegget er delt, men bildene kom ikke med: {message}",
+      "sensitive": "Sensitivt",
+      "sensitiveMark": "Sensitivt: vises bare når sensitivt innhold er på",
+      "sharedSensitive": "Innlegget er delt. Det er sensitivt, så du ser det når sensitivt innhold er på."
     },
     "tabs": {
       "label": "Om {name}",
