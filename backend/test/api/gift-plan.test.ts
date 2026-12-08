@@ -272,7 +272,9 @@ describe('the gift note («Gavenotat»)', () => {
     // A group has one too; empty removes it.
     await as(ola).put('/api/gifts/notes').send({ type: 'company', uuid: teachers, note: 'Felles gave fra klassen' }).expect(200);
     await as(ola).put('/api/gifts/notes').send({ type: 'company', uuid: teachers, note: '' }).expect(200);
-    expect(await db('gift_notes').whereNotNull('company_id').count({ n: '*' })).toEqual([{ n: 0 }]);
+    expect(
+      await db('gift_notes').whereIn('company_id', db('companies').where({ uuid: teachers }).select('id')).count({ n: '*' })
+    ).toEqual([{ n: 0 }]);
 
     // About Kari: Ola writes it, Kari neither reads nor writes her own.
     await as(ola).put('/api/gifts/notes').send({ type: 'contact', uuid: kari.contactUuid, note: 'Ønsker seg ro' }).expect(200);

@@ -16,6 +16,7 @@ import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, ConflictError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { requirePermission } from '../auth/permissions.ts';
+import { hiddenFromMergeReport, type HiddenFromMergeReport } from '../gifts/access.ts';
 import { requireMember, visibleContacts } from './access.ts';
 import { avatarColumn } from './queries.ts';
 
@@ -151,11 +152,39 @@ function count(tally: Tally, area: MergeArea, key: 'moved' | 'dropped', n: numbe
   tally.set(area, entry);
 }
 
+/**
+ * Rows the report leaves out (domain/gifts/access.ts hiddenFromMergeReport): a gift the
+ * caller may not see, a plan row about a surprise for them, the gift note about them.
+ */
+function notCounted(
+  ref: Reference,
+  row: Record<string, unknown>,
+  keep: Person,
+  gone: Person,
+  hidden: HiddenFromMergeReport
+): boolean {
+  if (ref.table === 'gift_order_participants') return hidden.orders.has(row.order_id as number);
+  if (ref.table === 'gift_event_recipient_members') return hidden.rows.has(row.recipient_id as number);
+  if (ref.table === 'gift_notes') {
+    return hidden.selfId !== null && (keep.id === hidden.selfId || gone.id === hidden.selfId);
+  }
+  return false;
+}
+
 /** Moves a `same` reference: the rows the one who stays already has are deleted instead. */
-async function moveUnlessSame(tx: Tx, ref: Reference, keepId: number, goneId: number, tally: Tally) {
+async function moveUnlessSame(
+  tx: Tx,
+  ref: Reference,
+  keepId: number,
+  goneId: number,
+  tally: Tally,
+  hiddenRow: (row: Record<string, unknown>) => boolean = () => false
+) {
   const sameAs = ref.sameAs ?? [];
   const rows = (await tx(ref.table).where(ref.column, goneId).distinct(sameAs)) as Record<string, unknown>[];
   for (const row of rows) {
+    // Moved or deleted all the same, but not counted for the caller
+    const counted: Tally = hiddenRow(row) ? new Map() : tally;
     const match = (q: Knex.QueryBuilder) => {
       for (const column of sameAs) {
         const value = row[column];
@@ -165,13 +194,13 @@ async function moveUnlessSame(tx: Tx, ref: Reference, keepId: number, goneId: nu
     };
     const kept = await tx(ref.table).where(ref.column, keepId).modify(match).first(ref.column);
     if (kept) {
-      count(tally, ref.area, 'dropped', await tx(ref.table).where(ref.column, goneId).modify(match).del());
+      count(counted, ref.area, 'dropped', await tx(ref.table).where(ref.column, goneId).modify(match).del());
     } else {
       const moved = await tx(ref.table)
         .where(ref.column, goneId)
         .modify(match)
         .update({ [ref.column]: keepId });
-      count(tally, ref.area, 'moved', moved);
+      count(counted, ref.area, 'moved', moved);
     }
   }
 }
@@ -227,8 +256,17 @@ async function mergeLists(tx: Tx, tenantId: number, keep: Person, gone: Person, 
 
 const isOn = (v: unknown) => v === true || v === 1;
 
-/** The merge itself, inside a transaction. Returns what it did. */
-async function runMerge(tx: Tx, tenantId: number, keep: Person, gone: Person): Promise<MergeReport> {
+/**
+ * The merge itself, inside a transaction. Returns what it did, without the gifts the caller
+ * may not see (`hidden`): the merge moves them all the same.
+ */
+async function runMerge(
+  tx: Tx,
+  tenantId: number,
+  keep: Person,
+  gone: Person,
+  hidden: HiddenFromMergeReport
+): Promise<MergeReport> {
   const tally: Tally = new Map();
   let between = 0;
   let forgotten = 0;
@@ -253,7 +291,7 @@ async function runMerge(tx: Tx, tenantId: number, keep: Person, gone: Person): P
     if (ref.kind === 'move') {
       count(tally, ref.area, 'moved', await tx(ref.table).where(ref.column, gone.id).update({ [ref.column]: keep.id }));
     } else if (ref.kind === 'same') {
-      await moveUnlessSame(tx, ref, keep.id, gone.id, tally);
+      await moveUnlessSame(tx, ref, keep.id, gone.id, tally, (row) => notCounted(ref, row, keep, gone, hidden));
     } else if (ref.kind === 'pair') {
       if (pairsDone.has(ref.table)) continue;
       pairsDone.add(ref.table);
@@ -318,7 +356,12 @@ async function load(anyCtx: Ctx, keepUuid: string, mergeUuid: string) {
   await requirePermission(ctx, 'cleanup');
   if (!keepUuid || !mergeUuid) throw new AppError('keep_uuid and merge_uuid required', 400);
   if (keepUuid === mergeUuid) throw new AppError('A person cannot be merged with themselves', 400);
-  return { ctx, keep: await findPerson(ctx, keepUuid), gone: await findPerson(ctx, mergeUuid) };
+  return {
+    ctx,
+    keep: await findPerson(ctx, keepUuid),
+    gone: await findPerson(ctx, mergeUuid),
+    hidden: await hiddenFromMergeReport(ctx)
+  };
 }
 
 /** Thrown to roll the preview back. */
@@ -332,10 +375,10 @@ class Preview extends Error {
 
 /** GET /api/contacts/tools/merge-preview (admins): what merging would do, without doing it. */
 export async function mergePreview(anyCtx: Ctx, keepUuid: string, mergeUuid: string): Promise<MergeReport> {
-  const { ctx, keep, gone } = await load(anyCtx, keepUuid, mergeUuid);
+  const { ctx, keep, gone, hidden } = await load(anyCtx, keepUuid, mergeUuid);
   try {
     await db.transaction(async (tx) => {
-      throw new Preview(await runMerge(tx, ctx.tenantId, keep, gone));
+      throw new Preview(await runMerge(tx, ctx.tenantId, keep, gone, hidden));
     });
   } catch (err) {
     if (err instanceof Preview) return err.report;
@@ -346,9 +389,9 @@ export async function mergePreview(anyCtx: Ctx, keepUuid: string, mergeUuid: str
 
 /** POST /api/contacts/tools/merge (admins): `mergeUuid` becomes part of `keepUuid`. */
 export async function mergeContacts(anyCtx: Ctx, keepUuid: string, mergeUuid: string): Promise<MergeReport> {
-  const { ctx, keep, gone } = await load(anyCtx, keepUuid, mergeUuid);
+  const { ctx, keep, gone, hidden } = await load(anyCtx, keepUuid, mergeUuid);
   return withTx(ctx, async (tx, emit) => {
-    const report = await runMerge(tx, ctx.tenantId, keep, gone);
+    const report = await runMerge(tx, ctx.tenantId, keep, gone, hidden);
     emit('contact.merged', { kept: keep.uuid, merged: gone.uuid });
     return report;
   });

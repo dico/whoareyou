@@ -15,6 +15,7 @@ import { withTx } from '../../platform/tx.ts';
 import { buildGroupTree, descendantIds } from '../../utils/group-tree.js';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember } from '../contacts/access.ts';
+import { hiddenFromMergeReport, type HiddenFromMergeReport } from '../gifts/access.ts';
 import { findGroup, type GroupRow } from './service.ts';
 
 type Tx = Knex.Transaction;
@@ -133,11 +134,26 @@ async function joinMembers(tx: Tx, keepId: number, goneId: number, tally: Tally)
   return joined;
 }
 
+/** A gift the caller may not see, or a plan row about a surprise for them: moved, not counted. */
+function notCounted(ref: Reference, row: Record<string, unknown>, hidden: HiddenFromMergeReport): boolean {
+  if (ref.table === 'gift_order_participants') return hidden.orders.has(row.order_id as number);
+  if (ref.table === 'gift_event_recipient_members') return hidden.rows.has(row.recipient_id as number);
+  return false;
+}
+
 /** Moves a `same` reference: the rows the one that stays already has are deleted instead. */
-async function moveUnlessSame(tx: Tx, ref: Reference, keepId: number, goneId: number, tally: Tally) {
+async function moveUnlessSame(
+  tx: Tx,
+  ref: Reference,
+  keepId: number,
+  goneId: number,
+  tally: Tally,
+  hidden: HiddenFromMergeReport
+) {
   const sameAs = ref.sameAs ?? [];
   const rows = (await tx(ref.table).where(ref.column, goneId).select('id', ...sameAs)) as Record<string, unknown>[];
   for (const row of rows) {
+    const counted: Tally = notCounted(ref, row, hidden) ? new Map() : tally;
     const match = (q: Knex.QueryBuilder) => {
       for (const column of sameAs) {
         const value = row[column];
@@ -146,8 +162,8 @@ async function moveUnlessSame(tx: Tx, ref: Reference, keepId: number, goneId: nu
       }
     };
     const kept = await tx(ref.table).where(ref.column, keepId).modify(match).first('id');
-    if (kept) count(tally, ref.area, 'dropped', await tx(ref.table).where('id', row.id as number).del());
-    else count(tally, ref.area, 'moved', await tx(ref.table).where('id', row.id as number).update({ [ref.column]: keepId }));
+    if (kept) count(counted, ref.area, 'dropped', await tx(ref.table).where('id', row.id as number).del());
+    else count(counted, ref.area, 'moved', await tx(ref.table).where('id', row.id as number).update({ [ref.column]: keepId }));
   }
 }
 
@@ -176,9 +192,14 @@ const empty = (v: unknown) => v === null || v === undefined || (typeof v === 'st
 const isOn = (v: unknown) => v === true || v === 1;
 const ref = (g: GroupRow) => ({ uuid: g.uuid, name: g.name, logo: g.logo_path });
 
-/** The merge itself, inside a transaction. Returns what it did. */
-async function runMerge(tx: Tx, keep: GroupRow, gone: GroupRow): Promise<GroupMergeReport> {
+/**
+ * The merge itself, inside a transaction. Returns what it did, without what the caller may
+ * not know (`hidden`): gifts they may not see, and the gift note when they are in one of the
+ * groups (it is not theirs to read). The merge moves it all the same.
+ */
+async function runMerge(tx: Tx, keep: GroupRow, gone: GroupRow, hidden: HiddenFromMergeReport): Promise<GroupMergeReport> {
   const tally: Tally = new Map();
+  const ownNote = hidden.groups.has(keep.id) || hidden.groups.has(gone.id);
   let joined = 0;
   let notesJoined = false;
 
@@ -203,9 +224,9 @@ async function runMerge(tx: Tx, keep: GroupRow, gone: GroupRow): Promise<GroupMe
     } else if (r.kind === 'move') {
       count(tally, r.area, 'moved', await tx(r.table).where(r.column, gone.id).update({ [r.column]: keep.id }));
     } else if (r.kind === 'same') {
-      await moveUnlessSame(tx, r, keep.id, gone.id, tally);
+      await moveUnlessSame(tx, r, keep.id, gone.id, tally, hidden);
     } else if (r.kind === 'note') {
-      notesJoined = await joinNotes(tx, keep.id, gone.id, tally);
+      notesJoined = (await joinNotes(tx, keep.id, gone.id, ownNote ? new Map() : tally)) && !ownNote;
     } else {
       await tx(r.table).where(r.column, gone.id).del();
     }
@@ -268,7 +289,7 @@ async function load(anyCtx: Ctx, keepUuid: string, mergeUuid: string) {
   if (below.includes(keep.id) && keep.parent_id !== gone.id) {
     throw new AppError('A group cannot be merged into a group further down under it', 400);
   }
-  return { ctx, keep, gone };
+  return { ctx, keep, gone, hidden: await hiddenFromMergeReport(ctx) };
 }
 
 /** Thrown to roll the preview back. */
@@ -282,10 +303,10 @@ class Preview extends Error {
 
 /** GET /api/companies/tools/merge-preview: what merging would do, without doing it. */
 export async function groupMergePreview(anyCtx: Ctx, keepUuid: string, mergeUuid: string): Promise<GroupMergeReport> {
-  const { keep, gone } = await load(anyCtx, keepUuid, mergeUuid);
+  const { keep, gone, hidden } = await load(anyCtx, keepUuid, mergeUuid);
   try {
     await db.transaction(async (tx) => {
-      throw new Preview(await runMerge(tx, keep, gone));
+      throw new Preview(await runMerge(tx, keep, gone, hidden));
     });
   } catch (err) {
     if (err instanceof Preview) return err.report;
@@ -296,9 +317,9 @@ export async function groupMergePreview(anyCtx: Ctx, keepUuid: string, mergeUuid
 
 /** POST /api/companies/tools/merge: `mergeUuid` becomes part of `keepUuid` and is deleted. */
 export async function mergeGroups(anyCtx: Ctx, keepUuid: string, mergeUuid: string): Promise<GroupMergeReport> {
-  const { ctx, keep, gone } = await load(anyCtx, keepUuid, mergeUuid);
+  const { ctx, keep, gone, hidden } = await load(anyCtx, keepUuid, mergeUuid);
   return withTx(ctx, async (tx, emit) => {
-    const report = await runMerge(tx, keep, gone);
+    const report = await runMerge(tx, keep, gone, hidden);
     emit('group.merged', { kept: keep.uuid, merged: gone.uuid });
     return report;
   });

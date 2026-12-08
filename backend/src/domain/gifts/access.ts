@@ -271,6 +271,25 @@ export async function surpriseSecrets(ctx: MemberCtx) {
 }
 
 /**
+ * What a merge report (people or groups) must not count for the caller, though the merge
+ * moves it all: gifts they may not see (someone else's private idea, a surprise for them), the
+ * plan's rows about a surprise for them, and who they are, for the gift notes about them or
+ * a group they are in.
+ */
+export async function hiddenFromMergeReport(ctx: MemberCtx) {
+  const { selfId, groups } = await surpriseSubject(ctx);
+  const [orders, rows] = await Promise.all([
+    db('gift_orders as o')
+      .where('o.tenant_id', ctx.tenantId)
+      .whereNotIn('o.id', db('gift_orders').select('gift_orders.id').modify(visibleOrders(ctx, selfId)))
+      .pluck('o.id') as Promise<number[]>,
+    secretRecipientRows(ctx, selfId)
+  ]);
+  return { selfId, groups, orders: new Set(orders), rows };
+}
+export type HiddenFromMergeReport = Awaited<ReturnType<typeof hiddenFromMergeReport>>;
+
+/**
  * The family's own contacts: members with a login and those without (small
  * children), as /api/auth/household lists them. A gift from one of them is
  * «fra dere».
