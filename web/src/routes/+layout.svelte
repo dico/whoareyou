@@ -84,9 +84,21 @@
   );
   onMount(() => {
     const stopTheme = watchTheme();
+    // A deploy removes the code files of the version this tab loaded. When one of them fails
+    // to load, load the page again (once a minute at most, so a real fault does not loop).
+    const reload = (event: Event) => {
+      event.preventDefault();
+      const key = 'way2-reloaded';
+      const last = Number(sessionStorage.getItem(key) ?? 0);
+      if (Date.now() - last < 60_000) return;
+      sessionStorage.setItem(key, String(Date.now()));
+      location.reload();
+    };
+    window.addEventListener('vite:preloadError', reload);
     return () => {
       stopSession();
       stopTheme();
+      window.removeEventListener('vite:preloadError', reload);
     };
   });
   // Refetch what changed on the server (another device, v1, another user)

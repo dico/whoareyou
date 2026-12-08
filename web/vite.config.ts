@@ -19,7 +19,10 @@ export default defineConfig(({ mode }) => {
         },
         // SPA: no server rendering, one fallback page that nginx serves for every /v2 path.
         adapter: adapter({ fallback: '200.html' }),
-        paths: { base: '/v2' }
+        paths: { base: '/v2' },
+        // An open tab asks for the version now and then; once a deploy has replaced it, the next
+        // navigation loads the page afresh instead of asking for code files that are gone.
+        version: { pollInterval: 60_000 }
       })
     ],
     resolve: {
