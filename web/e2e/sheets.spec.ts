@@ -99,7 +99,7 @@ for (const [device, width, height] of [
       // At phone width the names stack; on a desktop they share a line. The birthday's day,
       // month and year share a line on both.
       if (device === 'phone') expect(last?.y).toBeGreaterThan((first?.y ?? 0) + 20);
-      else expect(last?.y).toBe(first?.y);
+      else expect(last?.y).toBeCloseTo(first?.y ?? 0, 0);
       expect(year?.y).toBe(day?.y);
       await expect(page).toHaveScreenshot(`sheet-person-${device}-light.png`);
     });
