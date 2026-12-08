@@ -585,4 +585,25 @@
     font-size: var(--t-xs);
     text-align: center;
   }
+
+  /* Printing (the overview table): only the page, at full height */
+  @media print {
+    .app {
+      display: block;
+      min-height: 0;
+    }
+
+    .side,
+    .topbar,
+    .bottomnav {
+      display: none !important;
+    }
+
+    .main.bleed,
+    .page.bleed {
+      display: block;
+      height: auto;
+      padding: 0;
+    }
+  }
 </style>

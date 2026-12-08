@@ -21,6 +21,7 @@
   import Search from '@lucide/svelte/icons/search';
   import Star from '@lucide/svelte/icons/star';
   import StickyNote from '@lucide/svelte/icons/sticky-note';
+  import Table2 from '@lucide/svelte/icons/table-2';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import UsersRound from '@lucide/svelte/icons/users-round';
@@ -63,6 +64,7 @@
   } from '#lib/domain/groups.ts';
   import MemberRow from '#lib/domain/MemberRow.svelte';
   import MemberSheet from '#lib/domain/MemberSheet.svelte';
+  import { overviewHref } from '#lib/domain/overview.ts';
   import { fold, fullName, type PickPerson } from '#lib/domain/people.ts';
   import type { ComposerStart } from '#lib/domain/posts.ts';
   import RelationSheet from '#lib/domain/RelationSheet.svelte';
@@ -310,6 +312,13 @@
       : []),
     { label: t('groups.page.noteAdd'), icon: StickyNote, onselect: () => openGroup('note') },
     { label: t('groupDates.add'), icon: CalendarPlus, onselect: () => openDate(null) },
+    {
+      label: t('people.table.showAsTable'),
+      icon: Table2,
+      href: overviewHref([
+        { type: 'group', uuid, ...(group?.name && { name: group.name }), subgroups: true }
+      ])
+    },
     { separator: true },
     { label: t('shell.v1.open'), icon: Link2, href: `/groups/${uuid}` },
     { label: t('groups.page.delete'), icon: Trash2, danger: true, onselect: removeGroup }

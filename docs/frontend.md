@@ -40,7 +40,7 @@ Each page exports a `render*()` function called by the router in `app.js`.
 |------|-------|----------|
 | Timeline | `/`, `/timeline` | `renderTimeline(contactUuid?)` |
 | Contacts | `/contacts` | `renderContacts()` |
-| Contact Overview | `/contacts/overview` | `renderContactOverview()` — filterable table (who: group/label/name/relation/has-or-missing field…, show: own fields or fields of related people such as parents). State lives in `?v=<json>`; the contacts page link carries its filters over as plain params. Header shows «N mangler» per column. Print (`@media print`) and CSV (semicolon + BOM). Phone layout turns rows into cards. Route must stay before `/contacts/:uuid`. |
+| Contact Overview | `/contacts/overview` | Moved to v2 (`/v2/contacts/overview`, `web/src/routes/contacts/overview`). The v1 route sends the browser there with the same query (`?v=<json>` or the contacts page's plain params). |
 | Contact Detail | `/contacts/:uuid` | `renderContactDetail(uuid)`. Also exports `loadGalleryInto()` for reusable photo gallery. |
 | Map | `/map` | `renderMap()` |
 | Address Detail | `/contacts/:uuid/addresses/:id` | `renderAddressDetail(uuid, id)` |

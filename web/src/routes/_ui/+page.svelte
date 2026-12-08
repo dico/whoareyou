@@ -61,6 +61,8 @@
   import DateBadge from '#lib/ui/DateBadge.svelte';
   import SettingRow from '#lib/ui/SettingRow.svelte';
   import ToggleGroup from '#lib/ui/ToggleGroup.svelte';
+  import DataTable from '#lib/ui/DataTable.svelte';
+  import type { Column, Picks, TableSort } from '#lib/ui/data-table.ts';
   import { TILE_COLOURS } from '#lib/ui/tile.ts';
   import School from '@lucide/svelte/icons/school';
   import Building2 from '@lucide/svelte/icons/building-2';
@@ -243,6 +245,148 @@
     'warn',
     'bad'
   ];
+
+  // DataTable: a class list where missing phone numbers can be filled in. Saving waits a
+  // moment, as the API would. Age is worked out and cannot be changed; without parents
+  // there is no one to give a number.
+  type Pupil = {
+    id: string;
+    name: string;
+    born: number | null;
+    phones: string[];
+    parents: { name: string; phone: string }[];
+    town: string;
+  };
+  let pupils = $state<Pupil[]>([
+    {
+      id: 'ella',
+      name: 'Ella Nordby',
+      born: 2012,
+      phones: ['911 11 111'],
+      parents: [
+        { name: 'Kari', phone: '922 22 222' },
+        { name: 'Per', phone: '' }
+      ],
+      town: 'Trondheim'
+    },
+    {
+      id: 'jonas',
+      name: 'Jonas Berg',
+      born: 2013,
+      phones: [],
+      parents: [{ name: 'Mona', phone: '933 33 333' }],
+      town: 'Oppdal'
+    },
+    {
+      id: 'ingrid',
+      name: 'Ingrid Lie',
+      born: null,
+      phones: ['944 44 444', '73 00 00 00'],
+      parents: [],
+      town: ''
+    },
+    {
+      id: 'sofie',
+      name: 'Sofie Dahl',
+      born: 2012,
+      phones: [],
+      parents: [{ name: 'Line', phone: '' }],
+      town: 'Trondheim'
+    },
+    {
+      id: 'emil',
+      name: 'Emil Strand',
+      born: 2013,
+      phones: ['955 55 555'],
+      parents: [{ name: 'Tor', phone: '966 66 666' }],
+      town: 'Malvik'
+    }
+  ]);
+  async function savePupil(id: string, change: (p: Pupil) => void) {
+    await new Promise((done) => setTimeout(done, 150));
+    const pupil = pupils.find((p) => p.id === id);
+    if (pupil) change(pupil);
+  }
+  const ageOf = (p: Pupil) => (p.born ? 2026 - p.born : null);
+  const pupilColumns: Column<Pupil>[] = [
+    { key: 'name', label: 'Navn', text: (p) => p.name, fixed: true, width: 160 },
+    {
+      key: 'age',
+      label: 'Alder',
+      text: (p) => String(ageOf(p) ?? ''),
+      sortValue: ageOf,
+      numeric: true,
+      missing: false,
+      width: 90,
+      locked: () => 'Regnes ut fra fødselsåret'
+    },
+    {
+      key: 'born',
+      label: 'Fødselsår',
+      text: (p) => String(p.born ?? ''),
+      sortValue: (p) => p.born,
+      numeric: true,
+      width: 110,
+      edit: {
+        parts: (p) => [{ key: 'born', value: String(p.born ?? ''), placeholder: 'f.eks. 2012' }],
+        check: (value) => (/^\d{4}$/.test(value) ? null : 'Skriv et årstall, f.eks. 2012'),
+        save: (p, changed) =>
+          savePupil(p.id, (x) => (x.born = changed.born ? Number(changed.born) : null))
+      }
+    },
+    {
+      key: 'phone',
+      label: 'Telefon',
+      text: (p) => p.phones.join(', '),
+      values: (p) => p.phones,
+      width: 150,
+      edit: {
+        parts: (p) =>
+          p.phones.length
+            ? p.phones.map((value, i) => ({ key: String(i), value }))
+            : [{ key: '0', value: '' }],
+        save: (p, changed) =>
+          savePupil(p.id, (x) => {
+            const next = [...x.phones];
+            for (const [i, value] of Object.entries(changed)) next[Number(i)] = value;
+            x.phones = next.filter(Boolean);
+          })
+      }
+    },
+    {
+      key: 'parents',
+      label: 'Foresatte · telefon',
+      group: 'Foresatte',
+      text: (p) => p.parents.map((r) => `${r.name}: ${r.phone || '–'}`).join(', '),
+      values: (p) => p.parents.flatMap((r) => (r.phone ? [r.phone] : [])),
+      width: 220,
+      locked: (p) => (p.parents.length ? null : 'Ingen foresatte registrert'),
+      edit: {
+        parts: (p) => p.parents.map((r, i) => ({ key: String(i), label: r.name, value: r.phone })),
+        save: (p, changed) =>
+          savePupil(p.id, (x) => {
+            for (const [i, value] of Object.entries(changed)) {
+              const parent = x.parents[Number(i)];
+              if (parent) parent.phone = value;
+            }
+          })
+      }
+    },
+    {
+      key: 'town',
+      label: 'Sted',
+      text: (p) => p.town,
+      width: 130,
+      edit: {
+        parts: (p) => [{ key: 'town', value: p.town }],
+        save: (p, changed) => savePupil(p.id, (x) => (x.town = changed.town ?? ''))
+      }
+    }
+  ];
+  let pupilVisible = $state(['age', 'phone', 'parents', 'town']);
+  let pupilSort = $state<TableSort>(null);
+  let pupilPicks = $state<Picks>({});
+  let pupilEditing = $state(false);
 
   // MapView: a few homes in Trondheim, two close enough to be gathered when zoomed out.
   let mapSelected = $state<string | null>(null);
@@ -787,6 +931,43 @@
       </div>
     </div>
   </section>
+
+  <section data-section="table" aria-labelledby="s-table">
+    <h2 id="s-table">Tabell</h2>
+    <p class="muted">
+      Sorter med et klikk på overskriften, filtrer fra trakten, og velg kolonner. Med «Rediger i
+      tabellen» kan telefon, fødselsår og sted fylles inn rett i cellen.
+    </p>
+    <div class="table-demo">
+      <DataTable
+        label="Klasseliste"
+        rows={pupils}
+        columns={pupilColumns}
+        rowKey={(p: Pupil) => p.id}
+        bind:visible={pupilVisible}
+        bind:sort={pupilSort}
+        bind:picks={pupilPicks}
+        bind:editing={pupilEditing}
+        csvName="klasseliste"
+      >
+        {#snippet cell(p: Pupil, c: Column<Pupil>)}
+          {#if c.key === 'parents'}
+            {#each p.parents as parent (parent.name)}
+              <span>{parent.name}: {parent.phone || '–'}</span>
+            {:else}
+              <span class="muted">–</span>
+            {/each}
+          {:else}
+            {#each c.values?.(p) ?? [c.text(p)].filter(Boolean) as value, i (i)}
+              <span>{value}</span>
+            {:else}
+              <span class="muted">–</span>
+            {/each}
+          {/if}
+        {/snippet}
+      </DataTable>
+    </div>
+  </section>
 </div>
 
 <Sheet bind:open={sheetOpen} title="Rediger Kari" description="Endringene vises for hele familien.">
@@ -851,6 +1032,15 @@
   .stack {
     display: grid;
     gap: var(--s4);
+  }
+
+  .table-demo {
+    display: flex;
+    flex-direction: column;
+    height: 26rem;
+    overflow: hidden;
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-lg);
   }
 
   .photo-demo {
