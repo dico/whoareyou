@@ -80,6 +80,7 @@ export function keysFor(event: AppEvent): QueryKey[] {
     case 'gift.product.changed':
     case 'gift.wishlist.changed':
     case 'gift.share.changed':
+    case 'gift.note.changed':
       return [['gifts']];
     case 'signage.changed':
       return [['signage']];

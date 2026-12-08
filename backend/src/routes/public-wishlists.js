@@ -9,7 +9,8 @@ import { config } from '../config/index.js';
 // A share (wishlist_shares) covers one or more contacts; each contact shows
 // their default wishlist. Only exposes what a gift-giver needs: names,
 // avatars and the open (unfulfilled) items. Fulfilled items are hidden so
-// the link can't reveal what has already been bought.
+// the link can't reveal what has already been bought, and so are wishes kept
+// for the household (on_shared_links off, «bare hjemme»).
 const router = Router();
 
 export function hashShareToken(token) {
@@ -54,7 +55,7 @@ router.get('/:token', async (req, res, next) => {
     const wishlistIds = found.people.map(p => p.wishlist_id).filter(Boolean);
     const items = wishlistIds.length ? await db('gift_wishlist_items')
       .whereIn('wishlist_id', wishlistIds)
-      .where({ is_fulfilled: false })
+      .where({ is_fulfilled: false, on_shared_links: true })
       .leftJoin('gift_products', 'gift_wishlist_items.product_id', 'gift_products.id')
       .select(
         'gift_wishlist_items.id', 'gift_wishlist_items.wishlist_id',
@@ -98,7 +99,7 @@ router.get('/:token/image', async (req, res, next) => {
     } else if (/^\d+$/.test(req.query.item || '')) {
       const wishlistIds = found.people.map(p => p.wishlist_id).filter(Boolean);
       const row = wishlistIds.length ? await db('gift_wishlist_items')
-        .where({ 'gift_wishlist_items.id': req.query.item, is_fulfilled: false })
+        .where({ 'gift_wishlist_items.id': req.query.item, is_fulfilled: false, on_shared_links: true })
         .whereIn('wishlist_id', wishlistIds)
         .join('gift_products', 'gift_wishlist_items.product_id', 'gift_products.id')
         .select('gift_products.image_url')

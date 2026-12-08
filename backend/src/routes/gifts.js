@@ -11,7 +11,7 @@ import { config } from '../config/index.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import {
-  GiftEventInput, GiftEventPatch, GiftOrderInput, GiftOrderPatch, GiftProductInput, GiftProductLinkInput,
+  GiftEventInput, GiftEventPatch, GiftNoteInput, GiftOrderInput, GiftOrderPatch, GiftProductInput, GiftProductLinkInput,
   GiftProductPatch, GiftStatusPatch, WishlistInput, WishlistItemInput, WishlistItemPatch, WishlistShareInput,
 } from '../contracts.ts';
 import {
@@ -24,6 +24,7 @@ import {
   updateEvent, updateOrder, updateProduct, updateShare, updateWish,
 } from '../domain/gifts/service.ts';
 import { saveOrderImage } from '../domain/gifts/plan-writes.ts';
+import { saveGiftNote } from '../domain/gifts/notes.ts';
 
 const router = Router();
 const ctx = (req) => ctxFromRequest(req);
@@ -247,6 +248,12 @@ router.delete('/orders/:uuid', async (req, res) => {
   res.json({ message: 'Gift deleted' });
 });
 
+// PUT /api/gifts/notes — the gift note about a person or group («Gavenotat»); empty clears it
+router.put('/notes', async (req, res) => {
+  await saveGiftNote(ctx(req), parse(GiftNoteInput, req.body));
+  res.json({ success: true });
+});
+
 // ════════════════════════════════════════════
 // WISHLISTS
 // ════════════════════════════════════════════
@@ -256,9 +263,10 @@ router.get('/wishlists', async (req, res) => {
   res.json(await listWishlists(ctx(req), { contact_uuid: text(req.query.contact_uuid) }));
 });
 
-// GET /api/gifts/wishlists/:uuid — wishlist detail with items
+// GET /api/gifts/wishlists/:uuid — wishlist detail with items; ?bought=1 on your own list
+// shows the wishes someone else marked as bought by hand («Vis det som er kjøpt»)
 router.get('/wishlists/:uuid', async (req, res) => {
-  res.json(await wishlistDetail(ctx(req), req.params.uuid));
+  res.json(await wishlistDetail(ctx(req), req.params.uuid, { bought: req.query.bought === '1' }));
 });
 
 // POST /api/gifts/wishlists — create wishlist

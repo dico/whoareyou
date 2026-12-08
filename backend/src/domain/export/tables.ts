@@ -104,6 +104,7 @@ export const BACKUP_TABLES: Readonly<Record<string, BackupTable>> = {
   gift_order_participants: { scope: parent('order_id', 'gift_orders') },
   gift_wishlists: { scope: tenant },
   gift_wishlist_items: { scope: parent('wishlist_id', 'gift_wishlists') },
+  gift_notes: { scope: tenant },
   wishlist_shares: { scope: tenant, omit: { token: LINK_TOKEN, token_hash: LINK_TOKEN } },
   wishlist_share_contacts: { scope: parent('share_id', 'wishlist_shares') },
 

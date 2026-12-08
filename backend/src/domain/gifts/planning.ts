@@ -34,6 +34,7 @@ import {
   surpriseSubject,
   visibleOrders
 } from './access.ts';
+import { giftNotes } from './notes.ts';
 import {
   dayOf,
   givesGiftsTo,
@@ -548,22 +549,24 @@ async function planRecipients(
       ? (db('contacts')
           .modify(visibleContacts(ctx))
           .whereIn('contacts.uuid', contactUuids)
-          .select('contacts.id', 'contacts.uuid', 'contacts.first_name', 'contacts.last_name', 'contacts.notes', avatarColumn()) as Promise<
-          { id: number; uuid: string; first_name: string; last_name: string | null; notes: string | null; avatar: string | null }[]
+          .select('contacts.id', 'contacts.uuid', 'contacts.first_name', 'contacts.last_name', avatarColumn()) as Promise<
+          { id: number; uuid: string; first_name: string; last_name: string | null; avatar: string | null }[]
         >)
       : [],
     groupUuids.length
       ? (db('companies')
           .where('tenant_id', ctx.tenantId)
           .whereIn('uuid', groupUuids)
-          .select('id', 'uuid', 'name', 'notes', 'logo_path as avatar') as Promise<
-          { id: number; uuid: string; name: string; notes: string | null; avatar: string | null }[]
+          .select('id', 'uuid', 'name', 'logo_path as avatar') as Promise<
+          { id: number; uuid: string; name: string; avatar: string | null }[]
         >)
       : [],
     loadCircle(ctx)
   ]);
   const contactBy = new Map(contacts.map((c) => [c.uuid, c]));
   const groupBy = new Map(groups.map((g) => [g.uuid, g]));
+  // Their gift notes (never the contact note, and not the caller's own).
+  const notes = await giftNotes(ctx, contacts.map((c) => c.id), groups.map((g) => g.id), selfId);
   const wishes = await openWishes(ctx, contacts.map((c) => c.id));
   const adults = new Set(familyList.filter((p) => p.adult).map((p) => p.uuid));
   const past = await pastWith(ctx, events, event, date, contacts.map((c) => c.id), groups.map((g) => g.id));
@@ -573,10 +576,10 @@ async function planRecipients(
     const members: RecipientMember[] = d.refs.flatMap((m): RecipientMember[] => {
       if (m.type === 'contact') {
         const c = contactBy.get(m.uuid);
-        return c ? [{ type: 'contact', uuid: c.uuid, first_name: c.first_name, last_name: c.last_name, avatar: c.avatar, notes: c.notes }] : [];
+        return c ? [{ type: 'contact', uuid: c.uuid, first_name: c.first_name, last_name: c.last_name, avatar: c.avatar, notes: notes.contacts.get(c.id) ?? null }] : [];
       }
       const g = groupBy.get(m.uuid);
-      return g ? [{ type: 'company', uuid: g.uuid, name: g.name, avatar: g.avatar, notes: g.notes }] : [];
+      return g ? [{ type: 'company', uuid: g.uuid, name: g.name, avatar: g.avatar, notes: notes.groups.get(g.id) ?? null }] : [];
     });
     // Someone only on gifts that the caller cannot see is not shown.
     if (!d.row && !members.length) continue;
@@ -854,7 +857,8 @@ export async function giftHistory(anyCtx: Ctx, contactUuid: string): Promise<Gif
     },
     count: received.length,
     since: receivedGroups.length ? Number(receivedGroups.at(-1)?.date.slice(0, 4)) : null,
-    occasion: nearestOccasion(now, facts)
+    occasion: nearestOccasion(now, facts),
+    note: (await giftNotes(ctx, [contact.id], [], await selfContactId(ctx))).contacts.get(contact.id) ?? null
   };
 }
 

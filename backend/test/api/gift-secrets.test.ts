@@ -3,7 +3,8 @@
 // occasion, Kari finds them nowhere: not in v1's routes, the plan, her history, her person
 // page, products, her wishlist, Hjem, search or her export. Ola sees everything. Then the
 // date passes and the presents are hers to see. Admins are not exempt: Ola is admin, and a
-// present from Kari to Ola is hidden from him.
+// present from Kari to Ola is hidden from him. What she got («Fått») is never a secret, and
+// a wish marked as bought by hand she may see on her own list when she asks (?bought=1).
 import AdmZip from 'adm-zip';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -253,6 +254,39 @@ describe('before the day', () => {
     expect(await orderUuids(kari)).not.toContain(gifts.loose);
     await as(ola).patch(`/api/gifts/orders/${gifts.loose}/status`).send({ status: 'given' }).expect(200);
     expect(await orderUuids(kari)).toContain(gifts.loose);
+  });
+
+  it('what she got («Fått») is never a secret: it is written down once received', async () => {
+    const got = (
+      await as(ola)
+        .post(`/api/gifts/events/${christmas}/received`)
+        .send({ titles: ['Ullgenser fra mormor'], recipient_uuids: [kari.contactUuid], giver_text: 'Mormor' })
+        .expect(201)
+    ).body.uuids[0] as string;
+    expect(await orderUuids(kari)).toContain(got);
+    const plan = (await as(kari).get(`/api/gifts/planning?event=${christmas}`).expect(200)).body;
+    expect(plan.received.map((g: { uuid: string }) => g.uuid)).toContain(got);
+    const history = (await as(kari).get(`/api/gifts/history/${kari.contactUuid}`).expect(200)).body;
+    expect(JSON.stringify(history)).toContain('Ullgenser fra mormor');
+    // The presents for her stay hidden all the same.
+    expect(await orderUuids(kari)).not.toContain(gifts.bike);
+  });
+
+  it('she may ask to see what others marked as bought by hand; a chosen gift still waits', async () => {
+    const bought = (await as(kari).get(`/api/gifts/wishlists/${list}?bought=1`).expect(200)).body.items as {
+      id: number;
+      is_fulfilled: boolean | number;
+      bought_by_other?: boolean;
+    }[];
+    const one = (id: number) => bought.find((w) => w.id === id);
+    expect(one(wishes.Hodetelefoner as number)).toMatchObject({ bought_by_other: true });
+    expect(Boolean(one(wishes.Hodetelefoner as number)?.is_fulfilled)).toBe(true);
+    expect(Boolean(one(wishes['Ønskebok'] as number)?.is_fulfilled)).toBe(false);
+    expect(JSON.stringify(bought)).not.toContain(gifts.fromWish);
+    // Without asking, it looks open; and she still cannot undo his mark.
+    expect(await fulfilled(kari, wishes.Hodetelefoner as number)).toBe(false);
+    await as(kari).put(`/api/gifts/wishlists/${list}/items/${wishes.Hodetelefoner}`).send({ is_fulfilled: false }).expect(200);
+    expect(await fulfilled(ola, wishes.Hodetelefoner as number)).toBe(true);
   });
 });
 

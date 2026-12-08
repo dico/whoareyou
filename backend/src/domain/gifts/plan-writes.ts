@@ -14,7 +14,7 @@ import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, visibleContacts, type MemberCtx } from '../contacts/access.ts';
 import { secretRecipientRows, selfContactId } from './access.ts';
 import { findEvent, findProduct, participantsOf } from './queries.ts';
-import { contactKey, groupKey, isPastIdea, namesFor, normalName, rowFor, type ListRow } from './recipients.ts';
+import { contactKey, groupKey, namesFor, normalName, rowFor, type ListRow } from './recipients.ts';
 import { contactIds, findVisibleOrder, groupIds, peopleOn } from './service.ts';
 
 type Tx = Knex.Transaction;
@@ -136,15 +136,14 @@ async function giftsOf(ctx: MemberCtx, row: RecipientRow) {
 }
 
 /**
- * DELETE /api/gifts/recipients/:uuid: off the list, with their ideas. A gift that is ordered
- * or further on is not thrown away with them: 409 until it is undone or deleted on its own.
+ * DELETE /api/gifts/recipients/:uuid: off the list, with their ideas and gifts at the
+ * occasion, ordered ones too (plans change; the page says how many go with them first).
  */
 export async function deleteRecipient(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = requireMember(anyCtx);
   const row = await findRecipient(ctx, uuid);
   await requirePermission(ctx, 'gifts.delete', row);
   const gifts = await giftsOf(ctx, row);
-  if (gifts.some((g) => isPastIdea(g.status))) throw new ConflictError('Recipient has gifts that are ordered or bought');
   const ids = gifts.map((g) => g.id);
   await withTx(ctx, async (tx, emit) => {
     const contacts = await peopleOn(tx, ids);

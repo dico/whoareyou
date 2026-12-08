@@ -117,7 +117,8 @@ describe('products', () => {
         image_url: null,
         default_price: null,
         currency_code: 'NOK',
-        created_at: expect.any(String)
+        created_at: expect.any(String),
+        gift_count: 0
       }
     ]);
   });
@@ -178,7 +179,7 @@ describe('products', () => {
       })
     ]);
     expect(body.wishlist_items).toEqual([
-      { title: 'Hodelykt', notes: null, is_fulfilled: 0, contact_uuid: jonas, first_name: 'Jonas', last_name: 'Nordby' }
+      { title: 'Hodelykt', notes: null, is_fulfilled: 0, contact_uuid: jonas, first_name: 'Jonas', last_name: 'Nordby', avatar: null }
     ]);
   });
 
@@ -493,6 +494,7 @@ describe('wishlists', () => {
       priority: 5,
       notes: 'Langrenn',
       is_fulfilled: 0,
+      on_shared_links: 1,
       product_uuid: null,
       product_url: null,
       product_image_url: null,
@@ -544,6 +546,46 @@ describe('wishlists', () => {
     await as(ola).delete(`/api/gifts/wishlist-shares/${created.uuid}`).expect(200);
     await as(ola).delete(`/api/gifts/wishlist-shares/${created.uuid}`).expect(404);
     await request(app).get(`/api/public/wishlists/${created.token}`).expect(404);
+  });
+
+  it('anyone in the household may stop a link, not only the one who made it', async () => {
+    const theirs = (await as(ola).post('/api/gifts/wishlist-shares').send({ contact_uuids: [kari.contactUuid] }).expect(201))
+      .body;
+    await as(kari).delete(`/api/gifts/wishlist-shares/${theirs.uuid}`).expect(200);
+    await request(app).get(`/api/public/wishlists/${theirs.token}`).expect(404);
+  });
+
+  it('a wish kept at home is not on the links; the rest are', async () => {
+    // Kari's list from above (the one her links show: «Bok» is on it).
+    const lists = (await as(ola).get(`/api/gifts/wishlists?contact_uuid=${kari.contactUuid}`).expect(200)).body
+      .wishlists as { uuid: string }[];
+    let list = '';
+    for (const l of lists) {
+      const items = (await as(ola).get(`/api/gifts/wishlists/${l.uuid}`).expect(200)).body.items as { title: string }[];
+      if (items.some((i) => i.title === 'Bok')) list = l.uuid;
+    }
+    const home = (await as(ola).post(`/api/gifts/wishlists/${list}/items`).send({ title: 'Dyr sykkel', on_shared_links: false }).expect(201))
+      .body.id as number;
+    const out = (await as(ola).post(`/api/gifts/wishlists/${list}/items`).send({ title: 'Lue' }).expect(201)).body.id as number;
+    const items = (await as(ola).get(`/api/gifts/wishlists/${list}`).expect(200)).body.items as { id: number; on_shared_links: boolean | number }[];
+    expect(Boolean(items.find((i) => i.id === home)?.on_shared_links)).toBe(false);
+    expect(Boolean(items.find((i) => i.id === out)?.on_shared_links)).toBe(true);
+
+    const link = (await as(ola).post('/api/gifts/wishlist-shares').send({ contact_uuids: [kari.contactUuid] }).expect(201)).body;
+    const titles = async () =>
+      ((await request(app).get(`/api/public/wishlists/${link.token}`).expect(200)).body.people[0].items as { title: string }[]).map(
+        (i) => i.title
+      );
+    expect(await titles()).toContain('Lue');
+    expect(await titles()).not.toContain('Dyr sykkel');
+    await request(app).get(`/api/public/wishlists/${link.token}/image?item=${home}`).expect(404);
+
+    // Back on the links, and off again.
+    await as(ola).put(`/api/gifts/wishlists/${list}/items/${home}`).send({ on_shared_links: true }).expect(200);
+    expect(await titles()).toContain('Dyr sykkel');
+    await as(ola).put(`/api/gifts/wishlists/${list}/items/${out}`).send({ on_shared_links: false }).expect(200);
+    expect(await titles()).not.toContain('Lue');
+    await as(ola).delete(`/api/gifts/wishlist-shares/${link.uuid}`).expect(200);
   });
 });
 

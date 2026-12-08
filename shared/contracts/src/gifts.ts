@@ -224,7 +224,9 @@ export const WishlistItemInput = z.object({
   title: z.string().trim().min(1).max(300),
   product_uuid: OptionalUuid.optional(),
   priority: Priority,
-  notes: OptionalText(65_000).optional()
+  notes: OptionalText(65_000).optional(),
+  /** On the shared links (/w/{token}); off: only for the household («bare hjemme»). Default on. */
+  on_shared_links: z.boolean().optional()
 });
 export type WishlistItemInput = z.infer<typeof WishlistItemInput>;
 
@@ -233,10 +235,22 @@ export const WishlistItemPatch = z.object({
   title: z.string().trim().min(1).max(300).optional(),
   priority: Priority,
   notes: OptionalText(65_000).optional(),
+  on_shared_links: z.boolean().optional(),
   /** Truthy as v1 sends it (true, 1). */
   is_fulfilled: z.unknown().transform(Boolean).optional()
 });
 export type WishlistItemPatch = z.infer<typeof WishlistItemPatch>;
+
+/**
+ * PUT /api/gifts/notes: the gift note about a person or group («Gavenotat»), kept apart from
+ * their contact note and for every occasion. Empty removes it.
+ */
+export const GiftNoteInput = z.object({
+  type: z.enum(['contact', 'company']),
+  uuid: z.string().min(1).max(36),
+  note: OptionalText(5000).optional()
+});
+export type GiftNoteInput = z.infer<typeof GiftNoteInput>;
 
 /** POST and PUT /api/gifts/wishlist-shares: who the link covers. */
 export const WishlistShareInput = z.object({
@@ -438,6 +452,13 @@ export const WishlistItem = z.object({
   priority: z.number().int(),
   notes: z.string().nullable(),
   is_fulfilled: Flag,
+  /** On the shared links; off: only for the household («bare hjemme»). */
+  on_shared_links: Flag.default(true),
+  /**
+   * On the caller's own list, asked for with ?bought=1: marked as bought by someone else, by
+   * hand. Shown so, but the caller cannot change the mark.
+   */
+  bought_by_other: z.boolean().optional(),
   product_uuid: z.string().nullable(),
   product_url: z.string().nullable(),
   product_image_url: z.string().nullable(),
@@ -446,7 +467,10 @@ export const WishlistItem = z.object({
 });
 export type WishlistItem = z.infer<typeof WishlistItem>;
 
-/** GET /api/gifts/wishlists/:uuid: open wishes first, by priority. */
+/**
+ * GET /api/gifts/wishlists/:uuid: open wishes first, by priority. On the caller's own list a
+ * wish someone else got for them looks open; ?bought=1 shows those marked by hand (no gift).
+ */
 export const WishlistDetail = z.object({
   wishlist: z.object({
     uuid: z.string(),
@@ -518,7 +542,8 @@ export type PublicWishPerson = z.infer<typeof PublicWishPerson>;
 
 /**
  * GET /api/public/wishlists/:token, without a login: whose lists the link covers and their
- * open wishes. Wishes that came true are left out, so the link never shows what was bought.
+ * open wishes. Wishes that came true are left out, so the link never shows what was bought,
+ * and so are wishes kept for the household (on_shared_links off).
  */
 export const PublicWishlist = z.object({ people: z.array(PublicWishPerson) });
 export type PublicWishlist = z.infer<typeof PublicWishlist>;
@@ -584,7 +609,10 @@ export type GiftCard = z.infer<typeof GiftCard>;
 export const PlanStep = z.enum(['none', 'pick', 'idea', 'reserved', 'purchased', 'wrapped', 'given']);
 export type PlanStep = z.infer<typeof PlanStep>;
 
-/** A person or group in a recipient, with their note (the note is about them, every occasion). */
+/**
+ * A person or group in a recipient, with their gift note («Gavenotat», gift_notes: sizes, what
+ * they like, for every occasion; never their contact note, and never shown to themselves).
+ */
 export const RecipientMember = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('contact'),
@@ -757,6 +785,8 @@ export const GiftHistory = z.object({
   /** Gifts they have been given, and the first year. */
   count: z.number().int(),
   since: z.number().int().nullable(),
-  occasion: NearOccasion.nullable()
+  occasion: NearOccasion.nullable(),
+  /** The gift note about them («Gavenotat»); null for the caller's own contact. */
+  note: z.string().nullable().default(null)
 });
 export type GiftHistory = z.infer<typeof GiftHistory>;

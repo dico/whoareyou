@@ -485,8 +485,15 @@ export async function listWishlists(anyCtx: Ctx, q: { contact_uuid?: string }): 
   return { wishlists: rows.map((w) => ({ ...w, item_count: Number(w.item_count) })) };
 }
 
-/** GET /api/gifts/wishlists/:uuid: open wishes first, by priority. */
-export async function wishlistDetail(anyCtx: Ctx, uuid: string): Promise<WishlistDetail> {
+/**
+ * GET /api/gifts/wishlists/:uuid: open wishes first, by priority. `bought`: on the caller's
+ * own list, show the wishes someone else marked as bought by hand («Vis det som er kjøpt»).
+ */
+export async function wishlistDetail(
+  anyCtx: Ctx,
+  uuid: string,
+  { bought = false }: { bought?: boolean } = {}
+): Promise<WishlistDetail> {
   const ctx = requireMember(anyCtx);
   const wishlist = (await db('gift_wishlists')
     .join('contacts', 'gift_wishlists.contact_id', 'contacts.id')
@@ -511,6 +518,7 @@ export async function wishlistDetail(anyCtx: Ctx, uuid: string): Promise<Wishlis
       'gift_wishlist_items.priority',
       'gift_wishlist_items.notes',
       'gift_wishlist_items.is_fulfilled',
+      'gift_wishlist_items.on_shared_links',
       'gift_products.uuid as product_uuid',
       'gift_products.url as product_url',
       'gift_products.image_url as product_image_url',
@@ -523,11 +531,20 @@ export async function wishlistDetail(anyCtx: Ctx, uuid: string): Promise<Wishlis
       { column: 'gift_wishlist_items.id' }
     ])) as WishlistDetail['items'];
 
-  // On your own list, a wish chosen or bought as a surprise for you is still open.
-  const secret = await secretWishIds(ctx, await selfContactId(ctx));
+  // On your own list, a wish chosen or bought as a surprise for you is still open. Asked for
+  // (?bought=1), a mark someone made by hand shows; a gift chosen from it waits for its day.
+  const selfId = await selfContactId(ctx);
+  const secret = await secretWishIds(ctx, selfId);
+  const stillSecret = bought ? await secretWishIds(ctx, selfId, { handMarks: false }) : secret;
   const shown = secret.size
     ? items
-        .map((i) => (secret.has(i.id) ? { ...i, is_fulfilled: false } : i))
+        .map((i) =>
+          stillSecret.has(i.id)
+            ? { ...i, is_fulfilled: false }
+            : secret.has(i.id)
+              ? { ...i, bought_by_other: true }
+              : i
+        )
         .sort(
           (a, b) =>
             Number(Boolean(a.is_fulfilled)) - Number(Boolean(b.is_fulfilled)) ||

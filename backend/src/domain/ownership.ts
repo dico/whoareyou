@@ -59,6 +59,7 @@ export const OWNERS = {
   gift_product_links: 'domain/gifts',
   gift_wishlists: 'domain/gifts',
   gift_wishlist_items: 'domain/gifts',
+  gift_notes: 'domain/gifts',
   wishlist_shares: 'domain/gifts',
   wishlist_share_contacts: 'domain/gifts',
 

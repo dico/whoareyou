@@ -99,6 +99,8 @@ export type Surprises = {
   products: ReadonlySet<number>;
   wishes: ReadonlySet<number>;
   rows: ReadonlySet<number>;
+  /** The gift note about the exporter. */
+  notes?: ReadonlySet<number>;
 };
 
 /**
@@ -119,6 +121,7 @@ export function withoutSurprises(backup: Backup, s: Surprises): Backup {
   keep('gift_product_links', (r) => s.products.has(r.product_id as number));
   keep('gift_event_recipients', (r) => s.rows.has(id(r)));
   keep('gift_event_recipient_members', (r) => s.rows.has(r.recipient_id as number));
+  keep('gift_notes', (r) => Boolean(s.notes?.has(id(r))));
   for (const o of t.gift_orders ?? []) {
     if (s.rows.has(o.recipient_id as number)) o.recipient_id = null;
   }

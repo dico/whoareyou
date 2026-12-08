@@ -63,6 +63,8 @@ export type EventMap = {
   'gift.wishlist.changed': { uuid: string; contact: string };
   /** A public wishlist link was made, changed or revoked (domain/gifts). */
   'gift.share.changed': { uuid: string };
+  /** A gift note about someone changed (domain/gifts). Not whose: that is not for them to hear. */
+  'gift.note.changed': Record<string, never>;
   /** A post was written (domain/posts). Notifications are decided from `source`. */
   'post.created': { uuid: string };
   /**

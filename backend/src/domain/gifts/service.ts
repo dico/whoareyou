@@ -473,6 +473,7 @@ export async function addWish(anyCtx: Ctx, wishlistUuid: string, input: Wishlist
       title: input.title,
       priority: input.priority ?? 0,
       notes: input.notes ?? null,
+      on_shared_links: input.on_shared_links ?? true,
       created_by: ctx.userId
     })) as [number];
     emit('gift.wishlist.changed', { uuid: wishlistUuid, contact });
@@ -485,7 +486,7 @@ export async function updateWish(anyCtx: Ctx, wishlistUuid: string, id: number, 
   const ctx = requireMember(anyCtx);
   const list = await findWishlist(ctx, wishlistUuid);
   const changes: Record<string, unknown> = {};
-  for (const key of ['title', 'priority', 'notes'] as const) {
+  for (const key of ['title', 'priority', 'notes', 'on_shared_links'] as const) {
     if (patch[key] !== undefined) changes[key] = patch[key];
   }
   // Who marks it as got is kept: the one whose wish it is sees only their own marks until

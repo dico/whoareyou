@@ -139,14 +139,22 @@ describe('recipients', () => {
     expect(seen.flatMap((r) => r.gifts).some((g) => g.title === 'Hodetelefoner')).toBe(false);
   });
 
-  it('off the list with its ideas, but not while a gift is ordered', async () => {
-    const aud = await recipient('Aud');
-    await as(ola).delete(`/api/gifts/recipients/${aud?.uuid}`).expect(409);
+  it('off the list with its ideas and gifts, ordered ones too (plans change)', async () => {
     const naboen = await recipient('Naboen');
     const idea = await gift({ title: 'Julekake', event_uuid: event, plan_recipient_uuid: naboen?.uuid, visibility: 'shared' });
     await as(ola).delete(`/api/gifts/recipients/${naboen?.uuid}`).expect(200);
     expect(await recipient('Naboen')).toBeUndefined();
     await as(ola).put(`/api/gifts/orders/${idea}`).send({ title: 'x' }).expect(404);
+    // Bought already: it goes with them too.
+    await as(ola)
+      .post(`/api/gifts/events/${event}/recipients`)
+      .send({ recipients: [{ label: 'Lærer', contact_uuids: [await contact('Gunn', 'Lærer')] }] })
+      .expect(201);
+    const teacher = await recipient('Lærer');
+    const bought = await gift({ title: 'Blomster', event_uuid: event, plan_recipient_uuid: teacher?.uuid, status: 'purchased', price: 199, visibility: 'shared' });
+    await as(ola).delete(`/api/gifts/recipients/${teacher?.uuid}`).expect(200);
+    expect(await recipient('Lærer')).toBeUndefined();
+    await as(ola).put(`/api/gifts/orders/${bought}`).send({ title: 'x' }).expect(404);
   });
 
   it('«Ta med» brings last year’s list when it is empty', async () => {
@@ -240,5 +248,37 @@ describe('what was there before the list', () => {
     ).body.uuid as string;
     const list = (await plan(ola, `?event=${birthday}`)).recipients;
     expect(list.map((r) => r.members.map((m) => m.uuid))).toContainEqual([people.Jonas]);
+  });
+});
+
+describe('the gift note («Gavenotat»)', () => {
+  it('is kept apart from the contact note, per person, for every occasion; not for themselves', async () => {
+    const aud = people.Aud as string;
+    await as(ola).put(`/api/contacts/${aud}`).send({ notes: 'Privat: ringer alltid på søndager' }).expect(200);
+    const before = (await recipient('Aud'))?.members.find((m) => m.uuid === aud);
+    expect(before?.notes ?? null).toBeNull();
+
+    await as(ola).put('/api/gifts/notes').send({ type: 'contact', uuid: aud, note: 'Str. M, liker te' }).expect(200);
+    const row = await recipient('Aud');
+    expect(row?.members.find((m) => m.uuid === aud)?.notes).toBe('Str. M, liker te');
+    expect(JSON.stringify(row)).not.toContain('søndager');
+    // The same note on another occasion, and on the person's gift card.
+    const last = (await plan(ola, `?event=${lastYear}`)).recipients.flatMap((r) => r.members).find((m) => m.uuid === aud);
+    expect(last?.notes).toBe('Str. M, liker te');
+    expect((await as(kari).get(`/api/gifts/history/${aud}`).expect(200)).body.note).toBe('Str. M, liker te');
+    // The contact note is untouched.
+    expect(JSON.stringify((await as(ola).get(`/api/contacts/${aud}`).expect(200)).body)).toContain('søndager');
+
+    // A group has one too; empty removes it.
+    await as(ola).put('/api/gifts/notes').send({ type: 'company', uuid: teachers, note: 'Felles gave fra klassen' }).expect(200);
+    await as(ola).put('/api/gifts/notes').send({ type: 'company', uuid: teachers, note: '' }).expect(200);
+    expect(await db('gift_notes').whereNotNull('company_id').count({ n: '*' })).toEqual([{ n: 0 }]);
+
+    // About Kari: Ola writes it, Kari neither reads nor writes her own.
+    await as(ola).put('/api/gifts/notes').send({ type: 'contact', uuid: kari.contactUuid, note: 'Ønsker seg ro' }).expect(200);
+    expect((await as(ola).get(`/api/gifts/history/${kari.contactUuid}`).expect(200)).body.note).toBe('Ønsker seg ro');
+    expect((await as(kari).get(`/api/gifts/history/${kari.contactUuid}`).expect(200)).body.note).toBeNull();
+    await as(kari).put('/api/gifts/notes').send({ type: 'contact', uuid: kari.contactUuid, note: 'x' }).expect(404);
+    await as(ola).put('/api/gifts/notes').send({ type: 'contact', uuid: 'nope', note: 'x' }).expect(404);
   });
 });

@@ -5,7 +5,8 @@
 //    seen by the family.
 // 2. The surprise rule (hideOwnSurprises): a gift for the caller is not there for them until
 //    the occasion is over, from the day after its date. A gift without a dated occasion stays
-//    hidden until it is given. «For the caller» is their own contact (the user's linked
+//    hidden until it is given. A gift the family got (order_type incoming, «Fått») is never a
+//    surprise: it is written down once it has been received. «For the caller» is their own contact (the user's linked
 //    contact in the household) as a recipient on the gift, in a group that is, in the plan's
 //    recipient the gift is for (a couple, a household), or as the occasion's honoree. Who
 //    made the gift, and a giver on it, know it already. Admins are not exempt: the secret is
@@ -77,14 +78,16 @@ export async function surpriseSubject(ctx: MemberCtx): Promise<{ selfId: number 
 }
 
 /**
- * The condition «this gift is a surprise for the caller», on the gift_orders row `t`: they
- * did not make it and do not give it, it is for them, and its occasion is not over.
+ * The condition «this gift is a surprise for the caller», on the gift_orders row `t`: a gift
+ * the family gives (not one it got), they did not make it and do not give it, it is for them,
+ * and its occasion is not over.
  */
 function ownSurprise(ctx: MemberCtx, selfId: number, t: string) {
   const day = surpriseToday();
   const exists = (table: string) => db(table).select(db.raw('1'));
   return (w: Knex.QueryBuilder) => {
-    w.where(`${t}.created_by`, '<>', ctx.userId)
+    w.where((given) => given.whereNull(`${t}.order_type`).orWhere(`${t}.order_type`, '<>', 'incoming'))
+      .where(`${t}.created_by`, '<>', ctx.userId)
       .whereNotExists(
         exists('gift_order_participants as own_giver')
           .whereRaw(`own_giver.order_id = ${t}.id`)
@@ -174,9 +177,15 @@ export function visibleProducts(ctx: MemberCtx, selfId: number | null, table = '
  * Wishes on the caller's own lists whose mark would give a surprise away: chosen for a gift
  * they may not see, or marked as got by someone else without one. They are shown to the
  * caller as open wishes (no is_fulfilled, no chosen gift), and the caller cannot change the
- * mark. Their ids.
+ * mark. Their ids. `handMarks: false` leaves out the marks made by hand (no gift, so no day
+ * to wait for): the owner may see those on their own list when they ask for them («Vis det
+ * som er kjøpt», GET /api/gifts/wishlists/:uuid?bought=1).
  */
-export async function secretWishIds(ctx: MemberCtx, selfId: number | null): Promise<Set<number>> {
+export async function secretWishIds(
+  ctx: MemberCtx,
+  selfId: number | null,
+  { handMarks = true }: { handMarks?: boolean } = {}
+): Promise<Set<number>> {
   if (selfId === null) return new Set();
   const ids = (await db('gift_wishlist_items as w')
     .join('gift_wishlists as l', 'w.wishlist_id', 'l.id')
@@ -194,10 +203,12 @@ export async function secretWishIds(ctx: MemberCtx, selfId: number | null): Prom
             )
         )
         .orWhere((marked) =>
-          marked
-            .where('w.is_fulfilled', true)
-            .whereNull('w.fulfilled_by_order_id')
-            .where((by) => by.whereNull('w.fulfilled_by').orWhere('w.fulfilled_by', '<>', ctx.userId))
+          handMarks
+            ? marked
+                .where('w.is_fulfilled', true)
+                .whereNull('w.fulfilled_by_order_id')
+                .where((by) => by.whereNull('w.fulfilled_by').orWhere('w.fulfilled_by', '<>', ctx.userId))
+            : marked.whereRaw('1 = 0')
         )
     )
     .pluck('w.id')) as number[];
@@ -231,9 +242,15 @@ export async function secretRecipientRows(ctx: MemberCtx, selfId: number | null)
 export async function surpriseSecrets(ctx: MemberCtx) {
   const selfId = await selfContactId(ctx);
   if (selfId === null) {
-    return { orders: new Set<number>(), products: new Set<number>(), wishes: new Set<number>(), rows: new Set<number>() };
+    return {
+      orders: new Set<number>(),
+      products: new Set<number>(),
+      wishes: new Set<number>(),
+      rows: new Set<number>(),
+      notes: new Set<number>()
+    };
   }
-  const [orders, products, wishes, rows] = await Promise.all([
+  const [orders, products, wishes, rows, notes] = await Promise.all([
     db('gift_orders as o')
       .where('o.tenant_id', ctx.tenantId)
       .where(ownSurprise(ctx, selfId, 'o'))
@@ -243,9 +260,11 @@ export async function surpriseSecrets(ctx: MemberCtx) {
       .whereNotIn('p.id', db('gift_products as q').select('q.id').modify(visibleProducts(ctx, selfId, 'q')))
       .pluck('p.id') as Promise<number[]>,
     secretWishIds(ctx, selfId),
-    secretRecipientRows(ctx, selfId)
+    secretRecipientRows(ctx, selfId),
+    // The gift note about the caller is not theirs to read (domain/gifts/notes.ts).
+    db('gift_notes').where({ tenant_id: ctx.tenantId, contact_id: selfId }).pluck('id') as Promise<number[]>
   ]);
-  return { orders: new Set(orders), products: new Set(products), wishes, rows };
+  return { orders: new Set(orders), products: new Set(products), wishes, rows, notes: new Set(notes) };
 }
 
 /**
