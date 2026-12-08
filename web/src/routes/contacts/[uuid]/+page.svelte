@@ -675,6 +675,10 @@
   }
 
   @media (width <= 767px) {
+    .tags {
+      justify-content: center;
+    }
+
     .tabs {
       margin: 0 calc(-1 * var(--s4)) var(--s4);
       padding: 0 var(--s2);

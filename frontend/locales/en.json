@@ -2648,7 +2648,7 @@
     "info": {
       "title": "Contact info",
       "add": "Add contact info",
-      "placeholder": "Paste an e-mail, phone number or link",
+      "placeholder": "E-mail, phone or link",
       "type": "Type",
       "pickType": "Choose what it is (press «Type»)",
       "open": "Open",

@@ -2648,7 +2648,7 @@
     "info": {
       "title": "Kontaktinfo",
       "add": "Legg til kontaktinfo",
-      "placeholder": "Lim inn e-post, telefon eller lenke",
+      "placeholder": "E-post, telefon eller lenke",
       "type": "Type",
       "pickType": "Velg hva det er (trykk på «Type»)",
       "open": "Åpne",
