@@ -97,6 +97,90 @@ router.post('/:uuid/regenerate-token', async (req, res, next) => {
 
 // ── Public endpoint (token-based, no auth) ──
 
+/** The people a screen shows (its household's, and sensitive ones only if the screen says so). */
+async function screenContacts(screen) {
+  const contactUuids = parseJson(screen.contact_uuids, []);
+  if (!contactUuids.length) return [];
+  return db('contacts')
+    .where({ tenant_id: screen.tenant_id })
+    .whereNull('deleted_at')
+    .whereIn('uuid', contactUuids)
+    .modify((q) => { if (!screen.include_sensitive) q.where('is_sensitive', false); })
+    .select('id', 'uuid', 'first_name', 'last_name');
+}
+
+/**
+ * The posts a screen may show, by its filters (no order or limit): the feed reads from
+ * these, and /media serves only pictures on them.
+ */
+function screenPosts(screen, contactIds) {
+  const allowedVisibilities = screen.visibility_filter === 'shared'
+    ? ['shared']
+    : ['shared', 'family'];
+
+  const query = db('posts')
+    .where('posts.tenant_id', screen.tenant_id)
+    .whereNull('posts.deleted_at')
+    .whereIn('posts.visibility', allowedVisibilities)
+    .where(function () {
+      this.whereIn('posts.contact_id', contactIds)
+        .orWhereIn('posts.id',
+          db('post_contacts').whereIn('contact_id', contactIds).select('post_id'));
+    });
+
+  // Sensitive filter
+  if (!screen.include_sensitive) {
+    query.where('posts.is_sensitive', false);
+    // Exclude posts where any tagged contact is sensitive
+    query.whereNotExists(
+      db('post_contacts')
+        .join('contacts as sc', 'post_contacts.contact_id', 'sc.id')
+        .whereRaw('post_contacts.post_id = posts.id')
+        .where('sc.tenant_id', screen.tenant_id)
+        .where('sc.is_sensitive', true),
+    );
+  }
+
+  // Date range
+  if (screen.days_back) {
+    const since = new Date();
+    since.setDate(since.getDate() - screen.days_back);
+    query.where('posts.post_date', '>=', since.toISOString().split('T')[0]);
+  }
+
+  // Require something displayable:
+  // - Slideshow always needs an image (nothing to show otherwise).
+  // - Feed: if show_body is off, a text-only post would render as an
+  //   empty dark card with just a date/name — exclude those too.
+  const mustHaveImage = screen.display_mode === 'slideshow' || !screen.show_body;
+  if (mustHaveImage) {
+    query.whereExists(
+      db('post_media')
+        .whereRaw('post_media.post_id = posts.id')
+        .where('post_media.file_type', 'like', 'image/%'),
+    );
+  } else {
+    // Feed + show_body on: keep image posts AND pure text posts. Drop
+    // video-only posts (they have a body but the actual content is the
+    // video, which signage can't play) — i.e. require either an image
+    // OR a body with no media at all.
+    query.where(function () {
+      this.whereExists(
+        db('post_media')
+          .whereRaw('post_media.post_id = posts.id')
+          .where('post_media.file_type', 'like', 'image/%'),
+      ).orWhere(function () {
+        this.whereNotNull('posts.body')
+          .andWhereNot('posts.body', '')
+          .whereNotExists(
+            db('post_media').whereRaw('post_media.post_id = posts.id'),
+          );
+      });
+    });
+  }
+  return query;
+}
+
 // GET /api/signage/feed/:token — returns posts for the signage display
 router.get('/feed/:token', async (req, res, next) => {
   try {
@@ -111,91 +195,14 @@ router.get('/feed/:token', async (req, res, next) => {
     // Update last_accessed_at (fire-and-forget)
     markScreenSeen(screen.id).catch(() => {});
 
-    const contactUuids = parseJson(screen.contact_uuids, []);
-    if (!contactUuids.length) {
-      return res.json({ config: screenConfig(screen), posts: [] });
-    }
-
-    // Resolve contacts
-    const contacts = await db('contacts')
-      .where({ tenant_id: screen.tenant_id })
-      .whereNull('deleted_at')
-      .whereIn('uuid', contactUuids)
-      .modify((q) => { if (!screen.include_sensitive) q.where('is_sensitive', false); })
-      .select('id', 'uuid', 'first_name', 'last_name',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp
-          WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`));
+    const contacts = await screenContacts(screen);
     const contactIds = contacts.map(c => c.id);
     if (!contactIds.length) {
       return res.json({ config: screenConfig(screen), posts: [] });
     }
     const contactMap = new Map(contacts.map(c => [c.id, c]));
 
-    // Build query
-    const allowedVisibilities = screen.visibility_filter === 'shared'
-      ? ['shared']
-      : ['shared', 'family'];
-
-    let query = db('posts')
-      .where('posts.tenant_id', screen.tenant_id)
-      .whereNull('posts.deleted_at')
-      .whereIn('posts.visibility', allowedVisibilities)
-      .where(function () {
-        this.whereIn('posts.contact_id', contactIds)
-          .orWhereIn('posts.id',
-            db('post_contacts').whereIn('contact_id', contactIds).select('post_id'));
-      });
-
-    // Sensitive filter
-    if (!screen.include_sensitive) {
-      query = query.where('posts.is_sensitive', false);
-      // Exclude posts where any tagged contact is sensitive
-      query = query.whereNotExists(
-        db('post_contacts')
-          .join('contacts as sc', 'post_contacts.contact_id', 'sc.id')
-          .whereRaw('post_contacts.post_id = posts.id')
-          .where('sc.tenant_id', screen.tenant_id)
-          .where('sc.is_sensitive', true),
-      );
-    }
-
-    // Date range
-    if (screen.days_back) {
-      const since = new Date();
-      since.setDate(since.getDate() - screen.days_back);
-      query = query.where('posts.post_date', '>=', since.toISOString().split('T')[0]);
-    }
-
-    // Require something displayable:
-    // - Slideshow always needs an image (nothing to show otherwise).
-    // - Feed: if show_body is off, a text-only post would render as an
-    //   empty dark card with just a date/name — exclude those too.
-    const mustHaveImage = screen.display_mode === 'slideshow' || !screen.show_body;
-    if (mustHaveImage) {
-      query = query.whereExists(
-        db('post_media')
-          .whereRaw('post_media.post_id = posts.id')
-          .where('post_media.file_type', 'like', 'image/%'),
-      );
-    } else {
-      // Feed + show_body on: keep image posts AND pure text posts. Drop
-      // video-only posts (they have a body but the actual content is the
-      // video, which signage can't play) — i.e. require either an image
-      // OR a body with no media at all.
-      query = query.where(function () {
-        this.whereExists(
-          db('post_media')
-            .whereRaw('post_media.post_id = posts.id')
-            .where('post_media.file_type', 'like', 'image/%'),
-        ).orWhere(function () {
-          this.whereNotNull('posts.body')
-            .andWhereNot('posts.body', '')
-            .whereNotExists(
-              db('post_media').whereRaw('post_media.post_id = posts.id'),
-            );
-        });
-      });
-    }
+    const query = screenPosts(screen, contactIds);
 
     // Order + limit
     const orderCol = screen.shuffle ? db.raw('RAND()') : 'posts.post_date';
@@ -332,8 +339,9 @@ function screenConfig(screen) {
 }
 
 // GET /api/signage/media/:token?path=posts/uuid/file.webp — serve an image
-// file for a signage screen. Uses a query param for the file path because
-// Express 5 doesn't support catch-all wildcard params after named params.
+// file for a signage screen, only one its feed can show (else 404). Uses a query
+// param for the file path because Express 5 doesn't support catch-all wildcard
+// params after named params.
 import path from 'path';
 import { config } from '../config/index.js';
 import { createReadStream, existsSync } from 'fs';
@@ -352,6 +360,21 @@ router.get('/media/:token', async (req, res, next) => {
       || relPath.includes('\0')) {
       return res.status(400).json({ error: 'Invalid path' });
     }
+
+    // Only a picture the screen's own feed can show: an image (or its thumbnail) on a post
+    // of the screen's household that passes the screen's filters (screenPosts). The token
+    // sits in other sites' frames, so it opens nothing else under /uploads.
+    const stored = `/uploads/${relPath}`;
+    const contactIds = (await screenContacts(screen)).map(c => c.id);
+    const shown = contactIds.length > 0 && await screenPosts(screen, contactIds)
+      .whereExists(
+        db('post_media')
+          .whereRaw('post_media.post_id = posts.id')
+          .where('post_media.file_type', 'like', 'image/%')
+          .where((w) => { w.where('post_media.file_path', stored).orWhere('post_media.thumbnail_path', stored); }),
+      )
+      .first('posts.id');
+    if (!shown) return res.status(404).json({ error: 'Not found' });
 
     const uploadsDir = path.resolve(config.uploads?.dir || '/app/uploads');
     const absPath = path.join(uploadsDir, relPath);

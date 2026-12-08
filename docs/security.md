@@ -367,6 +367,7 @@ Token-based, read-only display for TVs — conceptually similar to portal share 
 
 ### Media proxy
 - `/api/signage/media/:token?path=...` — serves images without requiring a JWT.
+- **Only pictures the screen's own feed can show** (8 Dec 2026): the path must be the `file_path` or `thumbnail_path` of an image (`image/*`) on a post that passes the screen's filters (`screenPosts` in `routes/signage.js`, the same query the feed reads from: its household, its people, visibility, sensitive, days back). Anything else is 404, even a file that exists: another household's files, private and circle posts, documents and videos, profile pictures. Before, a token (which sits in other sites' frames) opened every file under `/uploads` of every household.
 - Path traversal hardened: rejects `..`, absolute paths (`/`, `\`), null bytes. Uses `path.join` (not `path.resolve`) and `startsWith(uploadsDir + path.sep)` to prevent both directory escape and prefix-collision attacks (`/app/uploads-secret/` cannot match `/app/uploads`).
 
 ### Rate limiting

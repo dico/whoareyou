@@ -183,6 +183,72 @@ describe('Infoskjerm', () => {
     await request(app).get(filePath).expect(401);
   });
 
+  it('gives only pictures its own feed can show (404 for any other file, even one on disk)', async () => {
+    const mediaOf = (rel: string) =>
+      request(app).get(`/api/signage/media/${encodeURIComponent(screen.token ?? '')}?path=${encodeURIComponent(rel)}`);
+    /** A post by `who` with a file (on disk too); returns the file's path under uploads. */
+    async function postWithFile(who: Member, body: Record<string, unknown>, name: string, type = 'image/webp') {
+      const res = await as(who).post('/api/posts').send(body).expect(201);
+      const uuid = res.body.post.uuid as string;
+      const row = (await db('posts').where({ uuid }).first('id', 'tenant_id')) as { id: number; tenant_id: number };
+      const rel = `posts/${uuid}/${name}`;
+      await db('post_media').insert({
+        post_id: row.id,
+        tenant_id: row.tenant_id,
+        file_path: `/uploads/${rel}`,
+        thumbnail_path: null,
+        file_type: type,
+        file_size: 10,
+        sort_order: 1
+      });
+      const abs = path.join(config.uploads.dir, rel);
+      await fs.mkdir(path.dirname(abs), { recursive: true });
+      await fs.writeFile(abs, 'data');
+      return rel;
+    }
+
+    // The thumbnail of a picture in the feed loads too
+    const feed = strictFeed.parse((await feedOf(screen.token ?? '').expect(200)).body);
+    const thumb = (feed.posts.find((p) => p.images.length)?.images[0]?.thumbnail_path ?? '').replace(/^\/uploads\//, '');
+    const thumbAbs = path.join(config.uploads.dir, thumb);
+    await fs.mkdir(path.dirname(thumbAbs), { recursive: true });
+    await fs.writeFile(thumbAbs, 'webp');
+    await mediaOf(thumb).expect(200);
+
+    // Another household's picture
+    const otherPerson = (await as(per).post('/api/contacts').send({ first_name: 'Annen' }).expect(201)).body.contact
+      .uuid as string;
+    const foreign = await postWithFile(per, { body: 'Annen familie', about_contact_uuid: otherPerson }, 'x.webp');
+    await mediaOf(foreign).expect(404);
+    // A private post about Ella, in this household
+    const secret = await postWithFile(
+      ola,
+      { body: 'Privat', about_contact_uuid: ella, visibility: 'private' },
+      'privat.webp'
+    );
+    await mediaOf(secret).expect(404);
+    // A document on the very post the screen shows
+    const skiUuid = thumb.split('/')[1] ?? '';
+    const ski = (await db('posts').where({ uuid: skiUuid }).first('id', 'tenant_id')) as { id: number; tenant_id: number };
+    const doc = `posts/${skiUuid}/brev.pdf`;
+    await db('post_media').insert({
+      post_id: ski.id,
+      tenant_id: ski.tenant_id,
+      file_path: `/uploads/${doc}`,
+      thumbnail_path: null,
+      file_type: 'application/pdf',
+      file_size: 10,
+      sort_order: 2
+    });
+    await fs.writeFile(path.join(config.uploads.dir, doc), 'pdf');
+    await mediaOf(doc).expect(404);
+    // A file on disk that belongs to no post
+    const loose = `contacts/${ella}/photo_1.webp`;
+    await fs.mkdir(path.dirname(path.join(config.uploads.dir, loose)), { recursive: true });
+    await fs.writeFile(path.join(config.uploads.dir, loose), 'webp');
+    await mediaOf(loose).expect(404);
+  });
+
   it('stops showing when turned off or given a new link', async () => {
     let off: unknown;
     const events = await eventsOf(async () => {
