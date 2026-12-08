@@ -44,20 +44,17 @@ export function currentToken(): string | null {
 }
 
 /**
- * The refresh token kept in localStorage before the cookie, taken out of storage so it is
- * sent once (to move the session into the cookie) and never kept again. The old access token
- * is dropped.
+ * Deletes the tokens kept in storage before the cookie, unread. The sessions they belonged to
+ * were all ended at the switch (backend migration 119).
  */
-function takeOldRefreshToken(): string | null {
+function dropOldTokens(): void {
   try {
-    const old = localStorage.getItem('refreshToken');
     for (const key of OLD_KEYS) {
       localStorage.removeItem(key);
       sessionStorage.removeItem(key);
     }
-    return old;
   } catch {
-    return null;
+    // Storage turned off: nothing is kept there either.
   }
 }
 
@@ -76,11 +73,10 @@ let renewing: Promise<string> | null = null;
  */
 export function renewToken(): Promise<string> {
   renewing ??= oneAtATime(async () => {
-    const old = takeOldRefreshToken();
+    dropOldTokens();
     const res = await fetch('/api/auth/refresh', {
       method: 'POST',
-      headers: { Accept: 'application/json', ...CSRF, 'Content-Type': 'application/json' },
-      body: JSON.stringify(old ? { refreshToken: old } : {})
+      headers: { Accept: 'application/json', ...CSRF }
     });
     if (res.status === 400 || res.status === 401) {
       accessToken = null;

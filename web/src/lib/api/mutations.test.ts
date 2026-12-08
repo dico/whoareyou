@@ -93,19 +93,18 @@ describe('apiSend', () => {
     await apiSend('POST', '/labels', { name: 'x' });
     expect(calls[0]?.url).toBe('/api/auth/refresh');
     expect(calls[0]?.init.headers).toMatchObject({ 'X-Requested-With': 'fetch' });
-    expect(calls[0]?.init.body).toBe('{}');
+    expect(calls[0]?.init.body).toBeUndefined();
     expect(calls[1]?.init.headers).toMatchObject({ Authorization: `Bearer ${token}` });
     expect(localStorage.length).toBe(0);
   });
 
-  it('sends a refresh token left in localStorage once, and clears the old keys', async () => {
+  it('deletes tokens left in localStorage without sending them', async () => {
     forgetToken();
     vi.stubGlobal('localStorage', fakeStorage({ token: 'old', refreshToken: 'left-over' }));
-    const calls = stubFetch(json({ token }), json({ token }));
+    const calls = stubFetch(json({ token }));
     await renewToken();
-    await renewToken();
-    expect(calls[0]?.init.body).toBe('{"refreshToken":"left-over"}');
-    expect(calls[1]?.init.body).toBe('{}');
+    expect(calls[0]?.init.body).toBeUndefined();
+    expect(JSON.stringify(calls[0]?.init)).not.toContain('left-over');
     expect(localStorage.length).toBe(0);
   });
 });

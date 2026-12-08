@@ -83,7 +83,7 @@ Note: `post_media` includes `taken_at`, `latitude`, `longitude` for EXIF metadat
 | `companies` | Companies, schools, clubs, teams (groups). Fields: type, description, parent_id (subgroups, any depth; FK `ON DELETE SET NULL`, the delete route moves children up to the grandparent) |
 | `company_photos` | Group photos (same pattern as contact_photos) |
 | `contact_companies` | Employment links with title and dates |
-| `group_dates` | A group's own dates (v2): title, date, optional time and note («Juleavslutning»). Removed with the group (FK cascade) |
+| `group_dates` | A group's own dates: title, date, optional time and note («Juleavslutning»). Removed with the group (FK cascade) |
 | `life_events` | 10 event types with optional annual reminders |
 | `life_event_contacts` | Linked contacts per life event |
 | `reminders` | Custom reminders with recurrence |

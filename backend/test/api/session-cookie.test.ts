@@ -142,11 +142,28 @@ describe('refresh', () => {
     expect(cookieLine(unknown)).toMatch(/Expires=Thu, 01 Jan 1970/);
   });
 
-  it('moves a refresh token from before the cookie (sent once in the body) into the cookie', async () => {
+  it('does not read a refresh token in the body (where localStorage tokens were sent before)', async () => {
     const c0 = cookieOf(await login(await emailOf(liv)).expect(200));
     const raw = decodeURIComponent(c0.slice('way_refresh='.length));
-    const res = await request(app).post('/api/auth/refresh').set(CSRF).send({ refreshToken: raw }).expect(200);
-    await refresh(cookieOf(res)).expect(200);
+    await request(app).post('/api/auth/refresh').set(CSRF).send({ refreshToken: raw }).expect(401);
+    await refresh(c0).expect(200);
+  });
+
+  it('migration 119 ends every session there is', async () => {
+    const { up } = await import('../../src/migrations/119_end_all_sessions.js');
+    const c0 = cookieOf(await login(await emailOf(liv)).expect(200));
+    const rolledBack = new Error('roll back');
+    await db
+      .transaction(async (trx) => {
+        await up(trx);
+        expect(await trx('sessions').where({ is_active: true }).count('* as n').first()).toEqual({ n: 0 });
+        throw rolledBack;
+      })
+      .catch((err: unknown) => {
+        if (err !== rolledBack) throw err;
+      });
+    // Rolled back here, so the other tests keep their sessions.
+    await refresh(c0).expect(200);
   });
 
   it('cannot renew a session that was ended elsewhere or by a new password', async () => {

@@ -4,7 +4,7 @@
 
 ## Overview
 
-Two export modes, for admins, under Innstillinger → Eksporter data (v2 `/v2/settings/export`, v1 `/admin/export-data`):
+Two export modes, for admins, under Innstillinger → Eksporter data (`/settings/export`):
 
 1. **Data only (JSON)** — instant ZIP download with all metadata as JSON files
 2. **Full backup** — background job producing ZIP with JSON + all media files
@@ -34,7 +34,7 @@ Two export modes, for admins, under Innstillinger → Eksporter data (v2 `/v2/se
 ## Encryption
 
 - Optional AES-256-GCM encryption with PBKDF2 key derivation (310,000 iterations)
-- Password set in Settings → Export Data (admin only), per household: `system_settings` key `export_encryption_password:<tenant id>`. v1's one key for the whole server (`export_encryption_password`) still applies to a household that has not set its own; in v1 an admin of any household could change it for all
+- Password set in Innstillinger → Eksporter data (admin only), per household: `system_settings` key `export_encryption_password:<tenant id>`. The old key for the whole server (`export_encryption_password`) still applies to a household that has not set its own; before, an admin of any household could change it for all
 - Encrypted files use `.zip.enc` extension
 - Format: salt (16 bytes) + IV (12 bytes) + auth tag (16 bytes) + encrypted data
 - Admin can skip encryption per download for local use
@@ -78,7 +78,7 @@ whoareyou-export-YYYY-MM-DD.zip
 - `version` — export format version (`2.0` since `tables/` was added)
 - `exportDate` — ISO timestamp
 - `format` — "data-only" or "full"
-- `stats` — counts per entity type (v1's files)
+- `stats` — counts per entity type (the readable files)
 - `migration` — the last migration that had run, so a restore knows which schema the rows fit
 - `tables` — rows per table in `tables/`
 - `leftOut` — the tables that are not in the backup, with the reason
@@ -92,7 +92,7 @@ Every table of the household, row by row with all its columns, as the database h
 - Taken out: password hashes, two-factor secrets and backup codes, reset and login codes, and the tokens of shared links (wishlists, portal, info screens), which are made again after a restore
 - The full export's `media/` holds the files these rows point at (people's and groups' photos, group logos, post media), the trash included; thumbnails and medium sizes are made again from the originals
 
-The JSON files above `tables/` are v1's readable format, unchanged.
+The JSON files above `tables/` are the older readable format, unchanged.
 
 ### contacts.json
 Each contact includes:

@@ -4,13 +4,15 @@
 
 Import photos, videos, and captions from MomentGarden (Minnehagen) ZIP exports.
 
+> The app has no page for the import yet; it comes in phase 8 of [v2-plan.md](v2-plan.md). The API (`/api/import`) is unchanged. The flow below is how v1's page used it.
+
 ### How It Works
 1. User exports from MomentGarden (requires paid Star subscription)
 2. ZIP files contain media files + `captions.txt`
 3. `captions.txt` format: `YYYY-MM-DD HH:MM:SS : filename.JPEG : Caption text`
 4. Each line becomes a post on the selected contact's timeline
 
-### Import Flow (Settings → Integrations → MomentGarden)
+### Import Flow (v1's page)
 1. Select target contact (inline search with contact chips)
 2. Upload ZIP file (one at a time, up to 1GB)
 3. Preview: client-side parsing of `captions.txt` via JSZip
@@ -38,31 +40,30 @@ Optional IP-to-country lookup for security features.
 
 ### Setup
 1. Register at [ipgeolocation.io](https://ipgeolocation.io) (free: 1000 lookups/day)
-2. System Admin → IP Security → paste API key
-3. Test button verifies the key works
+2. Innstillinger → Systemadministrasjon → IP og land → paste the API key
+3. The test button checks that the key works
 
 ### How It's Used
-- **Login security**: block login from non-whitelisted countries
-- **Session display**: show country flag on active sessions in profile
+- **Access control**: block every request from countries not on the whitelist
+- **Session display**: the country on active sessions (Innstillinger → Sikkerhet)
 - **Cache**: results stored in `ip_geo_cache` table for 30 days
 - **Local IPs**: always return `LOCAL` (no API call)
 
 ### Files
 - `services/geolocation.js` — `getCountryForIp()`, `lookupIp()`
-- `utils/ip.js` — `isLoginAllowed()` integrates geolocation
+- `utils/ip.js` — `isAccessAllowed()` and `decideAccess()` use it
 - `routes/system.js` — `/ip-security` settings + test endpoint
-- Flag SVGs in `frontend/img/flags/` (271 countries, 4x3 format)
 
 ## SMTP (Email)
 
 Configurable SMTP for email features.
 
 ### Setup
-System Admin → Email tab → configure host, port, user, password, from address.
+Innstillinger → Systemadministrasjon → E-post → host, port, user, password, from address.
 
 ### Used For
 - **Login notifications**: email on new device/IP login
-- **Welcome email**: optional when adding household members
+- **Invitations**: the link sent when an admin invites a member (or a welcome email with a password, through the API)
 - **Password reset**: forgot-password flow
 - **Test email**: verify SMTP config works
 
@@ -75,17 +76,17 @@ System Admin → Email tab → configure host, port, user, password, from addres
 Norwegian Business Register lookup for auto-populating company data.
 
 ### How It Works
-1. On company detail page, enter org number and click "Brreg lookup"
+1. In the group's edit sheet, enter the org number and click «Slå opp»
 2. Backend calls `data.brreg.no/enhetsregisteret/api/enheter/{orgNumber}`
 3. Returns: company name, address, org form, industry codes
-4. Auto-fills company fields (user confirms before saving)
+4. Fills in the fields (the name only when the group has none); the user saves
 
 ### Endpoint
 - `GET /api/companies/brreg/:orgNumber` — proxy to Brreg API, returns formatted company data
 
 ### Files
 - `routes/companies.js` — Brreg lookup endpoint with SSRF protection
-- `frontend/js/pages/company-detail.js` — UI button and auto-fill logic
+- `web/src/lib/domain/GroupSheet.svelte` — the button and the fill-in
 
 ## MomentGarden — Manual Post Insert
 

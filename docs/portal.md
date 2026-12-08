@@ -17,12 +17,12 @@ Grandparents receive a link (SMS/email), tap it, see their grandchildren growing
 ### Two Access Modes
 
 **Guest Account** (email + password):
-1. Admin creates guest in tenant settings → Portal tab
-2. Guest logs in at `/portal/login`
+1. Admin creates a guest (`/api/portal-admin`)
+2. Guest logs in (`POST /api/portal/auth/login`)
 3. JWT contains `portalGuestId` + `tenantId` + `contactIds`
 
 **Share Link** (no login):
-1. Admin creates link in tenant settings → Portal tab
+1. Admin creates a link (`/api/portal-admin`)
 2. Link format: `/portal/s/{48-byte-random-token}`
 3. Token validated → ephemeral session created → JWT issued
 4. Configurable expiry (7 days, 30 days, 1 year, permanent)
@@ -69,19 +69,12 @@ Portal middleware resolves:
 - Share link CRUD with expiry options
 - Session oversight (view + revoke)
 
-## Frontend
+## Pages
 
-### Portal UI (separate from main app)
-- Route: `/portal/*` in same SPA
-- No navbar, no sidebar — minimal, photo-focused
-- Contact selector: horizontal avatar row (Instagram Stories style)
-- Timeline: large photo cards with text, likes, comments
-
-### Admin UI (within main app)
-- Tenant Admin → Portal tab
-- Guest management: add/edit/delete, set contact access
-- Share links: create with label + expiry, copy to clipboard
-- Session overview: active portal sessions
+The portal has no pages now. v1 had them (`/portal/login`, `/portal`, `/portal/s/<token>`, and a Portal tab under the household admin), and they went with v1 at the switch to the new app. They come back in phase 8 of [v2-plan.md](v2-plan.md). Until then:
+- The data and the API (`/api/portal`, `/api/portal-admin`) are unchanged.
+- Links in portal e-mails (`/portal`, `/portal/s/<token>`) open the app's sign-in screen, where guests cannot sign in («Fant ikke siden» for a member who is signed in).
+- A system admin can still turn the portal on or off (Innstillinger → Systemadministrasjon → Innlogging).
 
 ## Database Tables
 

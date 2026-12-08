@@ -71,7 +71,7 @@ Suggestions are generated on-the-fly by `GET /api/relationships/suggestions`. Th
 contact1 is suggested_type of contact2
 ```
 
-**Important:** The suggestion format ("contact1 IS type OF contact2") is the opposite direction of the storage convention ("related IS type OF contact"). When accepted, the frontend swaps them:
+**Important:** The suggestion format ("contact1 IS type OF contact2") is the opposite direction of the storage convention ("related IS type OF contact"). When accepted, the app swaps them (`acceptSuggestion` in `web/src/lib/api/queries/cleanup.ts`):
 
 ```
 contact_id = contact2, related_contact_id = contact1, type = suggested_type
@@ -121,10 +121,9 @@ The page reads each row as a sentence ("Thea is stored as uncle/aunt of Robert")
 - Partners: placed beside their partner, no further traversal
 - Depth = number of generations, not relationship hops
 
-## Edit Dialog
+## Edit Sheet
 
-When editing a relationship, the dropdown shows both forward and inverse options for asymmetric types (e.g. "Parent" and "Child"). For symmetric types (sibling, spouse), only one option is shown.
+The app adds, changes and removes relationships in one sheet (`web/src/lib/domain/RelationSheet.svelte`), used by the tree and the person page. It speaks in what the other person is to the one you start from («Forelder» for Ella), and `relations.ts` turns that into the stored direction. A change that needs the other direction is sent as `PUT /:id { type, swap: true }`.
 
-The swap button (↔) exchanges `contact_id` and `related_contact_id` in the database, effectively reversing the relationship direction.
+The swap (`swap: true`) exchanges `contact_id` and `related_contact_id` in the database, reversing the relationship direction. Opprydding → Relasjoner uses it for «Snu».
 
-`is_inverse` flag on relationship rows indicates whether the relationship was loaded via the inverse query. This is used to pre-select the correct option in the edit dropdown.

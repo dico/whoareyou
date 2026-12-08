@@ -257,11 +257,10 @@ router.post('/login', sameSite, async (req, res, next) => {
 // v2 calls it on every page load, since it keeps the access token only in memory.
 router.post('/refresh', cookieRequest, async (req, res, next) => {
   try {
-    // From the cookie. A refresh token in the body is the one v1 and v2 kept in localStorage
-    // before the cookie: v2 sends it once to move the session into the cookie, then forgets it
-    // (docs/v2-plan.md §10, 2026-12-08).
-    const legacy = typeof req.body?.refreshToken === 'string' ? req.body.refreshToken : null;
-    const raw = readRefreshCookie(req) ?? legacy;
+    // From the cookie only. A refresh token in the body (where v1 and v2 kept it, in
+    // localStorage, before the cookie) is ignored: every session from then was ended at the
+    // switch (migration 119).
+    const raw = readRefreshCookie(req);
     const found = raw ? await sessionOfRefreshToken(raw) : null;
     const user = found && await db('users').where({ id: found.session.user_id, is_active: true }).first();
     if (!found || !user) {
