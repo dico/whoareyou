@@ -9,6 +9,7 @@ import { filterVisibleContacts } from '../utils/visibility.js';
 import { filterSensitiveContacts } from '../utils/sensitive.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
+import { requirePermission } from '../domain/auth/permissions.ts';
 import { GroupFromLabel, GroupInput, GroupPatch, GroupPhotoInput, MemberInput, MemberPatch } from '../contracts.ts';
 import {
   addMember, addPhoto, createGroup, deleteGroup, groupFromPeople, removeMember, removePhoto,
@@ -365,6 +366,8 @@ router.post('/import-from-label', async (req, res, next) => {
 
     const label = await db('labels').where({ id: label_id, tenant_id: req.tenantId }).first();
     if (!label) throw new AppError('Label not found', 404);
+    // Removing the label is managing it (as DELETE /api/labels/:id), checked before anything is made.
+    if (delete_label) await requirePermission(ctxFromRequest(req), 'labels.manage', label);
 
     const contacts = await db('contact_labels').where({ label_id: label.id }).select('contact_id');
     const group = await groupFromPeople(ctxFromRequest(req), {

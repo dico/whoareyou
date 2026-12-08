@@ -2,12 +2,16 @@
 // (contact, related, type) means "related is contact's <type>"; seen from
 // related, contact is their <inverse_name>. One row per pair: the same two
 // people never get a second row the other way round.
+//
+// A relationship is part of both people's pages, so adding, changing or removing one is
+// «Endre personer» ('contacts.edit', domain/auth/permissions.ts) for both of them.
 import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type { RelationshipInput, RelationshipPatch } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
+import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, visibleContacts, type MemberCtx } from '../contacts/access.ts';
 import { findContact } from '../contacts/detail.ts';
 
@@ -27,7 +31,7 @@ async function typeIdOf(ctx: MemberCtx, ref: TypeRef): Promise<number> {
 
 type RelationshipRow = { id: number; contact_id: number; related_contact_id: number };
 
-/** The relationship, if the caller may see both people; otherwise 404. */
+/** The relationship, if the caller may see both people (otherwise 404) and change both (otherwise 403). */
 async function findRelationship(ctx: MemberCtx, id: number) {
   const rel = (await db('relationships').where({ id, tenant_id: ctx.tenantId }).first()) as
     | RelationshipRow
@@ -36,11 +40,16 @@ async function findRelationship(ctx: MemberCtx, id: number) {
   const people = (await db('contacts')
     .modify(visibleContacts(ctx))
     .whereIn('contacts.id', [rel.contact_id, rel.related_contact_id])
-    .select('contacts.id', 'contacts.uuid')) as { id: number; uuid: string }[];
+    .select('contacts.id', 'contacts.uuid', 'contacts.created_by')) as {
+    id: number;
+    uuid: string;
+    created_by: number | null;
+  }[];
   const uuidOf = new Map(people.map((p) => [p.id, p.uuid]));
   const a = uuidOf.get(rel.contact_id);
   const b = uuidOf.get(rel.related_contact_id);
   if (!a || !b) throw new NotFoundError('Relationship not found');
+  for (const person of people) await requirePermission(ctx, 'contacts.edit', person);
   return { rel, uuids: [a, b] as const };
 }
 
@@ -52,6 +61,8 @@ export async function addRelationship(anyCtx: Ctx, input: RelationshipInput): Pr
     findContact(ctx, input.related_contact_uuid)
   ]);
   if (contact.id === related.id) throw new AppError('Cannot create relationship with self');
+  await requirePermission(ctx, 'contacts.edit', contact);
+  await requirePermission(ctx, 'contacts.edit', related);
   const typeId = await typeIdOf(ctx, input);
 
   return withTx(ctx, async (tx, emit) => {

@@ -183,15 +183,17 @@ describe('gifts and groups', () => {
     await as(member).delete(`/api/gifts/products/${byAdmin}`).expect(200);
   });
 
-  it('lets members delete groups, but not limited members (groups have no created_by)', async () => {
+  it('lets members delete groups, but not limited members by default', async () => {
     const group = await newGroup(limited);
     await as(limited).delete(`/api/companies/${group}`).expect(403);
     await as(member).delete(`/api/companies/${group}`).expect(200);
   });
 
-  it('refuses «egne» where the rows do not say who made them', async () => {
-    const res = await setScope({ role: 'limited', action: 'groups.delete', scope: 'own' }).expect(400);
-    expect(res.body.code).toBe('validation');
+  it('refuses «egne» where it means nothing (adding, export, clean-up)', async () => {
+    for (const action of ['contacts.create', 'export', 'cleanup'] as const) {
+      const res = await setScope({ role: 'limited', action, scope: 'own' }).expect(400);
+      expect(res.body.code).toBe('validation');
+    }
   });
 });
 
@@ -274,5 +276,199 @@ describe('households are watertight', () => {
     await as(other.members[0]!).put('/api/auth/permissions').send({ role: 'member', action: 'export', scope: 'all' }).expect(200);
     const mine = HouseholdPermissions.parse((await as(admin).get('/api/auth/permissions').expect(200)).body);
     expect(mine.roles.member.export).toBe('none');
+  });
+});
+
+// ── «Egne» on what records its maker since migration 097, and what «Endre personer» covers ──
+
+const resetScopes = () => as(admin).delete('/api/auth/permissions').expect(200);
+
+async function newLabel(by: Member) {
+  const name = `Lapp ${by.name} ${Date.now()}-${Math.random()}`;
+  const res = await as(by).post('/api/labels').send({ name }).expect(201);
+  return res.body.label.id as number;
+}
+
+async function newWishlist(by: Member, contactUuid: string) {
+  const res = await as(by).post('/api/gifts/wishlists').send({ contact_uuid: contactUuid, name: 'Ønsker' }).expect(201);
+  return res.body.uuid as string;
+}
+
+/** The id of the row (a, b) in relationships. */
+async function relationshipId(a: string, b: string) {
+  const [x, y] = await Promise.all([a, b].map((uuid) => db('contacts').where({ uuid }).first('id')));
+  const row = await db('relationships').where({ contact_id: x.id, related_contact_id: y.id }).first('id');
+  return row.id as number;
+}
+
+describe('«egne» on groups, labels and circles', () => {
+  it('lets a limited member delete only the groups they made; older groups are nobody’s', async () => {
+    await resetScopes();
+    await setScope({ role: 'limited', action: 'groups.delete', scope: 'own' }).expect(200);
+    const own = await newGroup(limited);
+    const byAdmin = await newGroup(admin);
+    const old = await newGroup(limited);
+    await db('companies').where({ uuid: old }).update({ created_by: null });
+
+    const res = await as(limited).delete(`/api/companies/${byAdmin}`).expect(403);
+    expect(res.body.code).toBe('forbidden');
+    await as(limited).delete(`/api/companies/${old}`).expect(403);
+    await as(limited).delete(`/api/companies/${own}`).expect(200);
+    await as(member).delete(`/api/companies/${byAdmin}`).expect(200);
+    await resetScopes();
+  });
+
+  it('records who made a group from a label', async () => {
+    const label = await newLabel(admin);
+    const res = await as(member).post('/api/companies/import-from-label').send({ label_id: label }).expect(201);
+    const row = await db('companies').where({ uuid: res.body.uuid }).first('created_by');
+    expect(row.created_by).toBe(member.id);
+  });
+
+  it('lets a limited member manage only their own labels, and put people only on those', async () => {
+    await resetScopes();
+    await setScope({ role: 'limited', action: 'labels.manage', scope: 'own' }).expect(200);
+    const own = await newLabel(limited);
+    const byAdmin = await newLabel(admin);
+    const person = await newContact(limited, 'Merket');
+
+    await as(limited).put(`/api/labels/${own}`).send({ name: `Min ${Date.now()}` }).expect(200);
+    await as(limited).put(`/api/labels/${byAdmin}`).send({ name: 'Ikke min' }).expect(403);
+    await as(limited).post(`/api/labels/${own}/contacts`).send({ contact_uuid: person }).expect(201);
+    await as(limited).post(`/api/labels/${byAdmin}/contacts`).send({ contact_uuid: person }).expect(403);
+    await as(limited).post(`/api/labels/${byAdmin}/contacts/batch`).send({ contact_uuids: [person] }).expect(403);
+    await as(limited).delete(`/api/labels/${byAdmin}`).expect(403);
+
+    // Through the person: sending the labels they already have changes nothing and is fine
+    await as(limited).put(`/api/contacts/${person}`).send({ labels: [own] }).expect(200);
+    await as(limited).put(`/api/contacts/${person}`).send({ labels: [own, byAdmin] }).expect(403);
+    await as(admin).post(`/api/labels/${byAdmin}/contacts`).send({ contact_uuid: person }).expect(201);
+    await as(limited).put(`/api/contacts/${person}`).send({ labels: [own, byAdmin], nickname: 'x' }).expect(200);
+    await as(limited).put(`/api/contacts/${person}`).send({ labels: [own] }).expect(403);
+    await as(limited).post('/api/contacts').send({ first_name: 'Ny', last_name: 'Test', labels: [byAdmin] }).expect(403);
+    await as(limited)
+      .post('/api/companies/import-from-label')
+      .send({ label_id: byAdmin, delete_label: true })
+      .expect(403);
+    expect(await db('labels').where({ id: byAdmin }).first('id')).toBeTruthy();
+
+    await as(limited).delete(`/api/labels/${own}`).expect(200);
+    await resetScopes();
+  });
+
+  it('shows a limited member only their own circles, and lets them change only those', async () => {
+    await resetScopes();
+    const adminCircle = await as(admin).post('/api/circles').send({ name: `Voksne ${Date.now()}`, user_uuids: [] }).expect(201);
+    const byAdmin = adminCircle.body.circle.uuid as string;
+    await setScope({ role: 'limited', action: 'circles.manage', scope: 'own' }).expect(200);
+    const ownCircle = await as(limited).post('/api/circles').send({ name: `Venner ${Date.now()}`, user_uuids: [] }).expect(201);
+    const own = ownCircle.body.circle.uuid as string;
+
+    const listed = (await as(limited).get('/api/circles').expect(200)).body.circles as { uuid: string }[];
+    expect(listed.map((c) => c.uuid)).toEqual([own]);
+    await as(limited).put(`/api/circles/${byAdmin}`).send({ name: 'Nei' }).expect(403);
+    await as(limited).delete(`/api/circles/${byAdmin}`).expect(403);
+    await as(limited).put(`/api/circles/${own}`).send({ name: `Gode venner ${Date.now()}` }).expect(200);
+    await as(limited).delete(`/api/circles/${own}`).expect(200);
+    await resetScopes();
+  });
+});
+
+describe('wishes and product links are «slette gaver»', () => {
+  it('lets a limited member delete only the wishes and links they added', async () => {
+    await resetScopes();
+    const list = await newWishlist(admin, limited.contactUuid);
+    const product = await newProduct(admin);
+    const wishOf = async (by: Member) => {
+      const res = await as(by).post(`/api/gifts/wishlists/${list}/items`).send({ title: `Ønske ${by.name}` }).expect(201);
+      return res.body.id as number;
+    };
+    const linkOf = async (by: Member) => {
+      const url = `https://butikk.example/${by.name}`;
+      const res = await as(by).post(`/api/gifts/products/${product}/links`).send({ url }).expect(201);
+      return res.body.id as number;
+    };
+    const adminWish = await wishOf(admin);
+    const ownWish = await wishOf(limited);
+    const adminLink = await linkOf(admin);
+    const ownLink = await linkOf(limited);
+
+    await as(limited).delete(`/api/gifts/wishlists/${list}/items/${adminWish}`).expect(403);
+    await as(limited).delete(`/api/gifts/products/links/${adminLink}`).expect(403);
+    await as(limited).delete(`/api/gifts/wishlists/${list}/items/${ownWish}`).expect(200);
+    await as(limited).delete(`/api/gifts/products/links/${ownLink}`).expect(200);
+    // Members delete anyone's by default
+    await as(member).delete(`/api/gifts/wishlists/${list}/items/${adminWish}`).expect(200);
+    await as(member).delete(`/api/gifts/products/links/${adminLink}`).expect(200);
+  });
+
+  it('follows the matrix: no deleting wishes with «Ingen»', async () => {
+    await resetScopes();
+    const list = await newWishlist(member, member.contactUuid);
+    const res = await as(member).post(`/api/gifts/wishlists/${list}/items`).send({ title: 'Sykkel' }).expect(201);
+    await setScope({ role: 'member', action: 'gifts.delete', scope: 'none' }).expect(200);
+    await as(member).delete(`/api/gifts/wishlists/${list}/items/${res.body.id}`).expect(403);
+    await resetScopes();
+    await as(member).delete(`/api/gifts/wishlists/${list}/items/${res.body.id}`).expect(200);
+  });
+});
+
+describe('addresses and relationships are «Endre personer»', () => {
+  it('lets a limited member with «egne» change addresses only of their own people', async () => {
+    await resetScopes();
+    const byAdmin = await newContact(admin, 'Nabo');
+    const own = await newContact(limited, 'Kompis');
+    const created = await as(admin).post('/api/addresses').send({ contact_uuid: byAdmin, street: 'Storgata 1', city: 'Oslo' }).expect(201);
+    const adminAddress = created.body.address.id as number;
+    await setScope({ role: 'limited', action: 'contacts.edit', scope: 'own' }).expect(200);
+
+    const res = await as(limited)
+      .post('/api/addresses')
+      .send({ contact_uuid: byAdmin, street: 'Lillegata 2', city: 'Oslo' })
+      .expect(403);
+    expect(res.body.code).toBe('forbidden');
+    await as(limited).put(`/api/addresses/${adminAddress}`).send({ street: 'Storgata 3' }).expect(403);
+    await as(limited).delete(`/api/addresses/contact/${byAdmin}/${adminAddress}`).expect(403);
+    await as(limited).patch(`/api/addresses/contact/${byAdmin}/${adminAddress}/move-out`).send({}).expect(403);
+
+    // Their own person may move in with the neighbour, but the shared address stays as it is
+    await as(limited).post('/api/addresses/link').send({ contact_uuid: own, address_id: adminAddress }).expect(201);
+    await as(limited).put(`/api/addresses/${adminAddress}`).send({ street: 'Storgata 5' }).expect(403);
+    const ownCreated = await as(limited).post('/api/addresses').send({ contact_uuid: own, street: 'Skogveien 4', city: 'Oslo' }).expect(201);
+    await as(limited).put(`/api/addresses/${ownCreated.body.address.id}`).send({ street: 'Skogveien 6' }).expect(200);
+    await as(limited).delete(`/api/addresses/contact/${own}/${adminAddress}`).expect(200);
+    await resetScopes();
+  });
+
+  it('turns addresses off with «Ingen»', async () => {
+    await resetScopes();
+    const person = await newContact(member, 'Adresseløs');
+    await setScope({ role: 'member', action: 'contacts.edit', scope: 'none' }).expect(200);
+    await as(member).post('/api/addresses').send({ contact_uuid: person, street: 'Veien 1' }).expect(403);
+    await resetScopes();
+    await as(member).post('/api/addresses').send({ contact_uuid: person, street: 'Veien 1' }).expect(201);
+  });
+
+  it('lets a limited member with «egne» relate only their own people to each other', async () => {
+    await resetScopes();
+    const mor = await newContact(admin, 'Mor');
+    const far = await newContact(admin, 'Far');
+    await as(admin).post('/api/relationships').send({ contact_uuid: mor, related_contact_uuid: far, type: 'spouse' }).expect(201);
+    const parents = await relationshipId(mor, far);
+    const venn = await newContact(limited, 'Venn');
+    const vennsMor = await newContact(limited, 'VennsMor');
+    await setScope({ role: 'limited', action: 'contacts.edit', scope: 'own' }).expect(200);
+
+    await as(limited).post('/api/relationships').send({ contact_uuid: venn, related_contact_uuid: mor, type: 'friend' }).expect(403);
+    await as(limited).put(`/api/relationships/${parents}`).send({ notes: 'x' }).expect(403);
+    await as(limited).delete(`/api/relationships/${parents}`).expect(403);
+
+    await as(limited).post('/api/relationships').send({ contact_uuid: venn, related_contact_uuid: vennsMor, type: 'parent' }).expect(201);
+    const own = await relationshipId(venn, vennsMor);
+    await as(limited).put(`/api/relationships/${own}`).send({ notes: 'Mora til Venn' }).expect(200);
+    await as(limited).delete(`/api/relationships/${own}`).expect(200);
+    // Members keep «Alle»
+    await as(member).put(`/api/relationships/${parents}`).send({ notes: 'Gift' }).expect(200);
+    await resetScopes();
   });
 });

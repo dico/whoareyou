@@ -3,9 +3,12 @@ import { t } from '../utils/i18n.js';
 
 export async function renderSettings() {
   const content = document.getElementById('app-content');
-  const isAdmin = state.user?.role === 'admin' || state.user?.is_system_admin;
+  // The role in the household you are in; being a system admin gives nothing here, only the
+  // system administration tile (docs/security.md, Roles and permissions).
+  const isAdmin = state.user?.role === 'admin';
+  const isSystemAdmin = !!state.user?.is_system_admin;
 
-  if (!isAdmin) {
+  if (!isAdmin && !isSystemAdmin) {
     // Non-admins go to profile
     window.location.hash = '#/profile';
     return;
@@ -18,6 +21,7 @@ export async function renderSettings() {
       </div>
 
       <div class="settings-grid">
+        ${isAdmin ? `
         <a href="/admin/tenant" data-link class="settings-card glass-card">
           <div class="settings-card-icon" style="background:rgba(0,122,255,0.1);color:#007AFF"><i class="bi bi-people"></i></div>
           <div class="settings-card-label">${t('settings.familyHousehold')}</div>
@@ -88,7 +92,8 @@ export async function renderSettings() {
           <div class="settings-card-label">${t('settings.integrations')}</div>
           <div class="settings-card-desc">${t('settings.integrationsDesc')}</div>
         </a>
-        ${state.user?.is_system_admin ? `
+        ` : ''}
+        ${isSystemAdmin ? `
         <a href="/admin/system" data-link class="settings-card glass-card">
           <div class="settings-card-icon" style="background:rgba(88,86,214,0.1);color:#5856D6"><i class="bi bi-buildings"></i></div>
           <div class="settings-card-label">${t('settings.manageTenants')}</div>

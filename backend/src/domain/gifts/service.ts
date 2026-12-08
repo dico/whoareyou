@@ -201,22 +201,29 @@ export async function addProductLink(anyCtx: Ctx, uuid: string, input: GiftProdu
       product_id: product.id,
       store_name: input.store_name ?? null,
       url: input.url,
-      price: input.price ?? null
+      price: input.price ?? null,
+      created_by: ctx.userId
     })) as [number];
     emit('gift.product.changed', { uuid });
     return { id };
   });
 }
 
-/** DELETE /api/gifts/products/links/:id. Only links on the family's own products. */
+/**
+ * DELETE /api/gifts/products/links/:id. Only links on the family's own products, and only
+ * with «slette gaver» («egne»: links the caller added).
+ */
 export async function deleteProductLink(anyCtx: Ctx, id: number): Promise<void> {
   const ctx = requireMember(anyCtx);
   const link = (await db('gift_product_links')
     .join('gift_products', 'gift_product_links.product_id', 'gift_products.id')
     .where({ 'gift_product_links.id': id, 'gift_products.tenant_id': ctx.tenantId })
-    .first('gift_product_links.id', 'gift_products.uuid')) as { id: number; uuid: string } | undefined;
+    .first('gift_product_links.id', 'gift_products.uuid', 'gift_product_links.created_by')) as
+    | { id: number; uuid: string; created_by: number | null }
+    | undefined;
   // v1 answered 200 for a link that was not there; it still does.
   if (!link) return;
+  await requirePermission(ctx, 'gifts.delete', link);
   await withTx(ctx, async (tx, emit) => {
     await tx('gift_product_links').where({ id: link.id }).del();
     emit('gift.product.changed', { uuid: link.uuid });
@@ -444,7 +451,8 @@ export async function addWish(anyCtx: Ctx, wishlistUuid: string, input: Wishlist
       product_id: product?.id ?? null,
       title: input.title,
       priority: input.priority ?? 0,
-      notes: input.notes ?? null
+      notes: input.notes ?? null,
+      created_by: ctx.userId
     })) as [number];
     emit('gift.wishlist.changed', { uuid: wishlistUuid, contact });
     return { id };
@@ -467,10 +475,15 @@ export async function updateWish(anyCtx: Ctx, wishlistUuid: string, id: number, 
   });
 }
 
-/** DELETE /api/gifts/wishlists/:uuid/items/:id */
+/** DELETE /api/gifts/wishlists/:uuid/items/:id, with «slette gaver» («egne»: wishes the caller added). */
 export async function deleteWish(anyCtx: Ctx, wishlistUuid: string, id: number): Promise<void> {
   const ctx = requireMember(anyCtx);
   const list = await findWishlist(ctx, wishlistUuid);
+  const wish = (await db('gift_wishlist_items').where({ id, wishlist_id: list.id }).first('created_by')) as
+    | { created_by: number | null }
+    | undefined;
+  // v1 answered 200 for a wish that was not there; it still does.
+  if (wish) await requirePermission(ctx, 'gifts.delete', wish);
   const contact = await contactUuidOf(list.contact_id);
   await withTx(ctx, async (tx, emit) => {
     await tx('gift_wishlist_items').where({ id, wishlist_id: list.id }).del();

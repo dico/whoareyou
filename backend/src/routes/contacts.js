@@ -208,25 +208,41 @@ router.get('/mention-suggestions', async (req, res, next) => {
   }
 });
 
+/**
+ * The tenant's labels among `wanted`, after checking 'labels.manage' for each label that is
+ * put on or taken off the person (domain/auth/permissions.ts; «egne»: labels the caller
+ * made). Sending the labels a person already has changes nothing and needs no permission.
+ */
+async function labelsToSet(req, wanted, contactId = null) {
+  const ids = wanted.length
+    ? (await db('labels').whereIn('id', wanted).where({ tenant_id: req.tenantId }).select('id')).map((l) => l.id)
+    : [];
+  const current = contactId === null
+    ? []
+    : (await db('contact_labels').where({ contact_id: contactId }).select('label_id')).map((r) => r.label_id);
+  const changed = [...ids.filter((id) => !current.includes(id)), ...current.filter((id) => !ids.includes(id))];
+  if (changed.length) {
+    const ctx = ctxFromRequest(req);
+    for (const label of await db('labels').whereIn('id', changed).select('id', 'created_by')) {
+      await requirePermission(ctx, 'labels.manage', label);
+    }
+  }
+  return ids;
+}
+
 // GET /api/contacts/:uuid — get single contact with all details (domain/contacts/detail.ts)
 router.get('/:uuid', contactDetailRoute);
 
 // POST /api/contacts — create contact (domain/contacts/service.ts)
 router.post('/', async (req, res, next) => {
   try {
-    const contact = await createContact(ctxFromRequest(req), parse(ContactInput, req.body));
-
+    const input = parse(ContactInput, req.body);
     // Labels belong to domain/labels and stay here until that area moves
-    // (validate they belong to this tenant)
-    if (req.body.labels?.length) {
-      const validLabels = await db('labels')
-        .whereIn('id', req.body.labels)
-        .where({ tenant_id: req.tenantId })
-        .select('id');
-      const validIds = validLabels.map(l => l.id);
-      if (validIds.length) {
-        await db('contact_labels').insert(validIds.map(labelId => ({ contact_id: contact.id, label_id: labelId })));
-      }
+    // (only this tenant's, and checked before the person is made)
+    const labelIds = req.body.labels?.length ? await labelsToSet(req, req.body.labels) : [];
+    const contact = await createContact(ctxFromRequest(req), input);
+    if (labelIds.length) {
+      await db('contact_labels').insert(labelIds.map(labelId => ({ contact_id: contact.id, label_id: labelId })));
     }
 
     res.status(201).json({
@@ -251,22 +267,21 @@ router.post('/', async (req, res, next) => {
 // PUT /api/contacts/:uuid — update contact (domain/contacts/service.ts)
 router.put('/:uuid', async (req, res, next) => {
   try {
-    const updated = await updateContact(ctxFromRequest(req), req.params.uuid, parse(ContactPatch, req.body));
-
-    // Labels: see POST above
+    const patch = parse(ContactPatch, req.body);
+    // Labels: see POST above. Checked before anything is saved.
+    let labelIds = null;
     if (req.body.labels !== undefined) {
+      const existing = await db('contacts')
+        .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
+        .whereNull('deleted_at')
+        .first('id');
+      if (existing) labelIds = await labelsToSet(req, req.body.labels ?? [], existing.id);
+    }
+    const updated = await updateContact(ctxFromRequest(req), req.params.uuid, patch);
+    if (labelIds !== null) {
       await db('contact_labels').where({ contact_id: updated.id }).del();
-      if (req.body.labels.length) {
-        const validLabels = await db('labels')
-          .whereIn('id', req.body.labels)
-          .where({ tenant_id: req.tenantId })
-          .select('id');
-        const validIds = validLabels.map(l => l.id);
-        if (validIds.length) {
-          await db('contact_labels').insert(
-            validIds.map((labelId) => ({ contact_id: updated.id, label_id: labelId }))
-          );
-        }
+      if (labelIds.length) {
+        await db('contact_labels').insert(labelIds.map((labelId) => ({ contact_id: updated.id, label_id: labelId })));
       }
     }
 

@@ -1,6 +1,10 @@
 // The only code that writes addresses and who lives where (domain/ownership.ts).
 // An address is shared by everyone who lives there; contact_addresses links a
 // person to it, with their own label and moving dates.
+//
+// Addresses are part of a person, so every change is «Endre personer» ('contacts.edit',
+// domain/auth/permissions.ts) for each person it changes: the one person for their own link
+// and label, and everyone linked to the address when the address itself changes.
 import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type { AddressInput, AddressLink, AddressPatch } from '../../contracts.ts';
@@ -8,6 +12,7 @@ import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { geocodeAddress } from '../../services/geocoding.js';
+import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { findContact } from '../contacts/detail.ts';
 
@@ -53,10 +58,24 @@ async function residentsOf(ctx: MemberCtx, addressId: number): Promise<string[]>
   return rows.map((r) => r.uuid);
 }
 
+/**
+ * 'contacts.edit' for everyone linked to the address, also those who moved out and those the
+ * caller cannot see: the address is theirs too. An address nobody lives at asks in general.
+ */
+async function requireEditAddress(ctx: MemberCtx, addressId: number): Promise<void> {
+  const people = (await db('contact_addresses')
+    .join('contacts', 'contact_addresses.contact_id', 'contacts.id')
+    .where({ 'contact_addresses.address_id': addressId, 'contact_addresses.tenant_id': ctx.tenantId })
+    .distinct('contacts.id', 'contacts.created_by')) as { id: number; created_by: number | null }[];
+  if (!people.length) return requirePermission(ctx, 'contacts.edit');
+  for (const person of people) await requirePermission(ctx, 'contacts.edit', person);
+}
+
 /** POST /api/addresses: a new address where the person lives. */
 export async function addAddress(anyCtx: Ctx, input: AddressInput) {
   const ctx = requireMember(anyCtx);
   const contact = await findContact(ctx, input.contact_uuid);
+  await requirePermission(ctx, 'contacts.edit', contact);
   const fields = {
     street: input.street,
     street2: input.street2 ?? null,
@@ -109,6 +128,8 @@ export async function updateAddress(anyCtx: Ctx, addressId: number, patch: Addre
   const contact =
     patch.label !== undefined && patch.contact_uuid ? await findContact(ctx, patch.contact_uuid) : null;
   if (!Object.keys(changes).length && !contact) return;
+  if (contact) await requirePermission(ctx, 'contacts.edit', contact);
+  if (Object.keys(changes).length) await requireEditAddress(ctx, address.id);
 
   await withTx(ctx, async (tx, emit) => {
     if (Object.keys(changes).length) await tx('addresses').where({ id: address.id }).update(changes);
@@ -125,6 +146,7 @@ export async function updateAddress(anyCtx: Ctx, addressId: number, patch: Addre
 export async function linkAddress(anyCtx: Ctx, input: AddressLink) {
   const ctx = requireMember(anyCtx);
   const contact = await findContact(ctx, input.contact_uuid);
+  await requirePermission(ctx, 'contacts.edit', contact);
   const address = await findAddress(ctx, input.address_id);
   return withTx(ctx, async (tx, emit) => {
     const existing = await tx('contact_addresses')
@@ -162,6 +184,7 @@ async function changeLink(
 ): Promise<void> {
   const ctx = requireMember(anyCtx);
   const contact = await findContact(ctx, contactUuid);
+  await requirePermission(ctx, 'contacts.edit', contact);
   await withTx(ctx, async (tx, emit) => {
     const link = tx('contact_addresses').where({
       contact_id: contact.id,

@@ -8,7 +8,7 @@ import { authUrl } from '../utils/auth-url.js';
 export async function renderMomentGarden() {
   const content = document.getElementById('app-content');
 
-  if (state.user?.role !== 'admin' && !state.user?.is_system_admin) {
+  if (state.user?.role !== 'admin') {
     content.innerHTML = `<div class="page-container"><div class="alert alert-danger">${t('admin.accessRequired')}</div></div>`;
     return;
   }
