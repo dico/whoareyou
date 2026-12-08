@@ -111,6 +111,7 @@ const V1_FALLBACK: Record<string, string> = {
   '/settings/signage': '/admin/signage',
   '/settings/circles': '/admin/tenant',
   '/settings/labels': '/admin/labels',
+  '/settings/export': '/admin/export-data',
   '/_ui': '/'
 };
 

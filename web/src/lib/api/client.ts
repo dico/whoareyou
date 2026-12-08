@@ -146,3 +146,34 @@ export async function apiOpen<T>(path: string, body: unknown, schema: Schema<T>)
   if (!res.ok) throw errorFrom(res.status, parsed);
   return schema.parse(parsed);
 }
+
+
+/** The file name in a Content-Disposition header (`attachment; filename="x.zip"`), or `fallback`. */
+export function filenameFrom(disposition: string | null, fallback: string): string {
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition ?? '');
+  const name = match?.[1]?.trim();
+  if (!name) return fallback;
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+/**
+ * Fetches a file (an export) and saves it in the browser's downloads, under the name the
+ * server gives it. The whole file is read into memory first, as v1 did.
+ */
+export async function apiDownload(path: string, fallbackName: string): Promise<string> {
+  const res = await authorized(path, {});
+  if (!res.ok) throw errorFrom(res.status, await bodyOf(res));
+  const name = filenameFrom(res.headers.get('Content-Disposition'), fallbackName);
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  // Give the browser a moment to start the download before the blob goes.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return name;
+}

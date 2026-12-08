@@ -6,6 +6,7 @@ import type { Component } from 'svelte';
 import Bell from '@lucide/svelte/icons/bell';
 import Bot from '@lucide/svelte/icons/bot';
 import House from '@lucide/svelte/icons/house';
+import DatabaseBackup from '@lucide/svelte/icons/database-backup';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import Tags from '@lucide/svelte/icons/tags';
 import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -25,7 +26,8 @@ export type SettingsPath =
   | '/settings/household'
   | '/settings/circles'
   | '/settings/labels'
-  | '/settings/trash';
+  | '/settings/trash'
+  | '/settings/export';
 
 export type SettingsSection = {
   path: SettingsPath;
@@ -105,6 +107,14 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     desc: 'household.trashSectionDesc',
     icon: Trash2,
     tone: 'purple',
+    admin: true
+  },
+  {
+    path: '/settings/export',
+    label: 'export.title',
+    desc: 'export.desc',
+    icon: DatabaseBackup,
+    tone: 'blue',
     admin: true
   }
 ];

@@ -19,3 +19,4 @@ export * from './household.ts';
 export * from './signage.ts';
 export * from './circles.ts';
 export * from './labels.ts';
+export * from './export.ts';

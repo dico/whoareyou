@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { msUntilExpiry } from './auth.ts';
-import { ApiError, errorFrom } from './client.ts';
+import { ApiError, errorFrom, filenameFrom } from './client.ts';
 import { createSseParser } from './sse.ts';
 
 describe('createSseParser', () => {
@@ -64,5 +64,21 @@ describe('errorFrom', () => {
       code: undefined
     });
     expect(errorFrom(502, '<html>Bad gateway</html>').message).toBe('HTTP 502');
+  });
+});
+
+describe('filenameFrom', () => {
+  it('reads the name the server gives a download', () => {
+    expect(filenameFrom('attachment; filename="whoareyou-export-2026-12-08.zip.enc"', 'x')).toBe(
+      'whoareyou-export-2026-12-08.zip.enc'
+    );
+    expect(filenameFrom("attachment; filename*=UTF-8''sikkerhetskopi%20jul.zip", 'x')).toBe(
+      'sikkerhetskopi jul.zip'
+    );
+  });
+
+  it('falls back when there is no name', () => {
+    expect(filenameFrom(null, 'export.zip')).toBe('export.zip');
+    expect(filenameFrom('attachment', 'export.zip')).toBe('export.zip');
   });
 });

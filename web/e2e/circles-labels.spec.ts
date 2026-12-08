@@ -103,6 +103,8 @@ test('a circle is made, changed and deleted, and the composer offers the same', 
 test('labels: made, given to people, moved, renamed, made into a group and deleted', async ({
   page
 }) => {
+  // A long walk through five pages
+  test.slow();
   const api = await fakeCirclesAndLabels(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/v2/settings/labels');
