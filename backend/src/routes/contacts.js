@@ -413,12 +413,14 @@ router.get('/search/global', async (req, res, next) => {
   }
 });
 
-// GET /api/contacts/birth-years — distinct birth years for filter dropdown
+// GET /api/contacts/birth-years — distinct birth years of the people the caller may see
 router.get('/birth-years/list', async (req, res, next) => {
   try {
     const rows = await db('contacts')
       .where({ tenant_id: req.tenantId })
       .whereNull('deleted_at')
+      .modify(filterVisibleContacts(req))
+      .modify(filterSensitiveContacts(req))
       .whereNotNull('birth_year')
       .distinct('birth_year')
       .orderBy('birth_year', 'desc');

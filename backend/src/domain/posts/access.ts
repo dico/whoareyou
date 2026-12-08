@@ -108,11 +108,28 @@ export function postsInBin(ctx: MemberCtx, table = 'posts') {
 export async function findVisiblePost(
   ctx: MemberCtx,
   uuid: string,
-  { sensitive = false, inBin = false } = {}
+  options: { sensitive?: boolean; inBin?: boolean } = {}
+): Promise<PostRow> {
+  return findVisible(ctx, { uuid }, options);
+}
+
+/** findVisiblePost by id, for v1's MomentGarden sync, which refers to posts by id. */
+export async function findVisiblePostById(
+  ctx: MemberCtx,
+  id: number,
+  options: { sensitive?: boolean; inBin?: boolean } = {}
+): Promise<PostRow> {
+  return findVisible(ctx, { id }, options);
+}
+
+async function findVisible(
+  ctx: MemberCtx,
+  key: { uuid: string } | { id: number },
+  { sensitive = false, inBin = false }: { sensitive?: boolean; inBin?: boolean }
 ): Promise<PostRow> {
   const req = viewer(ctx);
   const post = (await db('posts')
-    .where({ uuid, tenant_id: ctx.tenantId })
+    .where({ ...key, tenant_id: ctx.tenantId })
     .modify((q) => (inBin ? q.whereNotNull('deleted_at') : q.whereNull('deleted_at')))
     .modify(filterVisiblePosts(req))
     .modify((q) => {

@@ -26,6 +26,7 @@ import { markMentioned } from '../contacts/service.ts';
 import {
   findGuestPost,
   findVisiblePost,
+  findVisiblePostById,
   guestContactIds,
   postsInBin,
   loadGuest,
@@ -698,13 +699,12 @@ export async function toggleReaction(
 // v1's import routes call these with asSource(ctx, 'import'): import never
 // notifies anyone (events/subscribers/notifications.ts).
 
-/** A post of the tenant by id, as the import refers to them. */
-async function importPost(ctx: Ctx, postId: number): Promise<Pick<PostRow, 'id' | 'uuid'>> {
-  const post = (await db('posts').where({ id: postId, tenant_id: ctx.tenantId }).first('id', 'uuid')) as
-    | Pick<PostRow, 'id' | 'uuid'>
-    | undefined;
-  if (!post) throw new NotFoundError('Post not found');
-  return post;
+/**
+ * A post by id, as the import refers to them: one the importer may see (its visibility,
+ * like every other write to a post), or 404. Ids can be counted, so the tenant is not enough.
+ */
+async function importPost(ctx: MemberCtx, postId: number): Promise<Pick<PostRow, 'id' | 'uuid'>> {
+  return findVisiblePostById(ctx, postId);
 }
 
 /** Files onto a post that lost them in an earlier, failed import. */
@@ -772,23 +772,6 @@ export async function markImportSynced(anyCtx: Ctx, momentId: string): Promise<v
       w.where('external_id', `mg:${momentId}`).orWhere('external_id', `mg:${momentId}:synced`);
     })
     .update({ external_id: `mg:${momentId}:synced` });
-}
-
-/** Removes imported likes and comments that never got a person, before a new sync. */
-export async function clearUnmatchedImports(anyCtx: Ctx): Promise<{ reactions: number; comments: number }> {
-  const ctx = requireMember(anyCtx);
-  return withTx(ctx, async (tx) => {
-    const reactions = (await tx('post_reactions')
-      .where({ tenant_id: ctx.tenantId })
-      .whereNull('contact_id')
-      .del()) as number;
-    const comments = (await tx('post_comments')
-      .where({ tenant_id: ctx.tenantId })
-      .whereNull('contact_id')
-      .where('body', 'like', '[%] %')
-      .del()) as number;
-    return { reactions, comments };
-  });
 }
 
 // ── Memories ────────────────────────────────────────────────────────────────

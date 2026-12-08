@@ -3,8 +3,8 @@ import { db } from '../db.js';
 import { loadGroupTree, descendantIds } from '../utils/group-tree.js';
 import { AppError } from '../utils/errors.js';
 import { decodeHtmlEntities } from '../utils/html-entities.js';
-import { filterSensitivePosts } from '../utils/sensitive.js';
-import { filterVisiblePosts } from '../utils/visibility.js';
+import { filterSensitiveContacts, filterSensitivePosts } from '../utils/sensitive.js';
+import { filterVisibleContacts, filterVisiblePosts } from '../utils/visibility.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { allowedUrl, fetchPublicPage } from '../platform/remote-image.ts';
@@ -174,9 +174,12 @@ router.get('/mg-imported', async (req, res, next) => {
     }
     const contactUuid = req.query.contact_uuid;
 
+    // Only posts the admin may see, by visibility and sensitive mode: the list shows their text
     let query = db('posts')
       .where('posts.tenant_id', req.tenantId)
       .whereNull('posts.deleted_at')
+      .modify(filterVisiblePosts(req))
+      .modify(filterSensitivePosts(req))
       .whereExists(
         db('post_media')
           .whereRaw('post_media.post_id = posts.id')
@@ -184,7 +187,8 @@ router.get('/mg-imported', async (req, res, next) => {
       );
 
     if (contactUuid) {
-      const contact = await db('contacts').where({ uuid: contactUuid, tenant_id: req.tenantId }).first();
+      const contact = await db('contacts').where({ uuid: contactUuid, tenant_id: req.tenantId })
+        .modify(filterVisibleContacts(req)).modify(filterSensitiveContacts(req)).first();
       if (contact) query = query.where('posts.contact_id', contact.id);
     }
 

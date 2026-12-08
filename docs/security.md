@@ -226,8 +226,9 @@ The whole point is that sensitive items are *missing from the response payload* 
 
 - Every read of posts through `visiblePosts` (`domain/posts/access.ts`): `GET /api/posts/timeline`, `/posts/memories/day`, `/posts/map`, `/posts/:uuid/view`, `/posts/:uuid/comments`; and `/posts/gallery`
 - `GET /api/contacts`, `/contacts/:uuid` (returns 404 for sensitive contacts), `/contacts/upcoming-birthdays/list`, `/contacts/search/global` (both contacts and posts results)
-- `GET /api/relationships/family-tree/:uuid` and `/relationships/tree/:uuid` — sensitive contacts are pruned from the tree, orphaned edges dropped
-- `GET /api/books/:uuid/data` — the book's data respects the same filter
+- `GET /api/relationships/graph` — the family tree, only people the caller may see
+- `GET /api/contacts/birth-years/list` and `/api/posts/mg-imported` (admin)
+- Photo books (`/api/books`): the people a book is about, the posts picked for it (`computePostUuids`: create, preview, regenerate), and `GET /api/books/:uuid/data`, which also leaves out posts the caller may not see
 
 ### Toggle endpoint
 `POST /api/auth/sensitive-mode { enabled, durationMinutes }` updates `show_sensitive_until` on the current session only. Predefined durations in the UI: 4 hours (default), until midnight, 1 week, "until I turn it off" (50 years sentinel).
@@ -288,8 +289,8 @@ The threat model is **physical proximity, short window**. The implementation is 
 - Each use creates a fresh session (ephemeral guest linked to share link)
 
 ### Portal Toggles
-- **Global**: `system_settings.portal_enabled` — system admin controls
 - **In code**: `PORTAL_ENABLED` (`config.portal.enabled`), off by default until the app has portal pages (phase 8, 8 Dec 2026). While it is off, every `/api/portal` route and `portalAuthenticate` answer 404, the `/uploads` fallback lets no guest in, and guests get no digest e-mails ([portal.md](portal.md)). The data and `/api/portal-admin` stay.
+- **Global**: `system_settings.portal_enabled` — system admin controls
 - **Per-tenant**: `tenants.portal_enabled` — household admin controls
 - Both checked in `portalAuthenticate` middleware on EVERY request
 
@@ -421,7 +422,7 @@ Token-based, read-only display for TVs — conceptually similar to portal share 
 Each household is on its own. The role is per membership (`users.role` at home, `tenant_members.role` elsewhere), and neither an admin role in another household nor `is_system_admin` gives anything in this one: `requireAdmin` (`domain/auth/household.ts`) and the admin checks in the older routers read only the role here. System administration (`/api/system`) is separate.
 
 - **Roles:** `admin` (Administrator), `member` (Medlem) and `limited` (Begrenset, for children, say). Admins may always do everything.
-- **Permissions:** a fixed list of actions (`shared/contracts/src/permissions.ts`), each `all`, `own` or `none` for members and limited members: `contacts.create`, `contacts.edit`, `contacts.delete`, `posts.delete`, `gifts.delete`, `groups.delete`, `labels.manage`, `circles.manage`, `cleanup`. Members, invitations, roles, trusted networks, sessions, AI access, import and the family portal are admin-only and not in the list.
+- **Permissions:** a fixed list of actions (`shared/contracts/src/permissions.ts`), each `all`, `own` or `none` for members and limited members: `contacts.create`, `contacts.edit`, `contacts.delete`, `posts.delete`, `gifts.delete`, `groups.delete`, `labels.manage`, `circles.manage`, `cleanup`. Members, invitations, roles, trusted networks, sessions, AI access, import and the family portal are admin-only and not in the list. The MomentGarden import (`/api/import`, every route) also reads and writes only posts and people the admin may see ([integrations.md](integrations.md)).
 - **Export is admin-only again** (8 Dec 2026): the backup holds every member's private and circle posts and the whole household, so no role can be given `export`. It stays in `Permissions` (`/auth/me` says `none` for others, so screens can ask), but not in the matrix (`PermissionAction`, `PERMISSION_ACTIONS`): `PUT /api/auth/permissions` refuses it (400), and its only scope for other roles is `none` (`ACTION_SCOPES`), so a grant stored before is ignored. The security log (`audit_log`: sign-ins, IP addresses and devices of every member) is not in the backup (`LEFT_OUT` in `domain/export/tables.ts`).
 - **«own»** is the row's `created_by`. Every action whose rows have it can be `own`: contacts, posts, gift orders, occasions, products, wishes and product links, and groups, labels and circles (migration 097 added the column; older rows have none). A row without `created_by` is never anyone's own. Adding people, export and clean-up are all or nothing.
 - **What the actions cover:** `contacts.edit` also covers a person's addresses and relationships (`domain/addresses`, `domain/relationships`). A change to an address must be allowed for everyone linked to it when the address itself changes.

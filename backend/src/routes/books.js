@@ -7,7 +7,8 @@ import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
 import { processImage } from '../services/image.js';
 import { config } from '../config/index.js';
-import { filterSensitivePosts } from '../utils/sensitive.js';
+import { filterSensitiveContacts, filterSensitivePosts } from '../utils/sensitive.js';
+import { filterVisibleContacts, filterVisiblePosts } from '../utils/visibility.js';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const coverUpload = multer({
@@ -67,12 +68,15 @@ function serializeBook(row) {
 }
 
 // Resolve contact UUIDs to internal IDs within the current tenant.
-// Returns { ids, contacts } — ids only contains contacts that belong to the tenant.
-async function resolveContacts(tenantId, contactUuids) {
+// Returns { ids, contacts } — only contacts of the tenant the caller may see
+// (visibility, and sensitive ones only in sensitive mode).
+async function resolveContacts(req, contactUuids) {
   if (!contactUuids.length) return { ids: [], contacts: [] };
   const rows = await db('contacts')
-    .where({ tenant_id: tenantId })
+    .where({ tenant_id: req.tenantId })
     .whereNull('deleted_at')
+    .modify(filterVisibleContacts(req))
+    .modify(filterSensitiveContacts(req))
     .whereIn('uuid', contactUuids)
     .select('id', 'uuid', 'first_name', 'last_name', 'nickname', 'birth_day', 'birth_month', 'birth_year');
   return { ids: rows.map(r => r.id), contacts: rows };
@@ -80,9 +84,12 @@ async function resolveContacts(tenantId, contactUuids) {
 
 // Compute the chronologically-ordered list of post UUIDs that match a book's
 // filters (contact set + date range + visibility). Used both at creation
-// time (to seed the snapshot) and on regenerate.
-async function computePostUuids(tenantId, contactIds, dateFrom, dateTo, visibilityFilter) {
+// time (to seed the snapshot) and on regenerate. Besides the book's own
+// allow-list, only posts the caller may see, and sensitive ones only in
+// sensitive mode.
+async function computePostUuids(req, contactIds, dateFrom, dateTo, visibilityFilter) {
   if (!contactIds.length) return [];
+  const tenantId = req.tenantId;
   const allowedVisibilities = visibilityFilter === 'shared'
     ? ['shared']
     : ['shared', 'family'];
@@ -92,6 +99,8 @@ async function computePostUuids(tenantId, contactIds, dateFrom, dateTo, visibili
     .whereNull('deleted_at')
     .whereIn('contact_id', contactIds)
     .whereIn('visibility', allowedVisibilities)
+    .modify(filterVisiblePosts(req))
+    .modify(filterSensitivePosts(req))
     .modify((q) => {
       if (dateFrom) q.where('post_date', '>=', dateFrom);
       if (dateTo) q.where('post_date', '<=', dateTo);
@@ -104,6 +113,8 @@ async function computePostUuids(tenantId, contactIds, dateFrom, dateTo, visibili
     .whereNull('posts.deleted_at')
     .whereIn('post_contacts.contact_id', contactIds)
     .whereIn('posts.visibility', allowedVisibilities)
+    .modify(filterVisiblePosts(req))
+    .modify(filterSensitivePosts(req))
     .modify((q) => {
       if (dateFrom) q.where('posts.post_date', '>=', dateFrom);
       if (dateTo) q.where('posts.post_date', '<=', dateTo);
@@ -158,7 +169,7 @@ router.post('/', async (req, res, next) => {
     }
 
     // Validate tenant ownership of every contact
-    const { ids } = await resolveContacts(req.tenantId, contact_uuids);
+    const { ids } = await resolveContacts(req, contact_uuids);
     if (ids.length !== contact_uuids.length) {
       throw new AppError('One or more contacts not found in this tenant', 404);
     }
@@ -170,7 +181,7 @@ router.post('/', async (req, res, next) => {
     // from the very first preview. Subsequent timeline activity won't show
     // up until the user explicitly regenerates.
     const snapshotUuids = await computePostUuids(
-      req.tenantId, ids, date_from || null, date_to || null, visibility,
+      req, ids, date_from || null, date_to || null, visibility,
     );
     layout.snapshot = {
       generatedAt: new Date().toISOString(),
@@ -261,7 +272,7 @@ router.get('/:uuid/data', async (req, res, next) => {
     if (!book) throw new AppError('Book not found', 404);
 
     const contactUuids = parseContactUuids(book.contact_uuids);
-    const { ids: contactIds, contacts } = await resolveContacts(req.tenantId, contactUuids);
+    const { ids: contactIds, contacts } = await resolveContacts(req, contactUuids);
     if (!contactIds.length) {
       return res.json({ book: serializeBook(book), contacts: [], posts: [] });
     }
@@ -277,7 +288,7 @@ router.get('/:uuid/data', async (req, res, next) => {
     let snapshotUuids = snapshot ? snapshot.postUuids : null;
     if (!snapshotUuids) {
       snapshotUuids = await computePostUuids(
-        req.tenantId, contactIds, book.date_from, book.date_to, book.visibility_filter,
+        req, contactIds, book.date_from, book.date_to, book.visibility_filter,
       );
     }
 
@@ -287,13 +298,14 @@ router.get('/:uuid/data', async (req, res, next) => {
 
     // Resolve UUIDs → ids, applying tenant + visibility filters as a defence
     // in depth (a snapshot uuid that no longer matches the filter is dropped).
-    // Also strip sensitive posts when sensitive mode is off — book preview
-    // should respect the same hide rules as the timeline.
+    // Also strip sensitive posts when sensitive mode is off, and posts the
+    // caller may not see — book preview follows the same rules as the timeline.
     const postRows = await db('posts')
       .where({ tenant_id: req.tenantId })
       .whereNull('deleted_at')
       .whereIn('uuid', snapshotUuids)
       .whereIn('visibility', allowedVisibilities)
+      .modify(filterVisiblePosts(req))
       .modify(filterSensitivePosts(req))
       .select('id', 'uuid', 'body', 'post_date', 'contact_id', 'created_at');
 
@@ -450,12 +462,12 @@ router.post('/preview', async (req, res, next) => {
     if (!Array.isArray(contact_uuids) || contact_uuids.length === 0) {
       return res.json({ postCount: 0, estimatedPages: 0 });
     }
-    const { ids: contactIds } = await resolveContacts(req.tenantId, contact_uuids);
+    const { ids: contactIds } = await resolveContacts(req, contact_uuids);
     if (!contactIds.length) {
       return res.json({ postCount: 0, estimatedPages: 0 });
     }
     const uuids = await computePostUuids(
-      req.tenantId, contactIds, date_from || null, date_to || null, visibility_filter,
+      req, contactIds, date_from || null, date_to || null, visibility_filter,
     );
     if (!uuids.length) return res.json({ postCount: 0, estimatedPages: 2 });
 
@@ -479,9 +491,9 @@ router.post('/:uuid/regenerate', async (req, res, next) => {
     if (!book) throw new AppError('Book not found', 404);
 
     const contactUuids = parseContactUuids(book.contact_uuids);
-    const { ids: contactIds } = await resolveContacts(req.tenantId, contactUuids);
+    const { ids: contactIds } = await resolveContacts(req, contactUuids);
     const freshUuids = await computePostUuids(
-      req.tenantId, contactIds, book.date_from, book.date_to, book.visibility_filter,
+      req, contactIds, book.date_from, book.date_to, book.visibility_filter,
     );
 
     const layout = parseLayout(book.layout_options);
@@ -553,9 +565,9 @@ router.get('/:uuid/regenerate-preview', async (req, res, next) => {
     if (!book) throw new AppError('Book not found', 404);
 
     const contactUuids = parseContactUuids(book.contact_uuids);
-    const { ids: contactIds } = await resolveContacts(req.tenantId, contactUuids);
+    const { ids: contactIds } = await resolveContacts(req, contactUuids);
     const freshUuids = await computePostUuids(
-      req.tenantId, contactIds, book.date_from, book.date_to, book.visibility_filter,
+      req, contactIds, book.date_from, book.date_to, book.visibility_filter,
     );
 
     const layout = parseLayout(book.layout_options);

@@ -10,15 +10,30 @@ import { processImage, extractImageMetadata } from '../services/image.js';
 import { config } from '../config/index.js';
 import { asSource, ctxFromRequest } from '../platform/ctx.ts';
 import { markMentioned } from '../domain/contacts/service.ts';
+import { visibleContacts } from '../domain/contacts/access.ts';
+import { visiblePosts } from '../domain/posts/access.ts';
 import {
-  clearUnmatchedImports, createPost, importComment, importReaction, markImportSynced, repairImportedPost,
+  createPost, importComment, importReaction, markImportSynced, repairImportedPost,
 } from '../domain/posts/service.ts';
 
 // Posts from an import go through domain/posts like any other, as source
 // 'import': nobody is notified about them (events/subscribers/notifications.ts).
 const importCtx = (req) => asSource(ctxFromRequest(req), 'import');
 
+// A person of the household the caller may see (visibility, sensitive mode), or undefined
+const findContact = (req, uuid) => db('contacts')
+  .where('contacts.uuid', uuid)
+  .modify(visibleContacts(ctxFromRequest(req)))
+  .first();
+
 const router = Router();
+
+// The import is for the household's admin, every route (docs/security.md), and before
+// multer takes a ZIP. It sees and touches only what the admin may see.
+router.use((req, res, next) => {
+  if (req.user.role !== 'admin') return next(new AppError('Admin access required', 403));
+  next();
+});
 
 const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
 const VIDEO_EXTS = ['.mp4', '.mov', '.avi', '.webm'];
@@ -41,15 +56,7 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
     if (!req.file) throw new AppError('No ZIP file uploaded', 400);
     if (!req.body.contact_uuid) throw new AppError('contact_uuid is required', 400);
 
-    // Verify admin
-    if (req.user.role !== 'admin') {
-      throw new AppError('Admin access required', 403);
-    }
-
-    const contact = await db('contacts')
-      .where({ uuid: req.body.contact_uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .first();
+    const contact = await findContact(req, req.body.contact_uuid);
     if (!contact) throw new AppError('Contact not found', 404);
     const ctx = importCtx(req);
 
@@ -105,10 +112,11 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
       .select('post_media.original_name');
     const importedNames = new Set(existingMedia.map(m => m.original_name));
 
-    // Find orphaned posts (have caption text but no media — failed previous import)
+    // Find orphaned posts (have caption text but no media — failed previous import),
+    // among the posts the admin may see: files are added to them
     const orphanedPosts = await db('posts')
-      .where({ contact_id: contact.id, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
+      .where({ contact_id: contact.id })
+      .modify(visiblePosts(ctx))
       .whereNotExists(db('post_media').whereRaw('post_media.post_id = posts.id'))
       .select('id', 'body', 'post_date');
     const orphanByCaption = new Map();
@@ -346,15 +354,13 @@ router.get('/momentgarden/sync-ids', async (req, res, next) => {
   try {
     if (!req.query.contact_uuid) throw new AppError('contact_uuid is required', 400);
 
-    const contact = await db('contacts')
-      .where({ uuid: req.query.contact_uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .first();
+    const contact = await findContact(req, req.query.contact_uuid);
     if (!contact) throw new AppError('Contact not found', 404);
 
     let query = db('post_media')
       .join('posts', 'post_media.post_id', 'posts.id')
-      .where({ 'posts.contact_id': contact.id, 'posts.tenant_id': req.tenantId })
+      .where({ 'posts.contact_id': contact.id })
+      .modify(visiblePosts(ctxFromRequest(req)))
       .whereNotNull('post_media.external_id')
       .where('post_media.external_id', 'like', 'mg:%');
 
@@ -394,10 +400,7 @@ router.post('/momentgarden/discover-users', async (req, res, next) => {
     const { cookie, contact_uuid } = req.body;
     if (!cookie || !contact_uuid) throw new AppError('cookie and contact_uuid are required', 400);
 
-    const contact = await db('contacts')
-      .where({ uuid: contact_uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
-      .first();
+    const contact = await findContact(req, contact_uuid);
     if (!contact) throw new AppError('Contact not found', 404);
 
     // Format cookie
@@ -406,7 +409,8 @@ router.post('/momentgarden/discover-users', async (req, res, next) => {
     // Get moment IDs
     const mgMedia = await db('post_media')
       .join('posts', 'post_media.post_id', 'posts.id')
-      .where({ 'posts.contact_id': contact.id, 'posts.tenant_id': req.tenantId })
+      .where({ 'posts.contact_id': contact.id })
+      .modify(visiblePosts(ctxFromRequest(req)))
       .whereNotNull('post_media.external_id')
       .where('post_media.external_id', 'like', 'mg:%')
       .select('post_media.external_id');
@@ -464,10 +468,9 @@ router.post('/momentgarden/discover-users', async (req, res, next) => {
 
     const mgUsers = [...usersMap.values()];
 
-    // Attempt to match against WhoareYou contacts
+    // Attempt to match against the people the admin may see
     const allContacts = await db('contacts')
-      .where({ tenant_id: req.tenantId })
-      .whereNull('deleted_at')
+      .modify(visibleContacts(ctxFromRequest(req)))
       .select('id', 'uuid', 'first_name', 'last_name',
         db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`));
 
@@ -547,21 +550,16 @@ router.post('/momentgarden/discover-users', async (req, res, next) => {
   }
 });
 
-// POST /api/import/momentgarden/cleanup — remove old MG reactions/comments without contact_id (before re-sync)
 // POST /api/import/momentgarden/manual — add a single MG post manually
 router.post('/momentgarden/manual', async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin') {
-      throw new AppError('Admin access required', 403);
-    }
-
     const { contact_uuid, author_contact_uuid, post_date, body, mg_moment_id } = req.body;
     if (!contact_uuid || !author_contact_uuid) throw new AppError('contact_uuid and author_contact_uuid required', 400);
 
-    const contact = await db('contacts').where({ uuid: contact_uuid, tenant_id: req.tenantId }).whereNull('deleted_at').first();
+    const contact = await findContact(req, contact_uuid);
     if (!contact) throw new AppError('Contact not found', 404);
 
-    const authorContact = await db('contacts').where({ uuid: author_contact_uuid, tenant_id: req.tenantId }).first();
+    const authorContact = await findContact(req, author_contact_uuid);
     if (!authorContact) throw new AppError('Author contact not found', 404);
 
     // An MG marker in place of a file, so the sync can pick up likes and comments
@@ -577,26 +575,23 @@ router.post('/momentgarden/manual', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/momentgarden/cleanup', async (req, res, next) => {
-  try {
-    const { reactions: deletedReactions, comments: deletedComments } = await clearUnmatchedImports(importCtx(req));
-    res.json({
-      message: `Cleaned up ${deletedReactions} reactions and ${deletedComments} comments without contact mapping. Ready for re-sync.`,
-      deleted_reactions: deletedReactions,
-      deleted_comments: deletedComments,
-    });
-  } catch (err) { next(err); }
-});
+// POST /api/import/momentgarden/cleanup is gone (v2-plan §10, 2026-12-08): an imported
+// heart or comment without a person is stored like a member's own (user_id, no contact_id),
+// so it could not be told apart from them, and the cleanup took everyone's.
 
-// POST /api/import/momentgarden/sync-one — sync loves + comments for ONE moment
-// Query param: ?dry_run=true → return data without saving
+// POST /api/import/momentgarden/sync-one — sync loves + comments for ONE moment, onto a
+// post the admin may see (domain/posts importPost). Query: ?dry_run=true → only fetch.
 router.post('/momentgarden/sync-one', async (req, res, next) => {
   try {
     const { cookie: rawCookie, moment_id, post_id, user_map } = req.body;
     if (!rawCookie || !moment_id || !post_id) throw new AppError('cookie, moment_id and post_id are required', 400);
+    if (!/^\d+$/.test(String(moment_id))) throw new AppError('moment_id must be a number', 400);
 
     const dryRun = req.query.dry_run === 'true';
     const ctx = importCtx(req);
+    // The post must be one the admin may see, before anything is fetched (404 otherwise)
+    const target = await db('posts').where('posts.id', Number(post_id) || 0).modify(visiblePosts(ctx)).first('posts.id');
+    if (!target) throw new AppError('Post not found', 404);
     const cookie = rawCookie.includes('CakeCookie') ? rawCookie : `CakeCookie%5BAuth%5D%5BUser%5D=${rawCookie}`;
 
     let loves = 0;
@@ -623,9 +618,8 @@ router.post('/momentgarden/sync-one', async (req, res, next) => {
             const contactUuid = nickname && user_map?.[nickname];
             let contactId = null;
             if (contactUuid) {
-              // user_map is user-supplied; it must not let a UUID from another
-              // tenant leak a cross-tenant contact reference into our rows.
-              const contact = await db('contacts').where({ uuid: contactUuid, tenant_id: req.tenantId }).first();
+              // user_map is user-supplied: only people of this household the admin may see
+              const contact = await findContact(req, contactUuid);
               if (contact) contactId = contact.id;
             }
             // Once per person (the service skips one that is there)
@@ -661,8 +655,8 @@ router.post('/momentgarden/sync-one', async (req, res, next) => {
             const contactUuid = nickname && user_map?.[nickname];
             let contactId = null;
             if (contactUuid) {
-              // Tenant scope — same reasoning as loves above.
-              const contact = await db('contacts').where({ uuid: contactUuid, tenant_id: req.tenantId }).first();
+              // Same as for loves above
+              const contact = await findContact(req, contactUuid);
               if (contact) contactId = contact.id;
             }
 

@@ -28,6 +28,11 @@ After import, optionally sync from MomentGarden's API:
 5. Synced moments marked with `:synced` suffix in `external_id`
 6. Re-sync toggle for updating with new comments
 
+### Access
+- Every route under `/api/import` is for the household's admin (403 for others), checked before a ZIP is taken in.
+- The import only sees and touches what the admin may see: the person it is for, the people the sync maps nicknames to and matches names against, and the posts (`sync-ids`, `discover-users`, and `sync-one`, which answers 404 for a post the admin cannot see before it fetches anything). An earlier failed import is repaired only on posts the admin can see.
+- `POST /momentgarden/cleanup` is gone (8 Dec 2026). It removed every heart without a person and every comment starting with `[…] ` in the household, before a new sync. An imported heart without a person is stored as the importer's own (`user_id`, no `contact_id`), so it cannot be told apart from members' ordinary hearts, and the cleanup took those too.
+
 ### Technical Details
 - Backend: `routes/import.js` with `adm-zip` for extraction
 - Moment ID extracted from filename prefix (e.g., `21483371_abc.JPEG` → `mg:21483371`)

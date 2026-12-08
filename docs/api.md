@@ -116,7 +116,7 @@ Writing posts:
 | DELETE | `/:uuid/comments/:id` | Delete own comment |
 | POST | `/:uuid/reactions` | Toggle reaction (❤️) |
 | PUT | `/:uuid/author` | Admin: reassign post author. Accepts `{ contact_uuid }` (any contact), `{ user_id }`, or `{ guest_id }`. Sets `author_contact_id` directly — works for contacts without user/guest accounts. |
-| GET | `/mg-imported` | Admin: MomentGarden-imported posts, for reassigning authors |
+| GET | `/mg-imported` | Admin: MomentGarden-imported posts the admin may see (visibility, sensitive mode), for reassigning authors |
 | PUT | `/mg-bulk-author` | Admin: reassign the author on many MomentGarden-imported posts |
 
 The bin and clean-up:
@@ -152,8 +152,6 @@ The bin and clean-up:
 | POST | `/` | Create relationship |
 | PUT | `/:id` | Update relationship |
 | DELETE | `/:id` | Delete relationship |
-| GET | `/tree/:uuid` | Relationship graph (all types, hop-based depth) |
-| GET | `/family-tree/:uuid` | Generation-based family tree (parent/child only) |
 | GET | `/suggestions` | Auto-suggested missing relationships (9 rules) |
 | POST | `/suggestions/dismiss` | Dismiss a suggestion |
 | POST | `/suggestions/restore` | Restore dismissed suggestion |
@@ -385,7 +383,7 @@ Data export with two modes: instant JSON ZIP (`GET /data`) and full backup with 
 System settings, SMTP config, tenant management, IP security.
 
 ### Import (`/api/import`)
-MomentGarden ZIP import, loves/comments sync with user mapping. The app has no page for it yet (phase 8).
+MomentGarden ZIP import, loves/comments sync with user mapping. **Admin only**, every route, and only for posts and people the admin may see. The app has no page for it yet (phase 8). See [integrations.md](integrations.md).
 
 ### Portal (`/api/portal`)
 Guest auth (login, share link), timeline, comments, reactions. See [portal.md](portal.md). The portal has no pages yet (phase 8), and is off in code until then (`PORTAL_ENABLED`): every route answers 404.

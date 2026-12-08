@@ -113,13 +113,7 @@ The page reads each row as a sentence ("Thea is stored as uncle/aunt of Robert")
 
 ## Family Tree
 
-`GET /api/relationships/family-tree/:uuid?generations=N` builds a generation-based tree:
-- Uses parent/child edges only for generation assignment
-- Ancestors: BFS upward (following "parent" edges — other is my parent, gen-1)
-- Descendants: BFS downward (following "child" edges — other is my child, gen+1)
-- Siblings of root: same generation (gen 0)
-- Partners: placed beside their partner, no further traversal
-- Depth = number of generations, not relationship hops
+The tree in the app is drawn from `GET /api/relationships/graph` (`domain/relationships/queries.ts`): every person the caller may see (visibility, sensitive mode) and the relationships between them. v1's `/family-tree/:uuid` and `/tree/:uuid` were removed on 8 Dec 2026: nothing used them after the switch, and they did not leave out people other members had made private.
 
 ## Edit Sheet
 
