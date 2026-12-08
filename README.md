@@ -24,7 +24,7 @@ Keep track of the people in your life: birthdays, addresses, how you met, what y
 |---------|-------------|
 | **Contacts** | Full contact management with photos, custom fields, social media links, favorites, and soft delete |
 | **Timeline** | Universal post system with photos, videos, documents, @-mentions, comments, and reactions |
-| **Family portal** | Share timelines with extended family via guest accounts or shareable links — no app needed |
+| **Family portal** | Share timelines with extended family via guest accounts or shareable links — no app needed. The data and API are in place; the pages are being rebuilt in the new app |
 | **Relationships** | 21 relationship types with bidirectional linking, family tree visualization, and auto-suggestions |
 | **Addresses & Maps** | Geocoded addresses with interactive maps, address history, and household views |
 | **Gifts** | Gift planning with events, product catalog (URL scraping), wishlists, status tracking, and smart visibility |
@@ -41,22 +41,22 @@ Keep track of the people in your life: birthdays, addresses, how you met, what y
 - **Life events** — 10 types with icons, anniversary reminders, timeline integration
 - **Reminders & notifications** — birthday auto-alerts, custom reminders, in-app notification bell
 - **Global search** — search contacts, posts, companies from anywhere
-- **MomentGarden import** — migrate photos, videos, and captions from MomentGarden exports
+- **MomentGarden import** — migrate photos, videos, and captions from MomentGarden exports (API in place; the page is being rebuilt)
 - **Email notifications** — configurable SMTP, login alerts, welcome emails
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | Vanilla ES6+ JavaScript, Bootstrap 5, Leaflet |
-| Backend | Node.js, Express, Knex.js |
+| App | SvelteKit (Svelte 5, TypeScript) single-page app, TanStack Query, Leaflet |
+| Backend | Node.js, Express, Knex.js, zod contracts shared with the app |
 | Database | MySQL 8+ |
 | Images | sharp (WebP, thumbnails, EXIF stripping) |
 | Auth | bcrypt + JWT + TOTP 2FA + Passkeys (WebAuthn) |
 | Geocoding | Nominatim (OpenStreetMap) — no API key needed |
 | Hosting | Docker (Alpine + Nginx reverse proxy) |
 
-No build step. No framework lock-in. No external service dependencies.
+One container serves the app and the API on the same address. No external service dependencies.
 
 ## Getting Started
 
@@ -91,8 +91,9 @@ Developer documentation is in the [docs/](docs/) folder:
 - [Architecture](docs/architecture.md) — tech stack, project structure
 - [Database](docs/database.md) — schema, tables, migrations
 - [API Reference](docs/api.md) — all REST endpoints
-- [Frontend Guide](docs/frontend.md) — components, pages, patterns
-- [Design Guidelines](docs/design-guidelines.md) — UI/UX rules
+- [The app](web/README.md) — folders, components, texts, build rules
+- [Design Guidelines](docs/v2-design.md) — UI rules (Norwegian)
+- [Testing](docs/testing.md) — unit, API and browser tests
 - [Security](docs/security.md) — auth flow, IP security, audits
 - [Integrations](docs/integrations.md) — MomentGarden, SMTP, geolocation
 - [Family Portal](docs/portal.md) — portal architecture
@@ -107,5 +108,5 @@ Developer documentation is in the [docs/](docs/) folder:
 - [Claude Code](https://claude.ai/claude-code) — AI-assisted development
 - [OpenStreetMap](https://www.openstreetmap.org/) & [Nominatim](https://nominatim.org/) — maps and geocoding
 - [Leaflet](https://leafletjs.com/) — interactive maps
-- [Bootstrap](https://getbootstrap.com/) — UI framework
+- [Svelte](https://svelte.dev/) and [SvelteKit](https://svelte.dev/docs/kit) — the app
 - [sharp](https://sharp.pixelplumbing.com/) — image processing
