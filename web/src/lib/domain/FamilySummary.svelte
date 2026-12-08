@@ -119,6 +119,7 @@
           <ul class="members">
             {#each group.list as r (r.relationship_id)}
               <li>
+                <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the caller -->
                 <a href={hrefFor(r.person.uuid)}>
                   <Avatar name={fullName(r.person)} src={mediaUrl(r.person.avatar)} size="xs" />
                   <span class="name">{fullName(r.person)}</span>
