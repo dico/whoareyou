@@ -4,9 +4,9 @@
 
 WhoareYou is designed for self-hosting on private networks. Security is layered:
 
-1. **Authentication** — bcrypt passwords, short-lived JWTs (15 min), refresh tokens (30 days)
+1. **Authentication** — bcrypt passwords, short-lived JWTs (15 min) kept in memory, refresh tokens (30 days) in an httpOnly cookie
 2. **Two-factor** — TOTP with backup codes, or passwordless passkeys (WebAuthn)
-3. **IP security** — login IP whitelist, country whitelist via ipgeolocation.io
+3. **IP security** — IP whitelist and country whitelist (via ipgeolocation.io) for every request to the app
 4. **Tenant isolation** — every query scoped by `tenant_id` via middleware
 5. **Portal isolation** — guest users in separate table with contactIds-only access
 
@@ -14,7 +14,7 @@ WhoareYou is designed for self-hosting on private networks. Security is layered:
 
 The following assessment was performed by Claude (AI) based on a review of the actual source code. This is **not** a professional penetration test — it is an automated review for transparency.
 
-*Last audited: 2026-03-29 (round 4)*
+*Last audited: 2026-03-29 (round 4). Later rounds and the review of 8 December 2026 are in [docs/security.md](docs/security.md).*
 
 ### Summary
 
@@ -47,7 +47,6 @@ The following assessment was performed by Claude (AI) based on a review of the a
 
 | Risk | Mitigation |
 |------|-----------|
-| Access tokens valid until JWT expiry after session revocation | 15-minute token TTL + auto-refresh |
 | CORS permissive in development | Set `CORS_ORIGIN` in production |
 | Docker runs as root | Use non-root user for production hardening |
 
@@ -58,7 +57,7 @@ The following assessment was performed by Claude (AI) based on a review of the a
 3. **Secure your database.** Strong passwords, restricted network access, private network.
 4. **Restrict CORS.** Set `CORS_ORIGIN` to your specific domain in production.
 5. **Back up your data.** Regular database and upload folder backups.
-6. **Enable IP security.** Whitelist your IP ranges and/or country in System Admin → IP Security.
+6. **Enable IP security.** Whitelist your IP ranges and/or country in Settings → System administration → IP and country.
 7. **Enable 2FA.** Require two-factor authentication for all users, especially on public-facing instances.
 
 ## Privacy

@@ -46,7 +46,7 @@ The refresh token is the cookie `way_refresh` (`http/refresh-cookie.ts`), never 
 
 ### Session Management
 - Max 10 sessions per user
-- Sessions visible in profile (device, IP, country flag, last activity)
+- Sessions visible in Innstillinger → Sikkerhet (device, IP, country, last activity)
 - Revoke individual or all sessions
 - Password change revokes all other sessions
 - Hourly cleanup of expired sessions
@@ -132,7 +132,7 @@ For users without TOTP logging in from outside the trusted network. Implemented 
 - Weaker than TOTP/passkey: anyone with the mailbox + the password gets in. Accepted as a usability trade-off for household members; after login, the user is offered a passkey (below).
 
 ## Passkeys (WebAuthn)
-- Register in Profile → Security, or from the offer after a password login
+- Register in Innstillinger → Sikkerhet, or from the offer after a password login
 - Login without password
 - Bypasses 2FA (hardware auth is stronger)
 - Requires HTTPS
@@ -289,7 +289,6 @@ The threat model is **physical proximity, short window**. The implementation is 
 
 ### Accepted Risks
 - localStorage for portal tokens: v1's portal pages kept them there. The portal has no pages now; its pages in the app (phase 8) should keep the refresh token out of the page, as the app does
-- 15-minute window after session revocation (access token TTL)
 - Query parameter tokens for media (needed for `<img src>`, short-lived tokens only)
 - 365-day session expiry (designed for grandparents; admin can revoke)
 
