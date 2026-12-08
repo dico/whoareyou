@@ -1,0 +1,213 @@
+<!--
+  Add, change or delete a life event (married, moved, a new job …) in a Sheet: the kind, the
+  date, a few words, others it is about, and whether to be reminded every year. From the ⋯
+  menu on a person page, or a milestone in their timeline. v1's /api/life-events as it is.
+-->
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import Trash from '@lucide/svelte/icons/trash-2';
+  import type { ProfileLifeEvent } from '#contracts';
+  import { mediaUrl } from '#lib/api/media.ts';
+  import { directoryQuery } from '#lib/api/queries/contacts.ts';
+  import {
+    deleteLifeEvent,
+    lifeEventTypesQuery,
+    saveLifeEvent
+  } from '#lib/api/queries/life-events.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import Button from '#lib/ui/Button.svelte';
+  import Chip from '#lib/ui/Chip.svelte';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import DateInput from '#lib/ui/DateInput.svelte';
+  import FormError from '#lib/ui/FormError.svelte';
+  import Input from '#lib/ui/Input.svelte';
+  import Select from '#lib/ui/Select.svelte';
+  import Sheet from '#lib/ui/Sheet.svelte';
+  import Toggle from '#lib/ui/Toggle.svelte';
+  import { lifeEventType } from './life.ts';
+  import { fullName, type PickPerson, type Picked } from './people.ts';
+  import PersonPicker from './PersonPicker.svelte';
+
+  let {
+    open = $bindable(false),
+    person,
+    event
+  }: {
+    open: boolean;
+    /** Whose page it is on: a new event is theirs. */
+    person: { uuid: string };
+    /** Missing: a new one. */
+    event?: ProfileLifeEvent;
+  } = $props();
+
+  const types = createQuery(() => lifeEventTypesQuery());
+  const directory = createQuery(() => ({ ...directoryQuery(), enabled: open }));
+  const save = createMutation(() => saveLifeEvent);
+  const remove = createMutation(() => deleteLifeEvent);
+
+  let typeId = $state(0);
+  let date = $state<string | null>(null);
+  let description = $state('');
+  let annually = $state(false);
+  let others = $state<PickPerson[]>([]);
+  let adding = $state<Picked | null>(null);
+  let errors = $state<Record<string, string>>({});
+  let failure = $state('');
+
+  const typeList = $derived(types.data?.types ?? []);
+
+  $effect(() => {
+    if (!open) return;
+    untrack(() => {
+      typeId = typeList.find((ty) => ty.name === event?.type)?.id ?? 0;
+      date = event?.date ?? null;
+      description = event?.description ?? '';
+      annually = event?.remind_annually ?? false;
+      others = event?.people.map((p) => ({ ...p, avatar: null })) ?? [];
+      errors = {};
+      failure = '';
+    });
+  });
+
+  // The kinds arrive after the sheet opens the first time.
+  $effect(() => {
+    if (open && !typeId && event && typeList.length) {
+      typeId = typeList.find((ty) => ty.name === event.type)?.id ?? 0;
+    }
+  });
+
+  $effect(() => {
+    if (!adding) return;
+    const picked = adding;
+    adding = null;
+    if (!('person' in picked)) return;
+    const p = picked.person;
+    if (!others.some((o) => o.uuid === p.uuid)) others = [...others, p];
+  });
+
+  function submit(e: SubmitEvent) {
+    e.preventDefault();
+    errors = {};
+    failure = '';
+    if (!typeId) errors.event_type_id = t('lifeEvents.chooseType');
+    if (!date) errors.event_date = t('people.life.dateMissing');
+    if (!typeId || !date) return;
+    save.mutate(
+      {
+        contact: person.uuid,
+        uuid: event?.uuid,
+        values: {
+          event_type_id: typeId,
+          event_date: date,
+          description: description.trim() || null,
+          remind_annually: annually,
+          linked_contact_uuids: others.map((o) => o.uuid)
+        }
+      },
+      {
+        onSuccess: () => (open = false),
+        onError: (error) => (failure = t('people.edit.failed', { message: error.message }))
+      }
+    );
+  }
+
+  async function drop() {
+    if (!event) return;
+    const ok = await confirmDialog({
+      title: t('people.life.deleteConfirm'),
+      confirmLabel: t('people.edit.remove'),
+      danger: true
+    });
+    if (ok) remove.mutate({ uuid: event.uuid }, { onSuccess: () => (open = false) });
+  }
+</script>
+
+<Sheet bind:open title={event ? t('people.life.edit') : t('lifeEvents.add')}>
+  <form id="life-form" class="form" onsubmit={submit} novalidate>
+    <FormError message={failure} />
+    <Select
+      label={t('lifeEvents.eventType')}
+      bind:value={typeId}
+      options={[
+        { value: 0, label: t('lifeEvents.chooseType'), disabled: true },
+        ...typeList.map((ty) => ({ value: ty.id, label: lifeEventType(ty.name) }))
+      ]}
+      error={errors.event_type_id}
+    />
+    <DateInput label={t('lifeEvents.date')} bind:value={date} error={errors.event_date} required />
+    <Input
+      label={t('people.life.description')}
+      bind:value={description}
+      optional
+      autocomplete="off"
+    />
+    <fieldset class="people">
+      <legend>{t('lifeEvents.linkedContacts')}</legend>
+      {#if others.length}
+        <div class="chips">
+          {#each others as o (o.uuid)}
+            <Chip
+              label={fullName(o)}
+              avatar={{ name: fullName(o), src: mediaUrl(o.avatar) }}
+              onremove={() => (others = others.filter((x) => x.uuid !== o.uuid))}
+            />
+          {/each}
+        </div>
+      {/if}
+      <PersonPicker
+        label={t('lifeEvents.linkContact')}
+        people={directory.data?.people ?? []}
+        exclude={[person.uuid, ...others.map((o) => o.uuid)]}
+        allowNew={false}
+        bind:value={adding}
+      />
+    </fieldset>
+    <Toggle label={t('lifeEvents.remindAnnually')} bind:checked={annually} />
+  </form>
+  {#snippet footer()}
+    {#if event}
+      <Button variant="danger" icon={Trash} onclick={drop} loading={remove.isPending}>
+        {t('people.edit.remove')}
+      </Button>
+      <span class="grow"></span>
+    {/if}
+    <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
+    <Button variant="primary" type="submit" form="life-form" loading={save.isPending}>
+      {t('people.edit.save')}
+    </Button>
+  {/snippet}
+</Sheet>
+
+<style>
+  .form {
+    display: grid;
+    gap: var(--s4);
+  }
+
+  .people {
+    display: grid;
+    gap: var(--s2);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    margin-bottom: var(--s2);
+    padding: 0;
+    font-size: var(--t-sm);
+    font-weight: 600;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+
+  .grow {
+    flex: 1;
+  }
+</style>

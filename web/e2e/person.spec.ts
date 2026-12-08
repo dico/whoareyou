@@ -1,5 +1,7 @@
-// A person's page (drafts 02 and 02b) with faked profiles: a child in the family and an
-// acquaintance, at phone and desktop width, and the page for someone who is not there.
+// A person's page (draft 02, reworked 8 December) with faked profiles: a child in the family
+// and an acquaintance, at phone and desktop width, and the page for someone who is not there.
+// The timeline is the page; «Om», Familie and Gaver sit beside it on a computer, and under
+// the «Om» tab on a phone.
 import { test, expect } from './fixtures.ts';
 
 test.beforeEach(async ({ page }) => {
@@ -18,6 +20,7 @@ for (const [who, uuid, name] of [
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/v2/contacts/${uuid}`);
       await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+      await expect(page.locator('[data-post]').first()).toBeVisible();
       await expect(page).toHaveScreenshot(`person-${who}-${device}-light.png`, {
         fullPage: true
       });
@@ -25,28 +28,82 @@ for (const [who, uuid, name] of [
   }
 }
 
-test('family: what they are to you, the family card and the timeline', async ({ page }) => {
+test('family: the timeline with a milestone, and Om and Familie beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/v2/contacts/p-ella');
   await expect(page.getByText('Barn · 8 år · Trondheim')).toBeVisible();
   await expect(page.getByText('Fyller 9 om 118 dager')).toBeVisible();
-  const family = page.getByRole('list', { name: 'Familie' });
+  // The timeline is the page: the prompt, the post, and the move as a milestone after it.
+  await expect(page.getByRole('button', { name: 'Skriv noe om Ella …' })).toBeVisible();
+  await expect(page.locator('[data-post="t-snow"]')).toBeVisible();
+  const moved = page.getByRole('button', { name: 'Åpne Flyttet sammen med Jakob' });
+  await expect(moved).toContainText('1. august 2024 · Til Trondheim');
+  await moved.click();
+  const sheet = page.getByRole('dialog', { name: 'Endre livshendelse' });
+  await expect(sheet.getByRole('combobox', { name: 'Hendelsestype' })).toHaveValue('2');
+  await sheet.getByRole('button', { name: 'Avbryt' }).click();
+
+  const side = page.getByRole('complementary', { name: 'Om Ella' });
+  await expect(side.getByRole('heading', { name: 'Om Ella' })).toBeVisible();
+  await expect(side).toContainText('Liker');
+  await expect(side).toContainText('Dinosaurer');
+  await expect(side).toContainText('Klassen');
+  await expect(side.getByRole('link', { name: 'Lilleby skole' })).toBeVisible();
+  await expect(side).toContainText('Allergisk mot nøtter');
+  const family = side.getByRole('list', { name: 'Familie' });
   await expect(family.getByRole('link', { name: /Kari Nordby/ })).toBeVisible();
   await expect(family).toContainText('Besteforeldre');
   await expect(family).toContainText('Leif, Aud og Marit');
-  await expect(page.getByRole('heading', { name: 'Siste fra tidslinjen' })).toBeVisible();
-  // Family is always followed, and there is nothing to explain.
+  // Who lives there, as faces under «Bor»; the rest behind «Vis husstand og adresser».
+  const faces = side.getByRole('list', { name: 'Bor sammen med' });
+  await expect(faces.getByRole('link')).toHaveCount(2);
+  await expect(faces.getByRole('link', { name: 'Jakob', exact: true })).toBeVisible();
+  await side.getByRole('button', { name: 'Vis husstand og adresser' }).click();
+  await expect(side.getByRole('button', { name: 'Legg til adresse' })).toBeVisible();
+
+  // Family is always followed, and there is no «Oversikt» any more.
   await expect(page.getByRole('button', { name: 'Følg' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Slik kjenner dere hverandre' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Oversikt' })).toHaveCount(0);
 });
 
-test('acquaintance: how you know each other, contact buttons and «Følg»', async ({ page }) => {
+test('a reminder shows while it is active, and is marked done', async ({ page }) => {
+  await page.goto('/v2/contacts/p-ella');
+  await expect(page.getByRole('button', { name: /Kjøp skøyter · om 2 dager/ })).toBeVisible();
+  await expect(page.getByText('Påmelding til skirenn')).toHaveCount(0);
+  const done = page.waitForRequest(
+    (r) => r.method() === 'PUT' && r.url().endsWith('/api/reminders/1')
+  );
+  await page.getByRole('button', { name: 'Marker «Kjøp skøyter» som gjort' }).click();
+  expect((await done).postDataJSON()).toEqual({ is_completed: true });
+});
+
+test('acquaintance: Om with groups and contact info, contact buttons and «Følg»', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/v2/contacts/p-marte');
   await expect(page.getByText('Forelder til Sofie · 3B, Lilleby skole')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Slik kjenner dere hverandre' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ring' })).toHaveAttribute('href', 'tel:91234567');
   await expect(page.getByRole('link', { name: 'SMS' })).toHaveAttribute('href', 'sms:91234567');
+  // Only Tidslinje: no tabs on a computer.
+  await expect(page.getByRole('navigation', { name: 'Om Marte Haugen' })).toHaveCount(0);
+
+  const side = page.getByRole('complementary', { name: 'Om Marte' });
+  await expect(side).toContainText('Skole');
+  await expect(side).toContainText('3B, Lilleby skole · Forelder');
+  await expect(side).toContainText('Grupper');
+  await expect(side).toContainText('Byåsen J2018 · Lagleder');
+  await expect(side).toContainText('Møttes på foreldremøtet i 1. klasse');
+  const info = side.getByRole('list', { name: 'Kontaktinfo' });
+  await expect(info.getByRole('link', { name: 'facebook.com/marte.haugen' })).toHaveAttribute(
+    'href',
+    'https://www.facebook.com/marte.haugen'
+  );
+  await expect(info.getByRole('link', { name: 'marte@example.com' })).toHaveAttribute(
+    'href',
+    'mailto:marte@example.com'
+  );
   // No nagging about a birthday nobody has entered.
-  // (The edit sheet has a «Bursdag» field, but it is closed.)
   await expect(page.getByText('Bursdag', { exact: true }).filter({ visible: true })).toHaveCount(0);
 
   const followed = page.waitForRequest(
@@ -56,17 +113,46 @@ test('acquaintance: how you know each other, contact buttons and «Følg»', asy
   expect((await followed).postDataJSON()).toEqual({ is_favorite: true });
 });
 
-test('family: Tidslinje and Bilder tabs, and a post about them', async ({ page }) => {
+test('contact info: a pasted link is recognised, Enter saves it, and the guess can be changed', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/contacts/p-marte');
+  const side = page.getByRole('complementary', { name: 'Om Marte' });
+  const quick = side.getByRole('textbox', { name: 'Legg til kontaktinfo' });
+
+  await quick.fill('instagram.com/marte');
+  await expect(side.getByRole('button', { name: 'Instagram' })).toBeVisible();
+  let saved = page.waitForRequest(
+    (r) => r.method() === 'POST' && r.url().endsWith('/api/contacts/p-marte/fields')
+  );
+  await quick.press('Enter');
+  expect((await saved).postDataJSON()).toEqual({
+    field_type_id: 5,
+    value: 'https://instagram.com/marte'
+  });
+  await expect(quick).toHaveValue('');
+  const info = side.getByRole('list', { name: 'Kontaktinfo' });
+  await expect(info.getByRole('link', { name: 'instagram.com/marte' })).toBeVisible();
+
+  // A web site that is really her LinkedIn: the guess is changed before saving.
+  await quick.fill('haugen.no/cv');
+  await side.getByRole('button', { name: 'Nettside' }).click();
+  await page.getByRole('menuitemradio', { name: 'LinkedIn' }).click();
+  saved = page.waitForRequest(
+    (r) => r.method() === 'POST' && r.url().endsWith('/api/contacts/p-marte/fields')
+  );
+  await quick.press('Enter');
+  expect((await saved).postDataJSON()).toEqual({ field_type_id: 6, value: 'https://haugen.no/cv' });
+});
+
+test('family: Tidslinje and Bilder tabs, a photo shown large, and a post about them', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/v2/contacts/p-ella');
   const tabs = page.getByRole('navigation', { name: 'Om Ella Nordby' });
-  await expect(tabs.getByRole('link')).toHaveText([
-    'Oversikt',
-    /^Tidslinje\s*48$/,
-    /^Bilder\s*18$/
-  ]);
-
-  await tabs.getByRole('link', { name: /Tidslinje/ }).click();
-  await expect(page).toHaveURL(/\/v2\/contacts\/p-ella\?tab=timeline$/);
+  await expect(tabs.getByRole('link')).toHaveText([/^Tidslinje\s*48$/, /^Bilder\s*18$/]);
   await expect(page.locator('[data-post]')).toHaveCount(1);
   await expect(page.locator('[data-post="t-snow"]')).toContainText('Kari med Ella og Ola');
   // A person's timeline shows everything about them: no «Nære | Alle»
@@ -88,13 +174,45 @@ test('family: Tidslinje and Bilder tabs, and a post about them', async ({ page }
   await expect(page.locator('[data-post]').first()).toContainText('Mistet den første tanna!');
 
   await tabs.getByRole('link', { name: /Bilder/ }).click();
-  await expect(page.getByRole('list').getByRole('img')).toHaveCount(18);
+  await expect(page).toHaveURL(/\/v2\/contacts\/p-ella\?tab=photos$/);
+  const photos = page.getByRole('main').getByRole('button', { name: /^Bilde \d+ av 18$/ });
+  await expect(photos).toHaveCount(18);
+  await photos.nth(2).click();
+  const viewer = page.getByRole('dialog', { name: 'Bilder' });
+  await expect(viewer.getByText('Bilde 3 av 18', { exact: true })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(viewer.getByText('Bilde 4 av 18', { exact: true })).toBeVisible();
 });
 
-test('acquaintance: no Bilder tab when there are no photos', async ({ page }) => {
+test('the profile picture opens large, and another can be made the profile picture', async ({
+  page
+}) => {
+  await page.goto('/v2/contacts/p-ella');
+  await page.getByRole('button', { name: 'Profilbildene til Ella Nordby' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Profilbilde' });
+  await expect(viewer.getByText('Gjeldende profilbilde')).toBeVisible();
+  await expect(viewer.getByText('Bilde 1 av 2', { exact: true })).toBeVisible();
+  await expect(viewer.getByRole('button', { name: 'Last opp nytt' })).toBeVisible();
+  await viewer.getByRole('button', { name: 'Neste' }).click();
+  await expect(viewer.getByText('Bilde 2 av 2', { exact: true })).toBeVisible();
+  const primary = page.waitForRequest(
+    (r) => r.method() === 'PUT' && r.url().endsWith('/api/contacts/p-ella/photos/2/primary')
+  );
+  await viewer.getByRole('button', { name: 'Sett som profilbilde' }).click();
+  await primary;
+});
+
+test('phone: Tidslinje, Om and Bilder as tabs, and Om holds the cards', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/v2/contacts/p-marte');
   const tabs = page.getByRole('navigation', { name: 'Om Marte Haugen' });
-  await expect(tabs.getByRole('link')).toHaveText(['Oversikt', /^Tidslinje\s*4$/]);
+  await expect(tabs.getByRole('link')).toHaveText([/^Tidslinje\s*4$/, 'Om']);
+  await expect(page.getByRole('heading', { name: 'Om Marte' })).toHaveCount(0);
+  await tabs.getByRole('link', { name: 'Om' }).click();
+  await expect(page).toHaveURL(/\/v2\/contacts\/p-marte\?tab=about$/);
+  await expect(page.getByRole('heading', { name: 'Om Marte' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Legg til kontaktinfo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Familie' })).toBeVisible();
 });
 
 test('the list opens a person, and back returns to the list', async ({ page }) => {

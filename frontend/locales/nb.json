@@ -1267,6 +1267,10 @@
     "placeholder": "Hva skal huskes...",
     "recurring": "Årlig",
     "noReminders": "Ingen påminnelser",
+    "today": "i dag",
+    "tomorrow": "i morgen",
+    "inDays": "om {days} dager",
+    "daysAgo": "for {days} dager siden",
     "complete": "Merk som utført"
   },
   "notifications": {
@@ -2531,6 +2535,9 @@
     "clear": "Tøm",
     "loading": "Laster …",
     "noMatches": "Ingen treff",
+    "previous": "Forrige",
+    "next": "Neste",
+    "photoOf": "Bilde {n} av {count}",
     "retry": "Prøv igjen",
     "failed": "Det gikk ikke: {message}",
     "optional": "valgfritt",
@@ -2738,6 +2745,11 @@
       "you": "Deg",
       "notFound": "Fant ikke personen",
       "notFoundText": "Personen finnes ikke, eller du har ikke tilgang.",
+      "writeAbout": "Skriv noe om {name} …",
+      "delete": "Slett personen",
+      "deleteConfirm": "Slette {name}?",
+      "deleteText": "Personen legges i papirkurven, og kan hentes tilbake derfra.",
+      "deleted": "{name} er slettet",
       "plural": {
         "grandparent": "Besteforeldre",
         "grandchild": "Barnebarn",
@@ -2750,6 +2762,73 @@
         "pet": "Kjæledyr",
         "owner": "Eiere"
       }
+    },
+    "tabs": {
+      "about": "Om"
+    },
+    "info": {
+      "title": "Kontaktinfo",
+      "add": "Legg til kontaktinfo",
+      "placeholder": "E-post, telefon eller lenke",
+      "type": "Type",
+      "pickType": "Velg hva det er (trykk på «Type»)",
+      "open": "Åpne",
+      "copy": "Kopier",
+      "copyValue": "Kopier {value}",
+      "copied": "Kopierte {value}",
+      "copyFailed": "Kunne ikke kopiere",
+      "more": "Flere valg for {value}",
+      "edit": "Endre …"
+    },
+    "home": {
+      "more": "Vis husstand og adresser",
+      "less": "Vis mindre",
+      "until": "Til {date}",
+      "earlier": "Tidligere",
+      "none": "Ingen adresse"
+    },
+    "about": {
+      "work": "Jobb",
+      "school": "Skole",
+      "groups": "Grupper",
+      "likes": "Liker",
+      "relations": "Kjenner",
+      "howWeMet": "Slik møttes dere",
+      "until": "til {year}"
+    },
+    "labels": {
+      "menu": "Merkelapper",
+      "edit": "Endre merkelapper",
+      "title": "Merkelapper for {name}",
+      "text": "Trykk for å gi eller ta bort. Skriv et nytt navn og trykk Enter for å lage det."
+    },
+    "life": {
+      "edit": "Endre livshendelse",
+      "description": "Noen ord",
+      "dateMissing": "Velg en dato",
+      "deleteConfirm": "Slette livshendelsen?",
+      "open": "Åpne {title}"
+    },
+    "reminder": {
+      "add": "Legg til påminnelse",
+      "edit": "Endre påminnelse",
+      "about": "Om {name}",
+      "what": "Hva skal huskes",
+      "yearly": "Hvert år",
+      "titleMissing": "Skriv hva som skal huskes",
+      "delete": "Slett påminnelsen",
+      "deleteConfirm": "Slette påminnelsen?",
+      "done": "«{title}» er gjort",
+      "markDone": "Marker «{title}» som gjort"
+    },
+    "photos": {
+      "open": "Profilbildene til {name}",
+      "upload": "Last opp nytt",
+      "uploaded": "Bildet er lastet opp",
+      "primarySet": "Profilbildet er byttet",
+      "deleteConfirm": "Slette bildet?",
+      "notImage": "Det er ikke et bilde",
+      "emptyText": "Last opp et bilde av {name}."
     },
     "edit": {
       "title": "Rediger {name}",

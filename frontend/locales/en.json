@@ -1267,6 +1267,10 @@
     "placeholder": "What to remember...",
     "recurring": "Yearly",
     "noReminders": "No reminders",
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "inDays": "in {days} days",
+    "daysAgo": "{days} days ago",
     "complete": "Mark as done"
   },
   "notifications": {
@@ -2531,6 +2535,9 @@
     "clear": "Clear",
     "loading": "Loading …",
     "noMatches": "No matches",
+    "previous": "Previous",
+    "next": "Next",
+    "photoOf": "Photo {n} of {count}",
     "retry": "Try again",
     "failed": "That did not work: {message}",
     "optional": "optional",
@@ -2738,6 +2745,11 @@
       "you": "You",
       "notFound": "Person not found",
       "notFoundText": "The person does not exist, or you do not have access.",
+      "writeAbout": "Write something about {name} …",
+      "delete": "Delete the person",
+      "deleteConfirm": "Delete {name}?",
+      "deleteText": "The person goes to the bin, and can be restored from there.",
+      "deleted": "{name} is deleted",
       "plural": {
         "grandparent": "Grandparents",
         "grandchild": "Grandchildren",
@@ -2750,6 +2762,73 @@
         "pet": "Pets",
         "owner": "Owners"
       }
+    },
+    "tabs": {
+      "about": "About"
+    },
+    "info": {
+      "title": "Contact info",
+      "add": "Add contact info",
+      "placeholder": "E-mail, phone or link",
+      "type": "Type",
+      "pickType": "Choose what it is (press «Type»)",
+      "open": "Open",
+      "copy": "Copy",
+      "copyValue": "Copy {value}",
+      "copied": "Copied {value}",
+      "copyFailed": "Could not copy",
+      "more": "More for {value}",
+      "edit": "Edit …"
+    },
+    "home": {
+      "more": "Show household and addresses",
+      "less": "Show less",
+      "until": "Until {date}",
+      "earlier": "Earlier",
+      "none": "No address"
+    },
+    "about": {
+      "work": "Work",
+      "school": "School",
+      "groups": "Groups",
+      "likes": "Likes",
+      "relations": "Knows",
+      "howWeMet": "How you met",
+      "until": "until {year}"
+    },
+    "labels": {
+      "menu": "Labels",
+      "edit": "Edit labels",
+      "title": "Labels for {name}",
+      "text": "Press to give or take away. Type a new name and press Enter to make it."
+    },
+    "life": {
+      "edit": "Edit life event",
+      "description": "A few words",
+      "dateMissing": "Choose a date",
+      "deleteConfirm": "Delete the life event?",
+      "open": "Open {title}"
+    },
+    "reminder": {
+      "add": "Add reminder",
+      "edit": "Edit reminder",
+      "about": "About {name}",
+      "what": "What to remember",
+      "yearly": "Every year",
+      "titleMissing": "Write what to remember",
+      "delete": "Delete the reminder",
+      "deleteConfirm": "Delete the reminder?",
+      "done": "«{title}» is done",
+      "markDone": "Mark «{title}» as done"
+    },
+    "photos": {
+      "open": "{name}'s profile pictures",
+      "upload": "Upload new",
+      "uploaded": "The photo is uploaded",
+      "primarySet": "The profile picture is changed",
+      "deleteConfirm": "Delete the photo?",
+      "notImage": "That is not a picture",
+      "emptyText": "Upload a picture of {name}."
     },
     "edit": {
       "title": "Edit {name}",

@@ -1,0 +1,224 @@
+<!--
+  «Om <navn>» (draft 02): the facts about a person in one card. Bursdag, «Bor» (address, map
+  and household), work and school named by what the group is («Skole: Lilleby skole · 4A»),
+  the rest of their groups on one «Grupper» line, what they like and their labels as small
+  chips, other relationships, how you met, Kontaktinfo with its quick field, and the note.
+  Facts with nothing in them are left out; Kontaktinfo is always there, since that is where
+  a pasted number or link goes. On a computer it sits in the column beside the timeline, on a
+  phone under the «Om» tab.
+-->
+<script lang="ts">
+  import { resolve } from '$app/paths';
+  import AtSign from '@lucide/svelte/icons/at-sign';
+  import Cake from '@lucide/svelte/icons/cake';
+  import Handshake from '@lucide/svelte/icons/handshake';
+  import Heart from '@lucide/svelte/icons/heart';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import TagIcon from '@lucide/svelte/icons/tag';
+  import Users from '@lucide/svelte/icons/users';
+  import UsersRound from '@lucide/svelte/icons/users-round';
+  import type { ContactAddress, ContactField, ContactGroupLink, ContactProfile } from '#contracts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import Button from '#lib/ui/Button.svelte';
+  import Card from '#lib/ui/Card.svelte';
+  import Fact from '#lib/ui/Fact.svelte';
+  import { formatLongDate } from '#lib/ui/format.ts';
+  import IconButton from '#lib/ui/IconButton.svelte';
+  import Tag from '#lib/ui/Tag.svelte';
+  import ContactInfo from './ContactInfo.svelte';
+  import { groupIcon } from './groups.ts';
+  import { fullName, relationLabel } from './people.ts';
+  import PersonHome from './PersonHome.svelte';
+
+  let {
+    data,
+    onedit,
+    onfield,
+    onaddress,
+    onlabels
+  }: {
+    data: ContactProfile;
+    /** PersonSheet: name, birthday, how you met, the note … */
+    onedit: () => void;
+    onfield: (field: ContactField) => void;
+    onaddress: (address?: ContactAddress) => void;
+    /** The sheet that adds and removes labels. */
+    onlabels: () => void;
+  } = $props();
+
+  const person = $derived(data.person);
+
+  const birthday = $derived.by(() => {
+    if (!person.birth_day || !person.birth_month) {
+      return person.birth_year ? String(person.birth_year) : null;
+    }
+    const date = new Date(person.birth_year ?? 2000, person.birth_month - 1, person.birth_day);
+    return formatLongDate(date, Boolean(person.birth_year));
+  });
+
+  /** Work and school get a line each, named by what they are; the rest share «Grupper». */
+  function kindOf(g: ContactGroupLink): 'work' | 'school' | 'other' {
+    if (g.company_type === 'company') return 'work';
+    if (g.company_type === 'school' || g.company_type === 'class') return 'school';
+    return 'other';
+  }
+  const work = $derived(data.groups.filter((g) => kindOf(g) === 'work'));
+  const school = $derived(data.groups.filter((g) => kindOf(g) === 'school'));
+  const otherGroups = $derived(data.groups.filter((g) => kindOf(g) === 'other'));
+
+  function groupExtra(g: ContactGroupLink): string {
+    const parts = [g.title];
+    if (g.end_date) {
+      parts.push(t('people.about.until', { year: new Date(g.end_date).getFullYear() }));
+    }
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  const interests = $derived(data.labels.filter((l) => l.category === 'interest'));
+  const labels = $derived(data.labels.filter((l) => l.category !== 'interest'));
+  const others = $derived(data.relations.filter((r) => r.category !== 'family'));
+  const showHome = $derived(data.addresses.length > 0 || data.household.length > 0);
+</script>
+
+{#snippet groupLines(groups: ContactGroupLink[])}
+  {#each groups as g (g.link_id)}
+    <div>
+      <a href={resolve('/groups/[uuid]', { uuid: g.company_uuid })}>{g.company_name}</a>
+      {#if groupExtra(g)}<span class="quiet">· {groupExtra(g)}</span>{/if}
+    </div>
+  {/each}
+{/snippet}
+
+<Card title={t('people.profile.about', { name: person.first_name })}>
+  {#snippet action()}
+    <Button size="sm" variant="ghost" icon={Pencil} onclick={onedit}>
+      {t('people.edit.edit')}
+    </Button>
+  {/snippet}
+  <div class="facts">
+    {#if birthday}
+      <Fact icon={Cake} label={t('people.profile.birthday')}>{birthday}</Fact>
+    {/if}
+    {#if showHome}
+      <PersonHome addresses={data.addresses} household={data.household} {onaddress} />
+    {/if}
+    {#if work.length}
+      <Fact icon={groupIcon('company')} label={t('people.about.work')}>
+        {@render groupLines(work)}
+      </Fact>
+    {/if}
+    {#if school.length}
+      <Fact icon={groupIcon('school')} label={t('people.about.school')}>
+        {@render groupLines(school)}
+      </Fact>
+    {/if}
+    {#if otherGroups.length}
+      <Fact icon={UsersRound} label={t('people.about.groups')}>
+        {@render groupLines(otherGroups)}
+      </Fact>
+    {/if}
+    {#if interests.length}
+      <Fact icon={Heart} label={t('people.about.likes')}>
+        {#snippet end()}
+          {#if !labels.length}
+            <IconButton
+              icon={Pencil}
+              size="sm"
+              label={t('people.labels.edit')}
+              onclick={onlabels}
+            />
+          {/if}
+        {/snippet}
+        <span class="chips">
+          {#each interests as label (label.id)}<Tag>{label.name}</Tag>{/each}
+        </span>
+      </Fact>
+    {/if}
+    {#if labels.length}
+      <Fact icon={TagIcon} label={t('labels.title')}>
+        {#snippet end()}
+          <IconButton icon={Pencil} size="sm" label={t('people.labels.edit')} onclick={onlabels} />
+        {/snippet}
+        <span class="chips">
+          {#each labels as label (label.id)}<Tag>{label.name}</Tag>{/each}
+        </span>
+      </Fact>
+    {/if}
+    {#if others.length}
+      <Fact icon={Users} label={t('people.about.relations')}>
+        <span class="inline">
+          {#each others as r (r.relationship_id)}
+            <span>
+              <a href={resolve('/contacts/[uuid]', { uuid: r.person.uuid })}>
+                {fullName(r.person)}
+              </a>
+              <span class="quiet">({relationLabel(r.type).toLocaleLowerCase()})</span>
+            </span>
+          {/each}
+        </span>
+      </Fact>
+    {/if}
+    {#if person.how_we_met}
+      <Fact icon={Handshake} label={t('people.about.howWeMet')}>
+        <span class="text">{person.how_we_met}</span>
+      </Fact>
+    {/if}
+    <Fact icon={AtSign} label={t('people.info.title')}>
+      <ContactInfo uuid={person.uuid} fields={data.fields} onedit={onfield} />
+    </Fact>
+  </div>
+  {#if person.notes}
+    <div class="note">
+      <p>{person.notes}</p>
+      <span>{t('people.profile.note')}</span>
+    </div>
+  {/if}
+</Card>
+
+<style>
+  .facts {
+    display: grid;
+    gap: var(--s4);
+    padding: var(--s2) var(--card-pad) var(--card-pad);
+  }
+
+  .quiet {
+    color: var(--text-3);
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1);
+    margin-top: var(--s1);
+  }
+
+  .text {
+    white-space: pre-line;
+  }
+
+  .inline > span:not(:last-child)::after {
+    content: ',';
+  }
+
+  .note {
+    margin: 0 var(--card-pad) var(--card-pad);
+    padding: var(--s3) var(--s4);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    font-size: var(--t-sm);
+    line-height: 1.55;
+  }
+
+  .note p {
+    margin: 0;
+    white-space: pre-line;
+  }
+
+  .note span {
+    display: block;
+    margin-top: var(--s1);
+    color: var(--text-3);
+    font-size: var(--t-xs);
+  }
+</style>
