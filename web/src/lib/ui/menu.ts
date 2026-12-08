@@ -1,4 +1,5 @@
-// The ⋯ menu's items (Menu.svelte). In a .ts module so pages and their checks see the types.
+// The ⋯ menu's items (Menu.svelte), and the trigger of a Popover. In a .ts module so pages
+// and their checks see the types.
 import type { Component } from 'svelte';
 
 export type MenuAction = {
@@ -21,6 +22,14 @@ export type MenuItem = MenuAction | { separator: true } | { heading: string };
 
 export type TriggerProps = {
   'aria-haspopup': 'menu';
+  'aria-expanded': boolean;
+  'aria-controls': string;
+  onclick: (event: MouseEvent) => void;
+};
+
+/** What Popover.svelte hands its trigger: a button that opens a box, not a menu. */
+export type PopoverTrigger = {
+  'aria-haspopup': 'dialog';
   'aria-expanded': boolean;
   'aria-controls': string;
   onclick: (event: MouseEvent) => void;
