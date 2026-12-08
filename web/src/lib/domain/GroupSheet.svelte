@@ -1,7 +1,7 @@
 <!--
   A group's own fields in a Sheet: a new group (name, kind, description), the same fields for
-  one that exists, or only its note («Bursdager: hele klassen …»). The group list and the
-  group page use the same sheet.
+  one that exists (from its page also «Vis familier»), or only its note («Bursdager: hele
+  klassen …»). The group list and the group page use the same sheet.
 -->
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
@@ -15,6 +15,7 @@
   import Select from '#lib/ui/Select.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Textarea from '#lib/ui/Textarea.svelte';
+  import Toggle from '#lib/ui/Toggle.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { typeLabel } from './groups.ts';
 
@@ -24,6 +25,8 @@
     type: string;
     description: string | null;
     notes: string | null;
+    /** Whether its page shows «Familier»; only the group page knows (and offers the switch). */
+    show_families?: boolean;
   };
 
   let {
@@ -45,6 +48,7 @@
   let type = $state('class');
   let description = $state('');
   let notes = $state('');
+  let families = $state(false);
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
 
@@ -55,6 +59,7 @@
     type = mode === 'new' ? 'class' : (group?.type ?? 'other');
     description = mode === 'new' ? '' : (group?.description ?? '');
     notes = group?.notes ?? '';
+    families = group?.show_families ?? false;
     errors = {};
     failure = '';
   });
@@ -80,7 +85,11 @@
     return {
       name,
       ...(GROUP_TYPES.includes(type as never) ? { type: type as GroupPatch['type'] } : {}),
-      description: description || null
+      description: description || null,
+      // Only when changed: untouched, it keeps following the kind of group
+      ...(mode === 'edit' && group?.show_families !== undefined && families !== group.show_families
+        ? { show_families: families }
+        : {})
     };
   }
 
@@ -130,6 +139,13 @@
         bind:value={description}
         error={errors.description}
       />
+      {#if mode === 'edit' && group?.show_families !== undefined}
+        <Toggle
+          label={t('groups.sheet.showFamilies')}
+          hint={t('groups.sheet.showFamiliesHint')}
+          bind:checked={families}
+        />
+      {/if}
     {/if}
   </form>
   {#snippet footer()}

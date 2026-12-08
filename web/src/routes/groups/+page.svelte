@@ -42,6 +42,7 @@
   import Segmented from '#lib/ui/Segmented.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import Toolbar from '#lib/ui/Toolbar.svelte';
 
   const directory = createQuery(() => groupDirectoryQuery());
   const follow = createMutation(() => followGroup);
@@ -136,8 +137,8 @@
   {/snippet}
 </PageHeader>
 
-<div class="controls">
-  <div class="search">
+<Toolbar narrow spaced>
+  {#snippet search()}
     <Input
       label={t('groups.list.search')}
       hideLabel
@@ -146,13 +147,13 @@
       placeholder={t('groups.list.search')}
       bind:value={query}
     />
-  </div>
+  {/snippet}
   <div class="show">
     <Segmented options={showOptions} value={filters.show} label={t('groups.list.show.label')} />
   </div>
   <Menu items={typeItems} label={t('groups.filterByType')}>
     {#snippet trigger(props)}
-      <Button size="sm" icon={SlidersHorizontal} badge={filters.type ? 1 : 0} {...props}>
+      <Button icon={SlidersHorizontal} badge={filters.type ? 1 : 0} {...props}>
         {t('groups.list.filter')}
       </Button>
     {/snippet}
@@ -165,7 +166,7 @@
       onclick={() => (newOpen = true)}
     />
   </span>
-</div>
+</Toolbar>
 
 {#if filters.type}
   <div class="chips">
@@ -224,20 +225,6 @@
 <GroupSheet bind:open={newOpen} mode="new" onsaved={opened} />
 
 <style>
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s3);
-    margin-bottom: var(--s4);
-  }
-
-  .search {
-    flex: 1;
-    min-width: 16rem;
-    max-width: 29rem;
-  }
-
   .new-phone {
     display: none;
   }
@@ -264,12 +251,6 @@
   }
 
   @media (width <= 767px) {
-    .search {
-      flex-basis: 100%;
-      min-width: 0;
-      max-width: none;
-    }
-
     .show {
       flex: 1;
     }

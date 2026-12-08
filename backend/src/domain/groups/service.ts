@@ -43,6 +43,8 @@ export type GroupRow = {
   latitude: string | number | null;
   longitude: string | number | null;
   is_followed: number | boolean;
+  /** «Vis familier» (migration 110); null follows the kind of group. */
+  show_families: number | boolean | null;
   /** Who made it (migration 097); null for older groups. */
   created_by: number | null;
 };
@@ -109,7 +111,8 @@ const PATCHABLE = [
   'address',
   'latitude',
   'longitude',
-  'is_followed'
+  'is_followed',
+  'show_families'
 ] as const;
 
 /** PUT /api/companies/:uuid: only what is sent changes, «Følg» included. */

@@ -7,6 +7,7 @@ import {
   ContactFieldTypes,
   ContactProfile,
   ContactUpdated,
+  ProfilePhotoUploaded,
   type ContactFieldInput,
   type ContactPatch,
   type ContactReportQuery,
@@ -135,10 +136,10 @@ export const leaveAddress = mutation({
 
 /** A new picture of the person; the first one becomes their profile picture. */
 export const uploadProfilePhoto = mutation({
-  fn: (v: { uuid: string; file: File }) => {
+  fn: async (v: { uuid: string; file: File }) => {
     const form = new FormData();
     form.append('photo', v.file);
-    return apiSend('POST', `/contacts/${v.uuid}/photos`, form);
+    return (await apiSend('POST', `/contacts/${v.uuid}/photos`, form, ProfilePhotoUploaded)).photo;
   },
   invalidates: () => [['contacts']]
 });

@@ -53,6 +53,7 @@
   import Segmented from '#lib/ui/Segmented.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import Toolbar from '#lib/ui/Toolbar.svelte';
 
   const directory = createQuery(() => directoryQuery());
   const follow = createMutation(() => followPerson);
@@ -224,8 +225,8 @@
   {/snippet}
 </PageHeader>
 
-<div class="controls">
-  <div class="search">
+<Toolbar narrow spaced>
+  {#snippet search()}
     <Input
       label={t('people.search')}
       hideLabel
@@ -234,15 +235,15 @@
       placeholder={t('people.search')}
       bind:value={query}
     />
-  </div>
+  {/snippet}
   <div class="show">
     <Segmented options={showOptions} value={filters.show} label={t('people.show.label')} />
   </div>
-  <div class="menus">
+  {#snippet end()}
     <span class="sort-menu">
       <Menu items={sortItems} label={t('people.sort.label')}>
         {#snippet trigger(props)}
-          <Button size="sm" icon={ArrowDownUp} {...props}>
+          <Button icon={ArrowDownUp} {...props}>
             {t(`people.sort.${filters.sort}`)}
           </Button>
         {/snippet}
@@ -251,12 +252,12 @@
     <span class="filter-menu">
       <Menu items={filterItems} label={t('people.filter')}>
         {#snippet trigger(props)}
-          <Button size="sm" icon={SlidersHorizontal} {...props}>{t('people.filter')}</Button>
+          <Button icon={SlidersHorizontal} {...props}>{t('people.filter')}</Button>
         {/snippet}
       </Menu>
     </span>
-  </div>
-</div>
+  {/snippet}
+</Toolbar>
 
 {#if filters.group || filters.label || filters.missing}
   <div class="chips">
@@ -390,26 +391,6 @@
 </div>
 
 <style>
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s3);
-    margin-bottom: var(--s4);
-  }
-
-  .search {
-    flex: 1;
-    min-width: 16rem;
-    max-width: 29rem;
-  }
-
-  .menus {
-    display: flex;
-    gap: var(--s2);
-    margin-left: auto;
-  }
-
   .chips {
     display: flex;
     flex-wrap: wrap;
@@ -506,12 +487,6 @@
   }
 
   @media (width <= 767px) {
-    .search {
-      flex-basis: 100%;
-      min-width: 0;
-      max-width: none;
-    }
-
     .show {
       flex: 1;
     }

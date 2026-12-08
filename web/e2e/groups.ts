@@ -114,6 +114,7 @@ export const CLASS_PAGE = {
       'Bursdager: hele klassen eller alle jentene. Gave rundt 150 kr. Sofie tåler ikke egg, Noah ikke nøtter.',
     logo: null,
     is_followed: false,
+    show_families: true,
     path: [{ uuid: 'g-school', name: 'Lilleby skole' }],
     children: [],
     address: null,
@@ -196,6 +197,7 @@ export const WORK_PAGE = {
     name: 'Fosen IKT',
     type: 'company',
     notes: null,
+    show_families: false,
     path: []
   },
   people: [

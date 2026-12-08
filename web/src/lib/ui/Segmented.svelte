@@ -83,7 +83,9 @@
   button {
     display: inline-flex;
     align-items: center;
-    min-height: 30px;
+
+    /* With the 3px padding around: as tall as a Button or an Input (--control-h) */
+    min-height: calc(var(--control-h) - 6px);
     padding: 0 var(--s3);
     border-radius: calc(var(--radius-md) - 3px);
     color: var(--text-2);

@@ -334,6 +334,24 @@ describe('v2: the group page', () => {
     expect((await page(work)).families).toBeNull();
   });
 
+  it('shows or hides families as the group says, and follows its kind again on null', async () => {
+    const work = await group('Familiebedriften', 'company');
+    await join(work, uuids.Sofie!);
+    await join(work, uuids.Marte!);
+    // Colleagues: even a parent with their child here is not a family card by default
+    expect((await page(work)).group.show_families).toBe(false);
+    await as(ola).put(`/api/companies/${work}`).send({ show_families: true }).expect(200);
+    const shown = await page(work);
+    expect(shown.group.show_families).toBe(true);
+    expect(shown.families?.map((f) => nameOf(shown)(f.child))).toEqual(['Sofie']);
+
+    await as(ola).put(`/api/companies/${klass}`).send({ show_families: false }).expect(200);
+    expect((await page(klass)).families).toBeNull();
+    expect((await page(klass)).group.show_families).toBe(false);
+    await as(ola).put(`/api/companies/${klass}`).send({ show_families: null }).expect(200);
+    expect((await page(klass)).group.show_families).toBe(true);
+  });
+
   it('does not show people the caller cannot see, nor count them', async () => {
     const secret = await person('Usynlig', { visibility: 'private' }, kari);
     await as(kari).post(`/api/companies/${klass}/employees`).send({ contact_uuid: secret }).expect(201);

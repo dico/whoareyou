@@ -92,7 +92,7 @@
     display: flex;
     align-items: center;
     gap: var(--s2);
-    min-height: 40px;
+    min-height: var(--control-h);
     padding: 0 var(--s3);
     border: var(--hairline) solid var(--border-strong);
     border-radius: var(--radius-md);
@@ -125,11 +125,12 @@
     box-shadow: 0 0 0 3px var(--bad-subtle);
   }
 
-  /* The control itself (Input, Select, Textarea …) fills the frame without its own border. */
+  /* The control itself (Input, Select, Textarea …) fills the frame without its own border,
+     so a field is as tall as a Button beside it (--control-h, frame included). */
   .frame :global(:is(input, select, textarea)) {
     flex: 1;
     min-width: 0;
-    min-height: 38px;
+    min-height: calc(var(--control-h) - 2 * var(--hairline));
     padding: 0;
     border: 0;
     outline: none;

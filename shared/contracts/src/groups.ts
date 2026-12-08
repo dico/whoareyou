@@ -105,6 +105,11 @@ export const GroupPage = z.object({
     notes: z.string().nullable(),
     logo: z.string().nullable(),
     is_followed: z.boolean(),
+    /**
+     * Whether the page shows «Familier» (children with their parents): the group's own
+     * setting, or by its kind when it has none (on for a class or a team, off for a workplace).
+     */
+    show_families: z.boolean(),
     /** The groups above it, from the top. */
     path: z.array(GroupRef),
     children: z.array(GroupRef.extend({ type: z.string(), member_count: z.number().int() })),
@@ -159,7 +164,9 @@ export const GroupPatch = GroupInput.partial().extend({
   latitude: OptionalCoordinate(90).optional(),
   longitude: OptionalCoordinate(180).optional(),
   /** «Følg»: members of a followed group count as close (domain/contacts/closeness.ts). */
-  is_followed: Yes.optional()
+  is_followed: Yes.optional(),
+  /** «Vis familier»: true or false; null follows the group's kind again. v2 only. */
+  show_families: z.boolean().nullable().optional()
 });
 export type GroupPatch = z.infer<typeof GroupPatch>;
 
@@ -168,6 +175,10 @@ export const GroupCreated = z.object({
   company: z.object({ id: z.number().int(), uuid: z.string(), name: z.string() })
 });
 export type GroupCreated = z.infer<typeof GroupCreated>;
+
+/** POST /api/companies/:uuid/logo (multipart, the file as `logo`) answers with where it is. */
+export const GroupLogoSaved = z.object({ logo_path: z.string() });
+export type GroupLogoSaved = z.infer<typeof GroupLogoSaved>;
 
 /** POST /api/companies/:uuid/employees: the person is a member (an end date makes it a past one). */
 export const MemberInput = z.object({

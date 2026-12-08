@@ -661,7 +661,9 @@
     "deletePhoto": "Slett bilde",
     "noPhotos": "Ingen bilder ennå",
     "dropHere": "Slipp bilde her",
-    "profilePhoto": "Profilbilde"
+    "profilePhoto": "Profilbilde",
+    "adjust": "Juster",
+    "adjustTitle": "Juster bildet"
   },
   "labels": {
     "title": "Merkelapper",
@@ -1296,8 +1298,8 @@
       "families": "Familier",
       "people": "Personer",
       "events": "Hendelser",
-      "find": "Finn barn eller forelder",
-      "findPerson": "Finn en person",
+      "find": "Søk etter barn eller forelder",
+      "findPerson": "Søk etter navn",
       "addFamily": "Legg til familie",
       "addParent": "Legg til forelder",
       "showAllFamilies": "Vis alle {count} familier",
@@ -1351,7 +1353,21 @@
       "added": "{name} er lagt til i {group}",
       "saved": "Lagret",
       "nameMissing": "Gruppen må ha et navn",
-      "already": "{name} er allerede med"
+      "already": "{name} er allerede med",
+      "showFamilies": "Vis familier (barn med foreldre)",
+      "showFamiliesHint": "Fanen Familier viser barna med foreldrene sine. Nyttig i en klasse eller på et lag, sjelden blant kollegaer."
+    },
+    "logo": {
+      "menu": "Logo",
+      "open": "Vis logoen til {name}",
+      "title": "Logoen til {name}",
+      "alt": "Logoen til {name}",
+      "upload": "Last opp logo",
+      "change": "Last opp ny",
+      "none": "Ingen logo ennå",
+      "noneText": "Last opp en logo. Du får tilpasse den til ruten før den lagres.",
+      "saved": "Logoen er lagret",
+      "adjusted": "Logoen er justert"
     }
   },
   "reminders": {
@@ -2614,6 +2630,19 @@
       "remove": "Fjern {name}",
       "chosen": "{count} valgt"
     },
+    "crop": {
+      "title": "Tilpass bildet",
+      "hint": "Dra for å flytte, rull eller knip for å zoome, eller bruk piltastene og pluss og minus.",
+      "zoom": "Zoom",
+      "whole": "Vis hele",
+      "cover": "Fyll rammen",
+      "background": "Bakgrunn",
+      "white": "Hvit",
+      "transparent": "Ingen",
+      "colour": "Farge",
+      "save": "Bruk bildet",
+      "failed": "Bildet kan ikke leses her. Det brukes som det er."
+    },
     "close": "Lukk",
     "cancel": "Avbryt",
     "undo": "Angre",
@@ -2927,6 +2956,7 @@
       "upload": "Last opp nytt",
       "uploaded": "Bildet er lastet opp",
       "primarySet": "Profilbildet er byttet",
+      "adjusted": "Bildet er justert",
       "deleteConfirm": "Slette bildet?",
       "notImage": "Det er ikke et bilde",
       "emptyText": "Last opp et bilde av {name}."

@@ -222,10 +222,10 @@ test('a class: families with yours first, birthdays coming up, the note and foll
   await expect(page.getByRole('heading', { name: 'Andre i gruppen' })).toBeVisible();
   await expect(page.getByText('Kontaktlærer')).toBeVisible();
 
-  await page.getByRole('searchbox', { name: 'Finn barn eller forelder' }).fill('marte');
+  await page.getByRole('searchbox', { name: 'Søk etter barn eller forelder' }).fill('marte');
   await expect(families).toHaveCount(1);
   await expect(families.first()).toContainText('Sofie Haugen');
-  await page.getByRole('searchbox', { name: 'Finn barn eller forelder' }).fill('');
+  await page.getByRole('searchbox', { name: 'Søk etter barn eller forelder' }).fill('');
 
   // Kommer: the children's birthdays, soonest first.
   const coming = page.locator('section', { has: page.getByRole('heading', { name: 'Kommer' }) });

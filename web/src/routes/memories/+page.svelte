@@ -43,6 +43,7 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Tile from '#lib/ui/Tile.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import Toolbar from '#lib/ui/Toolbar.svelte';
 
   type Period = 'today' | 'week' | 'pick';
 
@@ -174,36 +175,38 @@
 <PageHeader title={t('timeline.memories.title')} eyebrow={formatToday(now)} />
 
 <div class="bar">
-  <Segmented
-    label={t('timeline.memories.period')}
-    options={[
-      { value: 'today', label: t('timeline.memories.today') },
-      { value: 'week', label: t('timeline.memories.week') },
-      { value: 'pick', label: t('timeline.memories.pick') }
-    ]}
-    bind:value={period}
-  />
-  <Segmented
-    label={t('timeline.scope.label')}
-    options={[
-      { value: 'close', label: t('timeline.scope.close') },
-      { value: 'all', label: t('timeline.scope.all') }
-    ]}
-    bind:value={scope}
-  />
-  {#if period === 'pick'}
-    <div class="pick">
-      <Input
-        type="date"
-        label={t('timeline.memories.date')}
-        hideLabel
-        icon={Calendar}
-        bind:value={picked}
-        max={today}
-      />
-    </div>
-  {/if}
-  {#if summary}<span class="what">{summary}</span>{/if}
+  <Toolbar>
+    <Segmented
+      label={t('timeline.memories.period')}
+      options={[
+        { value: 'today', label: t('timeline.memories.today') },
+        { value: 'week', label: t('timeline.memories.week') },
+        { value: 'pick', label: t('timeline.memories.pick') }
+      ]}
+      bind:value={period}
+    />
+    <Segmented
+      label={t('timeline.scope.label')}
+      options={[
+        { value: 'close', label: t('timeline.scope.close') },
+        { value: 'all', label: t('timeline.scope.all') }
+      ]}
+      bind:value={scope}
+    />
+    {#if period === 'pick'}
+      <div class="pick">
+        <Input
+          type="date"
+          label={t('timeline.memories.date')}
+          hideLabel
+          icon={Calendar}
+          bind:value={picked}
+          max={today}
+        />
+      </div>
+    {/if}
+    {#if summary}<span class="what">{summary}</span>{/if}
+  </Toolbar>
 </div>
 
 {#if memories.isPending}
@@ -342,10 +345,6 @@
 
 <style>
   .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s3);
     margin-bottom: var(--s6);
   }
 

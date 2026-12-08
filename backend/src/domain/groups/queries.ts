@@ -214,6 +214,7 @@ export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
   const postCount = await groupPostCount(ctx, subtree);
   const result = groupFamilies({
     type: group.type,
+    show: group.show_families == null ? null : Boolean(group.show_families),
     members: members.map((c) => ({
       id: c.id,
       title: membership.get(c.id)?.title ?? null,
@@ -282,6 +283,7 @@ export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
       notes: group.notes,
       logo: group.logo_path,
       is_followed: Boolean(group.is_followed),
+      show_families: result !== null,
       path: above(tree, group.id),
       children: (tree.childrenOf.get(group.id) ?? [])
         .map((id) => tree.byId.get(id))

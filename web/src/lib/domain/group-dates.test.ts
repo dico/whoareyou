@@ -50,6 +50,7 @@ const page: GroupPage = {
     notes: null,
     logo: null,
     is_followed: false,
+    show_families: false,
     path: [],
     children: [],
     address: null,

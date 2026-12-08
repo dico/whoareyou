@@ -124,6 +124,7 @@ describe('the group page', () => {
       notes: null,
       logo: null,
       is_followed: false,
+      show_families: true,
       path: [],
       children: [],
       address: null,

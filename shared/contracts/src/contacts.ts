@@ -303,6 +303,12 @@ export const ProfilePhoto = z.object({
 });
 export type ProfilePhoto = z.infer<typeof ProfilePhoto>;
 
+/** POST /api/contacts/:uuid/photos answers with the new picture. */
+export const ProfilePhotoUploaded = z.object({
+  photo: z.object({ id: z.number().int(), file_path: z.string(), is_primary: z.boolean() })
+});
+export type ProfilePhotoUploaded = z.infer<typeof ProfilePhotoUploaded>;
+
 /** A label on the person: a group label («Klassen») or an interest («Dinosaurer»). */
 export const ProfileLabel = z.object({
   id: z.number().int(),

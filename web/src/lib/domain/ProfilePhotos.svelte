@@ -2,9 +2,11 @@
   A person's profile pictures (contact_photos, as v1 keeps them) in the PhotoViewer: opened
   from the big avatar on their page, at the one in use. Move between them, use another as the
   profile picture, delete one, or upload a new one (the first becomes the profile picture).
+  A new one is fitted to the round frame first (CropSheet), and «Juster» fits one again.
 -->
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
+  import Crop from '@lucide/svelte/icons/crop';
   import ImagePlus from '@lucide/svelte/icons/image-plus';
   import Trash from '@lucide/svelte/icons/trash-2';
   import UserCheck from '@lucide/svelte/icons/user-check';
@@ -19,6 +21,7 @@
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import CropSheet from '#lib/ui/CropSheet.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
   import PhotoViewer from '#lib/ui/PhotoViewer.svelte';
@@ -62,6 +65,19 @@
     }))
   );
 
+  // A new picture, or «Juster» on one there (from the picture as stored: the uncropped one
+  // stays, so it can be fitted again), is fitted in the CropSheet before it is uploaded.
+  // That sheet takes the viewer's place, and the viewer comes back when it closes.
+  let cropOpen = $state(false);
+  let cropSrc = $state<string | Blob | null>(null);
+  let adjusting = $state<ProfilePhoto | null>(null);
+
+  function crop(src: string | Blob, photo: ProfilePhoto | null) {
+    cropSrc = src;
+    adjusting = photo;
+    cropOpen = true;
+  }
+
   function choose(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -71,15 +87,17 @@
       toast(t('people.photos.notImage'), { tone: 'bad' });
       return;
     }
-    upload.mutate(
-      { uuid: person.uuid, file },
-      {
-        onSuccess: () => {
-          index = photos.length;
-          toast(t('people.photos.uploaded'), { tone: 'ok' });
-        }
-      }
-    );
+    crop(file, null);
+  }
+
+  async function saveCrop(file: File) {
+    const was = adjusting;
+    const made = await upload.mutateAsync({ uuid: person.uuid, file });
+    // The fitted one takes the place of the one it was made from as the profile picture
+    if (was?.is_primary && !made.is_primary) {
+      await primary.mutateAsync({ uuid: person.uuid, photoId: made.id });
+    }
+    toast(t(was ? 'people.photos.adjusted' : 'people.photos.uploaded'), { tone: 'ok' });
   }
 
   function makePrimary(photo: ProfilePhoto) {
@@ -118,6 +136,13 @@
         onclick={() => void drop(photo)}
         disabled={remove.isPending}
       />
+      <Button
+        variant="ghost"
+        icon={Crop}
+        onclick={() => crop(mediaUrl(photo.file_path) ?? photo.file_path, photo)}
+      >
+        {t('photos.adjust')}
+      </Button>
     {/if}
     <span class="grow"></span>
     <Button icon={ImagePlus} onclick={() => picker.click()} loading={upload.isPending}>
@@ -145,6 +170,16 @@
     </div>
   {/snippet}
 </PhotoViewer>
+
+<CropSheet
+  bind:open={cropOpen}
+  title={adjusting ? t('photos.adjustTitle') : t('photos.profilePhoto')}
+  src={cropSrc}
+  round
+  name="photo"
+  onsave={saveCrop}
+  onclose={() => (open = true)}
+/>
 
 <style>
   .empty {

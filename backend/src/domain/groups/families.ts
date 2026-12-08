@@ -17,6 +17,8 @@ export type FamilyMember = {
 
 export type FamiliesInput = {
   readonly type: string;
+  /** The group's «Vis familier» (companies.show_families): null or missing follows the type. */
+  readonly show?: boolean | null;
   /** Current members the caller may see, in the order they are shown. */
   readonly members: readonly FamilyMember[];
   /** Parent relationships between people the caller may see. */
@@ -44,8 +46,13 @@ export const PARENT_TYPES: readonly string[] = ['parent', 'stepparent'];
  * grown-ups. A member is shown under their child when the child is a member too; a member
  * without children here is a child when they have parents, are under ADULT_AGE, or (age
  * unknown) have no role such as «Trener».
+ *
+ * The group's own setting (`show`) decides when it has one. Without one, a class or a team
+ * shows families; a workplace does not, even when parents and children both work there
+ * (colleagues); other kinds do once a parent is a member too.
  */
 export function groupFamilies(input: FamiliesInput): Families | null {
+  if (input.show === false) return null;
   const memberIds = new Set(input.members.map((m) => m.id));
 
   const parentsOf = new Map<number, number[]>();
@@ -64,7 +71,10 @@ export function groupFamilies(input: FamiliesInput): Families | null {
     }
   }
 
-  if (!FAMILY_TYPES.includes(input.type) && childrenHere.size === 0) return null;
+  if (input.show !== true) {
+    if (input.type === 'company') return null;
+    if (!FAMILY_TYPES.includes(input.type) && childrenHere.size === 0) return null;
+  }
 
   const families: { child: number; parents: number[] }[] = [];
   const others: number[] = [];

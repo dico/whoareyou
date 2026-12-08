@@ -5,6 +5,7 @@ import {
   GroupCreated,
   GroupDateCreated,
   GroupDirectory,
+  GroupLogoSaved,
   GroupPage,
   type GroupDateInput,
   type GroupPatch
@@ -79,6 +80,16 @@ export const saveGroup = mutation({
   },
   invalidates: () => [['contacts']],
   silent: true
+});
+
+/** A new logo for the group (fitted in ImageCropper first). */
+export const uploadGroupLogo = mutation({
+  fn: async (v: { uuid: string; file: File }) => {
+    const form = new FormData();
+    form.append('logo', v.file);
+    return (await apiSend('POST', `/companies/${v.uuid}/logo`, form, GroupLogoSaved)).logo_path;
+  },
+  invalidates: () => [['contacts']]
 });
 
 export const deleteGroup = mutation({

@@ -83,6 +83,8 @@
   import type { MenuItem } from '#lib/ui/menu.ts';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import ImageCropper from '#lib/ui/ImageCropper.svelte';
+  import Toolbar from '#lib/ui/Toolbar.svelte';
   import { setTheme, theme, type Theme } from '#lib/ui/theme.svelte.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
@@ -160,6 +162,19 @@
   const photoLabel = (n: number, count: number) => `Bilde ${n} av ${count}`;
   let demoFiles = $state<File[]>([]);
   let viewerOpen = $state(false);
+  // ImageCropper needs a picture with a size of its own: a wide logo, as a group might have.
+  const wideLogo =
+    'data:image/svg+xml,' +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="160" viewBox="0 0 480 160"><rect width="480" height="160" rx="24" fill="#1f3a5f"/><text x="240" y="100" font-family="sans-serif" font-size="56" font-weight="700" fill="#fff" text-anchor="middle">FOSEN AS</text></svg>`
+    );
+  const portrait =
+    'data:image/svg+xml,' +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="#93acc4"/><circle cx="300" cy="170" r="80" fill="#f2d4bd"/><rect x="190" y="270" width="220" height="160" rx="90" fill="#2f4a3a"/></svg>`
+    );
+  let toolbarFind = $state('');
+  let toolbarShow = $state('close');
 
   // A small tree: TreeCanvas places the cards, TreeNode draws each one (the tree page works
   // out positions and lines in lib/domain/tree.ts).
@@ -609,6 +624,28 @@
       {#if scope === 'close'}Familien og de 14 du følger.{:else}Alle 412 personer.{/if}
     </ScopeSwitch>
     <HiddenNote onclick={() => (scope = 'all')}>2 innlegg om andre denne uken</HiddenNote>
+    <Toolbar>
+      {#snippet search()}
+        <Input
+          label="Søk etter navn"
+          hideLabel
+          type="search"
+          icon={Search}
+          placeholder="Søk etter navn"
+          bind:value={toolbarFind}
+        />
+      {/snippet}
+      <Segmented
+        label="Hvem"
+        bind:value={toolbarShow}
+        options={[
+          { value: 'close', label: 'Nære' },
+          { value: 'all', label: 'Alle' }
+        ]}
+      />
+      <Button icon={UserPlus}>Legg til</Button>
+      {#snippet end()}<IconButton icon={Ellipsis} label="Mer" />{/snippet}
+    </Toolbar>
     <Segmented
       nav
       label="Undermeny"
@@ -947,6 +984,14 @@
           <Button icon={Images} onclick={() => (viewerOpen = true)}>PhotoViewer</Button>
         </div>
       </div>
+    </div>
+    <p class="muted">
+      ImageCropper (i CropSheet ved opplasting): profilbilde med rund ramme, og logo som kan vises
+      hel, med bakgrunn
+    </p>
+    <div class="grid-2">
+      <ImageCropper src={portrait} round label="Profilbilde" />
+      <ImageCropper src={wideLogo} fitWhole label="Logo" />
     </div>
   </section>
 

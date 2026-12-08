@@ -3,8 +3,9 @@
   actually talk to, yours first; birthdays and the group's own dates («Juleavslutning») coming
   up; a note («Bursdager: hele klassen …»); the posts in it (Tidslinje, and «Innlegg» to write
   one); and «Følg», which makes everyone in it close. Groups that are not about children (a
-  workplace) open on «Personer». Who is a child and whose parent comes from the backend
-  (domain/groups/families.ts); the words and order from lib/domain/groups.ts.
+  workplace) open on «Personer». «Vis familier» in GroupSheet overrides that.
+  The logo opens large (GroupLogo), to upload or fit one. Who is a child and whose parent comes
+  from the backend (domain/groups/families.ts); the words and order from lib/domain/groups.ts.
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
@@ -14,6 +15,7 @@
   import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import ImageIcon from '@lucide/svelte/icons/image';
   import Link2 from '@lucide/svelte/icons/link-2';
   import LogOut from '@lucide/svelte/icons/log-out';
   import PenLine from '@lucide/svelte/icons/pen-line';
@@ -47,6 +49,7 @@
     type Coming
   } from '#lib/domain/group-dates.ts';
   import GroupDateSheet from '#lib/domain/GroupDateSheet.svelte';
+  import GroupLogo from '#lib/domain/GroupLogo.svelte';
   import GroupSheet from '#lib/domain/GroupSheet.svelte';
   import {
     familyCards,
@@ -89,6 +92,7 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Tabs from '#lib/ui/Tabs.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import Toolbar from '#lib/ui/Toolbar.svelte';
 
   const uuid = $derived(page.params.uuid ?? '');
   const query = createQuery(() => groupPageQuery(uuid));
@@ -173,7 +177,7 @@
     }
   ]);
 
-  // «Finn barn eller forelder» and «Finn en person»: one box, for the tab that is open.
+  // «Søk etter barn eller forelder» and «Søk etter navn»: one box, for the tab that is open.
   let find = $state('');
   let showAll = $state(false);
   $effect(() => {
@@ -204,6 +208,7 @@
   // Sheets
   let sheetMode = $state<'edit' | 'note'>('edit');
   let groupOpen = $state(false);
+  let logoOpen = $state(false);
   let memberOpen = $state(false);
   let memberFamily = $state(false);
   let relationOpen = $state(false);
@@ -303,6 +308,7 @@
   const menu: MenuItem[] = $derived([
     { label: t('timeline.composer.title'), icon: PenLine, onselect: () => compose() },
     { label: t('groups.page.edit'), icon: Pencil, onselect: () => openGroup('edit') },
+    { label: t('groups.logo.menu'), icon: ImageIcon, onselect: () => (logoOpen = true) },
     { label: t('groups.addMember'), icon: UserPlus, onselect: () => openMember(false) },
     ...(data?.families
       ? [
@@ -369,7 +375,14 @@
     eyebrow={group.path.map((g) => g.name).join(' › ') || undefined}
   >
     {#snippet lead()}
-      <IconTile icon={groupIcon(group.type)} src={mediaUrl(group.logo)} size="xl" />
+      <button
+        type="button"
+        class="logo"
+        aria-label={t('groups.logo.open', { name: group.name })}
+        onclick={() => (logoOpen = true)}
+      >
+        <IconTile icon={groupIcon(group.type)} src={mediaUrl(group.logo)} size="xl" />
+      </button>
     {/snippet}
     {#if line}<p class="line">{line}</p>{/if}
     {#if group.description}<p class="desc">{group.description}</p>{/if}
@@ -402,27 +415,28 @@
   <div class="layout">
     <div class="main">
       {#if tab === 'families' || tab === 'people'}
-        <div class="tools">
-          <div class="find">
+        {@const findText = tab === 'families' ? t('groups.page.find') : t('groups.page.findPerson')}
+        <Toolbar>
+          {#snippet search()}
             <Input
-              label={tab === 'families' ? t('groups.page.find') : t('groups.page.findPerson')}
+              label={findText}
               hideLabel
               type="search"
               icon={Search}
-              placeholder={tab === 'families' ? t('groups.page.find') : t('groups.page.findPerson')}
+              placeholder={findText}
               bind:value={find}
             />
-          </div>
+          {/snippet}
           {#if tab === 'families'}
-            <Button size="sm" icon={UserPlus} onclick={() => openMember(true)}>
+            <Button icon={UserPlus} onclick={() => openMember(true)}>
               {t('groups.page.addFamily')}
             </Button>
           {:else}
-            <Button size="sm" icon={UserPlus} onclick={() => openMember(false)}>
+            <Button icon={UserPlus} onclick={() => openMember(false)}>
               {t('groups.addMember')}
             </Button>
           {/if}
-        </div>
+        </Toolbar>
       {/if}
 
       {#if tab === 'families'}
@@ -581,6 +595,7 @@
   </div>
 
   <GroupSheet bind:open={groupOpen} mode={sheetMode} {group} />
+  <GroupLogo bind:open={logoOpen} {group} />
   <Composer bind:open={composing} {start} group={{ uuid: group.uuid, name: group.name }} />
   <GroupDateSheet bind:open={dateOpen} group={group.uuid} event={editing} />
   <MemberSheet
@@ -631,6 +646,18 @@
 {/if}
 
 <style>
+  .logo {
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: none;
+    cursor: pointer;
+  }
+
+  .logo:hover {
+    opacity: 0.92;
+  }
+
   .line {
     color: var(--text-2);
   }
@@ -658,18 +685,6 @@
     display: grid;
     gap: var(--s4);
     min-width: 0;
-  }
-
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s3);
-  }
-
-  .find {
-    flex: 1;
-    min-width: 14rem;
   }
 
   /* Families: three across, two on a tablet, one on a phone */

@@ -661,7 +661,9 @@
     "deletePhoto": "Delete photo",
     "noPhotos": "No photos yet",
     "dropHere": "Drop image here",
-    "profilePhoto": "Profile photo"
+    "profilePhoto": "Profile photo",
+    "adjust": "Adjust",
+    "adjustTitle": "Adjust the picture"
   },
   "labels": {
     "title": "Labels",
@@ -1296,8 +1298,8 @@
       "families": "Families",
       "people": "People",
       "events": "Events",
-      "find": "Find a child or parent",
-      "findPerson": "Find a person",
+      "find": "Search for a child or parent",
+      "findPerson": "Search by name",
       "addFamily": "Add a family",
       "addParent": "Add a parent",
       "showAllFamilies": "Show all {count} families",
@@ -1351,7 +1353,21 @@
       "added": "{name} was added to {group}",
       "saved": "Saved",
       "nameMissing": "The group needs a name",
-      "already": "{name} is already a member"
+      "already": "{name} is already a member",
+      "showFamilies": "Show families (children with parents)",
+      "showFamiliesHint": "The Families tab shows the children with their parents. Useful in a class or on a team, rarely among colleagues."
+    },
+    "logo": {
+      "menu": "Logo",
+      "open": "Show the logo of {name}",
+      "title": "Logo of {name}",
+      "alt": "Logo of {name}",
+      "upload": "Upload a logo",
+      "change": "Upload a new one",
+      "none": "No logo yet",
+      "noneText": "Upload a logo. You can fit it to the square before it is saved.",
+      "saved": "The logo is saved",
+      "adjusted": "The logo is adjusted"
     }
   },
   "reminders": {
@@ -2614,6 +2630,19 @@
       "remove": "Remove {name}",
       "chosen": "{count} chosen"
     },
+    "crop": {
+      "title": "Fit the picture",
+      "hint": "Drag to move it, scroll or pinch to zoom, or use the arrow keys and plus and minus.",
+      "zoom": "Zoom",
+      "whole": "Show all of it",
+      "cover": "Fill the frame",
+      "background": "Background",
+      "white": "White",
+      "transparent": "None",
+      "colour": "Colour",
+      "save": "Use the picture",
+      "failed": "The picture could not be read here. It is used as it is."
+    },
     "close": "Close",
     "cancel": "Cancel",
     "undo": "Undo",
@@ -2927,6 +2956,7 @@
       "upload": "Upload new",
       "uploaded": "The photo is uploaded",
       "primarySet": "The profile picture is changed",
+      "adjusted": "The picture is adjusted",
       "deleteConfirm": "Delete the photo?",
       "notImage": "That is not a picture",
       "emptyText": "Upload a picture of {name}."
