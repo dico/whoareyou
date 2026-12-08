@@ -60,9 +60,12 @@ export const PROFILE_PATH = '/profile';
 /** The style guide (plan §4.6): every component in every state. */
 export const STYLE_GUIDE_PATH = '/_ui';
 
-/** Pages that stand alone, outside the app's frame and without a login: the TV screen. */
-export function isStandalone(path: string): boolean {
-  return path.startsWith('/signage/');
+/**
+ * Pages for anyone with a link, without a login and without the app around them: a shared
+ * wishlist (/w/<token>, routes/(public)) and the TV screen of Infoskjerm (/signage/<token>).
+ */
+export function isPublicPath(path: string): boolean {
+  return path.startsWith('/w/') || path.startsWith('/signage/');
 }
 
 export type AddAction = {
@@ -78,7 +81,7 @@ export type AddAction = {
 export const ADD_ACTIONS: AddAction[] = [
   { label: 'shell.add.post', icon: MessageCircle, v1: '/', v2: '/?compose=post' },
   { label: 'shell.add.photos', icon: Camera, v1: '/', v2: '/?compose=photos' },
-  { label: 'shell.add.gift', icon: Gift, v1: '/gifts' },
+  { label: 'shell.add.gift', icon: Gift, v1: '/gifts', v2: '/gifts?add=gift' },
   { label: 'shell.add.person', icon: UserPlus, v1: '/contacts' },
   { label: 'shell.add.reminder', icon: BellPlus, v1: '/' },
   { label: 'shell.add.event', icon: CalendarHeart, v1: '/contacts' }
@@ -97,6 +100,8 @@ const V1_FALLBACK: Record<string, string> = {
   '/notifications': '/',
   '/settings/security': '/profile',
   '/settings/signage': '/admin/signage',
+  '/settings/circles': '/admin/tenant',
+  '/settings/labels': '/admin/labels',
   '/_ui': '/'
 };
 

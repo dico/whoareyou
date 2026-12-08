@@ -2,17 +2,22 @@
   Gaver (draft 03): the plan for one occasion, with who still needs a gift, who has an idea
   and who is ready, what is spent, and what the family got. Picking someone (?person=) shows
   their history beside the plan: what they got and from whom, their wishlist and what the
-  history noticed. On smaller screens it is a sheet.
+  history noticed. The history has no scroll area of its own: it scrolls with the page. One
+  that fits on the screen stays in view while the plan scrolls; a taller one scrolls along
+  until its end is in view, and stays there. On smaller screens it is a sheet.
   Two pages show it: Planlegging (/gifts, the next occasion or ?event=) and an occasion
   opened from Hendelser (/gifts/events/<uuid>, with «Hendelser» as the current pill and a
-  link back). Switching occasion stays on the same page.
+  link back). Switching occasion stays on the same page. ?add=gift (the + sheet) opens the
+  gift sheet.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { createQuery } from '@tanstack/svelte-query';
   import { MediaQuery } from 'svelte/reactivity';
+  import { innerHeight } from 'svelte/reactivity/window';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Gift from '@lucide/svelte/icons/gift';
@@ -68,10 +73,21 @@
   const data = $derived(plan.data);
   const occasion = $derived(data?.occasion ?? null);
   const groups = $derived(byState(data?.people ?? []));
+  /** What the family means to spend here, and what is left of it (below zero: over). */
+  const budget = $derived(occasion?.budget ? Number(occasion.budget) : null);
+  const budgetLeft = $derived(budget === null ? 0 : budget - (data?.totals.spent ?? 0));
 
   // The history sits beside the plan on a wide screen, in a sheet on smaller ones.
   const wide = new MediaQuery('(width >= 980px)');
   let panelWidth = $state(400);
+  let panelHeight = $state(0);
+  /** Space above and below the history when it stays in view: --s6. */
+  const GAP = 24;
+  /**
+   * Where the history stops as the page scrolls: at the top when it fits on the screen, or,
+   * when it is taller, once its end is in view (a negative top).
+   */
+  const panelTop = $derived(Math.min(GAP, (innerHeight.current ?? 0) - panelHeight - GAP));
   /** Whose history shows: the one picked, or on a wide screen the first on the plan. */
   const selected = $derived(
     personParam ?? (wide.current ? (data?.people[0]?.person.uuid ?? null) : null)
@@ -86,6 +102,7 @@
     // A one-off copy to build a link from, not state.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const next = new URLSearchParams(page.url.search);
+    next.delete('add');
     if (change.person !== undefined) {
       if (change.person) next.set('person', change.person);
       else next.delete('person');
@@ -137,6 +154,19 @@
     eventEdit = null;
     eventOpen = true;
   }
+  function editEvent(o: GiftOccasion) {
+    eventEdit = o;
+    eventOpen = true;
+  }
+
+  // The + sheet links here with ?add=gift: a new gift for the occasion shown, once it is known.
+  $effect(() => {
+    if (page.url.searchParams.get('add') !== 'gift' || !data) return;
+    untrack(() => {
+      addGift();
+      void go({}, true);
+    });
+  });
 
   const occasionItems: MenuItem[] = $derived([
     ...(data?.occasions ?? []).slice(0, 12).map((o) => ({
@@ -266,7 +296,23 @@
       </div>
       <div>
         <div class="k">{t('gifts.plan.spent')}</div>
-        <div class="v">{formatKroner(data.totals.spent)}</div>
+        <div class="v">
+          {formatKroner(data.totals.spent)}
+          {#if budget !== null}
+            <small>{t('gifts.plan.spentOf', { budget: formatKroner(budget) })}</small>
+          {/if}
+        </div>
+        {#if budget !== null}
+          <div class="money" class:over={budgetLeft < 0}>
+            {budgetLeft < 0
+              ? t('gifts.plan.budgetOver', { amount: formatKroner(-budgetLeft) })
+              : t('gifts.plan.budgetLeft', { amount: formatKroner(budgetLeft) })}
+          </div>
+        {:else if occasion}
+          <button type="button" class="money set" onclick={() => editEvent(occasion)}>
+            {t('gifts.plan.setBudget')}
+          </button>
+        {/if}
       </div>
       <div>
         <div class="k">{t('gifts.plan.left')}</div>
@@ -308,7 +354,7 @@
                 </button>
               {/if}
             </div>
-            <Card>
+            <Card flush>
               <ul class="rows">
                 {#each showAll[group.state] ? list : list.slice(0, LIMIT) as entry (entry.person.uuid)}
                   <GiftRow
@@ -331,7 +377,7 @@
             <h2>{t('gifts.plan.received')}</h2>
             <Tag>{data.received.length}</Tag>
           </div>
-          <Card>
+          <Card flush>
             <ul class="rows">
               {#each data.received as gift (gift.uuid)}
                 <li>
@@ -352,7 +398,13 @@
     </div>
 
     {#if wide.current && selected}
-      <aside class="history" aria-label={t('gifts.history')} style:width="{panelWidth}px">
+      <aside
+        class="history"
+        aria-label={t('gifts.history')}
+        style:width="{panelWidth}px"
+        style:top="{panelTop}px"
+        bind:offsetHeight={panelHeight}
+      >
         <ResizeHandle
           bind:width={panelWidth}
           initial={400}
@@ -364,11 +416,9 @@
           storageKey="gifts-history"
         />
         <Card>
-          <div class="scroll">
-            {#key selected}
-              <GiftHistory uuid={selected} {occasion} onedit={editGift} />
-            {/key}
-          </div>
+          {#key selected}
+            <GiftHistory uuid={selected} {occasion} onedit={editGift} />
+          {/key}
         </Card>
       </aside>
     {/if}
@@ -458,6 +508,26 @@
 
   .bar {
     margin-top: var(--s2);
+  }
+
+  .money {
+    margin-top: var(--s1);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .money.over {
+    color: var(--bad);
+    font-weight: 550;
+  }
+
+  .set {
+    color: var(--primary);
+    font-weight: 550;
+  }
+
+  .set:hover {
+    text-decoration: underline;
   }
 
   .plan {
@@ -561,14 +631,7 @@
 
   .history {
     position: sticky;
-    top: var(--s6);
     min-width: 0;
-  }
-
-  .scroll {
-    max-height: calc(100dvh - 180px);
-    overflow: auto;
-    scrollbar-width: thin;
   }
 
   @media (width <= 979px) {

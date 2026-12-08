@@ -1,6 +1,7 @@
 // Posts in words, apart from the components so it can be unit tested: v1's mention markup
-// (@[uuid:Name]), the line over a post («Kari med Jonas og Ella»), titles for memories, the
-// year groups on Minner, and «Snart» in words. Closeness comes from the backend.
+// (@[uuid:Name]), the composer's people and day, the line over a post («Kari med Jonas og
+// Ella»), titles for memories, the year groups on Minner, and «Snart» in words. Closeness
+// comes from the backend.
 import type {
   DirectoryPerson,
   MemoryPost,
@@ -9,7 +10,15 @@ import type {
   UpcomingItem
 } from '#contracts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
-import { daysBetween, formatList, formatMonthShort, formatWeekday } from '#lib/ui/format.ts';
+import {
+  daysBetween,
+  formatDayMonth,
+  formatList,
+  formatLongDate,
+  formatMonthShort,
+  formatWeekday,
+  parseDay
+} from '#lib/ui/format.ts';
 import { fold, fullName } from './people.ts';
 
 // ── Mentions ────────────────────────────────────────────────────────────────
@@ -90,6 +99,37 @@ export function suggestPeople(
         fullName(a).localeCompare(fullName(b), 'nb')
     )
     .slice(0, max);
+}
+
+// ── The composer ────────────────────────────────────────────────────────────
+
+/** Where the composer starts: the text, the photos («Bilder») or the place. */
+export type ComposerStart = 'text' | 'photos' | 'place';
+
+/**
+ * The people on a new post: those named with @ and those tagged, once each, without the
+ * person it is about (that is `about_contact_uuid`).
+ */
+export function peopleOnPost(
+  named: readonly Mention[],
+  tagged: readonly Mention[],
+  about?: string
+): Mention[] {
+  const out = new Map<string, Mention>();
+  for (const m of [...named, ...tagged]) {
+    if (m.uuid !== about && !out.has(m.uuid)) out.set(m.uuid, m);
+  }
+  return [...out.values()];
+}
+
+/** The day on the composer's chip: «I dag», «I går», «28. nov.», or with the year. */
+export function dayLabel(day: string | null, now = new Date()): string {
+  if (!day) return t('timeline.composer.today');
+  const date = parseDay(day);
+  const ago = daysBetween(date, now);
+  if (ago === 0) return t('timeline.composer.today');
+  if (ago === 1) return t('timeline.composer.yesterday');
+  return date.getFullYear() === now.getFullYear() ? formatDayMonth(date) : formatLongDate(date);
 }
 
 // ── The line over a post ────────────────────────────────────────────────────

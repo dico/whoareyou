@@ -26,7 +26,7 @@
     STYLE_GUIDE_PATH,
     inBottomBar,
     isCurrent,
-    isStandalone,
+    isPublicPath,
     v2Href,
     v2Path,
     withoutBase,
@@ -46,18 +46,20 @@
 
   let { children }: { children: Snippet } = $props();
 
-  // The TV screen (/signage/<token>) stands alone: no frame, no login and no realtime.
-  const bare = $derived(isStandalone(withoutBase(page.url.pathname)));
+  const path = $derived(withoutBase(page.url.pathname));
+  // A page for anyone with the link (routes/(public)): no app around it, and nothing that
+  // needs the login (who you are, the bell, realtime).
+  const publicPage = $derived(isPublicPath(path));
 
   // Language: v1's saved choice first, then the user's setting once it is known.
   void setLocale(initialLocale());
   const me = createQuery(
-    () => ({ ...meQuery(), enabled: !bare }),
+    () => ({ ...meQuery(), enabled: !publicPage }),
     () => queryClient
   );
   // The bell's count: unread notifications about those close to you (the list's «Nære»).
   const notifications = createQuery(
-    () => ({ ...feedQuery(), enabled: !bare }),
+    () => ({ ...feedQuery(), enabled: !publicPage }),
     () => queryClient
   );
   $effect(() => {
@@ -75,16 +77,17 @@
   );
   onMount(() => {
     const stopTheme = watchTheme();
-    // Refetch what changed on the server (another device, v1, another user)
-    const stopRealtime = bare ? () => {} : startRealtime(queryClient);
     return () => {
-      stopRealtime();
       stopSession();
       stopTheme();
     };
   });
+  // Refetch what changed on the server (another device, v1, another user)
+  $effect(() => {
+    if (publicPage) return;
+    return startRealtime(queryClient);
+  });
 
-  const path = $derived(withoutBase(page.url.pathname));
   let searching = $state(false);
 
   const link = (to: string, label: string, icon: ShellLink['icon']): ShellLink => ({
@@ -145,41 +148,37 @@
 </script>
 
 <svelte:head>
-  <title>{title} · WhoareYou</title>
+  {#if !publicPage}<title>{title} · WhoareYou</title>{/if}
 </svelte:head>
 
 <QueryClientProvider client={queryClient}>
-  {#if bare}
+  {#if publicPage}
     {@render children()}
   {:else}
-    {@render app()}
+    <AppShell
+      brand={{ href: resolve('/'), logo: asset('logo.svg'), name: 'WhoareYou' }}
+      {links}
+      {bottomLinks}
+      {secondaryLinks}
+      {actions}
+      actionsNote={t('shell.add.inV1')}
+      {user}
+      {title}
+      back={pageMeta.back}
+      bleed={pageMeta.bleed}
+      onsearch={() => (searching = true)}
+    >
+      {#snippet footer()}
+        <V1Link {path} />
+      {/snippet}
+      {#if showSignedOut}
+        <SignedOutNotice />
+      {:else}
+        {@render children()}
+      {/if}
+    </AppShell>
+    <GlobalSearch bind:open={searching} />
   {/if}
-</QueryClientProvider>
-
-{#snippet app()}
-  <AppShell
-    brand={{ href: resolve('/'), logo: asset('logo.svg'), name: 'WhoareYou' }}
-    {links}
-    {bottomLinks}
-    {secondaryLinks}
-    {actions}
-    actionsNote={t('shell.add.inV1')}
-    {user}
-    {title}
-    back={pageMeta.back}
-    bleed={pageMeta.bleed}
-    onsearch={() => (searching = true)}
-  >
-    {#snippet footer()}
-      <V1Link {path} />
-    {/snippet}
-    {#if showSignedOut}
-      <SignedOutNotice />
-    {:else}
-      {@render children()}
-    {/if}
-  </AppShell>
-  <GlobalSearch bind:open={searching} />
   <Toaster />
   <ConfirmDialog />
-{/snippet}
+</QueryClientProvider>

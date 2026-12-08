@@ -7,6 +7,7 @@ import type { Ctx } from '../../platform/ctx.ts';
 import { ancestorIds, ancestorPath, buildGroupTree, descendantIds } from '../../utils/group-tree.js';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle, toIso } from '../contacts/queries.ts';
+import { groupPostCount } from '../posts/queries.ts';
 import { PARENT_TYPES, groupFamilies, type ParentEdge } from './families.ts';
 import { findGroup } from './service.ts';
 
@@ -210,6 +211,7 @@ export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
 
   const visible = new Set(circle.people.keys());
   const members = circle.contacts.filter((c) => membership.has(c.id));
+  const postCount = await groupPostCount(ctx, subtree);
   const result = groupFamilies({
     type: group.type,
     members: members.map((c) => ({
@@ -292,6 +294,7 @@ export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
       : null,
     others: result ? result.others.map(uuidOf) : [],
     former_count: former.size,
+    post_count: postCount,
     dates
   };
 }

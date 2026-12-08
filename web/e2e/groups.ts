@@ -156,6 +156,8 @@ export const CLASS_PAGE = {
   ],
   others: ['p-turid'],
   former_count: 2,
+  /** t-hall and the two in CLASS_POSTS (./posts.ts) */
+  post_count: 3,
   // Juleavslutning as in draft 07, a parents' meeting that has been, and the school's concert.
   dates: [
     {
@@ -202,6 +204,7 @@ export const WORK_PAGE = {
   families: null,
   others: [],
   former_count: 0,
+  post_count: 0,
   dates: [] as FakeDate[]
 };
 

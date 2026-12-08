@@ -4,7 +4,7 @@ import {
   NAV,
   inBottomBar,
   isCurrent,
-  isStandalone,
+  isPublicPath,
   v1Href,
   v2Href,
   v2Path
@@ -63,14 +63,6 @@ describe('v1Href', () => {
   });
 });
 
-describe('isStandalone', () => {
-  it('is the TV screen only', () => {
-    expect(isStandalone('/signage/abc123')).toBe(true);
-    expect(isStandalone('/settings/signage')).toBe(false);
-    expect(isStandalone('/')).toBe(false);
-  });
-});
-
 describe('v2Href', () => {
   it('keeps the query after the base path', () => {
     expect(v2Href('/?compose=post')).toBe(`${v2Path('/')}?compose=post`);
@@ -80,5 +72,21 @@ describe('v2Href', () => {
   it('opens the composer from the + sheet for posts and photos', () => {
     const post = ADD_ACTIONS.find((a) => a.label === 'shell.add.post');
     expect(post?.v2).toBe('/?compose=post');
+  });
+
+  it('opens the gift sheet on Planlegging from the + sheet', () => {
+    const gift = ADD_ACTIONS.find((a) => a.label === 'shell.add.gift');
+    expect(gift?.v2).toBe('/gifts?add=gift');
+  });
+});
+
+describe('isPublicPath', () => {
+  it('is a shared wishlist or the TV screen, and nothing else', () => {
+    expect(isPublicPath('/w/ab12')).toBe(true);
+    expect(isPublicPath('/signage/abc123')).toBe(true);
+    expect(isPublicPath('/settings/signage')).toBe(false);
+    expect(isPublicPath('/w')).toBe(false);
+    expect(isPublicPath('/gifts/wishlists')).toBe(false);
+    expect(isPublicPath('/')).toBe(false);
   });
 });

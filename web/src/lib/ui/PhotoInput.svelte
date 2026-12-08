@@ -1,7 +1,9 @@
 <!--
   Photos for a form: pick files, take one with the camera (phones), or drop them on the box
-  on a desktop. The chosen ones show as previews that can be removed. Cropping is not here
-  yet (see docs/v2-plan.md §4.5).
+  on a desktop. The chosen ones show as previews that can be removed. With `max={1}` it holds
+  one picture, and a new one replaces it. Cropping is not here yet (see docs/v2-plan.md §4.5).
+  `bare` shows only the previews, for a form with its own
+  buttons (the composer's toolbar): it calls pick(), shoot() and add() (dropped files).
   Replaces v1's media-picker.js.
 -->
 <script lang="ts">
@@ -20,7 +22,8 @@
     hint,
     accept = 'image/*,video/*',
     max = 50,
-    camera = true
+    camera = true,
+    bare = false
   }: {
     files: File[];
     label: string;
@@ -29,6 +32,8 @@
     max?: number;
     /** Offer «Ta bilde» (opens the camera on a phone). */
     camera?: boolean;
+    /** Only the previews; the caller has the buttons. */
+    bare?: boolean;
   } = $props();
 
   let picker = $state<HTMLInputElement>();
@@ -49,9 +54,22 @@
     };
   });
 
-  function add(list: FileList | null | undefined) {
+  const single = $derived(max === 1);
+
+  /** Adds files (picked or dropped), up to `max`. One picture: the new one takes its place. */
+  export function add(list: FileList | readonly File[] | null | undefined) {
     if (!list?.length) return;
-    files = [...files, ...Array.from(list)].slice(0, max);
+    files = single ? Array.from(list).slice(0, 1) : [...files, ...Array.from(list)].slice(0, max);
+  }
+
+  /** Opens the file picker. */
+  export function pick() {
+    picker?.click();
+  }
+
+  /** Opens the camera (a phone) or the file picker. */
+  export function shoot() {
+    shooter?.click();
   }
 
   function chosen(event: Event) {
@@ -71,56 +89,31 @@
   }
 </script>
 
-<fieldset class="photo-input">
-  <legend>{label}</legend>
-  <div
-    class="drop"
-    class:dragging
-    role="group"
-    aria-label={label}
-    ondragover={(event) => {
-      event.preventDefault();
-      dragging = true;
-    }}
-    ondragleave={() => (dragging = false)}
-    ondrop={drop}
-  >
-    <div class="buttons">
-      <Button size="sm" icon={ImagePlus} onclick={() => picker?.click()}>
-        {t('ui.photoInput.choose')}
-      </Button>
-      {#if camera}
-        <Button size="sm" variant="ghost" icon={Camera} onclick={() => shooter?.click()}>
-          {t('ui.photoInput.camera')}
-        </Button>
-      {/if}
-      <span class="or">{t('ui.photoInput.drop')}</span>
-    </div>
-    {#if previews.length}
-      <ul class="previews" aria-label={t('ui.photoInput.chosen', { count: previews.length })}>
-        {#each previews as preview, i (preview)}
-          <li>
-            {#if preview.url}
-              <Photo src={preview.url} alt={preview.file.name} />
-            {:else}
-              <span class="file"><FileIcon /><span>{preview.file.name}</span></span>
-            {/if}
-            <span class="remove">
-              <IconButton
-                icon={X}
-                size="sm"
-                variant="secondary"
-                label={t('ui.photoInput.remove', { name: preview.file.name })}
-                onclick={() => remove(i)}
-              />
-            </span>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </div>
-  {#if hint}<p class="hint">{hint}</p>{/if}
-  <input bind:this={picker} type="file" {accept} multiple hidden onchange={chosen} />
+{#snippet chosenList()}
+  <ul class="previews" aria-label={t('ui.photoInput.chosen', { count: previews.length })}>
+    {#each previews as preview, i (preview)}
+      <li>
+        {#if preview.url}
+          <Photo src={preview.url} alt={preview.file.name} />
+        {:else}
+          <span class="file"><FileIcon /><span>{preview.file.name}</span></span>
+        {/if}
+        <span class="remove">
+          <IconButton
+            icon={X}
+            size="sm"
+            variant="secondary"
+            label={t('ui.photoInput.remove', { name: preview.file.name })}
+            onclick={() => remove(i)}
+          />
+        </span>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+{#snippet inputs()}
+  <input bind:this={picker} type="file" {accept} multiple={!single} hidden onchange={chosen} />
   <input
     bind:this={shooter}
     type="file"
@@ -129,7 +122,43 @@
     hidden
     onchange={chosen}
   />
-</fieldset>
+{/snippet}
+
+{#if bare}
+  {#if previews.length}{@render chosenList()}{/if}
+  {@render inputs()}
+{:else}
+  <fieldset class="photo-input">
+    <legend>{label}</legend>
+    <div
+      class="drop"
+      class:dragging
+      role="group"
+      aria-label={label}
+      ondragover={(event) => {
+        event.preventDefault();
+        dragging = true;
+      }}
+      ondragleave={() => (dragging = false)}
+      ondrop={drop}
+    >
+      <div class="buttons">
+        <Button size="sm" icon={ImagePlus} onclick={() => picker?.click()}>
+          {single ? t('ui.photoInput.chooseOne') : t('ui.photoInput.choose')}
+        </Button>
+        {#if camera}
+          <Button size="sm" variant="ghost" icon={Camera} onclick={() => shooter?.click()}>
+            {t('ui.photoInput.camera')}
+          </Button>
+        {/if}
+        <span class="or">{single ? t('ui.photoInput.dropOne') : t('ui.photoInput.drop')}</span>
+      </div>
+      {#if previews.length}{@render chosenList()}{/if}
+    </div>
+    {#if hint}<p class="hint">{hint}</p>{/if}
+    {@render inputs()}
+  </fieldset>
+{/if}
 
 <style>
   .photo-input {

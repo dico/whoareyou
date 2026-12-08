@@ -153,6 +153,7 @@ describe('the group page', () => {
     ],
     others: ['turid'],
     former_count: 0,
+    post_count: 0,
     dates: []
   };
 

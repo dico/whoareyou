@@ -82,8 +82,8 @@ export async function apiGet<T>(
 }
 
 /**
- * Read without a login: the pages that open from a secret link (the TV screen, /signage).
- * No token is sent, so a missing login never marks the app as signed out.
+ * Read without the login, for the pages anyone with a link may open (a shared wishlist,
+ * routes/(public)). Nothing is sent that says who is looking.
  */
 export async function publicGet<T>(
   path: string,

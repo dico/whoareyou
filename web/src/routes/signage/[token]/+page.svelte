@@ -1,6 +1,6 @@
 <!--
   Infoskjerm: the TV screen, opened from its secret link without a login and outside the
-  app's frame (the root layout leaves it bare). A slideshow or a feed of cards, as the screen
+  app's frame (the root layout leaves it bare: nav.ts isPublicPath). A slideshow or a feed of cards, as the screen
   is set up in Innstillinger → Infoskjerm, and as v1 showed it (frontend/js/signage.js).
   Fetches again after a round and starts over with what came; keeps what it shows when the
   network fails, and stops showing it when the screen is turned off, deleted or gets a new
@@ -16,7 +16,6 @@
   import SignageSlideshow from '#lib/domain/SignageSlideshow.svelte';
   import { nothingToShow, reloadMs } from '#lib/domain/signage.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
-  import { pageMeta } from '#lib/ui/page-meta.svelte.ts';
 
   const token = $derived(page.params.token ?? '');
   let feed = $state.raw<SignageFeed | null>(null);
@@ -27,7 +26,6 @@
   const nothing = $derived(feed ? nothingToShow(feed) : null);
 
   onMount(() => {
-    pageMeta.title = t('signage.settingsCardLabel');
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let hintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -68,7 +66,6 @@
       abort.abort();
       clearTimeout(timer);
       clearTimeout(hintTimer);
-      pageMeta.title = null;
     };
   });
 
@@ -77,6 +74,13 @@
     void document.documentElement.requestFullscreen().catch(() => {});
   }
 </script>
+
+<svelte:head>
+  <title>{t('signage.settingsCardLabel')} · WhoareYou</title>
+  <!-- The address is the secret: no search engines, and not sent along anywhere -->
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+</svelte:head>
 
 <div class="screen">
   {#if feed && !nothing}

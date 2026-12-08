@@ -1,6 +1,8 @@
 // Hjem (draft 01) with the fake API on Saturday 5 December 2026: «Snart», reminders, the
-// memory of the day and the timeline with «Nære | Alle»; writing a post with a mention and a
-// photo; and a post written on a phone showing up on an open desktop without a reload.
+// memory of the day and the timeline with «Nære | Alle»; the composer (v1's layout in v2's
+// look) in pictures, writing a post with a mention, who sees it, the day, a place and a
+// photo, and asking before written text is thrown away; and a post written on a phone
+// showing up on an open desktop without a reload.
 import type { Page, Route } from '@playwright/test';
 import { fakeApi, test, expect } from './fixtures.ts';
 import { fakePosts, storeOf } from './posts.ts';
@@ -10,6 +12,17 @@ const NOW = new Date('2026-12-05T12:00:00+01:00');
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(NOW);
 });
+
+/** A photo to attach: a gradient, so the preview looks like a picture. */
+function photo(name: string, from: string, to: string) {
+  return {
+    name: `${name}.svg`,
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/></svg>`
+    )
+  };
+}
 
 /** Loads every photo now (they are lazy), so the screenshot has them all. */
 async function loadPhotos(page: Page) {
@@ -96,17 +109,89 @@ test('«Nære» folds posts about others into one line; «Alle» shows them', as
   await expect(note).toBeHidden();
 });
 
-test('writing a post with a mention, a place and a photo', async ({ page }) => {
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`the composer, ${theme}`, () => {
+    test.use({ theme });
+
+    for (const [device, width, height] of [
+      ['phone', 390, 844],
+      ['desktop', 1440, 900]
+    ] as const) {
+      test(`at ${device} width`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('/v2/');
+        await expect(page.locator('[data-post="t-snow"]')).toBeVisible();
+        await expect(page.getByText('Første skitur med Ella')).toBeVisible();
+        await loadPhotos(page);
+        await page
+          .getByRole('button', { name: 'Hva har skjedd? Skriv @ for å nevne noen' })
+          .click();
+        const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
+        const text = sheet.getByRole('textbox', { name: 'Hva har skjedd?' });
+        await text.pressSequentially('Skøytetur med @El');
+        await sheet.getByRole('button', { name: /Ella Nordby/ }).click();
+        await text.pressSequentially('på Dalgård. Kaldt, men helt nydelig!');
+        await sheet
+          .locator('input[type="file"]')
+          .first()
+          .setInputFiles([photo('is', '#9cc3e6', '#3f6fa0'), photo('kakao', '#e8c39e', '#8a5a3c')]);
+        await sheet.getByRole('button', { name: 'Legg til sted' }).click();
+        await sheet.getByRole('textbox', { name: /Sted/ }).fill('Dalgårdsbanen');
+        await expect(sheet.getByRole('list', { name: '2 valgt' })).toBeVisible();
+        await expect(page).toHaveScreenshot(`composer-${device}-${theme}.png`);
+      });
+    }
+  });
+}
+
+test('who sees it opens as a menu inside the composer on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/v2/?compose=post');
+  const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
+  // «Del» is at the top on a phone, where the keyboard cannot cover it
+  await expect(sheet.locator('header').getByRole('button', { name: 'Del' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Hvem ser innlegget: Alle' }).click();
+  const menu = sheet.getByRole('menu', { name: 'Hvem ser innlegget' });
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(4);
+  await expect(menu.getByRole('menuitemradio', { name: /^Alle/ })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await expect(page).toHaveScreenshot('composer-audience-phone-light.png');
+  await menu.getByRole('menuitemradio', { name: /^Foreldre/ }).click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Hvem ser innlegget: Foreldre' })).toBeVisible();
+});
+
+test('writing a post: a mention, who sees it, the day, a place and a photo', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/v2/');
   await page.getByRole('button', { name: 'Nytt innlegg' }).click();
   const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
   const text = sheet.getByRole('textbox', { name: 'Hva har skjedd?' });
+  await expect(text).toBeFocused();
   await text.pressSequentially('Skøytetur med @El');
   await sheet.getByRole('button', { name: /Ella Nordby/ }).click();
   await text.pressSequentially('på Dalgård');
   await expect(text).toHaveValue('Skøytetur med @Ella på Dalgård');
-  await expect(sheet.getByRole('group', { name: 'Nevnt' })).toContainText('Ella');
+  await expect(sheet.getByRole('group', { name: 'Personer i innlegget' })).toContainText('Ella');
+
+  // Tagged without being named in the text
+  await sheet.getByRole('button', { name: 'Merk personer' }).click();
+  await sheet.getByRole('combobox', { name: 'Merk personer' }).fill('lei');
+  await page.getByRole('option', { name: /Leif Nordby/ }).click();
+  await expect(sheet.getByRole('group', { name: 'Personer i innlegget' })).toContainText(
+    'Leif Nordby'
+  );
+
+  await sheet.getByRole('button', { name: 'Hvem ser innlegget: Alle' }).click();
+  await sheet.getByRole('menuitemradio', { name: /^Familie/ }).click();
+  await expect(sheet.getByRole('button', { name: 'Hvem ser innlegget: Familie' })).toBeVisible();
+  await sheet.locator('input[type="date"]').fill('2026-12-01');
+  await expect(sheet.getByRole('button', { name: 'Når skjedde det: 1. des.' })).toBeVisible();
+
+  await sheet.getByRole('button', { name: 'Legg til sted' }).click();
+  await expect(sheet.getByRole('textbox', { name: /Sted/ })).toBeFocused();
   await sheet.getByRole('textbox', { name: /Sted/ }).fill('Dalgårdsbanen');
   await sheet
     .locator('input[type="file"]')
@@ -128,9 +213,10 @@ test('writing a post with a mention, a place and a photo', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Del' }).click();
   expect((await sent).postDataJSON()).toEqual({
     body: 'Skøytetur med @[p-ella:Ella] på Dalgård',
-    contact_uuids: ['p-ella'],
+    contact_uuids: ['p-ella', 'p-leif'],
     place: 'Dalgårdsbanen',
-    visibility: 'shared'
+    visibility: 'family',
+    post_date: '2026-12-01'
   });
   await uploaded;
   await expect(page.getByText('Innlegget er delt')).toBeVisible();
@@ -141,6 +227,28 @@ test('writing a post with a mention, a place and a photo', async ({ page }) => {
     'href',
     '/v2/contacts/p-ella'
   );
+});
+
+test('closing asks before written text is thrown away', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/v2/?compose=post');
+  const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
+  // Nothing written: it just closes
+  await sheet.locator('header').getByRole('button', { name: 'Lukk' }).click();
+  await expect(sheet).toBeHidden();
+
+  await page.getByRole('button', { name: 'Nytt innlegg' }).click();
+  await sheet.getByRole('textbox', { name: 'Hva har skjedd?' }).fill('Halvskrevet');
+  await page.keyboard.press('Escape');
+  const ask = page.getByRole('alertdialog', { name: 'Forkaste innlegget?' });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Avbryt' }).click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('textbox', { name: 'Hva har skjedd?' })).toHaveValue('Halvskrevet');
+
+  await sheet.locator('header').getByRole('button', { name: 'Lukk' }).click();
+  await ask.getByRole('button', { name: 'Forkast' }).click();
+  await expect(sheet).toBeHidden();
 });
 
 test('the + sheet opens the composer on Hjem', async ({ page }) => {

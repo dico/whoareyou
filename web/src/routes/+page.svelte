@@ -42,7 +42,8 @@
     restOf,
     soonTitle,
     titleOf,
-    whenFrom
+    whenFrom,
+    type ComposerStart
   } from '#lib/domain/posts.ts';
   import Timeline from '#lib/domain/Timeline.svelte';
   import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
@@ -80,10 +81,10 @@
 
   let scope = $state<TimelineScope>('close');
   let composing = $state(false);
-  let photosFirst = $state(false);
+  let start = $state<ComposerStart>('text');
 
-  function compose(photos: boolean) {
-    photosFirst = photos;
+  function compose(at: ComposerStart) {
+    start = at;
     composing = true;
   }
 
@@ -91,7 +92,7 @@
   $effect(() => {
     const wanted = page.url.searchParams.get('compose');
     if (wanted !== 'post' && wanted !== 'photos') return;
-    compose(wanted === 'photos');
+    compose(wanted === 'photos' ? 'photos' : 'text');
     void goto(resolve('/'), { replace: true, reset: false });
   });
 
@@ -192,8 +193,8 @@
   eyebrow={formatToday(now)}
 >
   {#snippet actions()}
-    <Button icon={Camera} onclick={() => compose(true)}>{t('home.uploadPhotos')}</Button>
-    <Button variant="primary" icon={PenLine} onclick={() => compose(false)}>
+    <Button icon={Camera} onclick={() => compose('photos')}>{t('home.uploadPhotos')}</Button>
+    <Button variant="primary" icon={PenLine} onclick={() => compose('text')}>
       {t('home.newPost')}
     </Button>
   {/snippet}
@@ -367,7 +368,7 @@
   </section>
 </div>
 
-<Composer bind:open={composing} {photosFirst} />
+<Composer bind:open={composing} {start} />
 
 <style>
   .phone-date {

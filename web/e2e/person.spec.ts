@@ -73,9 +73,12 @@ test('family: Tidslinje and Bilder tabs, and a post about them', async ({ page }
   await expect(page.getByRole('group', { name: 'Vis' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Innlegg', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Innlegg om Ella' });
-  await expect(sheet.getByRole('group', { name: 'Nevnt' })).toContainText('Om Ella');
-  await sheet.getByRole('textbox', { name: 'Hva har skjedd?' }).fill('Mistet den første tanna!');
+  const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
+  // «Kari Nordby → Ella»: the post is about her
+  await expect(sheet.getByText('Kari Nordby til Ella')).toBeVisible();
+  const text = sheet.getByRole('textbox', { name: 'Hva har skjedd?' });
+  await expect(text).toHaveAttribute('placeholder', /^Hva har skjedd med Ella\?/);
+  await text.fill('Mistet den første tanna!');
   const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/posts'));
   await sheet.getByRole('button', { name: 'Del' }).click();
   expect((await sent).postDataJSON()).toMatchObject({

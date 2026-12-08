@@ -121,6 +121,8 @@ export const GroupPage = z.object({
   others: z.array(z.string()),
   /** People who were members before (end date set). */
   former_count: z.number().int(),
+  /** Posts in the group and the groups under it that you can see (its Tidslinje tab). */
+  post_count: z.number().int(),
   /**
    * The group's own dates and those of the groups above it, by day and time, past ones too.
    * A subgroup's dates are on its own page only.

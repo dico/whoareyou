@@ -62,6 +62,7 @@ const page: GroupPage = {
   families: null,
   others: [],
   former_count: 0,
+  post_count: 0,
   dates: [
     date(1, 'Foreldremøte', '2026-11-12', '18:00', 'I klasserommet'),
     date(5, 'Planleggingsdag', '2026-11-30'),

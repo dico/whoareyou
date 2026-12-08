@@ -87,7 +87,7 @@
   <div class="sections">
     {#each [{ title: t('gifts.upcomingEvents'), list: split.coming }, { title: t('gifts.latestEvents'), list: split.past }] as section (section.title)}
       {#if section.list.length}
-        <Card title={section.title} count={section.list.length}>
+        <Card title={section.title} count={section.list.length} flush>
           <List>
             {#each section.list as e (e.uuid)}
               {@const Icon = occasionIcon(e.event_type)}

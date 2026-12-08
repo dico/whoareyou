@@ -1,6 +1,7 @@
-// Hjem, Minner and a person's Tidslinje and Bilder for the fake API: the timeline, memories
-// from this day, «Snart», reminders and photos, seen on Saturday 5 December 2026. Posts
-// written in a test are kept in a store, so the timeline shows them; two pages can share one.
+// Hjem, Minner and a person's and a group's Tidslinje and Bilder for the fake API: the
+// timeline, memories from this day, «Snart», reminders, photos and the circles a post can be
+// shared with, seen on Saturday 5 December 2026. Posts written in a test are kept in a
+// store, so the timeline shows them; two pages can share one.
 import type { Page, Route } from '@playwright/test';
 
 const person = (uuid: string, first_name: string, last_name: string, close: boolean) => ({
@@ -22,6 +23,7 @@ const KARI_WROTE = { uuid: 'p-kari', name: 'Kari Nordby', avatar: null };
 const OLA_WROTE = { uuid: 'p-ola', name: 'Ola Nordby', avatar: null };
 const CLASS = { uuid: 'g-class', name: '3B, Lilleby skole' };
 const TEAM = { uuid: 'g-team', name: 'Byåsen J2018' };
+const GROUPS = [CLASS, TEAM];
 
 /** Photos are drawn by the fake /uploads route: the name picks the colours. */
 const photos = (name: string, count: number) =>
@@ -39,7 +41,7 @@ type Post = {
   body: string;
   post_date: string;
   place: string | null;
-  visibility: 'shared' | 'private';
+  visibility: 'shared' | 'family' | 'circle' | 'private';
   is_sensitive: boolean;
   author: { uuid: string | null; name: string; avatar: string | null } | null;
   about: ReturnType<typeof person> | null;
@@ -123,6 +125,34 @@ export const TIMELINE: Post[] = [
     reaction_count: 1,
     reacted: true,
     reaction_names: ['Kari']
+  })
+];
+
+/**
+ * Older posts in 3B. Only the group's Tidslinje asks for them here (Hjem would page down to
+ * them), so Hjem's pictures and counts stay as they are.
+ */
+export const CLASS_POSTS: Post[] = [
+  post({
+    uuid: 'g-lucia',
+    post_date: '2026-11-27T16:00:00.000Z',
+    author: OLA_WROTE,
+    group: CLASS,
+    body: 'Luciakostymene er klare. Øving i gymsalen torsdag kl. 17, ta med lys med batteri.',
+    media: photos('lucia', 2),
+    reaction_count: 3,
+    reaction_names: ['Kari', 'Marte', 'Kjetil'],
+    close: false
+  }),
+  post({
+    uuid: 'g-trip',
+    post_date: '2026-10-14T10:00:00.000Z',
+    group: CLASS,
+    people: [ELLA],
+    body: 'Klassetur til Bymarka. @[p-ella:Ella] fant tre kantareller og en frosk.',
+    place: 'Bymarka',
+    media: photos('trip', 3),
+    comment_count: 2
   })
 ];
 
@@ -321,11 +351,15 @@ function withLikes(p: Post, store: PostStore): Post {
 /** The timeline answer: newest first, «Nære» leaves out posts about others. */
 function timeline(url: URL, store: PostStore) {
   const contact = url.searchParams.get('contact');
+  const group = url.searchParams.get('group');
   const close = url.searchParams.get('scope') === 'close';
-  let all = [...store.created, ...TIMELINE].map((p) => withLikes(p, store));
+  let all = [...store.created, ...TIMELINE, ...(group ? CLASS_POSTS : [])].map((p) =>
+    withLikes(p, store)
+  );
   if (contact) {
     all = all.filter((p) => p.about?.uuid === contact || p.people.some((q) => q.uuid === contact));
   }
+  if (group) all = all.filter((p) => p.group?.uuid === group);
   const left = close ? all.filter((p) => !p.close) : [];
   const people = left.flatMap((p) => [...(p.about ? [p.about] : []), ...p.people]);
   return {
@@ -354,6 +388,7 @@ export async function fakePosts(page: Page, store: PostStore = newStore()) {
   await page.route(
     (url) =>
       url.pathname.startsWith('/api/posts') ||
+      url.pathname.startsWith('/api/circles') ||
       url.pathname.startsWith('/api/calendar') ||
       url.pathname.startsWith('/api/reminders') ||
       (url.pathname === '/api/contacts' && url.searchParams.get('sort') === 'last_viewed'),
@@ -364,6 +399,9 @@ export async function fakePosts(page: Page, store: PostStore = newStore()) {
       const method = request.method();
 
       if (path === '/api/posts/timeline') return route.fulfill({ json: timeline(url, store) });
+      if (path === '/api/circles/mine') {
+        return route.fulfill({ json: { circles: [{ uuid: 'c-parents', name: 'Foreldre' }] } });
+      }
       if (path === '/api/posts/memories/day') {
         const posts = MEMORIES.filter((m) => !store.hidden.has(m.uuid));
         const highlight = posts.find((m) => m.uuid === 'm-ski') ?? posts[0];
@@ -418,15 +456,20 @@ export async function fakePosts(page: Page, store: PostStore = newStore()) {
         const last = store.sent[store.sent.length - 1];
         if (last) last.files = files;
         if (created) created.media = photos('snow', files);
-        return route.fulfill({ status: 201, json: { media: created?.media ?? [] } });
+        return route.fulfill({
+          status: 201,
+          json: { media: created?.media ?? [], suggestedDate: null }
+        });
       }
       if (path === '/api/posts' && method === 'POST') {
         const body = request.postDataJSON() as {
           body: string;
           about_contact_uuid?: string;
+          company_uuid?: string;
           contact_uuids?: string[];
           place?: string | null;
-          visibility?: 'shared' | 'private';
+          visibility?: Post['visibility'];
+          post_date?: string;
         };
         store.sent.push({ body, files: 0 });
         const uuid = `new-post-${next++}`;
@@ -434,11 +477,14 @@ export async function fakePosts(page: Page, store: PostStore = newStore()) {
         store.created.unshift(
           post({
             uuid,
-            post_date: new Date().toISOString(),
+            post_date: body.post_date
+              ? new Date(`${body.post_date}T12:00:00`).toISOString()
+              : new Date().toISOString(),
             body: body.body,
             place: body.place ?? null,
             visibility: body.visibility ?? 'shared',
             about: (body.about_contact_uuid && find(body.about_contact_uuid)) || null,
+            group: GROUPS.find((g) => g.uuid === body.company_uuid) ?? null,
             people: (body.contact_uuids ?? []).flatMap((id) => find(id) ?? [])
           })
         );

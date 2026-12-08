@@ -205,3 +205,27 @@ const OCCASION_ICONS: Record<GiftEventType, Component> = {
 export function occasionIcon(type: GiftEventType): Component {
   return OCCASION_ICONS[type];
 }
+
+/**
+ * The address to send for a share link: `/w/<token>` at the site's root, like v1's links, so
+ * it stays the same when v2 moves to /. Until then nginx sends /w/ on to /v2/w/.
+ */
+export function shareUrl(token: string, origin: string = location.origin): string {
+  return `${origin}/w/${encodeURIComponent(token)}`;
+}
+
+/** The phone's share sheet's title: «Ønskelisten til Ola og Kari». */
+export function shareTitle(names: readonly string[]): string {
+  return names.length
+    ? t('gifts.sharing.listOf', { names: formatList(names) })
+    : t('gifts.public.titleMany');
+}
+
+/** The link that shows someone's list: one just for them, or else the first they are on. */
+export function shareFor<S extends { contacts: readonly { uuid: string }[] }>(
+  uuid: string,
+  shares: readonly S[]
+): S | undefined {
+  const theirs = shares.filter((s) => s.contacts.some((c) => c.uuid === uuid));
+  return theirs.find((s) => s.contacts.length === 1) ?? theirs[0];
+}

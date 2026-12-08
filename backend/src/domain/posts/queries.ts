@@ -1,5 +1,5 @@
-// Reading posts for v2: the timeline (home and a person's Tidslinje tab) and
-// memories. Writing goes through service.ts. Who may see a post is decided in
+// Reading posts for v2: the timeline (home, a person's and a group's Tidslinje
+// tab) and memories. Writing goes through service.ts. Who may see a post is decided in
 // access.ts; who is close is decided in contacts/closeness.ts.
 import type { Knex } from 'knex';
 import { db } from '../../db.js';
@@ -16,6 +16,7 @@ import type {
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
+import { descendantIds, loadGroupTree } from '../../utils/group-tree.js';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle, toIso } from '../contacts/queries.ts';
 import { visiblePosts } from './access.ts';
@@ -307,6 +308,33 @@ function aboutPerson(contactId: number) {
   };
 }
 
+/** In one of these groups (a group and the groups under it). */
+function inGroups(groupIds: readonly number[]) {
+  return (q: Knex.QueryBuilder) => {
+    q.whereIn('posts.company_id', groupIds);
+  };
+}
+
+/** The group with this uuid and the groups under it, or 404. */
+async function groupAndBelow(ctx: MemberCtx, uuid: string): Promise<number[]> {
+  const tree = (await loadGroupTree(ctx.tenantId)) as {
+    byId: Map<number, { id: number; uuid: string }>;
+  };
+  const group = [...tree.byId.values()].find((g) => g.uuid === uuid);
+  if (!group) throw new NotFoundError('Group not found');
+  return descendantIds(tree, group.id) as number[];
+}
+
+/** How many posts you can see in these groups (a group's Tidslinje tab). */
+export async function groupPostCount(ctx: MemberCtx, groupIds: readonly number[]): Promise<number> {
+  if (!groupIds.length) return 0;
+  const [row] = (await db('posts')
+    .modify(visiblePosts(ctx))
+    .modify(inGroups(groupIds))
+    .count('posts.id as n')) as { n: number | string }[];
+  return Number(row?.n ?? 0);
+}
+
 /**
  * GET /api/posts/timeline. With scope=close the posts about others are left
  * out here, so a page is always full, and `others` says what was left out
@@ -318,6 +346,7 @@ export async function timeline(anyCtx: Ctx, query: TimelineQuery): Promise<Timel
   const circle = await loadCircle(ctx);
   const person = query.contact ? circle.contacts.find((c) => c.uuid === query.contact) : undefined;
   if (query.contact && !person) throw new NotFoundError('Contact not found');
+  const groupIds = query.group ? await groupAndBelow(ctx, query.group) : null;
 
   const { limit } = query;
   const onlyClose = query.scope === 'close';
@@ -332,6 +361,7 @@ export async function timeline(anyCtx: Ctx, query: TimelineQuery): Promise<Timel
       .modify(visiblePosts(ctx))
       .modify((q) => {
         if (person) q.modify(aboutPerson(person.id));
+        if (groupIds) q.modify(inGroups(groupIds));
       })
       .modify(after(cursor))
       .orderBy([

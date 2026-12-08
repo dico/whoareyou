@@ -255,6 +255,7 @@ export async function createEvent(anyCtx: Ctx, input: GiftEventInput) {
       event_date: input.event_date ?? null,
       directions: input.directions ?? (type === 'wedding' || type === 'birthday' ? 'incoming' : 'both'),
       notes: input.notes ?? null,
+      budget: input.budget ?? null,
       created_by: ctx.userId
     })) as [number];
     await setHonorees(tx, id, honorees);
@@ -268,7 +269,7 @@ export async function updateEvent(anyCtx: Ctx, uuid: string, patch: GiftEventPat
   const ctx = requireMember(anyCtx);
   const event = await findEvent(ctx, uuid);
   const changes: Record<string, unknown> = {};
-  for (const key of ['name', 'event_type', 'event_date', 'notes', 'directions'] as const) {
+  for (const key of ['name', 'event_type', 'event_date', 'notes', 'directions', 'budget'] as const) {
     if (patch[key] !== undefined) changes[key] = patch[key];
   }
   const asked = honoreeUuids(patch);

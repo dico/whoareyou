@@ -74,6 +74,8 @@ export const TimelineQuery = z.object({
   scope: TimelineScope.catch('all'),
   /** Only posts about or tagging this person (their Tidslinje tab). */
   contact: z.string().trim().min(1).optional(),
+  /** Only posts in this group and the groups under it (its Tidslinje tab). */
+  group: z.string().trim().min(1).optional(),
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(50).catch(20)
 });
@@ -88,7 +90,7 @@ export const HiddenPosts = z.object({
 export type HiddenPosts = z.infer<typeof HiddenPosts>;
 
 /**
- * GET /api/posts/timeline?scope=close|all&contact=<uuid>&cursor=<next>&limit=20
+ * GET /api/posts/timeline?scope=close|all&contact=<uuid>&group=<uuid>&cursor=<next>&limit=20
  * Newest first. `others` counts what scope=close left out between the newest
  * and the oldest post on this page (to the end, on the last page).
  */
@@ -231,6 +233,14 @@ export type PostPatch = z.infer<typeof PostPatch>;
 /** POST /api/posts answers with the new post; v2 needs only its uuid (to add photos). */
 export const PostCreated = z.object({ post: z.object({ uuid: z.string() }) });
 export type PostCreated = z.infer<typeof PostCreated>;
+
+/**
+ * POST /api/posts/:uuid/media (v1) answers with the files and the day most of the photos
+ * were taken (YYYY-MM-DD, from EXIF; null when none or today). v2 reads only the day, and
+ * anything else counts as no day: the photos are saved either way.
+ */
+export const MediaAdded = z.object({ suggestedDate: z.string().nullable().catch(null) });
+export type MediaAdded = z.infer<typeof MediaAdded>;
 
 /** POST /api/posts/:uuid/comments and the portal's. */
 export const CommentInput = z.object({ body: z.string().trim().min(1).max(10_000) });

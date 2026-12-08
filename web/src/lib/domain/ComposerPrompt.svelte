@@ -1,6 +1,7 @@
 <!--
   The box above a timeline that opens the composer (draft 01 ".composer"): your face, «Hva har
-  skjedd?», and shortcuts for photos and place. On Hjem and a person's Tidslinje tab.
+  skjedd?», and shortcuts for photos and place. On Hjem and a person's and a group's
+  Tidslinje tab.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -11,13 +12,14 @@
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
+  import type { ComposerStart } from './posts.ts';
 
   let {
     onopen,
     text
   }: {
-    /** Opens the composer; `photos` when it should start with the photos. */
-    onopen: (photos: boolean) => void;
+    /** Opens the composer at the text, the photos or the place. */
+    onopen: (start: ComposerStart) => void;
     text?: string;
   } = $props();
 
@@ -28,12 +30,12 @@
 
 <div class="composer">
   <Avatar {name} src={mediaUrl(user?.avatar)} />
-  <button type="button" class="prompt" onclick={() => onopen(false)}>
+  <button type="button" class="prompt" onclick={() => onopen('text')}>
     {text ?? t('timeline.prompt')}
   </button>
-  <IconButton icon={ImageIcon} label={t('timeline.addPhotos')} onclick={() => onopen(true)} />
+  <IconButton icon={ImageIcon} label={t('timeline.addPhotos')} onclick={() => onopen('photos')} />
   <span class="wide">
-    <IconButton icon={MapPin} label={t('timeline.addPlace')} onclick={() => onopen(false)} />
+    <IconButton icon={MapPin} label={t('timeline.addPlace')} onclick={() => onopen('place')} />
   </span>
 </div>
 
