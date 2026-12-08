@@ -22,10 +22,10 @@
   import DateInput from '#lib/ui/DateInput.svelte';
   import FormError from '#lib/ui/FormError.svelte';
   import Input from '#lib/ui/Input.svelte';
-  import Select from '#lib/ui/Select.svelte';
+  import IconTile from '#lib/ui/IconTile.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Toggle from '#lib/ui/Toggle.svelte';
-  import { lifeEventType } from './life.ts';
+  import { lifeEventIcon, lifeEventTone, lifeEventType } from './life.ts';
   import { fullName, type PickPerson, type Picked } from './people.ts';
   import PersonPicker from './PersonPicker.svelte';
 
@@ -126,15 +126,20 @@
 <Sheet bind:open title={event ? t('people.life.edit') : t('lifeEvents.add')}>
   <form id="life-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
-    <Select
-      label={t('lifeEvents.eventType')}
-      bind:value={typeId}
-      options={[
-        { value: 0, label: t('lifeEvents.chooseType'), disabled: true },
-        ...typeList.map((ty) => ({ value: ty.id, label: lifeEventType(ty.name) }))
-      ]}
-      error={errors.event_type_id}
-    />
+    <!-- The kinds as a grid of coloured icons, one tap each (as v1). -->
+    <fieldset class="kinds">
+      <legend>{t('lifeEvents.eventType')}</legend>
+      <div class="kind-grid">
+        {#each typeList as ty (ty.id)}
+          <label class="kind" class:on={typeId === ty.id}>
+            <input type="radio" name="life-kind" value={ty.id} bind:group={typeId} />
+            <IconTile icon={lifeEventIcon(ty.name)} tone={lifeEventTone(ty.name)} size="sm" />
+            <span>{lifeEventType(ty.name)}</span>
+          </label>
+        {/each}
+      </div>
+      {#if errors.event_type_id}<p class="err">{errors.event_type_id}</p>{/if}
+    </fieldset>
     <DateInput label={t('lifeEvents.date')} bind:value={date} error={errors.event_date} required />
     <Input
       label={t('people.life.description')}
@@ -183,6 +188,69 @@
   .form {
     display: grid;
     gap: var(--s4);
+  }
+
+  .kinds {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .kinds legend {
+    margin-bottom: var(--s2);
+    padding: 0;
+    font-size: var(--t-sm);
+    font-weight: 600;
+  }
+
+  .kind-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    gap: var(--s2);
+  }
+
+  .kind {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: var(--s1);
+    padding: var(--s3) var(--s2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font-size: var(--t-sm);
+    text-align: center;
+    cursor: pointer;
+    transition:
+      background var(--fast),
+      border-color var(--fast);
+  }
+
+  .kind:hover {
+    background: var(--surface-hover);
+  }
+
+  .kind.on {
+    border-color: var(--primary);
+    background: var(--primary-subtle);
+    font-weight: 600;
+  }
+
+  .kind:has(input:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .kind input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .err {
+    margin: var(--s1) 0 0;
+    color: var(--bad);
+    font-size: var(--t-sm);
   }
 
   .people {

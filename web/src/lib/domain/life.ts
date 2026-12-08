@@ -14,6 +14,7 @@ import Milestone from '@lucide/svelte/icons/milestone';
 import type { ProfileLifeEvent, ProfileReminder } from '#contracts';
 import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
 import { formatList } from '#lib/ui/format.ts';
+import type { TileTone } from '#lib/ui/tile.ts';
 
 const ICONS: Record<string, Component> = {
   married: Heart,
@@ -26,6 +27,23 @@ const ICONS: Record<string, Component> = {
   passed_away: Flower2,
   divorced: HeartCrack
 };
+
+/** A colour per kind, for the type picker (as v1's coloured icons). */
+const TONES: Record<string, TileTone> = {
+  married: 'pink',
+  engaged: 'orange',
+  child_born: 'green',
+  moved: 'blue',
+  new_job: 'purple',
+  retired: 'orange',
+  graduated: 'teal',
+  passed_away: 'grey',
+  divorced: 'grey'
+};
+
+export function lifeEventTone(type: string): TileTone {
+  return TONES[type] ?? 'primary';
+}
 
 /** The icon for a kind of life event; a signpost for the rest and the family's own kinds. */
 export function lifeEventIcon(type: string): Component {
