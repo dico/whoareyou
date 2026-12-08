@@ -10,8 +10,10 @@ import fs from 'fs';
 import path from 'path';
 import { getCountryForIp } from '../services/geolocation.js';
 import { getClientIp } from '../utils/ip.js';
-import { backupManifest, backupMedia, readBackup } from '../domain/export/backup.ts';
+import { backupManifest, backupMedia, readBackup, withoutSurprises } from '../domain/export/backup.ts';
 import { requirePermission } from '../domain/auth/permissions.ts';
+import { requireMember } from '../domain/contacts/access.ts';
+import { surpriseSecrets } from '../domain/gifts/access.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 
 async function createExportLog(req, exportType) {
@@ -102,7 +104,7 @@ function cleanupOldExports() {
 
 // ── Helper: query all tenant data ──
 
-async function queryAllData(tenantId) {
+async function queryAllData(tenantId, surprises) {
   // Contacts with photos and fields
   const contacts = await db('contacts')
     .where({ tenant_id: tenantId }).whereNull('deleted_at')
@@ -289,13 +291,16 @@ async function queryAllData(tenantId) {
   // Gifts
   const giftEvents = await db('gift_events').where({ tenant_id: tenantId })
     .select('id', 'uuid', 'name', 'event_type', 'event_date', 'honoree_contact_id', 'notes', 'budget');
-  const giftProducts = await db('gift_products').where({ tenant_id: tenantId })
-    .select('id', 'uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code');
+  // Not the gifts that are a surprise for the one who exports (domain/gifts/access.ts)
+  const giftProducts = (await db('gift_products').where({ tenant_id: tenantId })
+    .select('id', 'uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code'))
+    .filter(p => !surprises.products.has(p.id));
   const giftProductLinks = await db('gift_product_links')
     .whereIn('product_id', giftProducts.map(p => p.id))
     .select('product_id', 'store_name', 'url', 'price');
-  const giftOrders = await db('gift_orders').where({ tenant_id: tenantId })
-    .select('id', 'uuid', 'event_id', 'product_id', 'title', 'status', 'order_type', 'price', 'currency_code', 'notes', 'visibility');
+  const giftOrders = (await db('gift_orders').where({ tenant_id: tenantId })
+    .select('id', 'uuid', 'event_id', 'product_id', 'title', 'status', 'order_type', 'price', 'currency_code', 'notes', 'visibility'))
+    .filter(o => !surprises.orders.has(o.id));
   const giftParticipants = await db('gift_order_participants')
     .whereIn('order_id', giftOrders.map(o => o.id))
     .select('order_id', 'contact_id', 'company_id', 'role');
@@ -303,7 +308,10 @@ async function queryAllData(tenantId) {
     .select('id', 'uuid', 'contact_id', 'name', 'is_default', 'visibility');
   const giftWishlistItems = await db('gift_wishlist_items')
     .whereIn('wishlist_id', giftWishlists.map(w => w.id))
-    .select('wishlist_id', 'product_id', 'title', 'priority', 'notes', 'is_fulfilled');
+    .select('id', 'wishlist_id', 'product_id', 'title', 'priority', 'notes', 'is_fulfilled', 'fulfilled_by_order_id');
+  for (const i of giftWishlistItems) {
+    if (surprises.wishes.has(i.id) || surprises.orders.has(i.fulfilled_by_order_id)) i.is_fulfilled = 0;
+  }
 
   const productUuidById = new Map(giftProducts.map(p => [p.id, p.uuid]));
   const eventUuidById = new Map(giftEvents.map(e => [e.id, e.uuid]));
@@ -353,9 +361,10 @@ async function queryAllData(tenantId) {
 // The JSON part of an export, the same for both kinds: v1's readable files (people,
 // posts and the rest with uuids) and, under tables/, every table of the household with
 // all its columns (domain/export/tables.ts), which is the complete backup.
-async function buildDataZip(tenantId, format) {
-  const data = await queryAllData(tenantId);
-  const backup = await readBackup(tenantId);
+// `surprises`: what the surprise rule hides from the one who exports (surpriseSecrets).
+async function buildDataZip(tenantId, format, surprises) {
+  const data = await queryAllData(tenantId, surprises);
+  const backup = withoutSurprises(await readBackup(tenantId), surprises);
 
   const manifest = {
     version: '2.0',
@@ -469,10 +478,16 @@ function requireExport(req, res, next) {
   requirePermission(ctxFromRequest(req), 'export').then(() => next(), next);
 }
 
+// An export leaves out the gifts that are a surprise for whoever makes it, admins too
+// (docs/security.md «Gifts are secret from their recipients»).
+function surprisesFor(req) {
+  return surpriseSecrets(requireMember(ctxFromRequest(req)));
+}
+
 router.get('/data', requireExport, async (req, res, next) => {
   const logId = await createExportLog(req, 'data');
   try {
-    const { zip } = await buildDataZip(req.tenantId, 'data-only');
+    const { zip } = await buildDataZip(req.tenantId, 'data-only', await surprisesFor(req));
     const today = new Date().toISOString().split('T')[0];
 
     let buffer = zip.toBuffer();
@@ -513,8 +528,9 @@ router.post('/full', requireExport, async (req, res, next) => {
 
     const jobId = uuidv4();
     const skipEncryption = !!req.body?.skip_encryption && req.user.role === 'admin';
+    const surprises = await surprisesFor(req);
     const logId = await createExportLog(req, 'full');
-    const job = { userId: req.user.id, tenantId: req.tenantId, status: 'running', progress: 0, filePath: null, createdAt: Date.now(), skipEncryption, logId };
+    const job = { userId: req.user.id, tenantId: req.tenantId, status: 'running', progress: 0, filePath: null, createdAt: Date.now(), skipEncryption, logId, surprises };
     exportJobs.set(jobId, job);
 
     res.json({ jobId, status: 'running', progress: 0 });
@@ -534,7 +550,7 @@ async function runFullExport(jobId, job, tenantId) {
   if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
 
   job.progress = 10;
-  const { zip, data, backup } = await buildDataZip(tenantId, 'full');
+  const { zip, data, backup } = await buildDataZip(tenantId, 'full', job.surprises);
 
   job.progress = 50;
 

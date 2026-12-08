@@ -12,6 +12,7 @@ import { withTx } from '../../platform/tx.ts';
 import { processImage } from '../../services/image.js';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, visibleContacts, type MemberCtx } from '../contacts/access.ts';
+import { secretRecipientRows, selfContactId } from './access.ts';
 import { findEvent, findProduct, participantsOf } from './queries.ts';
 import { contactKey, groupKey, isPastIdea, namesFor, normalName, rowFor, type ListRow } from './recipients.ts';
 import { contactIds, findVisibleOrder, groupIds, peopleOn } from './service.ts';
@@ -74,7 +75,10 @@ async function findRecipient(ctx: MemberCtx, uuid: string): Promise<RecipientRow
     .join('gift_events as e', 'r.event_id', 'e.id')
     .where({ 'r.uuid': uuid, 'r.tenant_id': ctx.tenantId })
     .first('r.id', 'r.uuid', 'r.event_id', 'r.created_by', 'e.uuid as event_uuid')) as RecipientRow | undefined;
-  if (!row) throw new NotFoundError('Recipient not found');
+  // A row with you in it is not there for you until the occasion is over (the surprise rule).
+  if (!row || (await secretRecipientRows(ctx, await selfContactId(ctx))).has(row.id)) {
+    throw new NotFoundError('Recipient not found');
+  }
   return row;
 }
 

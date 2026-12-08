@@ -86,13 +86,11 @@ describe('realtime subscriber', () => {
     ]);
   });
 
-  it('refreshes gifts, «Snart», and the pages of the people on a changed gift', () => {
+  it('refreshes gifts and people after a changed gift, without saying whose (the surprise rule)', () => {
     const ctx = systemCtx(1);
     expect(keysFor(eventFor(ctx, 'gift.order.changed', { uuids: ['g'], contacts: ['a', 'b'] }))).toEqual([
       ['gifts'],
-      ['contacts', 'upcoming'],
-      ['contacts', 'a', 'profile'],
-      ['contacts', 'b', 'profile']
+      ['contacts']
     ]);
     expect(keysFor(eventFor(ctx, 'gift.event.changed', { uuid: 'e' }))).toEqual([['gifts'], ['contacts']]);
     expect(keysFor(eventFor(ctx, 'gift.wishlist.changed', { uuid: 'w', contact: 'a' }))).toEqual([['gifts']]);

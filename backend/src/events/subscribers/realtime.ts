@@ -70,12 +70,11 @@ export function keysFor(event: AppEvent): QueryKey[] {
       return [['contacts'], ['companies']];
     // Whether a person page shows the gift card depends on their gifts and the occasions.
     case 'gift.order.changed':
-      // «Snart» on Hjem (['contacts', 'upcoming']) shows how many gifts are ready.
-      return [
-        ['gifts'],
-        ['contacts', 'upcoming'],
-        ...event.data.contacts.map((uuid) => ['contacts', uuid, 'profile'])
-      ];
+      // «Snart» on Hjem (['contacts', 'upcoming']) shows how many gifts are ready, and person
+      // pages whether to show the gift card. Not which person: every member hears this, and
+      // a key with the recipient's uuid would tell them a surprise for them changed
+      // (docs/security.md «Gifts are secret from their recipients»).
+      return [['gifts'], ['contacts']];
     case 'gift.event.changed':
       return [['gifts'], ['contacts']];
     case 'gift.product.changed':

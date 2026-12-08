@@ -760,10 +760,16 @@ describe('a shared gift stays a surprise for its recipient', () => {
     expect(await soon(ola)).toEqual({ ready: 1, total: 2 });
     expect(await soon(kari)).toEqual({ ready: 0, total: 1 });
 
-    // Given, it is history the whole family sees.
+    // Given before the day, it is still a secret: the occasion decides, not the status.
     await as(ola).patch(`/api/gifts/orders/${present}/status`).send({ status: 'given' }).expect(200);
+    expect(await plan(kari)).toEqual([forJonas]);
+    expect(await history(kari)).not.toContain(present);
+    expect(await soon(kari)).toEqual({ ready: 0, total: 1 });
+
+    // From the day after the occasion, it is history the whole family sees.
+    await as(ola).put(`/api/gifts/events/${christmas}`).send({ event_date: '2020-12-24' }).expect(200);
     expect(await plan(kari)).toEqual(expect.arrayContaining([present, forJonas]));
     expect(await history(kari)).toContain(present);
-    expect(await soon(kari)).toEqual({ ready: 1, total: 2 });
+    expect(await occasion(kari)).toEqual(expect.arrayContaining([present, forJonas]));
   });
 });

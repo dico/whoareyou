@@ -26,7 +26,14 @@ import { NotFoundError } from '../../platform/errors.ts';
 import { requireMember, visibleContacts, type MemberCtx } from '../contacts/access.ts';
 import { findContact, type ContactRow } from '../contacts/detail.ts';
 import { avatarColumn, loadCircle } from '../contacts/queries.ts';
-import { familyContactIds, selfContactId, visibleOrders } from './access.ts';
+import {
+  familyContactIds,
+  isRevealed,
+  secretWishIds,
+  selfContactId,
+  surpriseSubject,
+  visibleOrders
+} from './access.ts';
 import {
   dayOf,
   givesGiftsTo,
@@ -214,7 +221,14 @@ async function openWishes(ctx: MemberCtx, contactIds: readonly number[]): Promis
     .whereNull('gift_wishlist_items.fulfilled_by_order_id')
     .groupBy('gift_wishlists.contact_id')
     .select('gift_wishlists.contact_id as id', db.raw('COUNT(*) as n'))) as { id: number; n: number }[];
-  return new Map(rows.map((r) => [r.id, Number(r.n)]));
+  const map = new Map(rows.map((r) => [r.id, Number(r.n)]));
+  // Your own wishes chosen or bought as a surprise for you are still open, to you.
+  const selfId = await selfContactId(ctx);
+  if (selfId !== null && contactIds.includes(selfId)) {
+    const secret = await secretWishIds(ctx, selfId);
+    if (secret.size) map.set(selfId, (map.get(selfId) ?? 0) + secret.size);
+  }
+  return map;
 }
 
 const isReady = (s: GiftStatus) => s === 'purchased' || s === 'wrapped' || s === 'given';
@@ -290,10 +304,16 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
         .flatMap((g) => g.people.recipientIds)
     ])
   ];
+  // You are not on the plan of an occasion that is not over (the surprise rule).
+  const selfId = await selfContactId(ctx);
+  const hideSelf = selfId !== null && !isRevealed(event.event_date);
   const visible = candidateIds.length
     ? ((await db('contacts')
         .modify(visibleContacts(ctx))
         .whereIn('contacts.id', candidateIds)
+        .modify((q) => {
+          if (hideSelf) q.whereNot('contacts.id', selfId);
+        })
         .select('contacts.id', 'contacts.uuid', 'contacts.first_name', 'contacts.last_name', avatarColumn())
         .orderBy(['contacts.first_name', 'contacts.last_name'])) as (GiftHonoree & { id: number })[])
     : [];
@@ -411,7 +431,9 @@ async function planRecipients(
   /** The occasion's honorees (on the list without a row), and whether it is still to come. */
   extra: { honorees: readonly { id: number; uuid: string }[]; upcoming: boolean }
 ): Promise<{ recipients: PlanRecipient[]; shared: Gift[] }> {
-  const selfId = await selfContactId(ctx);
+  const { selfId, groups: myGroups } = await surpriseSubject(ctx);
+  // Until the occasion is over, a row with the caller in it is left out (the surprise rule).
+  const secret = selfId !== null && !isRevealed(event.event_date);
   const rows = (await db('gift_event_recipients')
     .where({ event_id: event.id, tenant_id: ctx.tenantId })
     .select('id', 'uuid', 'label', 'budget', 'comment')
@@ -427,15 +449,26 @@ async function planRecipients(
         .leftJoin('contacts', 'm.contact_id', 'contacts.id')
         .leftJoin('companies', 'm.company_id', 'companies.id')
         .whereIn('m.recipient_id', rows.map((r) => r.id))
-        .select('m.recipient_id', 'm.contact_id', 'contacts.uuid as contact_uuid', 'companies.uuid as company_uuid')
+        .select(
+          'm.recipient_id',
+          'm.contact_id',
+          'm.company_id',
+          'contacts.uuid as contact_uuid',
+          'companies.uuid as company_uuid'
+        )
         .orderBy(['m.recipient_id', 'm.position', 'm.id'])) as {
         recipient_id: number;
         contact_id: number | null;
+        company_id: number | null;
         contact_uuid: string | null;
         company_uuid: string | null;
       }[])
     : [];
-  const hidden = new Set(memberRows.filter((m) => selfId !== null && m.contact_id === selfId).map((m) => m.recipient_id));
+  const hidden = new Set(
+    memberRows
+      .filter((m) => secret && (m.contact_id === selfId || (m.company_id !== null && myGroups.has(m.company_id))))
+      .map((m) => m.recipient_id)
+  );
   const drafts = new Map<string, Draft>();
   const listRows: ListRow[] = [];
   for (const r of rows) {
@@ -481,7 +514,7 @@ async function planRecipients(
   // The honorees (the birthday child) are on the list from the start.
   for (const { id: contactId, uuid } of extra.honorees) {
     const keys = [contactKey(uuid)];
-    if (contactId === selfId) continue;
+    if (secret && contactId === selfId) continue;
     if (rowFor({ recipient_id: null, recipientKeys: keys }, listRows) !== null) continue;
     const key = virtualKey(keys);
     if (!virtual.has(key)) virtual.set(key, { key, row: null, refs: [{ type: 'contact', uuid }], gifts: [] });
@@ -761,12 +794,17 @@ export async function giftHistory(anyCtx: Ctx, contactUuid: string): Promise<Gif
   const given = gifts.filter((g) => g.people.giverIds.includes(contact.id) && isHistory(g));
   const planned = gifts.filter((g) => g.people.recipientIds.includes(contact.id) && isPlanned(g));
 
+  // Your own wishes that are got as a surprise for you are still open, to you.
+  const secretWishes = [...(await secretWishIds(ctx, await selfContactId(ctx)))];
   const wishRows = (await db('gift_wishlist_items')
     .join('gift_wishlists', 'gift_wishlist_items.wishlist_id', 'gift_wishlists.id')
     .leftJoin('gift_products', 'gift_wishlist_items.product_id', 'gift_products.id')
     .leftJoin('gift_orders as chosen', 'gift_wishlist_items.fulfilled_by_order_id', 'chosen.id')
     .where({ 'gift_wishlists.tenant_id': ctx.tenantId, 'gift_wishlists.contact_id': contact.id })
-    .where('gift_wishlist_items.is_fulfilled', false)
+    .where((open) => {
+      open.where('gift_wishlist_items.is_fulfilled', false);
+      if (secretWishes.length) open.orWhereIn('gift_wishlist_items.id', secretWishes);
+    })
     .select(
       'gift_wishlist_items.id',
       'gift_wishlists.uuid as wishlist_uuid',

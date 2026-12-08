@@ -32,7 +32,7 @@ import { hashShareToken } from '../../routes/public-wishlists.js';
 import { processImage } from '../../services/image.js';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
-import { selfContactId, visibleOrders } from './access.ts';
+import { secretWishIds, selfContactId, visibleOrders } from './access.ts';
 import { findEvent, findProduct, findWishlist } from './queries.ts';
 import { isPastIdea } from './recipients.ts';
 
@@ -328,7 +328,9 @@ export async function createOrder(anyCtx: Ctx, input: GiftOrderInput) {
   ]);
   const title = input.title || product?.name;
   if (!title) throw new AppError('Gift title is required', 400);
-  const wish = input.wishlist_item_id ? await findWish(ctx, input.wishlist_item_id) : null;
+  let wish = input.wishlist_item_id ? await findWish(ctx, input.wishlist_item_id) : null;
+  // Your own wish that is chosen for a surprise keeps pointing at the surprise.
+  if (wish && (await secretWishIds(ctx, await selfContactId(ctx))).has(wish.id)) wish = null;
 
   const status = input.status ?? 'idea';
   const uuid = uuidv4();
@@ -483,8 +485,14 @@ export async function updateWish(anyCtx: Ctx, wishlistUuid: string, id: number, 
   const ctx = requireMember(anyCtx);
   const list = await findWishlist(ctx, wishlistUuid);
   const changes: Record<string, unknown> = {};
-  for (const key of ['title', 'priority', 'notes', 'is_fulfilled'] as const) {
+  for (const key of ['title', 'priority', 'notes'] as const) {
     if (patch[key] !== undefined) changes[key] = patch[key];
+  }
+  // Who marks it as got is kept: the one whose wish it is sees only their own marks until
+  // the gift is no longer a surprise, and cannot change a mark they are not shown.
+  if (patch.is_fulfilled !== undefined && !(await secretWishIds(ctx, await selfContactId(ctx))).has(id)) {
+    changes.is_fulfilled = patch.is_fulfilled;
+    changes.fulfilled_by = patch.is_fulfilled ? ctx.userId : null;
   }
   if (!Object.keys(changes).length) return;
   const contact = await contactUuidOf(list.contact_id);

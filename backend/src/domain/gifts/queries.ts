@@ -18,7 +18,7 @@ import type {
 import type { Ctx } from '../../platform/ctx.ts';
 import { NotFoundError } from '../../platform/errors.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
-import { selfContactId, visibleOrders } from './access.ts';
+import { secretWishIds, selfContactId, visibleOrders, visibleProducts } from './access.ts';
 
 // ── People on gifts and occasions ───────────────────────────────────────────
 
@@ -142,8 +142,12 @@ export function publicHonoree({ uuid, first_name, last_name, avatar }: Honoree):
 
 type Row = { id: number; uuid: string } & Record<string, unknown>;
 
+/** A product the caller may see (not one only a surprise for them uses), or 404. */
 export async function findProduct(ctx: MemberCtx, uuid: string): Promise<Row> {
-  const row = (await db('gift_products').where({ uuid, tenant_id: ctx.tenantId }).first()) as Row | undefined;
+  const row = (await db('gift_products')
+    .modify(visibleProducts(ctx, await selfContactId(ctx)))
+    .where('gift_products.uuid', uuid)
+    .first()) as Row | undefined;
   if (!row) throw new NotFoundError('Product not found');
   return row;
 }
@@ -178,7 +182,7 @@ export async function listProducts(
   const ctx = requireMember(anyCtx);
   const limit = Math.min(Number.parseInt(q.limit ?? '') || 50, 200);
   const query = db('gift_products')
-    .where({ tenant_id: ctx.tenantId })
+    .modify(visibleProducts(ctx, await selfContactId(ctx)))
     .select('uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code', 'created_at')
     .orderBy('name')
     .limit(limit);
@@ -228,20 +232,22 @@ export async function productDetail(anyCtx: Ctx, uuid: string): Promise<GiftProd
     .orderByRaw(BY_OCCASION_DATE)) as ({ id: number } & Record<string, unknown>)[];
   const people = await participantsOf(orders.map((o) => o.id));
 
-  const [links, wishlistItems] = await Promise.all([
+  const [links, wishlistItems, secret] = await Promise.all([
     linksOf(product.id),
     db('gift_wishlist_items')
       .join('gift_wishlists', 'gift_wishlist_items.wishlist_id', 'gift_wishlists.id')
       .join('contacts', 'gift_wishlists.contact_id', 'contacts.id')
       .where({ 'gift_wishlist_items.product_id': product.id, 'gift_wishlists.tenant_id': ctx.tenantId })
       .select(
+        'gift_wishlist_items.id',
         'gift_wishlist_items.title',
         'gift_wishlist_items.notes',
         'gift_wishlist_items.is_fulfilled',
         'contacts.uuid as contact_uuid',
         'contacts.first_name',
         'contacts.last_name'
-      )
+      ) as Promise<({ id: number; is_fulfilled: unknown } & Record<string, unknown>)[]>,
+    secretWishIds(ctx, selfId)
   ]);
 
   return {
@@ -259,7 +265,8 @@ export async function productDetail(anyCtx: Ctx, uuid: string): Promise<GiftProd
       const { givers, recipients } = peopleOf(people, id);
       return { ...o, givers, recipients };
     }),
-    wishlist_items: wishlistItems
+    // Your own wish shows as open while the gift for it is a surprise.
+    wishlist_items: wishlistItems.map(({ id, ...w }) => (secret.has(id) ? { ...w, is_fulfilled: false } : w))
   } as GiftProductDetail;
 }
 
@@ -499,8 +506,21 @@ export async function wishlistDetail(anyCtx: Ctx, uuid: string): Promise<Wishlis
       { column: 'gift_wishlist_items.id' }
     ])) as WishlistDetail['items'];
 
+  // On your own list, a wish chosen or bought as a surprise for you is still open.
+  const secret = await secretWishIds(ctx, await selfContactId(ctx));
+  const shown = secret.size
+    ? items
+        .map((i) => (secret.has(i.id) ? { ...i, is_fulfilled: false } : i))
+        .sort(
+          (a, b) =>
+            Number(Boolean(a.is_fulfilled)) - Number(Boolean(b.is_fulfilled)) ||
+            Number(b.priority ?? 0) - Number(a.priority ?? 0) ||
+            a.id - b.id
+        )
+    : items;
+
   const { uuid: listUuid, name, contact_uuid, first_name, last_name } = wishlist;
-  return { wishlist: { uuid: listUuid, name, contact_uuid, first_name, last_name }, items };
+  return { wishlist: { uuid: listUuid, name, contact_uuid, first_name, last_name }, items: shown };
 }
 
 /** GET /api/gifts/wishlist-shares: every public link in the family, with who it covers. */

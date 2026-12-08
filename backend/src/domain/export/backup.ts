@@ -93,6 +93,45 @@ export async function readBackup(tenantId: number): Promise<Backup> {
   return { tables, migration: last?.name ?? null };
 }
 
+/** What the surprise rule hides from the one who exports (domain/gifts/access.ts surpriseSecrets). */
+export type Surprises = {
+  orders: ReadonlySet<number>;
+  products: ReadonlySet<number>;
+  wishes: ReadonlySet<number>;
+  rows: ReadonlySet<number>;
+};
+
+/**
+ * The backup without the gifts that are a surprise for the one who exports it (docs/security.md
+ * «Gifts are secret from their recipients»): those gifts, their people, products only they
+ * use, the plan's rows about the exporter, and the marks on the exporter's own wishes. What
+ * is left still fits together for a restore. The manifest does not say what was left out.
+ */
+export function withoutSurprises(backup: Backup, s: Surprises): Backup {
+  const t = backup.tables;
+  const id = (r: Row) => r.id as number;
+  const keep = (table: string, drop: (r: Row) => boolean) => {
+    if (t[table]) t[table] = t[table].filter((r) => !drop(r));
+  };
+  keep('gift_orders', (r) => s.orders.has(id(r)));
+  keep('gift_order_participants', (r) => s.orders.has(r.order_id as number));
+  keep('gift_products', (r) => s.products.has(id(r)));
+  keep('gift_product_links', (r) => s.products.has(r.product_id as number));
+  keep('gift_event_recipients', (r) => s.rows.has(id(r)));
+  keep('gift_event_recipient_members', (r) => s.rows.has(r.recipient_id as number));
+  for (const o of t.gift_orders ?? []) {
+    if (s.rows.has(o.recipient_id as number)) o.recipient_id = null;
+  }
+  for (const w of t.gift_wishlist_items ?? []) {
+    if (s.wishes.has(id(w)) || s.orders.has(w.fulfilled_by_order_id as number)) {
+      w.is_fulfilled = 0;
+      w.fulfilled_by_order_id = null;
+      w.fulfilled_by = null;
+    }
+  }
+  return backup;
+}
+
 /** What the manifest says about the tables: rows per table, and what is not in it and why. */
 export function backupManifest(backup: Backup) {
   return {
