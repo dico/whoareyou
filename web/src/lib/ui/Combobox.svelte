@@ -121,12 +121,38 @@
     void items.length;
     void loading;
     place();
-    const follow = () => place();
+    // The list stands in the top layer, so it follows the input by hand: on a scroll or a
+    // resize, and frame by frame while the input moves (a Sheet sliding in, the keyboard
+    // opening), until it has stood still for a few frames.
+    let raf = 0;
+    let still = 0;
+    let last = '';
+    const tick = () => {
+      const r = (input?.parentElement ?? input)?.getBoundingClientRect();
+      const now = r ? `${r.top},${r.left},${r.width},${r.height}` : '';
+      if (now !== last) {
+        last = now;
+        still = 0;
+        place();
+      } else still++;
+      raf = still < 10 ? requestAnimationFrame(tick) : 0;
+    };
+    const follow = () => {
+      still = 0;
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    follow();
+    const moves = ['transitionrun', 'transitionend', 'animationstart', 'animationend'];
     window.addEventListener('resize', follow);
     window.addEventListener('scroll', follow, true);
+    visualViewport?.addEventListener('resize', follow);
+    for (const m of moves) document.addEventListener(m, follow, true);
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener('resize', follow);
       window.removeEventListener('scroll', follow, true);
+      visualViewport?.removeEventListener('resize', follow);
+      for (const m of moves) document.removeEventListener(m, follow, true);
     };
   });
 
