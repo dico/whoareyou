@@ -48,6 +48,8 @@ export type EventMap = {
    * from the bin. `audienceChanged`: who may see it changed.
    */
   'post.updated': { uuid: string; audienceChanged: boolean };
+  /** An Infoskjerm screen was made, changed, given a new link or deleted (domain/signage). */
+  'signage.changed': { uuid: string };
   /** A post went to the bin or was deleted for good. */
   'post.deleted': { uuid: string };
   /** Someone commented on a post. */

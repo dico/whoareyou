@@ -26,6 +26,7 @@
     STYLE_GUIDE_PATH,
     inBottomBar,
     isCurrent,
+    isStandalone,
     v2Href,
     v2Path,
     withoutBase,
@@ -45,11 +46,20 @@
 
   let { children }: { children: Snippet } = $props();
 
+  // The TV screen (/signage/<token>) stands alone: no frame, no login and no realtime.
+  const bare = $derived(isStandalone(withoutBase(page.url.pathname)));
+
   // Language: v1's saved choice first, then the user's setting once it is known.
   void setLocale(initialLocale());
-  const me = createQuery(meQuery, () => queryClient);
+  const me = createQuery(
+    () => ({ ...meQuery(), enabled: !bare }),
+    () => queryClient
+  );
   // The bell's count: unread notifications about those close to you (the list's «Nære»).
-  const notifications = createQuery(feedQuery, () => queryClient);
+  const notifications = createQuery(
+    () => ({ ...feedQuery(), enabled: !bare }),
+    () => queryClient
+  );
   $effect(() => {
     const language = me.data?.user.language;
     if (isLocale(language)) void setLocale(language);
@@ -66,7 +76,7 @@
   onMount(() => {
     const stopTheme = watchTheme();
     // Refetch what changed on the server (another device, v1, another user)
-    const stopRealtime = startRealtime(queryClient);
+    const stopRealtime = bare ? () => {} : startRealtime(queryClient);
     return () => {
       stopRealtime();
       stopSession();
@@ -139,6 +149,14 @@
 </svelte:head>
 
 <QueryClientProvider client={queryClient}>
+  {#if bare}
+    {@render children()}
+  {:else}
+    {@render app()}
+  {/if}
+</QueryClientProvider>
+
+{#snippet app()}
   <AppShell
     brand={{ href: resolve('/'), logo: asset('logo.svg'), name: 'WhoareYou' }}
     {links}
@@ -164,4 +182,4 @@
   <GlobalSearch bind:open={searching} />
   <Toaster />
   <ConfirmDialog />
-</QueryClientProvider>
+{/snippet}

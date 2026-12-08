@@ -98,6 +98,10 @@ describe('realtime subscriber', () => {
     expect(keysFor(eventFor(ctx, 'gift.wishlist.changed', { uuid: 'w', contact: 'a' }))).toEqual([['gifts']]);
   });
 
+  it('refreshes the Infoskjerm screens', () => {
+    expect(keysFor(eventFor(systemCtx(1), 'signage.changed', { uuid: 's' }))).toEqual([['signage']]);
+  });
+
   it('forgets a connection when it closes', () => {
     const before = connectionCount();
     const remove = addConnection(3, () => {});

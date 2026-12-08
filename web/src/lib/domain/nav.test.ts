@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ADD_ACTIONS, NAV, inBottomBar, isCurrent, v1Href, v2Href, v2Path } from './nav.ts';
+import {
+  ADD_ACTIONS,
+  NAV,
+  inBottomBar,
+  isCurrent,
+  isStandalone,
+  v1Href,
+  v2Href,
+  v2Path
+} from './nav.ts';
 
 const item = (path: string) => {
   const found = NAV.find((n) => n.path === path);
@@ -50,6 +59,15 @@ describe('v1Href', () => {
     expect(v1Href('/more')).toBe('/');
     expect(v1Href('/settings/security')).toBe('/profile');
     expect(v1Href('/settings/ai-access')).toBe('/settings/ai-access');
+    expect(v1Href('/settings/signage')).toBe('/admin/signage');
+  });
+});
+
+describe('isStandalone', () => {
+  it('is the TV screen only', () => {
+    expect(isStandalone('/signage/abc123')).toBe(true);
+    expect(isStandalone('/settings/signage')).toBe(false);
+    expect(isStandalone('/')).toBe(false);
   });
 });
 

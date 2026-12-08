@@ -81,6 +81,24 @@ export async function apiGet<T>(
   return schema.parse(body);
 }
 
+/**
+ * Read without a login: the pages that open from a secret link (the TV screen, /signage).
+ * No token is sent, so a missing login never marks the app as signed out.
+ */
+export async function publicGet<T>(
+  path: string,
+  schema: Schema<T>,
+  options: { signal?: AbortSignal } = {}
+): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    headers: { Accept: 'application/json' },
+    signal: options.signal
+  });
+  const body = await bodyOf(res);
+  if (!res.ok) throw errorFrom(res.status, body);
+  return schema.parse(body);
+}
+
 export type Method = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**

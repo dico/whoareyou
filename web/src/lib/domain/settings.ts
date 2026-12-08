@@ -5,13 +5,18 @@ import type { Component } from 'svelte';
 import Bell from '@lucide/svelte/icons/bell';
 import Bot from '@lucide/svelte/icons/bot';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
+import Tv from '@lucide/svelte/icons/tv';
 import UserRound from '@lucide/svelte/icons/user-round';
 import Wrench from '@lucide/svelte/icons/wrench';
 import type { MessageKey } from '#lib/i18n/i18n.svelte.ts';
 import type { TileColour } from '#lib/ui/tile.ts';
 
 export type SettingsPath =
-  '/profile' | '/settings/notifications' | '/settings/security' | '/settings/ai-access';
+  | '/profile'
+  | '/settings/notifications'
+  | '/settings/security'
+  | '/settings/signage'
+  | '/settings/ai-access';
 
 export type SettingsSection = {
   path: SettingsPath;
@@ -45,6 +50,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     desc: 'account.sections.securityDesc',
     icon: ShieldCheck,
     tone: 'green'
+  },
+  {
+    path: '/settings/signage',
+    label: 'signage.settingsCardLabel',
+    desc: 'signage.desc',
+    icon: Tv,
+    tone: 'pink'
   },
   {
     path: '/settings/ai-access',

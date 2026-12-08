@@ -60,6 +60,11 @@ export const PROFILE_PATH = '/profile';
 /** The style guide (plan §4.6): every component in every state. */
 export const STYLE_GUIDE_PATH = '/_ui';
 
+/** Pages that stand alone, outside the app's frame and without a login: the TV screen. */
+export function isStandalone(path: string): boolean {
+  return path.startsWith('/signage/');
+}
+
 export type AddAction = {
   label: MessageKey;
   icon: Component;
@@ -91,6 +96,7 @@ const V1_FALLBACK: Record<string, string> = {
   '/more': '/',
   '/notifications': '/',
   '/settings/security': '/profile',
+  '/settings/signage': '/admin/signage',
   '/_ui': '/'
 };
 

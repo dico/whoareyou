@@ -303,6 +303,8 @@ Token-based, read-only display of timeline posts on TVs / digital signage.
 | DELETE | `/:uuid` | Delete screen |
 | POST | `/:uuid/regenerate-token` | Issue a new token (invalidates old URL) |
 
+Every write goes through `domain/signage/service.ts` and sends `signage.changed` (v2 refreshes `['signage']`). v2 manages screens at `/v2/settings/signage` and shows them at `/v2/signage/:token`; the link to copy stays `/signage/:token`.
+
 **Public (token-based, no auth):**
 
 | Method | Endpoint | Description |
