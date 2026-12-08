@@ -1,38 +1,59 @@
 <!--
   The photos on a post: one large, two side by side, or one large and two small with «+N»
-  for the rest. Each photo opens its full size when it has `href`.
+  for the rest. A photo with `href` (its full size) opens in PhotoViewer, with all the
+  photos to page through, never in a new tab.
   Design: _design/a-oversikt 01-hjem ".photos".
 -->
 <script lang="ts">
+  import { t } from '#lib/i18n/i18n.svelte.ts';
   import Photo from './Photo.svelte';
+  import PhotoViewer from './PhotoViewer.svelte';
 
   type Item = { src: string | null; href?: string | null; alt?: string };
 
-  let { photos, label }: { photos: Item[]; label?: (n: number, count: number) => string } =
-    $props();
+  let {
+    photos,
+    label,
+    title = t('ui.photos')
+  }: {
+    photos: Item[];
+    label?: (n: number, count: number) => string;
+    /** The viewer's heading. */
+    title?: string;
+  } = $props();
 
   const shown = $derived(photos.slice(0, 3));
   const rest = $derived(photos.length - shown.length);
+
+  let open = $state(false);
+  let at = $state(0);
+  const large = $derived(photos.map((p) => ({ src: p.href ?? p.src, thumb: p.src, alt: p.alt })));
 </script>
 
 <div class="grid n{shown.length}">
   {#each shown as photo, i (i)}
     {@const more = i === shown.length - 1 && rest > 0 ? rest : undefined}
     {#if photo.href}
-      <a
+      <button
+        type="button"
         class="cell"
-        href={photo.href}
-        target="_blank"
-        rel="noopener"
         aria-label={label?.(i + 1, photos.length)}
+        onclick={() => {
+          at = i;
+          open = true;
+        }}
       >
         <Photo src={photo.src} alt={photo.alt} {more} />
-      </a>
+      </button>
     {:else}
       <div class="cell"><Photo src={photo.src} alt={photo.alt} {more} /></div>
     {/if}
   {/each}
 </div>
+
+{#if photos.some((p) => p.href)}
+  <PhotoViewer bind:open bind:index={at} {title} photos={large} />
+{/if}
 
 <style>
   .grid {
@@ -46,6 +67,12 @@
     display: block;
     min-width: 0;
     min-height: 0;
+    padding: 0;
+    cursor: zoom-in;
+  }
+
+  div.cell {
+    cursor: default;
   }
 
   /* One photo fills the width; a very tall or wide one is cropped to a sensible height */
@@ -73,7 +100,7 @@
     grid-row: span 2;
   }
 
-  a.cell:focus-visible {
+  button.cell:focus-visible {
     outline-offset: -3px;
   }
 

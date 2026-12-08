@@ -53,6 +53,7 @@
   import ToggleGroup from '#lib/ui/ToggleGroup.svelte';
   import { pageMeta } from '#lib/ui/page-meta.svelte.ts';
   import Photo from '#lib/ui/Photo.svelte';
+  import PhotoViewer from '#lib/ui/PhotoViewer.svelte';
   import Row from '#lib/ui/Row.svelte';
   import Segmented from '#lib/ui/Segmented.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
@@ -188,6 +189,9 @@
   );
   const toggleLayer = (layer: MapLayer, on: boolean) =>
     void go({ hide: on ? params.hide.filter((l) => l !== layer) : [...params.hide, layer] });
+
+  // The picked photo, large in the viewer.
+  let viewing = $state(false);
 
   const toPerson = (uuid: string) => resolve('/contacts/[uuid]', { uuid });
   const thumb = (place: Place) =>
@@ -340,17 +344,19 @@
           {@const photo = selected.photo}
           {@const text = plainText(photo.body).trim()}
           {@const people = [photo.about, ...photo.people].filter((p) => p !== null)}
-          <!-- eslint-disable svelte/no-navigation-without-resolve -- a photo file -->
-          <a
+          <button
+            type="button"
             class="photo-link"
-            href={mediaUrl(photo.file_path)}
-            target="_blank"
-            rel="noopener"
             aria-label={t('map.openPhoto')}
+            onclick={() => (viewing = true)}
           >
             <Photo src={mediaUrl(photo.medium_path ?? photo.file_path)} ratio="4 / 3" />
-          </a>
-          <!-- eslint-enable svelte/no-navigation-without-resolve -->
+          </button>
+          <PhotoViewer
+            bind:open={viewing}
+            title={t('map.photo')}
+            photos={[{ src: mediaUrl(photo.file_path), alt: text.slice(0, 120) }]}
+          />
           {#if text}<p class="text">{text}</p>{/if}
           {#if people.length}
             <div class="plist">
@@ -528,7 +534,11 @@
   }
 
   .photo-link {
+    display: block;
+    width: 100%;
+    padding: 0;
     border-radius: var(--radius-md);
+    cursor: zoom-in;
   }
 
   .photos button:focus-visible,
