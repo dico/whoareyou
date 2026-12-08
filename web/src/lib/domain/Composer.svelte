@@ -28,12 +28,12 @@
   import Users from '@lucide/svelte/icons/users';
   import UsersRound from '@lucide/svelte/icons/users-round';
   import X from '@lucide/svelte/icons/x';
-  import type { DirectoryGroup, DirectoryPerson, GroupPerson, PostVisibility } from '#contracts';
+  import type { DirectoryGroup, DirectoryPerson, PostVisibility } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { myCirclesQuery } from '#lib/api/queries/circles.ts';
-  import { groupPageQuery } from '#lib/api/queries/groups.ts';
+  import { groupMemberHistoryQuery } from '#lib/api/queries/groups.ts';
   import { linkPreviewQuery, sharePost, type NewPost } from '#lib/api/queries/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
@@ -51,6 +51,7 @@
   import PhotoInput from '#lib/ui/PhotoInput.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Textarea from '#lib/ui/Textarea.svelte';
+  import { formatLongDate, parseDay } from '#lib/ui/format.ts';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import DocumentRow from './DocumentRow.svelte';
   import LinkCard from './LinkCard.svelte';
@@ -61,8 +62,9 @@
     dayLabel,
     everyoneToTag,
     firstUrl,
-    groupMembers,
+    membersOn,
     mentionAt,
+    notThenText,
     mentionsIn,
     peopleOnPost,
     sortFiles,
@@ -71,7 +73,8 @@
     toMarkup,
     type ComposerStart,
     type Mention,
-    type TaggableGroup
+    type TaggableGroup,
+    type TaggableMember
   } from './posts.ts';
   import { sensitiveModeOn } from './settings.ts';
 
@@ -98,9 +101,10 @@
   /** A group picked with «@» and «Velg medlemmer …»; otherwise the members are the post's group's. */
   let memberGroup = $state<{ uuid: string; name: string } | null>(null);
   const pickerGroup = $derived(memberGroup ?? group ?? null);
-  // A post in a group can tag its members (v1's «Tagg medlemmer»); the page has them already
-  const groupPage = createQuery(() => ({
-    ...groupPageQuery(pickerGroup?.uuid ?? ''),
+  // A post in a group can tag its members (v1's «Tagg medlemmer»): who is or was in it, with
+  // when, so the list and «Merk alle» follow the post's day.
+  const memberHistory = createQuery(() => ({
+    ...groupMemberHistoryQuery(pickerGroup?.uuid ?? ''),
     enabled: open && Boolean(pickerGroup)
   }));
   const people: DirectoryPerson[] = $derived(directory.data?.people ?? []);
@@ -235,8 +239,13 @@
         )
       : []
   );
-  const members = $derived(pickerGroup ? groupMembers(groupPage.data?.people ?? []) : []);
+  /** The post's day: «Merk alle» tags who was in the group, and alive, then. */
+  const postDay = $derived(day || today);
+  const members = $derived(
+    pickerGroup ? membersOn(memberHistory.data?.members ?? [], postDay, today) : []
+  );
   const everyone = $derived(everyoneToTag(members));
+  const postDayText = $derived(formatLongDate(parseDay(postDay)));
   const isTagged = (uuid: string) => onPost.some((m) => m.uuid === uuid);
   const allTagged = $derived(everyone.length > 0 && everyone.every((p) => isTagged(p.uuid)));
   const shownMembers = $derived.by(() => {
@@ -414,7 +423,7 @@
     tagQuery = '';
   }
 
-  function toggleMember(person: GroupPerson) {
+  function toggleMember(person: TaggableMember) {
     if (isTagged(person.uuid)) untag(person.uuid);
     else tag(person);
   }
@@ -780,12 +789,20 @@
     {/if}
 
     {#if membersOpen && pickerGroup}
-      {@const title = t('timeline.composer.membersOf', { name: pickerGroup.name })}
+      {@const title =
+        postDay === today
+          ? t('timeline.composer.membersOf', { name: pickerGroup.name })
+          : t('timeline.composer.membersThen', { name: pickerGroup.name, date: postDayText })}
       <section class="members" aria-label={title}>
         <div class="members-head">
           <span class="members-title">{title}</span>
           {#if everyone.length}
-            <Button size="sm" variant="tinted" onclick={tagEveryone}>
+            <Button
+              size="sm"
+              variant="tinted"
+              title={t('timeline.composer.membersAllHint', { date: postDayText })}
+              onclick={tagEveryone}
+            >
               {allTagged
                 ? t('timeline.composer.membersClear')
                 : t('timeline.composer.membersAll', { count: everyone.length })}
@@ -806,18 +823,21 @@
             }}
           />
         {/if}
-        {#if groupPage.isPending}
+        {#if memberHistory.isPending}
           <p class="quiet">{t('ui.loading')}</p>
         {:else if !members.length}
           <p class="quiet">{t('timeline.composer.membersEmpty')}</p>
         {:else}
           <div class="chips">
             {#each shownMembers as person (person.uuid)}
+              {@const note = notThenText(person.notThen)}
               <Chip
                 label={fullName(person)}
+                {note}
                 avatar={{ name: fullName(person), src: mediaUrl(person.avatar) }}
                 active={isTagged(person.uuid)}
                 aria-pressed={isTagged(person.uuid)}
+                aria-label={note ? `${fullName(person)}, ${note}` : undefined}
                 onclick={() => toggleMember(person)}
               />
             {/each}

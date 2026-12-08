@@ -32,8 +32,18 @@ export async function relationshipGraph(anyCtx: Ctx): Promise<RelationshipGraph>
       .where('r.tenant_id', ctx.tenantId)
       .modify(visibleContacts(ctx, 'a'))
       .modify(visibleContacts(ctx, 'b'))
-      .select('r.id', 'a.uuid as a', 'b.uuid as b', 't.name as type', 't.category', db.raw('r.end_date IS NOT NULL as ended'))
-      .orderBy('r.id') as Promise<(Omit<GraphRelationship, 'ended'> & { ended: number })[]>
+      .select(
+        'r.id',
+        'a.uuid as a',
+        'b.uuid as b',
+        't.name as type',
+        't.category',
+        db.raw('r.end_date IS NOT NULL as ended'),
+        'r.created_by'
+      )
+      .orderBy('r.id') as Promise<
+      (Omit<GraphRelationship, 'ended' | 'mine'> & { ended: number; created_by: number | null })[]
+    >
   ]);
   return {
     self_uuid: people.find((p) => p.id === selfId)?.uuid ?? null,
@@ -46,6 +56,10 @@ export async function relationshipGraph(anyCtx: Ctx): Promise<RelationshipGraph>
       deceased: Boolean(p.deceased),
       death_year: p.death_year === null ? null : Number(p.death_year)
     })),
-    relationships: relationships.map((r) => ({ ...r, ended: Boolean(r.ended) }))
+    relationships: relationships.map(({ created_by, ...r }) => ({
+      ...r,
+      ended: Boolean(r.ended),
+      mine: created_by !== null && created_by === ctx.userId
+    }))
   };
 }

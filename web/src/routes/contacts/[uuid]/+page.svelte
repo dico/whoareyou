@@ -104,9 +104,11 @@
   const data = $derived(profile.data);
   const person = $derived(data?.person);
   // Changing or deleting the person is as the role allows: anyone, only people they added, or
-  // nobody (lib/domain/permissions.ts). Addresses and relations are not part of it.
+  // nobody (lib/domain/permissions.ts). Addresses are not part of it. Relatives can be added
+  // by anyone who may change people at all, also «Bare egne» (RelationSheet checks the rest).
   const me = createQuery(() => meQuery());
   const mayEdit = $derived(allowed(me.data?.permissions, 'contacts.edit', person?.mine));
+  const mayRelate = $derived(allowed(me.data?.permissions, 'contacts.edit'));
   const mayDelete = $derived(allowed(me.data?.permissions, 'contacts.delete', person?.mine));
   const name = $derived(person ? fullName(person) : '');
   const v1Page = $derived(`/contacts/${uuid}`);
@@ -194,7 +196,9 @@
 
   function openRelation(relation?: ProfileRelation) {
     // Changing one: the row as stored, and who is at its other end. Adding clears both.
-    editRelation = relation ? { id: relation.relationship_id, ...relation.stored } : undefined;
+    editRelation = relation
+      ? { id: relation.relationship_id, ...relation.stored, mine: relation.mine }
+      : undefined;
     editOther = relation
       ? {
           uuid: relation.person.uuid,
@@ -339,6 +343,7 @@
       onaddress={openAddress}
       onlabels={() => (labelsOpen = true)}
       onrelation={openRelation}
+      permissions={me.data?.permissions}
     />
     {#if d.sections.family}
       <Card title={t('people.profile.family')} count={familyRelations.length}>
@@ -348,6 +353,8 @@
             label={t('people.relation.add')}
             size="sm"
             variant="ghost"
+            disabled={!mayRelate}
+            title={mayRelate ? undefined : deniedText()}
             onclick={() => openRelation()}
           />
           <Button
@@ -440,7 +447,9 @@
             ? { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() }
             : { label: t('people.edit.addField'), icon: Phone, disabled: true, hint: deniedText() },
           { label: t('people.edit.addAddress'), icon: House, onselect: () => openAddress() },
-          { label: t('people.relation.add'), icon: Users, onselect: () => openRelation() },
+          mayRelate
+            ? { label: t('people.relation.add'), icon: Users, onselect: () => openRelation() }
+            : { label: t('people.relation.add'), icon: Users, disabled: true, hint: deniedText() },
           { label: t('people.labels.menu'), icon: TagIcon, onselect: () => (labelsOpen = true) },
           {
             label: t('photos.profilePhoto'),

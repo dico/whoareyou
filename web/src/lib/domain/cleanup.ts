@@ -5,7 +5,10 @@ import type {
   AddressDuplicateGroup,
   ConsistencyIssue,
   DuplicateAddress,
+  DuplicateGroup,
   DuplicateReason,
+  GroupMergeArea,
+  GroupMergeReport,
   MergeArea,
   MergeField,
   MergeReport,
@@ -14,15 +17,17 @@ import type {
   SuggestionReason
 } from '#contracts';
 import { hasMessage, t, type MessageKey } from '#lib/i18n/i18n.svelte.ts';
+import { formatLongDate } from '#lib/ui/format.ts';
 import { fullName, relationLabel } from './people.ts';
 
-export type CleanupTab = 'people' | 'addresses' | 'family' | 'relations' | 'posts';
+export type CleanupTab = 'people' | 'addresses' | 'family' | 'relations' | 'posts' | 'groups';
 export const CLEANUP_TABS: readonly CleanupTab[] = [
   'people',
   'addresses',
   'family',
   'relations',
-  'posts'
+  'posts',
+  'groups'
 ];
 
 export function tabFrom(value: string | null): CleanupTab {
@@ -232,6 +237,81 @@ export function postsMergedText(report: PostsMerged): string {
   return report.groups === 1
     ? t('cleanup.posts.doneOne')
     : t('cleanup.posts.done', { n: report.groups });
+}
+
+// ---- Groups with the same name ----
+
+const counted = (n: number, key: 'members' | 'former' | 'subgroups' | 'posts' | 'dates') =>
+  n === 1 ? t(`cleanup.groups.${key}.one`) : t(`cleanup.groups.${key}.many`, { n });
+
+/**
+ * What is in one of the two, to choose which stays: «12 medlemmer (3 tidligere) · 2
+ * undergrupper · 40 innlegg · 1 dato», or «Ingen medlemmer eller innlegg».
+ */
+export function groupFacts(g: DuplicateGroup): string {
+  const parts: string[] = [];
+  if (g.member_count || g.former_count) {
+    const former = g.former_count ? ` (${counted(g.former_count, 'former')})` : '';
+    parts.push(counted(g.member_count, 'members') + former);
+  }
+  if (g.subgroup_count) parts.push(counted(g.subgroup_count, 'subgroups'));
+  if (g.post_count) parts.push(counted(g.post_count, 'posts'));
+  if (g.date_count) parts.push(counted(g.date_count, 'dates'));
+  return parts.length ? parts.join(' · ') : t('cleanup.groups.empty');
+}
+
+/** Where it is, and when it was made: «Under Lilleby skole · laget 12. mars 2024». */
+export function groupWhere(g: DuplicateGroup): string {
+  const where = g.path.length
+    ? t('cleanup.groups.under', { path: g.path.join(' › ') })
+    : t('cleanup.groups.top');
+  const made = g.created_at
+    ? t('cleanup.groups.created', { date: formatLongDate(new Date(g.created_at)) })
+    : '';
+  return [where, made].filter(Boolean).join(' · ');
+}
+
+/** «2 medlemskap», «1 undergruppe». */
+export function groupAreaText(area: GroupMergeArea, n: number): string {
+  return n === 1 ? t(`cleanup.groupArea.${area}.one`) : t(`cleanup.groupArea.${area}.many`, { n });
+}
+
+/** The question: «Slå sammen «FOTBALLAGET» (2 medlemskap, 1 innlegg) inn i «Fotballaget»?» */
+export function groupMergeQuestion(report: GroupMergeReport): string {
+  const names = { merge: report.merge.name, keep: report.keep.name };
+  // A membership joined with one in the group that stays is one of those it had too
+  const total = (c: GroupMergeReport['counts'][number]) =>
+    c.moved + c.dropped + (c.area === 'members' ? report.joined : 0);
+  const counts = report.counts.some((c) => c.area === 'members')
+    ? report.counts
+    : [{ area: 'members' as const, moved: 0, dropped: 0 }, ...report.counts];
+  const has = counts.filter((c) => total(c) > 0).map((c) => groupAreaText(c.area, total(c)));
+  return has.length
+    ? t('cleanup.groupMerge.question', { ...names, what: has.join(', ') })
+    : t('cleanup.groupMerge.questionEmpty', names);
+}
+
+/** Each thing the merge does, one sentence each. */
+export function groupMergeDetails(report: GroupMergeReport): string[] {
+  const moved = report.counts.filter((c) => c.moved).map((c) => groupAreaText(c.area, c.moved));
+  const dropped = report.counts
+    .filter((c) => c.dropped)
+    .map((c) => groupAreaText(c.area, c.dropped));
+  const fields = (list: readonly string[]) =>
+    listText(list.map((f) => t(`cleanup.groupField.${f}` as MessageKey)));
+  const lines: string[] = [];
+  if (moved.length) lines.push(t('cleanup.groupMerge.moved', { what: listText(moved) }));
+  if (report.joined === 1) lines.push(t('cleanup.groupMerge.joinedOne'));
+  else if (report.joined > 1) lines.push(t('cleanup.groupMerge.joined', { n: report.joined }));
+  if (dropped.length) lines.push(t('cleanup.groupMerge.dropped', { what: listText(dropped) }));
+  if (report.filled.length)
+    lines.push(t('cleanup.groupMerge.filled', { fields: fields(report.filled) }));
+  if (report.differ.length)
+    lines.push(t('cleanup.groupMerge.differ', { fields: fields(report.differ) }));
+  if (report.notes_joined) lines.push(t('cleanup.groupMerge.notes'));
+  if (report.followed) lines.push(t('cleanup.groupMerge.followed'));
+  lines.push(t('cleanup.groupMerge.deleted', { merge: report.merge.name }));
+  return lines;
 }
 
 // ---- Relationships ----

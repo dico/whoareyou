@@ -29,6 +29,7 @@ const BLOCKED = [
   /^\/api\/addresses\/merge(\/|$)/,
   /^\/api\/labels\/[^/]+\/contacts\/batch-remove$/,
   /^\/api\/companies\/import-from-label$/,
+  /^\/api\/companies\/tools(\/|$)/,          // same-name groups, merge
   /\/logo$/,
   /\/photos(\/|$)/,
   /\/image$/,                               // gift product image upload

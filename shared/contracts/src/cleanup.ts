@@ -340,3 +340,97 @@ export const PostsMerged = z.object({
   reactions_same: z.number().int()
 });
 export type PostsMerged = z.infer<typeof PostsMerged>;
+
+// ---- Groups with the same name ----
+
+/** One of two groups with the same name, with what is in it, to choose which stays. */
+export const DuplicateGroup = z.object({
+  uuid: z.string(),
+  name: z.string(),
+  type: z.string(),
+  /** Logo path under /uploads. */
+  logo: z.string().nullable(),
+  description: z.string().nullable(),
+  /** The groups above it, from the top: two «Styret» under different clubs are not the same. */
+  path: z.array(z.string()),
+  /** Current members of the group itself (not its subgroups). */
+  member_count: z.number().int(),
+  /** Memberships that have ended. */
+  former_count: z.number().int(),
+  subgroup_count: z.number().int(),
+  /** Posts in the group or tagged with it. */
+  post_count: z.number().int(),
+  /** The group's own dates («Juleavslutning»). */
+  date_count: z.number().int(),
+  created_at: Timestamp.nullable()
+});
+export type DuplicateGroup = z.infer<typeof DuplicateGroup>;
+
+/** Two groups in the household with the same name (case and spaces aside). */
+export const GroupDuplicatePair = z.object({ group1: DuplicateGroup, group2: DuplicateGroup });
+export type GroupDuplicatePair = z.infer<typeof GroupDuplicatePair>;
+
+/** GET /api/companies/tools/duplicates (cleanup): by name, without the pairs set aside. */
+export const GroupDuplicates = z.object({ duplicates: z.array(GroupDuplicatePair) });
+export type GroupDuplicates = z.infer<typeof GroupDuplicates>;
+
+/** POST /api/companies/tools/dismiss-duplicate and restore-duplicate: «not the same group». */
+export const GroupDuplicateDismissal = z.object({
+  group1_uuid: z.string().min(1),
+  group2_uuid: z.string().min(1)
+});
+export type GroupDuplicateDismissal = z.infer<typeof GroupDuplicateDismissal>;
+
+/** A group in the list of pairs set aside. */
+export const CleanupGroup = z.object({ uuid: z.string(), name: z.string(), logo: z.string().nullable() });
+export type CleanupGroup = z.infer<typeof CleanupGroup>;
+
+/** GET /api/companies/tools/dismissed-duplicates: the newest first. */
+export const DismissedGroupDuplicates = z.object({
+  dismissed: z.array(z.object({ group1: CleanupGroup, group2: CleanupGroup, created_at: Timestamp }))
+});
+export type DismissedGroupDuplicates = z.infer<typeof DismissedGroupDuplicates>;
+
+/** What a moved row of the group is about. */
+export const GroupMergeArea = z.enum(['members', 'subgroups', 'posts', 'photos', 'dates', 'gifts']);
+export type GroupMergeArea = z.infer<typeof GroupMergeArea>;
+
+/** The group's own fields that are filled in from the one that goes when they are empty. */
+export const GroupMergeField = z.enum([
+  'logo',
+  'description',
+  'notes',
+  'website',
+  'phone',
+  'email',
+  'org_number',
+  'industry',
+  'address'
+]);
+export type GroupMergeField = z.infer<typeof GroupMergeField>;
+
+/**
+ * What merging two groups does (or did), the preview being the same merge rolled back:
+ * `merge` is deleted and everything in it is `keep`'s. GET /api/companies/tools/merge-preview
+ * and POST /api/companies/tools/merge take MergeInput (keep_uuid, merge_uuid).
+ */
+export const GroupMergeReport = z.object({
+  keep: CleanupGroup,
+  merge: CleanupGroup,
+  /**
+   * Rows per area: `moved` now belong to `keep`; `dropped` were already in `keep` (a post
+   * tagged with both, the same gift) and are deleted.
+   */
+  counts: z.array(z.object({ area: GroupMergeArea, moved: z.number().int(), dropped: z.number().int() })),
+  /** Someone who was a member of both at the same time: one membership, from the earliest start. */
+  joined: z.number().int(),
+  /** `keep`'s empty fields filled in from `merge`. */
+  filled: z.array(GroupMergeField),
+  /** Fields both have, with different values: `keep`'s stay. */
+  differ: z.array(GroupMergeField),
+  /** The gift notes about both, put together in `keep`'s. */
+  notes_joined: z.boolean(),
+  /** `keep` becomes followed (Følg), because `merge` was. */
+  followed: z.boolean()
+});
+export type GroupMergeReport = z.infer<typeof GroupMergeReport>;

@@ -36,9 +36,11 @@
     relationshipTypesQuery,
     removeRelation
   } from '#lib/api/queries/relationships.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import PersonPicker from '#lib/domain/PersonPicker.svelte';
   import PersonSheet from '#lib/domain/PersonSheet.svelte';
   import { categoryLabel, fullName, relationLabel, type Picked } from '#lib/domain/people.ts';
+  import { allowed, deniedText } from '#lib/domain/permissions.ts';
   import RelationSheet from '#lib/domain/RelationSheet.svelte';
   import {
     choiceKey,
@@ -88,6 +90,10 @@
 
   const graph = createQuery(() => graphQuery());
   const types = createQuery(() => relationshipTypesQuery());
+  const me = createQuery(() => meQuery());
+  /** Why a relationship cannot be changed: someone else added it, or no «Endre personer». */
+  const notYours = () =>
+    allowed(me.data?.permissions, 'contacts.edit') ? t('people.relation.notYours') : deniedText();
   const remove = createMutation(() => removeRelation);
 
   // A work surface: no page margins, and the title in the phone's top bar.
@@ -319,20 +325,36 @@
       ...quick(p.uuid),
       { separator: true },
       { label: t('tree.editPerson'), icon: Pencil, onselect: () => editPerson(p.uuid) },
+      // With «Bare egne», only relationships the user added can be changed or removed.
       ...(toCenter
-        ? [
-            {
-              label: t('tree.changeRelation'),
-              icon: Pencil,
-              onselect: () => editRelation(p.uuid, toCenter)
-            },
-            {
-              label: t('tree.removeRelation'),
-              icon: Unlink,
-              danger: true,
-              onselect: () => void unlink(toCenter)
-            }
-          ]
+        ? allowed(me.data?.permissions, 'contacts.edit', toCenter.mine)
+          ? [
+              {
+                label: t('tree.changeRelation'),
+                icon: Pencil,
+                onselect: () => editRelation(p.uuid, toCenter)
+              },
+              {
+                label: t('tree.removeRelation'),
+                icon: Unlink,
+                danger: true,
+                onselect: () => void unlink(toCenter)
+              }
+            ]
+          : [
+              {
+                label: t('tree.changeRelation'),
+                icon: Pencil,
+                disabled: true,
+                hint: notYours()
+              },
+              {
+                label: t('tree.removeRelation'),
+                icon: Unlink,
+                disabled: true,
+                hint: notYours()
+              }
+            ]
         : [])
     ];
   });

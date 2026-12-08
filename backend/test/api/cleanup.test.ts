@@ -138,7 +138,10 @@ describe('people who may be the same', () => {
     const secret = await person({ first_name: 'Kari', last_name: 'Nordby', visibility: 'private' }, kari);
     const forOla = (await as(ola).get('/api/contacts/tools/duplicates').expect(200)).body as PeopleDuplicates;
     expect(JSON.stringify(forOla)).not.toContain(secret);
+    // Clean-up is for admins unless they let members (domain/auth/permissions.ts)
+    await as(ola).put('/api/auth/permissions').send({ role: 'member', action: 'cleanup', scope: 'all' }).expect(200);
     const forKari = (await as(kari).get('/api/contacts/tools/duplicates').expect(200)).body as PeopleDuplicates;
+    await as(ola).delete('/api/auth/permissions').expect(200);
     expect(JSON.stringify(forKari)).toContain(secret);
     // Ola cannot set aside a pair with someone he cannot see
     await as(ola)

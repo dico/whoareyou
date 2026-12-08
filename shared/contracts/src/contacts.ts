@@ -181,6 +181,8 @@ export const ContactRelationship = z.object({
 });
 export type ContactRelationship = z.infer<typeof ContactRelationship>;
 
+  /** 1 when the caller added it: with «Bare egne» they may change or remove only these. */
+  mine: z.union([z.literal(0), z.literal(1)]),
 /** Where the person lives or lived. Current addresses first. */
 export const ContactAddress = z.object({
   address_id: z.number().int(),
@@ -263,6 +265,8 @@ export const ProfileRelation = z.object({
     avatar: z.string().nullable(),
     birth_year: z.number().int().nullable(),
     deceased: z.boolean()
+  /** The caller added it: with «Bare egne» they may change or remove only these. */
+  mine: z.boolean().default(false),
   })
 });
 export type ProfileRelation = z.infer<typeof ProfileRelation>;

@@ -402,7 +402,7 @@
     "adminOnlyRow": "Members and the household's settings",
     "adminOnlyHint": "Inviting, changing roles, trusted networks, AI access and this page",
     "adminOnly": "Administrators only",
-    "noOwn": "Groups, labels and circles made before 8 December 2026 have no owner, so they are nobody's «Own».",
+    "noOwn": "Groups, labels, circles and relationships made before 8 December 2026 have no owner, so they are nobody's «Own».",
     "changed": "Changed from the default",
     "saved": "{action}: {role} is set to «{scope}»",
     "reset": "Reset",
@@ -430,7 +430,7 @@
     },
     "hints": {
       "contactsCreate": "New people",
-      "contactsEdit": "Names, dates, contact details, photos, addresses and relationships",
+      "contactsEdit": "Names, dates, contact details, photos and addresses. Anyone can add relationships between people they see; with «Only own» they change only the relationships they added",
       "contactsDelete": "To the bin",
       "postsDelete": "Others' posts with «All», only their own with «Own»",
       "giftsDelete": "Gifts, occasions, products, wishes and links",
@@ -438,7 +438,7 @@
       "labelsManage": "Make, change and delete labels, and put people on them",
       "circlesManage": "Who sees a post",
       "export": "Download the household's data and backups",
-      "cleanup": "The bin, duplicates and merging people"
+      "cleanup": "The bin, duplicates and merging people and groups"
     }
   },
   "household": {
@@ -947,6 +947,13 @@
     "today": "Today",
     "tomorrow": "Tomorrow",
     "inDays": "In {days} days",
+      "membersAllHint": "Everyone who was in the group and alive on {date}",
+      "membersThen": "Members of {name} on {date}",
+      "notThen": {
+        "died": "† {year}",
+        "born": "born {year}",
+        "joined": "from {year}"
+      },
     "turnsAge": "turns {age}"
   },
   "profile": {
@@ -3295,7 +3302,8 @@
       "removeConfirm": "Remove the relationship between {a} and {b}?",
       "removeText": "Both people stay.",
       "removed": "The relationship was removed",
-      "pick": "Pick a person"
+      "pick": "Pick a person",
+      "notYours": "Added by someone else. You can change the relationships you added yourself."
     }
   },
   "tree": {
@@ -3385,7 +3393,96 @@
       "addresses": "Addresses",
       "family": "Family",
       "relations": "Relationships",
-      "posts": "Same posts"
+      "posts": "Same posts",
+      "groups": "Same groups"
+    },
+    "groups": {
+      "title": "Groups with the same name",
+      "none": "No groups have the same name.",
+      "merge": "Merge",
+      "notSame": "Not the same group",
+      "asideDone": "The two «{name}» are set aside",
+      "restored": "The two «{name}» are shown as maybe the same group again",
+      "under": "Under {path}",
+      "top": "At the top",
+      "created": "made {date}",
+      "empty": "No members or posts",
+      "members": {
+        "one": "1 member",
+        "many": "{n} members"
+      },
+      "former": {
+        "one": "1 former",
+        "many": "{n} former"
+      },
+      "subgroups": {
+        "one": "1 subgroup",
+        "many": "{n} subgroups"
+      },
+      "posts": {
+        "one": "1 post",
+        "many": "{n} posts"
+      },
+      "dates": {
+        "one": "1 date",
+        "many": "{n} dates"
+      }
+    },
+    "groupMerge": {
+      "title": "Merge two groups",
+      "keep": "Which one stays?",
+      "kept": "Stays",
+      "goes": "Deleted",
+      "question": "Merge «{merge}» ({what}) into «{keep}»?",
+      "questionEmpty": "Merge «{merge}» into «{keep}»?",
+      "moved": "Moved to the group that stays: {what}.",
+      "dropped": "In both, so deleted: {what}.",
+      "joinedOne": "1 person was in both at the same time and gets one time in the group, from the first start.",
+      "joined": "{n} people were in both at the same time and get one time in the group, from the first start.",
+      "filled": "Filled in where empty: {fields}.",
+      "differ": "Different in the two, and the one that stays keeps its own: {fields}.",
+      "notes": "The gift notes about the two are put together.",
+      "followed": "The group is followed, as the other one was.",
+      "deleted": "The other «{merge}» is deleted.",
+      "confirm": "Merge",
+      "done": "The two «{name}» are merged"
+    },
+    "groupArea": {
+      "members": {
+        "one": "1 membership",
+        "many": "{n} memberships"
+      },
+      "subgroups": {
+        "one": "1 subgroup",
+        "many": "{n} subgroups"
+      },
+      "posts": {
+        "one": "1 post",
+        "many": "{n} posts"
+      },
+      "photos": {
+        "one": "1 photo",
+        "many": "{n} photos"
+      },
+      "dates": {
+        "one": "1 date",
+        "many": "{n} dates"
+      },
+      "gifts": {
+        "one": "1 in gifts",
+        "many": "{n} in gifts"
+      }
+    },
+    "groupField": {
+      "logo": "logo",
+      "description": "description",
+      "notes": "notes",
+      "website": "website",
+      "phone": "phone",
+      "email": "e-mail",
+      "org_number": "organisation number",
+      "industry": "industry",
+      "address": "address"
     },
     "people": {
       "title": "May be the same person",

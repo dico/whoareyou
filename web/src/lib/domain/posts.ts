@@ -4,7 +4,8 @@
 // comes from the backend.
 import type {
   DirectoryPerson,
-  GroupPerson,
+  GroupMemberOverTime,
+  MemberSpan,
   MemoryPost,
   PostGroup,
   PostPerson,
@@ -152,17 +153,73 @@ export function peopleOnPost(
   return [...out.values()];
 }
 
-/** Who a post in a group can tag from «Medlemmer»: current members, here and in subgroups, not you. */
-export function groupMembers(people: readonly GroupPerson[]): GroupPerson[] {
-  return people.filter((p) => p.member !== null && !p.is_self);
+/**
+ * Why «Merk alle» leaves out someone listed under «Merk medlemmer» for the post's day: they
+ * had died, were not born yet, or joined the group later.
+ */
+export type NotThen = { why: 'died' | 'born' | 'joined'; year: number };
+
+export type TaggableMember = GroupMemberOverTime & { notThen: NotThen | null };
+
+const yearOf = (ymd: string) => Number(ymd.slice(0, 4));
+
+/** Born after `day`, as far as the birthday is known. */
+function bornAfter(p: GroupMemberOverTime, day: string): boolean {
+  if (!p.birth_year) return false;
+  const year = yearOf(day);
+  if (p.birth_year !== year) return p.birth_year > year;
+  if (!p.birth_month) return false;
+  const born = `${p.birth_year}-${String(p.birth_month).padStart(2, '0')}-${String(p.birth_day ?? 1).padStart(2, '0')}`;
+  return born > day;
 }
 
 /**
- * Who «Merk alle» tags: not sensitive people (tagging one makes the whole post sensitive,
- * so v1 left them out too) nor those who have died. Each can still be tagged on their own.
+ * Who «Merk medlemmer» lists for a post on `day` (YYYY-MM-DD), here and in subgroups, not
+ * you: those who were in the group that day (by the memberships' dates; one without dates is
+ * any time), and today's members. `notThen` says why «Merk alle» leaves someone out: they had
+ * died by then, were not born, or joined later. Each can still be tagged on their own.
  */
-export function everyoneToTag(members: readonly GroupPerson[]): GroupPerson[] {
-  return members.filter((p) => !p.sensitive && !p.deceased);
+export function membersOn(
+  history: readonly GroupMemberOverTime[],
+  day: string,
+  today: string = day
+): TaggableMember[] {
+  const covers = (s: MemberSpan) => (!s.start || s.start <= day) && (!s.end || s.end >= day);
+  const current = (s: MemberSpan) => !s.end || s.end >= today;
+  const out: TaggableMember[] = [];
+  for (const p of history) {
+    if (p.is_self) continue;
+    const then = p.spans.some(covers);
+    if (!then && !p.spans.some(current)) continue;
+    let notThen: NotThen | null = null;
+    if (p.deceased_date && p.deceased_date < day) {
+      notThen = { why: 'died', year: yearOf(p.deceased_date) };
+    } else if (bornAfter(p, day)) {
+      notThen = { why: 'born', year: p.birth_year! };
+    } else if (!then) {
+      const start = p.spans
+        .filter((s) => current(s) && s.start && s.start > day)
+        .map((s) => s.start!)
+        .sort()[0];
+      notThen = { why: 'joined', year: start ? yearOf(start) : yearOf(today) };
+    }
+    out.push({ ...p, notThen });
+  }
+  return out;
+}
+
+/**
+ * Who «Merk alle» tags: the members who were in the group and alive on the post's day, not
+ * sensitive people (tagging one makes the whole post sensitive, so v1 left them out too).
+ */
+export function everyoneToTag(members: readonly TaggableMember[]): TaggableMember[] {
+  return members.filter((p) => !p.sensitive && !p.notThen);
+}
+
+/** «† 2019», «født 2021», «fra 2021»: why «Merk alle» left someone out. */
+export function notThenText(notThen: NotThen | null): string {
+  if (!notThen) return '';
+  return t(`timeline.composer.notThen.${notThen.why}`, { year: notThen.year });
 }
 
 /** The day on the composer's chip: «I dag», «I går», «28. nov.», or with the year. */

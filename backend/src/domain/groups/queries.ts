@@ -2,7 +2,15 @@
 // (members, children with their parents, and the rest). Writing goes through
 // service.ts, the only writer of the group tables (domain/ownership.ts).
 import { db } from '../../db.js';
-import type { GroupDate, GroupDirectory, GroupMembership, GroupPage, GroupPerson } from '../../contracts.ts';
+import type {
+  GroupDate,
+  GroupDirectory,
+  GroupMemberHistory,
+  GroupMembership,
+  GroupPage,
+  GroupPerson,
+  MemberSpan
+} from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { ancestorIds, ancestorPath, buildGroupTree, descendantIds } from '../../utils/group-tree.js';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
@@ -308,5 +316,60 @@ export async function groupPage(anyCtx: Ctx, uuid: string): Promise<GroupPage> {
     former_count: former.size,
     post_count: postCount,
     dates
+  };
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** A DATE as YYYY-MM-DD: the driver reads it as local midnight. */
+function ymd(value: Date | string | null): string | null {
+  if (value === null) return null;
+  if (value instanceof Date) return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+  return value.slice(0, 10);
+}
+
+/** GET /api/companies/:uuid/member-history */
+export async function groupMemberHistory(anyCtx: Ctx, uuid: string): Promise<GroupMemberHistory> {
+  const ctx = requireMember(anyCtx);
+  const group = await findGroup(ctx, uuid);
+  const [circle, companies] = await Promise.all([loadCircle(ctx), loadCompanies(ctx)]);
+  const links = (await db('contact_companies')
+    .whereIn('company_id', below(treeOf(companies), group.id))
+    .where('tenant_id', ctx.tenantId)
+    .orderBy('id')
+    .select('contact_id', 'start_date', 'end_date')) as {
+    contact_id: number;
+    start_date: Date | string | null;
+    end_date: Date | string | null;
+  }[];
+  const spans = new Map<number, MemberSpan[]>();
+  for (const l of links) {
+    if (!circle.people.has(l.contact_id)) continue;
+    spans.set(l.contact_id, [...(spans.get(l.contact_id) ?? []), { start: ymd(l.start_date), end: ymd(l.end_date) }]);
+  }
+  const sensitive = new Set<number>(
+    ctx.showSensitive && spans.size
+      ? ((await db('contacts')
+          .whereIn('id', [...spans.keys()])
+          .where({ tenant_id: ctx.tenantId, is_sensitive: true })
+          .pluck('id')) as number[])
+      : []
+  );
+  return {
+    members: circle.contacts
+      .filter((c) => spans.has(c.id))
+      .map((c) => ({
+        uuid: c.uuid,
+        first_name: c.first_name,
+        last_name: c.last_name,
+        avatar: c.avatar,
+        birth_day: c.birth_day,
+        birth_month: c.birth_month,
+        birth_year: c.birth_year,
+        deceased_date: ymd(c.deceased_date),
+        is_self: c.id === circle.selfId,
+        sensitive: sensitive.has(c.id),
+        spans: spans.get(c.id) ?? []
+      }))
   };
 }

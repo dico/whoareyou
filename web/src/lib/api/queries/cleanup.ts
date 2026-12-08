@@ -9,8 +9,11 @@ import {
   CleanupDone,
   ConsistencyIssues,
   DismissedDuplicates,
+  DismissedGroupDuplicates,
   DismissedSuggestions,
   FamilySuggestions,
+  GroupDuplicates,
+  GroupMergeReport,
   MergeReport,
   PeopleDuplicates,
   PostDuplicates,
@@ -19,6 +22,7 @@ import {
   SuggestionDone,
   type DuplicateDismissal,
   type FamilySuggestion,
+  type GroupDuplicateDismissal,
   type SuggestionDismissal
 } from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
@@ -80,6 +84,59 @@ export const postDuplicatesQuery = () =>
     queryKey: ['contacts', 'cleanup', 'posts'] as const,
     queryFn: ({ signal }) => apiGet('/posts/duplicates', PostDuplicates, { signal })
   });
+
+/** Groups with the same name. Under ['contacts'] too, so group events refresh it. */
+export const groupDuplicatesQuery = () =>
+  queryOptions({
+    queryKey: ['contacts', 'cleanup', 'groups'] as const,
+    queryFn: ({ signal }) => apiGet('/companies/tools/duplicates', GroupDuplicates, { signal })
+  });
+
+export const dismissedGroupDuplicatesQuery = () =>
+  queryOptions({
+    queryKey: ['contacts', 'cleanup', 'groups', 'dismissed'] as const,
+    queryFn: ({ signal }) =>
+      apiGet('/companies/tools/dismissed-duplicates', DismissedGroupDuplicates, { signal })
+  });
+
+/** What merging two groups would do, asked fresh each time the sheet opens or the choice changes. */
+export const groupMergePreviewQuery = (keep: string, merge: string) =>
+  queryOptions({
+    queryKey: ['contacts', 'cleanup', 'groupMerge', keep, merge] as const,
+    queryFn: ({ signal }) =>
+      apiGet(
+        `/companies/tools/merge-preview?keep_uuid=${enc(keep)}&merge_uuid=${enc(merge)}`,
+        GroupMergeReport,
+        { signal }
+      ),
+    staleTime: 0,
+    gcTime: 0
+  });
+
+/** The one that goes is gone from lists, pages, posts and gift plans. */
+export const mergeGroups = mutation({
+  fn: (v: { keep: string; merge: string }) =>
+    apiSend(
+      'POST',
+      '/companies/tools/merge',
+      { keep_uuid: v.keep, merge_uuid: v.merge },
+      GroupMergeReport
+    ),
+  invalidates: () => [['contacts'], ['companies'], ['posts'], ['gifts']],
+  silent: true
+});
+
+/** «Not the same group», or back in the list. */
+export const setGroupDuplicateAside = mutation({
+  fn: (v: GroupDuplicateDismissal & { restore?: boolean }) =>
+    apiSend(
+      'POST',
+      v.restore ? '/companies/tools/restore-duplicate' : '/companies/tools/dismiss-duplicate',
+      { group1_uuid: v.group1_uuid, group2_uuid: v.group2_uuid },
+      CleanupDone
+    ),
+  invalidates: () => [['contacts', 'cleanup', 'groups']]
+});
 
 export const consistencyQuery = () =>
   queryOptions({

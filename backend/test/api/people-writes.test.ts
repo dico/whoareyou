@@ -309,7 +309,7 @@ describe('GET /api/relationships/graph', () => {
     });
     const mine = graph.relationships.filter((r) => r.a === child);
     expect(mine).toEqual([
-      { id: expect.any(Number), a: child, b: ola.contactUuid, type: 'parent', category: 'family', ended: false }
+      { id: expect.any(Number), a: child, b: ola.contactUuid, type: 'parent', category: 'family', ended: false, mine: true }
     ]);
   });
 });

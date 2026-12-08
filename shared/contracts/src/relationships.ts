@@ -73,7 +73,9 @@ export const GraphRelationship = z.object({
   type: z.string(),
   category: z.string(),
   /** Has an end date (a former partner, a job that ended). */
-  ended: z.boolean()
+  ended: z.boolean(),
+  /** The caller added it: with «Bare egne» they may change or remove only these. */
+  mine: z.boolean().default(false)
 });
 export type GraphRelationship = z.infer<typeof GraphRelationship>;
 

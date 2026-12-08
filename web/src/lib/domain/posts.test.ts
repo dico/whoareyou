@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
   DirectoryPerson,
-  GroupPerson,
+  GroupMemberOverTime,
   MemoryPost,
   PostPerson,
   UpcomingItem
@@ -13,12 +13,13 @@ import {
   everyoneToTag,
   fileName,
   firstUrl,
-  groupMembers,
   greeting,
   groupByYear,
   headline,
+  membersOn,
   mentionAt,
   mentionsIn,
+  notThenText,
   parseBody,
   peopleOnPost,
   plainText,
@@ -120,9 +121,12 @@ describe('the composer', () => {
     expect(dayLabel('2024-11-28', now)).toBe('28. november 2024');
   });
 
-  it('tags a group’s members, but «Merk alle» skips sensitive people and those who have died', () => {
-    const member = { link_id: 1, title: null, start_date: null, group: null };
-    const in3B = (first_name: string, extra: Partial<GroupPerson> = {}): GroupPerson => ({
+  describe('«Merk medlemmer» on the post’s day', () => {
+    const always = [{ start: null, end: null }];
+    const in3B = (
+      first_name: string,
+      extra: Partial<GroupMemberOverTime> = {}
+    ): GroupMemberOverTime => ({
       uuid: first_name,
       first_name,
       last_name: null,
@@ -130,23 +134,46 @@ describe('the composer', () => {
       birth_day: null,
       birth_month: null,
       birth_year: null,
-      deceased: false,
-      family: false,
+      deceased_date: null,
       is_self: false,
       sensitive: false,
-      member,
+      spans: always,
       ...extra
     });
     const people = [
       in3B('Ella'),
       in3B('Kari', { is_self: true }),
-      in3B('Marte', { member: null }),
       in3B('Hemmelig', { sensitive: true }),
-      in3B('Leif', { deceased: true })
+      in3B('Leif', { deceased_date: '2019-03-01' }),
+      in3B('Nora', { birth_year: 2021, birth_month: 6, birth_day: 2 }),
+      in3B('Ny', { spans: [{ start: '2022-08-15', end: null }] }),
+      in3B('Sluttet', { spans: [{ start: '2015-01-01', end: '2019-12-31' }] }),
+      in3B('Gammel', { spans: [{ start: '2000-01-01', end: '2005-06-30' }] })
     ];
-    const members = groupMembers(people);
-    expect(members.map((p) => p.first_name)).toEqual(['Ella', 'Hemmelig', 'Leif']);
-    expect(everyoneToTag(members).map((p) => p.first_name)).toEqual(['Ella']);
+    const names = (list: readonly { first_name: string }[]) => list.map((p) => p.first_name);
+
+    it('lists today’s members and those in it then, and tags those who were in it and alive', () => {
+      const members = membersOn(people, '2018-05-17', '2026-12-08');
+      expect(names(members)).toEqual(['Ella', 'Hemmelig', 'Leif', 'Nora', 'Ny', 'Sluttet']);
+      expect(names(everyoneToTag(members))).toEqual(['Ella', 'Leif', 'Sluttet']);
+      const why = Object.fromEntries(members.map((m) => [m.first_name, notThenText(m.notThen)]));
+      expect(why).toMatchObject({ Ella: '', Leif: '', Nora: 'født 2021', Ny: 'fra 2022' });
+    });
+
+    it('follows the day: someone who died before it is marked, not tagged', () => {
+      const members = membersOn(people, '2026-12-08');
+      expect(names(members)).toEqual(['Ella', 'Hemmelig', 'Leif', 'Nora', 'Ny']);
+      expect(names(everyoneToTag(members))).toEqual(['Ella', 'Nora', 'Ny']);
+      expect(notThenText(members.find((m) => m.first_name === 'Leif')!.notThen)).toBe('† 2019');
+    });
+
+    it('takes the birthday into account within the year it was', () => {
+      const members = membersOn(people, '2021-06-01', '2026-12-08');
+      expect(notThenText(members.find((m) => m.first_name === 'Nora')!.notThen)).toBe('født 2021');
+      expect(
+        membersOn(people, '2021-06-02', '2026-12-08').find((m) => m.first_name === 'Nora')!.notThen
+      ).toBeNull();
+    });
   });
 });
 

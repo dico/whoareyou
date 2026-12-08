@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { AddressDuplicateGroup, MergeReport } from '#contracts';
+import type { AddressDuplicateGroup, GroupMergeReport, MergeReport } from '#contracts';
 import {
   addressMergePlan,
   addressMergeQuestion,
   copyText,
+  groupMergeDetails,
+  groupMergeQuestion,
   mergeDetails,
   mergeQuestion,
   relationSentence,
@@ -129,5 +131,41 @@ describe('words', () => {
     expect(tabFrom('family')).toBe('family');
     expect(tabFrom(null)).toBe('people');
     expect(tabFrom('nope')).toBe('people');
+  });
+});
+
+describe('merging two groups', () => {
+  const kor = (uuid: string, name: string) => ({ uuid, name, logo: null });
+  const groups: GroupMergeReport = {
+    keep: kor('g1', 'Lilleby kor'),
+    merge: kor('g2', 'Lilleby Kor'),
+    counts: [
+      { area: 'members', moved: 2, dropped: 0 },
+      { area: 'posts', moved: 1, dropped: 1 }
+    ],
+    joined: 1,
+    filled: ['logo'],
+    differ: [],
+    notes_joined: false,
+    followed: false
+  };
+
+  it('counts a membership joined with one in the group that stays once', () => {
+    expect(groupMergeQuestion(groups)).toBe(
+      'Slå sammen «Lilleby Kor» (3 medlemskap, 2 innlegg) inn i «Lilleby kor»?'
+    );
+    expect(groupMergeQuestion({ ...groups, counts: [] })).toBe(
+      'Slå sammen «Lilleby Kor» (1 medlemskap) inn i «Lilleby kor»?'
+    );
+  });
+
+  it('says each thing it does', () => {
+    expect(groupMergeDetails(groups)).toEqual([
+      'Flyttes til gruppen som beholdes: 2 medlemskap og 1 innlegg.',
+      '1 person var med i begge samtidig og får én tid i gruppen, fra den første starten.',
+      'Fantes i begge, så det slettes: 1 innlegg.',
+      'Fylles inn der det er tomt: logo.',
+      'Den andre «Lilleby Kor» slettes.'
+    ]);
   });
 });

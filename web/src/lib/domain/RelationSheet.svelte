@@ -3,12 +3,15 @@
   person is to the one you start from («Forelder» for Ella), and turns that into the stored
   direction (relations.ts). A new person can be made from the name typed in the picker, and a
   child can get both parents in one go. The tree and the person page use the same sheet.
+  Anyone with «Endre personer» (also «Bare egne») may add; a relationship someone else added
+  is shown locked to a user with «Bare egne».
 -->
 <script lang="ts">
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import Unlink from '@lucide/svelte/icons/unlink';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import {
     addRelative,
     relationshipTypesQuery,
@@ -26,6 +29,7 @@
   import Toggle from '#lib/ui/Toggle.svelte';
   import PersonPicker from './PersonPicker.svelte';
   import { fullName, type PickPerson, type Picked } from './people.ts';
+  import { allowed, deniedText } from './permissions.ts';
   import {
     QUICK,
     type EditRelation,
@@ -68,6 +72,14 @@
   } = $props();
 
   const types = createQuery(() => relationshipTypesQuery());
+  const me = createQuery(() => meQuery());
+  /**
+   * Anyone with «Endre personer», also «Bare egne», may relate two people; a relationship that
+   * is there can be changed by whoever added it, or with «Endre personer» for all.
+   */
+  const mayChange = $derived(
+    allowed(me.data?.permissions, 'contacts.edit', relation ? (relation.mine ?? false) : undefined)
+  );
   const add = createMutation(() => addRelative);
   const update = createMutation(() => updateRelation);
   const remove = createMutation(() => removeRelation);
@@ -183,7 +195,7 @@
 <Sheet
   bind:open
   {title}
-  remove={relation
+  remove={relation && mayChange
     ? {
         label: t('people.relation.remove'),
         icon: Unlink,
@@ -199,6 +211,9 @@
         <Avatar name={fullName(other)} src={mediaUrl(other.avatar)} size="sm" />
         <span>{fullName(other)}</span>
       </div>
+      {#if !mayChange}
+        <p class="locked">{t('people.relation.notYours')}</p>
+      {/if}
     {:else}
       <PersonPicker
         label={t('people.relation.person')}
@@ -213,6 +228,7 @@
       label={t('people.relation.kind', { name: person.first_name })}
       bind:value={choice}
       {options}
+      disabled={!mayChange}
     />
     {#if !relation && isChild}
       {#each partners as partner (partner.uuid)}
@@ -227,7 +243,14 @@
   </form>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
-    <Button variant="primary" type="submit" form="relation-form" loading={busy}>
+    <Button
+      variant="primary"
+      type="submit"
+      form="relation-form"
+      loading={busy}
+      disabled={!mayChange}
+      title={mayChange ? undefined : deniedText()}
+    >
       {relation ? t('people.edit.save') : t('tree.add')}
     </Button>
   {/snippet}
@@ -244,5 +267,10 @@
     align-items: center;
     gap: var(--s3);
     font-weight: 600;
+  }
+
+  .locked {
+    color: var(--text-2);
+    font-size: var(--t-sm);
   }
 </style>

@@ -28,7 +28,11 @@ export type PermissionScope = z.infer<typeof PermissionScope>;
 export const Permissions = z.object({
   /** Add people. */
   'contacts.create': PermissionScope,
-  /** Change a person: name, dates, contact fields, photos, addresses and relationships. */
+  /**
+   * Change a person: name, dates, contact fields, photos and addresses. Relationships too, but
+   * looser (domain/relationships/service.ts): any scope but «ingen» may relate two people the
+   * user can see, and «egne» changes or removes the relationships the user added.
+   */
   'contacts.edit': PermissionScope,
   /** Delete a person (to the bin). */
   'contacts.delete': PermissionScope,

@@ -46,7 +46,8 @@ const rel = (a: string, type: string, b: string): GraphRelationship => ({
   b,
   type,
   category: type === 'friend' ? 'social' : 'family',
-  ended: false
+  ended: false,
+  mine: false
 });
 
 const relationships = [

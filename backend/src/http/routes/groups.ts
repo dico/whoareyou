@@ -2,8 +2,15 @@
 // the request, call the domain, answer. Mounted in app.js before v1's company routes, under
 // authenticate + tenantScope.
 import type { RequestHandler } from 'express';
-import { GroupDateInput, GroupDatePatch } from '../../contracts.ts';
-import { groupDirectory, groupPage } from '../../domain/groups/queries.ts';
+import { GroupDateInput, GroupDatePatch, GroupDuplicateDismissal, MergeInput } from '../../contracts.ts';
+import {
+  dismissGroupDuplicate,
+  dismissedGroupDuplicates,
+  findGroupDuplicates,
+  restoreGroupDuplicate
+} from '../../domain/groups/duplicates.ts';
+import { groupMergePreview, mergeGroups } from '../../domain/groups/merge.ts';
+import { groupDirectory, groupMemberHistory, groupPage } from '../../domain/groups/queries.ts';
 import { addDate, removeDate, updateDate } from '../../domain/groups/service.ts';
 import { ctxFromRequest } from '../../platform/ctx.ts';
 import { parse } from '../parse.ts';
@@ -51,6 +58,68 @@ export const deleteGroupDateRoute: RequestHandler<{ dateId: string }> = async (r
   try {
     await removeDate(ctxFromRequest(req), Number(req.params.dateId));
     res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/companies/:uuid/member-history: who is or was in it, for «Merk medlemmer». */
+export const groupMemberHistoryRoute: RequestHandler<{ uuid: string }> = async (req, res, next) => {
+  try {
+    res.json(await groupMemberHistory(ctxFromRequest(req), req.params.uuid));
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Opprydding → Like grupper (domain/groups/duplicates.ts and merge.ts): clean-up permission.
+
+/** GET /api/companies/tools/duplicates */
+export const groupDuplicatesRoute: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await findGroupDuplicates(ctxFromRequest(req)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/companies/tools/dismissed-duplicates */
+export const dismissedGroupDuplicatesRoute: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await dismissedGroupDuplicates(ctxFromRequest(req)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /api/companies/tools/dismiss-duplicate and restore-duplicate */
+export const setGroupDuplicateAsideRoute =
+  (restore: boolean): RequestHandler =>
+  async (req, res, next) => {
+    try {
+      const input = parse(GroupDuplicateDismissal, req.body);
+      const ctx = ctxFromRequest(req);
+      res.json(await (restore ? restoreGroupDuplicate(ctx, input) : dismissGroupDuplicate(ctx, input)));
+    } catch (err) {
+      next(err);
+    }
+  };
+
+/** GET /api/companies/tools/merge-preview?keep_uuid=&merge_uuid= */
+export const groupMergePreviewRoute: RequestHandler = async (req, res, next) => {
+  try {
+    const input = parse(MergeInput, req.query);
+    res.json(await groupMergePreview(ctxFromRequest(req), input.keep_uuid, input.merge_uuid));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /api/companies/tools/merge: merge_uuid becomes part of keep_uuid and is deleted. */
+export const mergeGroupsRoute: RequestHandler = async (req, res, next) => {
+  try {
+    const input = parse(MergeInput, req.body);
+    res.json(await mergeGroups(ctxFromRequest(req), input.keep_uuid, input.merge_uuid));
   } catch (err) {
     next(err);
   }

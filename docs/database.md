@@ -58,6 +58,7 @@ Bidirectional connections between contacts.
 - `contact_id` → `related_contact_id` with `relationship_type_id`
 - 21 system types: parent/child, spouse, sibling, grandparent, stepparent, godparent, partner, friend, colleague, owner/pet, etc.
 - `start_date`, `end_date` — optional
+- `created_by` — FK → users (migration 116): who added it. They may change or delete it with «Endre personer» at «Egne»; null (older rows) means only «Alle» may
 
 ### addresses
 Shared address pool (contacts share addresses via `contact_addresses`).
@@ -94,6 +95,7 @@ Note: `post_media` includes `taken_at`, `latitude`, `longitude` for EXIF metadat
 | `post_link_previews` | Cached og:image, og:title, og:description for URL previews |
 | `dismissed_suggestions` | Dismissed relationship suggestions (per tenant) |
 | `dismissed_duplicates` | Dismissed duplicate contact pairs (per tenant) |
+| `dismissed_group_duplicates` | Groups with the same name set aside as «not the same group» (per tenant, migration 116) |
 | `audit_log` | Sensitive operation logging |
 | `export_log` | Export audit trail (user, IP, country, type, status, encryption) |
 | `ip_geo_cache` | IP → country cache (30-day TTL) |

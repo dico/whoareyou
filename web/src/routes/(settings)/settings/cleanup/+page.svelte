@@ -1,10 +1,11 @@
 <!--
-  Opprydding (admins): v1's clean-up tools in five tabs (?tab=). Personer: people who may be
+  Opprydding (admins): v1's clean-up tools in six tabs (?tab=). Personer: people who may be
   the same, merged in a sheet that shows what the merge will do. Adresser: the same address
   stored more than once. Familie: family links that seem to be missing, answered «Ja» or «Nei»
   (or added as another kind from ⋯: a stepparent, not a parent). Relasjoner: rows that do not
   add up, turned around or deleted. Like innlegg: the same moment stored once per child (the
-  MomentGarden import), merged into the oldest post. Merging and deleting ask first and say
+  MomentGarden import), merged into the oldest post. Like grupper: two groups with the same
+  name, side by side, merged in a sheet where you choose which stays. Merging and deleting ask first and say
   exactly what they change; the rest («Ja», «Nei», «Snu», «not the same») happens at once,
   with «Angre». A name opens the person in the quick view (PersonPeek); ⌘/Ctrl-click opens
   their page.
@@ -22,7 +23,13 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import X from '@lucide/svelte/icons/x';
-  import type { CleanupPerson, DuplicatePair, DuplicatePerson } from '#contracts';
+  import type {
+    CleanupGroup,
+    CleanupPerson,
+    DuplicateGroup,
+    DuplicatePair,
+    DuplicatePerson
+  } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import {
@@ -30,13 +37,16 @@
     addressDuplicatesQuery,
     consistencyQuery,
     dismissedDuplicatesQuery,
+    dismissedGroupDuplicatesQuery,
     dismissedSuggestionsQuery,
     familySuggestionsQuery,
+    groupDuplicatesQuery,
     mergeAddresses,
     mergePosts,
     peopleDuplicatesQuery,
     postDuplicatesQuery,
     setDuplicateAside,
+    setGroupDuplicateAside,
     setSuggestionAside,
     swapRelation
   } from '#lib/api/queries/cleanup.ts';
@@ -48,6 +58,8 @@
     allAddressesQuestion,
     allPostsQuestion,
     copyText,
+    groupFacts,
+    groupWhere,
     issueReason,
     postGroupText,
     postMergeQuestion,
@@ -59,6 +71,8 @@
     typeWord,
     type CleanupTab
   } from '#lib/domain/cleanup.ts';
+  import GroupMergeSheet from '#lib/domain/GroupMergeSheet.svelte';
+  import { groupIcon } from '#lib/domain/groups.ts';
   import MergeSheet from '#lib/domain/MergeSheet.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
   import { peekLink } from '#lib/domain/peek.svelte.ts';
@@ -75,6 +89,7 @@
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { formatDateTime } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
+  import IconTile from '#lib/ui/IconTile.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
@@ -91,6 +106,7 @@
   const family = createQuery(() => ({ ...familySuggestionsQuery(), enabled: admin }));
   const relations = createQuery(() => ({ ...consistencyQuery(), enabled: admin }));
   const posts = createQuery(() => ({ ...postDuplicatesQuery(), enabled: admin }));
+  const groups = createQuery(() => ({ ...groupDuplicatesQuery(), enabled: admin }));
 
   let showAside = $state(false);
   const asidePeople = createQuery(() => ({
@@ -101,8 +117,13 @@
     ...dismissedSuggestionsQuery(),
     enabled: admin && showAside && tab === 'family'
   }));
+  const asideGroups = createQuery(() => ({
+    ...dismissedGroupDuplicatesQuery(),
+    enabled: admin && showAside && tab === 'groups'
+  }));
 
   const setPairAside = createMutation(() => setDuplicateAside);
+  const setGroupPairAside = createMutation(() => setGroupDuplicateAside);
   const mergeAddressGroup = createMutation(() => mergeAddresses);
   const accept = createMutation(() => acceptSuggestion);
   const setSuggestion = createMutation(() => setSuggestionAside);
@@ -116,7 +137,8 @@
       { tab: 'addresses' as const, count: addresses.data?.total },
       { tab: 'family' as const, count: family.data?.suggestions.length },
       { tab: 'relations' as const, count: relations.data?.issues.length },
-      { tab: 'posts' as const, count: posts.data?.groups.length }
+      { tab: 'posts' as const, count: posts.data?.groups.length },
+      { tab: 'groups' as const, count: groups.data?.duplicates.length }
     ].map(({ tab: to, count }) => ({
       href: to === 'people' ? base : `${base}?tab=${to}`,
       label: t(`cleanup.tabs.${to}`),
@@ -250,6 +272,31 @@
     );
   }
 
+  // ---- Groups with the same name ----
+
+  let mergingGroups = $state(false);
+  let groupPair = $state<readonly [DuplicateGroup, DuplicateGroup] | null>(null);
+  const groupHref = (uuid: string) => resolve('/groups/[uuid]', { uuid });
+
+  function openGroupMerge(a: DuplicateGroup, b: DuplicateGroup) {
+    groupPair = [a, b];
+    mergingGroups = true;
+  }
+
+  /** «Ikke samme gruppe»: at once, with «Angre» in the toast. Nothing about the groups changes. */
+  function setGroupPair(a: CleanupGroup, b: CleanupGroup, restore: boolean) {
+    setGroupPairAside.mutate(
+      { group1_uuid: a.uuid, group2_uuid: b.uuid, restore },
+      {
+        onSuccess: () =>
+          toast(
+            t(restore ? 'cleanup.groups.restored' : 'cleanup.groups.asideDone', { name: a.name }),
+            { action: { label: t('ui.undo'), run: () => setGroupPair(a, b, !restore) } }
+          )
+      }
+    );
+  }
+
   // ---- Family ----
 
   type Suggestion = { contact1: CleanupPerson; contact2: CleanupPerson; suggested_type: string };
@@ -361,6 +408,13 @@
   <a class="who" href={personHref(p.uuid)} onclick={peekLink(p.uuid)}>
     <Avatar name={fullName(p)} src={mediaUrl(p.avatar)} size="sm" />
     <span class="name">{fullName(p)}</span>
+  </a>
+{/snippet}
+
+{#snippet groupWho(g: CleanupGroup & { type?: string })}
+  <a class="who" href={groupHref(g.uuid)}>
+    <IconTile icon={groupIcon(g.type ?? 'other')} src={mediaUrl(g.logo)} size="sm" />
+    <span class="name">{g.name}</span>
   </a>
 {/snippet}
 
@@ -668,6 +722,90 @@
           {@render loading()}
         {/if}
       </Card>
+    {:else if tab === 'groups'}
+      <Card
+        title={t('cleanup.groups.title')}
+        count={groups.data?.duplicates.length}
+        action={asideToggle}
+      >
+        {#if groups.data}
+          <ul class="rows">
+            {#each groups.data.duplicates as d (`${d.group1.uuid}-${d.group2.uuid}`)}
+              <li class="row">
+                <span class="sides">
+                  {#each [d.group1, d.group2] as g (g.uuid)}
+                    <span class="side">
+                      {@render groupWho(g)}
+                      <span class="sub">{groupFacts(g)}</span>
+                      <span class="sub">{groupWhere(g)}</span>
+                    </span>
+                  {/each}
+                </span>
+                <span class="actions">
+                  <Button size="sm" icon={Merge} onclick={() => openGroupMerge(d.group1, d.group2)}>
+                    {t('cleanup.groups.merge')}
+                  </Button>
+                  <Menu
+                    label={d.group1.name}
+                    items={[
+                      {
+                        label: t('cleanup.groups.notSame'),
+                        icon: Undo2,
+                        onselect: () => setGroupPair(d.group1, d.group2, false)
+                      }
+                    ]}
+                  >
+                    {#snippet trigger(props)}
+                      <IconButton
+                        icon={Ellipsis}
+                        label={t('cleanup.more', { name: d.group1.name })}
+                        {...props}
+                      />
+                    {/snippet}
+                  </Menu>
+                </span>
+              </li>
+            {:else}
+              <li class="none">{t('cleanup.groups.none')}</li>
+            {/each}
+          </ul>
+        {:else if groups.isError}
+          <EmptyState compact title={t('ui.failed', { message: groups.error.message })} />
+        {:else}
+          {@render loading()}
+        {/if}
+      </Card>
+
+      {#if showAside}
+        <Card title={t('cleanup.dismissed')} count={asideGroups.data?.dismissed.length}>
+          {#if asideGroups.data}
+            <ul class="rows">
+              {#each asideGroups.data.dismissed as d (`${d.group1.uuid}-${d.group2.uuid}`)}
+                <li class="row">
+                  <span class="pair">
+                    {@render groupWho(d.group1)}
+                    <span class="and" aria-hidden="true">·</span>
+                    {@render groupWho(d.group2)}
+                  </span>
+                  <span class="actions">
+                    <Button
+                      size="sm"
+                      icon={Undo2}
+                      onclick={() => setGroupPair(d.group1, d.group2, true)}
+                    >
+                      {t('cleanup.restore')}
+                    </Button>
+                  </span>
+                </li>
+              {:else}
+                <li class="none">{t('cleanup.noDismissed')}</li>
+              {/each}
+            </ul>
+          {:else}
+            {@render loading()}
+          {/if}
+        </Card>
+      {/if}
     {:else}
       <Card title={t('cleanup.relations.title')} count={relations.data?.issues.length}>
         {#if relations.data}
@@ -752,6 +890,7 @@
 </div>
 
 <MergeSheet bind:open={merging} {pair} />
+<GroupMergeSheet bind:open={mergingGroups} pair={groupPair} />
 <SuggestAsSheet bind:open={addingAs} suggestion={addAs} onadd={addAsChoice} />
 
 <style>
@@ -844,6 +983,22 @@
     align-items: center;
     gap: var(--s1);
     margin-left: auto;
+  }
+
+  /* Two groups with the same name, side by side (stacked on a phone) */
+  .sides {
+    display: grid;
+    flex: 1 1 24rem;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: var(--s2) var(--s4);
+    min-width: 0;
+  }
+
+  .side {
+    display: grid;
+    align-content: start;
+    gap: var(--s1);
+    min-width: 0;
   }
 
   .none {

@@ -10,8 +10,11 @@ import { relationLabel } from './people.ts';
 /** What the other person is to the one you start from: a type, maybe from its other end. */
 export type RelationChoice = { type: string; inverse: boolean };
 
-/** An existing relationship as the graph sends it: b is a's type. */
-export type EditRelation = { id: number; a: string; b: string; type: string };
+/**
+ * An existing relationship as the graph sends it: b is a's type. `mine`: the user added it
+ * (with «Bare egne» only those can be changed or removed).
+ */
+export type EditRelation = { id: number; a: string; b: string; type: string; mine?: boolean };
 
 /** The four quick ones in the tree and on the person page. */
 export const QUICK = {

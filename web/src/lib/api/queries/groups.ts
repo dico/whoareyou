@@ -8,6 +8,7 @@ import {
   GroupLogoSaved,
   GroupPage,
   type GroupDateInput,
+  GroupMemberHistory,
   type GroupPatch
 } from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
@@ -37,6 +38,15 @@ export const groupPageQuery = (uuid: string) =>
 export const addressMapQuery = () =>
   queryOptions({
     queryKey: ['contacts', 'map'] as const,
+/** Everyone who is or was in a group, with when (the composer's «Merk medlemmer»). */
+export const groupMemberHistoryQuery = (uuid: string) =>
+  queryOptions({
+    queryKey: ['contacts', 'groups', uuid, 'history'] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/companies/${uuid}/member-history`, GroupMemberHistory, { signal }),
+    staleTime: 30_000
+  });
+
     queryFn: ({ signal }) => apiGet('/addresses/map', AddressMap, { signal }),
     staleTime: 60_000
   });

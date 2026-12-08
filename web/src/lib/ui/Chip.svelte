@@ -23,6 +23,8 @@
     onremove?: () => void;
     /** Tinted: a setting changed from its usual value. */
     active?: boolean;
+    /** Small grey text after the label: «† 2019» on a member who had died by the post's day. */
+    note?: string;
   };
 
   let {
@@ -34,6 +36,7 @@
     onclick,
     onremove,
     active = false,
+    note,
     title,
     ...rest
   }: Props = $props();
@@ -60,6 +63,7 @@
     >
       {label}
     </button>{:else}<span>{label}</span>{/if}
+  {#if note}<span class="note">{note}</span>{/if}
   {#if IconEnd}<span class="icon end"><IconEnd /></span>{/if}
   {#if onremove}
     <button
@@ -115,6 +119,14 @@
 
   .lead {
     padding-left: 3px;
+  }
+
+  .note {
+    flex: none;
+    margin-left: -2px;
+    color: var(--text-2);
+    font-size: var(--t-xs);
+    font-weight: 450;
   }
 
   .trail {

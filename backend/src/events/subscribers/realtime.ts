@@ -68,6 +68,9 @@ export function keysFor(event: AppEvent): QueryKey[] {
     case 'group.changed':
       // The group list and pages are under ['contacts'] too: they show people.
       return [['contacts'], ['companies']];
+    // The one that went is gone from lists, people's pages, posts and gift plans.
+    case 'group.merged':
+      return [['contacts'], ['companies'], ['posts'], ['gifts']];
     // Whether a person page shows the gift card depends on their gifts and the occasions.
     case 'gift.order.changed':
       // «Snart» on Hjem (['contacts', 'upcoming']) shows how many gifts are ready, and person

@@ -3,8 +3,11 @@
 // related, contact is their <inverse_name>. One row per pair: the same two
 // people never get a second row the other way round.
 //
-// A relationship is part of both people's pages, so adding, changing or removing one is
-// «Endre personer» ('contacts.edit', domain/auth/permissions.ts) for both of them.
+// Relationships are how the family tree is built, so the whole family may add them: anyone
+// who can see both people and has «Endre personer» ('contacts.edit', domain/auth/permissions.ts)
+// at all, also «Bare egne», may relate them, whoever added the people. Changing or removing a
+// relationship is for whoever added it (created_by, migration 116) or anyone with «Endre
+// personer» for all; rows from before have no maker and need the latter.
 import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type { RelationshipInput, RelationshipPatch } from '../../contracts.ts';
@@ -29,9 +32,12 @@ async function typeIdOf(ctx: MemberCtx, ref: TypeRef): Promise<number> {
   return row.id;
 }
 
-type RelationshipRow = { id: number; contact_id: number; related_contact_id: number };
+type RelationshipRow = { id: number; contact_id: number; related_contact_id: number; created_by: number | null };
 
-/** The relationship, if the caller may see both people (otherwise 404) and change both (otherwise 403). */
+/**
+ * The relationship, if the caller may see both people (otherwise 404) and change it: they
+ * added it, or may change everyone (otherwise 403).
+ */
 async function findRelationship(ctx: MemberCtx, id: number) {
   const rel = (await db('relationships').where({ id, tenant_id: ctx.tenantId }).first()) as
     | RelationshipRow
@@ -40,16 +46,12 @@ async function findRelationship(ctx: MemberCtx, id: number) {
   const people = (await db('contacts')
     .modify(visibleContacts(ctx))
     .whereIn('contacts.id', [rel.contact_id, rel.related_contact_id])
-    .select('contacts.id', 'contacts.uuid', 'contacts.created_by')) as {
-    id: number;
-    uuid: string;
-    created_by: number | null;
-  }[];
+    .select('contacts.id', 'contacts.uuid')) as { id: number; uuid: string }[];
   const uuidOf = new Map(people.map((p) => [p.id, p.uuid]));
   const a = uuidOf.get(rel.contact_id);
   const b = uuidOf.get(rel.related_contact_id);
   if (!a || !b) throw new NotFoundError('Relationship not found');
-  for (const person of people) await requirePermission(ctx, 'contacts.edit', person);
+  await requirePermission(ctx, 'contacts.edit', rel);
   return { rel, uuids: [a, b] as const };
 }
 
@@ -61,8 +63,8 @@ export async function addRelationship(anyCtx: Ctx, input: RelationshipInput): Pr
     findContact(ctx, input.related_contact_uuid)
   ]);
   if (contact.id === related.id) throw new AppError('Cannot create relationship with self');
-  await requirePermission(ctx, 'contacts.edit', contact);
-  await requirePermission(ctx, 'contacts.edit', related);
+  // Asked in general: «Bare egne» is enough to relate any two people the caller can see.
+  await requirePermission(ctx, 'contacts.edit');
   const typeId = await typeIdOf(ctx, input);
 
   return withTx(ctx, async (tx, emit) => {
@@ -83,7 +85,8 @@ export async function addRelationship(anyCtx: Ctx, input: RelationshipInput): Pr
       relationship_type_id: typeId,
       notes: input.notes ?? null,
       start_date: input.start_date ?? null,
-      end_date: input.end_date ?? null
+      end_date: input.end_date ?? null,
+      created_by: ctx.userId
     });
     emit('relationship.changed', { uuids: [contact.uuid, related.uuid] });
     return { id: id as number };

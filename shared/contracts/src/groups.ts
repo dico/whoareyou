@@ -76,6 +76,34 @@ export const GroupPerson = PersonRef.extend({
 });
 export type GroupPerson = z.infer<typeof GroupPerson>;
 
+/** A time someone was in a group: YYYY-MM-DD, null for not known (start) or still a member (end). */
+export const MemberSpan = z.object({ start: z.string().nullable(), end: z.string().nullable() });
+export type MemberSpan = z.infer<typeof MemberSpan>;
+
+/** Someone who is or was in a group, with when, and when they were born and died. */
+export const GroupMemberOverTime = PersonRef.extend({
+  avatar: z.string().nullable(),
+  birth_day: z.number().int().nullable(),
+  birth_month: z.number().int().nullable(),
+  birth_year: z.number().int().nullable(),
+  /** YYYY-MM-DD */
+  deceased_date: z.string().nullable(),
+  is_self: z.boolean(),
+  /** Marked sensitive (listed only in sensitive mode): «Merk alle» skips them, as v1 did. */
+  sensitive: z.boolean(),
+  /** Each membership, here or in a subgroup. */
+  spans: z.array(MemberSpan)
+});
+export type GroupMemberOverTime = z.infer<typeof GroupMemberOverTime>;
+
+/**
+ * GET /api/companies/:uuid/member-history: everyone who is or was in the group or a subgroup,
+ * for «Merk medlemmer» in the composer, which works out who was in it, and alive, on the
+ * post's day. Only people the caller can see.
+ */
+export const GroupMemberHistory = z.object({ members: z.array(GroupMemberOverTime) });
+export type GroupMemberHistory = z.infer<typeof GroupMemberHistory>;
+
 /** A date of the group's own: «Juleavslutning», «Foreldremøte». */
 export const GroupDate = z.object({
   id: z.number().int(),

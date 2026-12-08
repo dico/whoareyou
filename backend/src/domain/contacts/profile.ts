@@ -283,6 +283,7 @@ export async function contactProfile(anyCtx: Ctx, uuid: string): Promise<{ id: n
         b: r.is_inverse ? contact.uuid : String(r.uuid),
         type: String(r.stored_type)
       },
+      mine: Number(r.mine) === 1,
       person: {
         uuid: String(r.uuid),
         first_name: String(r.first_name),

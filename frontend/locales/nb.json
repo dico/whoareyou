@@ -402,7 +402,7 @@
     "adminOnlyRow": "Medlemmer og husstandens innstillinger",
     "adminOnlyHint": "Invitere, endre roller, klarerte nettverk, AI-tilgang og denne siden",
     "adminOnly": "Bare administratorer",
-    "noOwn": "Grupper, merkelapper og kretser som ble laget før 8. desember 2026, har ingen eier, så de er ikke «egne» for noen.",
+    "noOwn": "Grupper, merkelapper, kretser og relasjoner som ble laget før 8. desember 2026, har ingen eier, så de er ikke «egne» for noen.",
     "changed": "Endret fra standard",
     "saved": "{action}: {role} er satt til «{scope}»",
     "reset": "Tilbakestill",
@@ -430,7 +430,7 @@
     },
     "hints": {
       "contactsCreate": "Nye personer",
-      "contactsEdit": "Navn, datoer, kontaktinfo, bilder, adresser og relasjoner",
+      "contactsEdit": "Navn, datoer, kontaktinfo, bilder og adresser. Relasjoner kan alle legge til mellom dem de ser; med «Bare egne» endrer de bare relasjonene de la til selv",
       "contactsDelete": "Til papirkurven",
       "postsDelete": "Andres innlegg med «Alle», bare sine egne med «Egne»",
       "giftsDelete": "Gaver, anledninger, produkter, ønsker og lenker",
@@ -438,7 +438,7 @@
       "labelsManage": "Lage, endre og slette merkelapper, og sette personer på dem",
       "circlesManage": "Hvem som ser et innlegg",
       "export": "Last ned husstandens data og sikkerhetskopi",
-      "cleanup": "Papirkurven, duplikater og å slå sammen personer"
+      "cleanup": "Papirkurven, duplikater og å slå sammen personer og grupper"
     }
   },
   "household": {
@@ -947,6 +947,13 @@
     "today": "I dag",
     "tomorrow": "I morgen",
     "inDays": "Om {days} dager",
+      "membersAllHint": "Alle som var med i gruppen og levde den {date}",
+      "membersThen": "Medlemmer i {name} den {date}",
+      "notThen": {
+        "died": "† {year}",
+        "born": "født {year}",
+        "joined": "fra {year}"
+      },
     "turnsAge": "fyller {age}"
   },
   "profile": {
@@ -3295,7 +3302,8 @@
       "removeConfirm": "Fjerne relasjonen mellom {a} og {b}?",
       "removeText": "Begge personene blir værende.",
       "removed": "Relasjonen er fjernet",
-      "pick": "Velg en person"
+      "pick": "Velg en person",
+      "notYours": "Lagt til av noen andre. Du kan endre relasjonene du har lagt til selv."
     }
   },
   "tree": {
@@ -3385,7 +3393,96 @@
       "addresses": "Adresser",
       "family": "Familie",
       "relations": "Relasjoner",
-      "posts": "Like innlegg"
+      "posts": "Like innlegg",
+      "groups": "Like grupper"
+    },
+    "groups": {
+      "title": "Grupper med samme navn",
+      "none": "Ingen grupper har samme navn.",
+      "merge": "Slå sammen",
+      "notSame": "Ikke samme gruppe",
+      "asideDone": "De to «{name}» er satt til side",
+      "restored": "De to «{name}» vises som mulig samme gruppe igjen",
+      "under": "Under {path}",
+      "top": "Øverst",
+      "created": "laget {date}",
+      "empty": "Ingen medlemmer eller innlegg",
+      "members": {
+        "one": "1 medlem",
+        "many": "{n} medlemmer"
+      },
+      "former": {
+        "one": "1 tidligere",
+        "many": "{n} tidligere"
+      },
+      "subgroups": {
+        "one": "1 undergruppe",
+        "many": "{n} undergrupper"
+      },
+      "posts": {
+        "one": "1 innlegg",
+        "many": "{n} innlegg"
+      },
+      "dates": {
+        "one": "1 dato",
+        "many": "{n} datoer"
+      }
+    },
+    "groupMerge": {
+      "title": "Slå sammen to grupper",
+      "keep": "Hvilken skal beholdes?",
+      "kept": "Beholdes",
+      "goes": "Slettes",
+      "question": "Slå sammen «{merge}» ({what}) inn i «{keep}»?",
+      "questionEmpty": "Slå sammen «{merge}» inn i «{keep}»?",
+      "moved": "Flyttes til gruppen som beholdes: {what}.",
+      "dropped": "Fantes i begge, så det slettes: {what}.",
+      "joinedOne": "1 person var med i begge samtidig og får én tid i gruppen, fra den første starten.",
+      "joined": "{n} personer var med i begge samtidig og får én tid i gruppen, fra den første starten.",
+      "filled": "Fylles inn der det er tomt: {fields}.",
+      "differ": "Ulikt i de to, og det i gruppen som beholdes, står: {fields}.",
+      "notes": "Gavenotatene om de to settes sammen.",
+      "followed": "Gruppen blir fulgt, slik den andre var.",
+      "deleted": "Den andre «{merge}» slettes.",
+      "confirm": "Slå sammen",
+      "done": "De to «{name}» er slått sammen"
+    },
+    "groupArea": {
+      "members": {
+        "one": "1 medlemskap",
+        "many": "{n} medlemskap"
+      },
+      "subgroups": {
+        "one": "1 undergruppe",
+        "many": "{n} undergrupper"
+      },
+      "posts": {
+        "one": "1 innlegg",
+        "many": "{n} innlegg"
+      },
+      "photos": {
+        "one": "1 bilde",
+        "many": "{n} bilder"
+      },
+      "dates": {
+        "one": "1 dato",
+        "many": "{n} datoer"
+      },
+      "gifts": {
+        "one": "1 i gaver",
+        "many": "{n} i gaver"
+      }
+    },
+    "groupField": {
+      "logo": "logo",
+      "description": "beskrivelse",
+      "notes": "notater",
+      "website": "nettside",
+      "phone": "telefon",
+      "email": "e-post",
+      "org_number": "organisasjonsnummer",
+      "industry": "bransje",
+      "address": "adresse"
     },
     "people": {
       "title": "Kan være samme person",

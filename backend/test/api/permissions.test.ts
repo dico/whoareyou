@@ -449,26 +449,59 @@ describe('addresses and relationships are «Endre personer»', () => {
     await as(member).post('/api/addresses').send({ contact_uuid: person, street: 'Veien 1' }).expect(201);
   });
 
-  it('lets a limited member with «egne» relate only their own people to each other', async () => {
+  it('lets a limited member with «egne» relate anyone they see, and change only what they added', async () => {
     await resetScopes();
     const mor = await newContact(admin, 'Mor');
     const far = await newContact(admin, 'Far');
+    const barn = await newContact(admin, 'Barn');
     await as(admin).post('/api/relationships').send({ contact_uuid: mor, related_contact_uuid: far, type: 'spouse' }).expect(201);
     const parents = await relationshipId(mor, far);
-    const venn = await newContact(limited, 'Venn');
-    const vennsMor = await newContact(limited, 'VennsMor');
     await setScope({ role: 'limited', action: 'contacts.edit', scope: 'own' }).expect(200);
 
-    await as(limited).post('/api/relationships').send({ contact_uuid: venn, related_contact_uuid: mor, type: 'friend' }).expect(403);
-    await as(limited).put(`/api/relationships/${parents}`).send({ notes: 'x' }).expect(403);
-    await as(limited).delete(`/api/relationships/${parents}`).expect(403);
+    // Genealogy: people someone else added can still be related
+    await as(limited).post('/api/relationships').send({ contact_uuid: barn, related_contact_uuid: mor, type: 'parent' }).expect(201);
+    const theirs = await relationshipId(barn, mor);
+    expect((await db('relationships').where({ id: theirs }).first('created_by')).created_by).toBe(limited.id);
+    // ... and what they added is theirs to change and remove
+    await as(limited).put(`/api/relationships/${theirs}`).send({ notes: 'Mora til Barn' }).expect(200);
+    await as(limited).put(`/api/relationships/${theirs}`).send({ swap: true }).expect(200);
 
-    await as(limited).post('/api/relationships').send({ contact_uuid: venn, related_contact_uuid: vennsMor, type: 'parent' }).expect(201);
-    const own = await relationshipId(venn, vennsMor);
-    await as(limited).put(`/api/relationships/${own}`).send({ notes: 'Mora til Venn' }).expect(200);
-    await as(limited).delete(`/api/relationships/${own}`).expect(200);
-    // Members keep «Alle»
+    // Someone else's relationship is not
+    const denied = await as(limited).put(`/api/relationships/${parents}`).send({ notes: 'x' }).expect(403);
+    expect(denied.body.code).toBe('forbidden');
+    await as(limited).delete(`/api/relationships/${parents}`).expect(403);
+    // Older rows (no maker) are nobody's own
+    await db('relationships').where({ id: theirs }).update({ created_by: null });
+    await as(limited).put(`/api/relationships/${theirs}`).send({ notes: 'y' }).expect(403);
+    await db('relationships').where({ id: theirs }).update({ created_by: limited.id });
+    await as(limited).delete(`/api/relationships/${theirs}`).expect(200);
+
+    // Members keep «Alle»: anyone's relationships
     await as(member).put(`/api/relationships/${parents}`).send({ notes: 'Gift' }).expect(200);
+    await resetScopes();
+  });
+
+  it('tells the person page and the tree which relationships the user added', async () => {
+    await resetScopes();
+    const a = await newContact(admin, 'Eldre');
+    const b = await newContact(admin, 'Yngre');
+    const c = await newContact(admin, 'Tredje');
+    await as(admin).post('/api/relationships').send({ contact_uuid: a, related_contact_uuid: b, type: 'sibling' }).expect(201);
+    await as(limited).post('/api/relationships').send({ contact_uuid: a, related_contact_uuid: c, type: 'friend' }).expect(201);
+    const profile = (await as(limited).get(`/api/contacts/${a}/profile`).expect(200)).body;
+    const mine = Object.fromEntries(profile.relations.map((r: { person: { uuid: string }; mine: boolean }) => [r.person.uuid, r.mine]));
+    expect(mine).toEqual({ [b]: false, [c]: true });
+    const graph = (await as(limited).get('/api/relationships/graph').expect(200)).body;
+    const edges = graph.relationships.filter((r: { a: string }) => r.a === a);
+    expect(Object.fromEntries(edges.map((r: { b: string; mine: boolean }) => [r.b, r.mine]))).toEqual({ [b]: false, [c]: true });
+  });
+
+  it('lets nobody relate people with «Ingen»', async () => {
+    await resetScopes();
+    const x = await newContact(admin, 'X');
+    const y = await newContact(admin, 'Y');
+    await setScope({ role: 'member', action: 'contacts.edit', scope: 'none' }).expect(200);
+    await as(member).post('/api/relationships').send({ contact_uuid: x, related_contact_uuid: y, type: 'friend' }).expect(403);
     await resetScopes();
   });
 });

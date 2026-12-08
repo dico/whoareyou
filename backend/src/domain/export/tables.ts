@@ -70,6 +70,7 @@ export const BACKUP_TABLES: Readonly<Record<string, BackupTable>> = {
   company_photos: { scope: tenant },
   contact_companies: { scope: tenant },
   group_dates: { scope: tenant },
+  dismissed_group_duplicates: { scope: tenant },
 
   // Labels and circles
   labels: { scope: tenant },

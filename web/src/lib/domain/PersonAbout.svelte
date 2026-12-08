@@ -23,6 +23,7 @@
     ContactField,
     ContactGroupLink,
     ContactProfile,
+    Permissions,
     ProfileRelation
   } from '#contracts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -35,7 +36,7 @@
   import ContactInfo from './ContactInfo.svelte';
   import { groupIcon } from './groups.ts';
   import { fullName, relationLabel } from './people.ts';
-  import { deniedText } from './permissions.ts';
+  import { allowed, deniedText } from './permissions.ts';
   import PersonHome from './PersonHome.svelte';
 
   let {
@@ -45,7 +46,8 @@
     onfield,
     onaddress,
     onlabels,
-    onrelation
+    onrelation,
+    permissions
   }: {
     data: ContactProfile;
     /** PersonSheet: name, birthday, how you met, the note … */
@@ -58,7 +60,15 @@
     onlabels: () => void;
     /** RelationSheet: a relationship to change or remove, or none to add one. */
     onrelation: (relation?: ProfileRelation) => void;
+    /**
+     * The role's permissions (/auth/me): anyone who may change people at all may add a
+     * relationship, also «Bare egne»; one is changed by who added it, or with «Alle».
+     */
+    permissions?: Permissions;
   } = $props();
+
+  const mayRelate = $derived(allowed(permissions, 'contacts.edit'));
+  const mayChange = (r: ProfileRelation) => allowed(permissions, 'contacts.edit', r.mine);
 
   const person = $derived(data.person);
 
@@ -172,8 +182,8 @@
             icon={Plus}
             size="sm"
             label={t('people.relation.add')}
-            disabled={!canEdit}
-            title={canEdit ? undefined : deniedText()}
+            disabled={!mayRelate}
+            title={mayRelate ? undefined : deniedText()}
             onclick={() => onrelation()}
           />
         {/snippet}
@@ -190,8 +200,12 @@
                 icon={Pencil}
                 size="sm"
                 label={t('people.relation.edit')}
-                disabled={!canEdit}
-                title={canEdit ? undefined : deniedText()}
+                disabled={!mayChange(r)}
+                title={mayChange(r)
+                  ? undefined
+                  : mayRelate
+                    ? t('people.relation.notYours')
+                    : deniedText()}
                 onclick={() => onrelation(r)}
               />
             </li>

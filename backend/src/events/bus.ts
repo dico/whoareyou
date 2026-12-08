@@ -27,10 +27,11 @@ export type EventMap = {
    */
   'contact.merged': { kept: string; merged: string };
   /**
-   * A clean-up suggestion was set aside or brought back: «not the same person» or a family
-   * link that is not wanted (Innstillinger → Opprydding). Nothing about the people changed.
+   * A clean-up suggestion was set aside or brought back: «not the same person», a family
+   * link that is not wanted, or «not the same group» (Innstillinger → Opprydding). Nothing
+   * about the people or groups changed.
    */
-  'cleanup.dismissed': { kind: 'duplicate' | 'suggestion' };
+  'cleanup.dismissed': { kind: 'duplicate' | 'suggestion' | 'group' };
   /** A relationship between two people was added, changed or removed (domain/relationships). */
   'relationship.changed': { uuids: readonly [string, string] };
   /** An address, or who lives there, changed (domain/addresses). */
@@ -50,6 +51,11 @@ export type EventMap = {
   'household.changed': Record<string, never>;
   /** A group, who is in it, or whether it is followed changed (domain/groups). */
   'group.changed': { uuid: string };
+  /**
+   * Two groups were one: `merged` is deleted, and its members, subgroups, posts, dates and
+   * gifts are `kept`'s now (Opprydding, domain/groups/merge.ts).
+   */
+  'group.merged': { kept: string; merged: string };
   /**
    * Gifts were added, changed or removed (domain/gifts). `contacts` are the
    * people on them, before and after the change.

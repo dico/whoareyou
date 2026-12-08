@@ -111,6 +111,7 @@ export async function relationshipsOf(ctx: MemberCtx, contactId: number) {
         'relationships.start_date',
         'relationships.end_date',
         db.raw(`${inverse ? 1 : 0} as is_inverse`),
+        db.raw('IF(relationships.created_by = ?, 1, 0) as mine', [ctx.userId]),
         avatarColumn('other')
       )
       .orderBy('relationships.id');
