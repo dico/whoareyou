@@ -4160,7 +4160,7 @@
     "use": {
       "product": "On a product page in an online shop: press the WhoareYou icon in the toolbar, or Alt+Shift+W. The product opens in WhoareYou, filled in. Pick a picture, and add it as an idea or gift.",
       "paste": "When you paste a shop link into WhoareYou and the shop shuts us out, the extension fetches the product for you in the background.",
-      "profiles": "Soon: on a LinkedIn or Facebook profile, the same button brings work, education and family into the person in WhoareYou."
+      "profiles": "On a LinkedIn or Facebook profile, the same button brings work, education and family into the person in WhoareYou. On Facebook, open «Family members» first."
     },
     "updateTitle": "Update",
     "updateIntro": "When there is a new version, WhoareYou says so once. Here is what to do:",

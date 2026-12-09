@@ -91,7 +91,10 @@ test('many groups: the 8 largest, «Vis alle», and the side column scrolls by i
   const side = page.getByRole('complementary').filter({ hasText: 'Mangler' });
   await expect(side.getByRole('link', { name: /Byåsen J2018/ })).toBeVisible();
   await expect(side.getByRole('link', { name: /Gruppe 20/ })).toHaveCount(0);
-  await expect(side.getByRole('link', { name: 'Alle grupper' })).toHaveAttribute('href', /\/groups$/);
+  await expect(side.getByRole('link', { name: 'Alle grupper' })).toHaveAttribute(
+    'href',
+    /\/groups$/
+  );
 
   await side.getByRole('button', { name: 'Vis alle (23)' }).click();
   await expect(side.getByRole('link', { name: /Gruppe 20/ })).toBeAttached();
