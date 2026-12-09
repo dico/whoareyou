@@ -6,9 +6,10 @@
   With `onpick` it is the quick gift field instead (Fått's «Gave», Gitt's «Ny idé eller
   lenke»): what was typed comes first («Ny: «ull»», so Enter keeps it as free text), the
   products under it, and a link offers to fetch the product; the field empties when the
-  caller is done. A link whose page cannot be read saves nothing: the product's form
-  (ProductSheet) opens with the link and a name from the address (nameFromUrl), and the
-  product is picked once it is saved.
+  caller is done. A link is read by the server, or by the owner's Chrome extension when the
+  shop stops the server (product-read.ts, «Henter med utvidelsen …» under the field). A link
+  whose page cannot be read saves nothing: the product's form (ProductSheet) opens with the
+  link and a name from the address (nameFromUrl), and the product is picked once it is saved.
 -->
 <script lang="ts">
   import { createMutation, createQuery, keepPreviousData } from '@tanstack/svelte-query';
@@ -17,14 +18,15 @@
   import X from '@lucide/svelte/icons/x';
   import type { GiftProduct } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
-  import { productsQuery, saveProduct, scrapeProduct } from '#lib/api/queries/gifts.ts';
+  import { productsQuery, saveProduct } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Combobox from '#lib/ui/Combobox.svelte';
   import { formatKroner } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
-  import { isUrl, nameFromUrl, priceOf, type PickedThing, type ProductRef } from './gifts.ts';
+  import { isUrl, nameFromUrl, type PickedThing, type ProductRef } from './gifts.ts';
+  import { readProduct } from './product-read.ts';
   import ProductSheet from './ProductSheet.svelte';
 
   let {
@@ -81,6 +83,9 @@
   }));
   const create = createMutation(() => saveProduct);
   let fetching = $state(false);
+  /** The extension is reading the page (it opens it in a tab in the background). */
+  let viaExtension = $state(false);
+  const note = $derived(viaExtension ? t('gifts.pick.viaExtension') : hint);
 
   type Option =
     | { kind: 'product'; product: GiftProduct }
@@ -134,28 +139,38 @@
   async function fromLink(url: string) {
     fetching = true;
     try {
-      const page = await scrapeProduct(url).catch(() => null);
-      // What the shop's page says, unless it showed a bot check instead.
-      const found = page && !page.blocked && page.title.trim() ? page : null;
-      if (!found) {
-        toast(t(page?.blocked ? 'gifts.pick.blockedForm' : 'gifts.pick.noDataForm'), {
-          tone: 'info'
-        });
+      const found = await readProduct(url, () => (viaExtension = true));
+      viaExtension = false;
+      if (!found.ok) {
+        const text = found.triedExtension
+          ? 'gifts.pick.extensionFailedForm'
+          : found.why === 'blocked'
+            ? 'gifts.pick.blockedForm'
+            : 'gifts.pick.noDataForm';
+        toast(t(text), { tone: 'info' });
         draft = { url, name: nameFromUrl(url) };
         draftOpen = true;
         return;
       }
-      const name = found.title.trim();
-      const image = found.image_url || null;
-      const price = priceOf(found.price);
+      const name = found.name;
+      const image = found.images[0] ?? null;
+      const price = found.price;
+      const foreign = found.currency && found.currency !== 'NOK' ? found.currency : null;
       const uuid = await create.mutateAsync({
-        values: { name, url, image_url: image, default_price: price }
+        values: {
+          name,
+          url,
+          image_url: image,
+          default_price: price,
+          ...(foreign ? { currency_code: foreign } : {})
+        }
       });
       picked({ uuid, name, image_url: image, default_price: price ? String(price) : null });
     } catch (err) {
       toast(t('ui.failed', { message: err instanceof Error ? err.message : '' }), { tone: 'bad' });
     } finally {
       fetching = false;
+      viaExtension = false;
     }
   }
 
@@ -209,7 +224,7 @@
     addText={newText}
     loading={fetching}
     {placeholder}
-    {hint}
+    hint={note}
     {error}
     {disabled}
     {autofocus}
@@ -248,7 +263,7 @@
     onselect={pick}
     loading={fetching || (search.isFetching && !link)}
     placeholder={t('gifts.swapPickerPlaceholder')}
-    hint={hint ?? t('gifts.swapPickerHint')}
+    hint={note ?? t('gifts.swapPickerHint')}
     {error}
     {autofocus}
     item={option}

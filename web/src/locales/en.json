@@ -2277,7 +2277,8 @@
     "scrapeResults": "Found product info",
     "scrapeSelectHint": "Select what you want to apply to this product:",
     "scrapeNoData": "No product info could be found on this page.",
-    "scrapeBlocked": "The shop stopped the fetch. With the WhoareYou extension in Chrome you get the picture and price: open the product page and press its button. Otherwise, fill it in yourself.",
+    "scrapeBlocked": "The shop stopped the fetch. With the WhoareYou extension in Chrome, the picture and price are fetched by themselves. Otherwise, fill them in yourself.",
+    "extensionFailed": "Could not read the product page, not even with the extension. Open the page and press the WhoareYou button in Chrome, or fill it in yourself.",
     "product": "Product",
     "productName": "Product name",
     "productLinks": "Product links",
@@ -2644,7 +2645,9 @@
       "typed": "New: “{title}”",
       "fromLink": "Get the product from the link",
       "noProduct": "No product",
-      "blockedForm": "The shop stopped the fetch, so the picture and price are missing. The WhoareYou extension in Chrome gets them: open the product page and press its button. Otherwise, check the name and save.",
+      "blockedForm": "The shop stopped the fetch, so the picture and price are missing. With the WhoareYou extension in Chrome they are fetched by themselves. Otherwise, check the name and save.",
+      "extensionFailedForm": "Could not read the product page, not even with the extension. Open the page and press the WhoareYou button in Chrome, or check the name and save.",
+      "viaExtension": "Fetching with the extension …",
       "noDataForm": "The product was not found on the page. Check the name and price, and save."
     },
     "sheet": {

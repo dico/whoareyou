@@ -2,9 +2,22 @@
   "manifest_version": 3,
   "name": "WhoareYou – legg til gave",
   "short_name": "WhoareYou",
-  "version": "1.0.0",
-  "description": "Legg produktet på siden du ser på til som gave eller idé i WhoareYou, også fra butikker som stenger for automatisk henting.",
+  "version": "1.1.0",
+  "description": "Legg produktet på siden du ser på til som gave eller idé i WhoareYou, og hent bilde og pris for WhoareYou fra butikker som stenger for automatisk henting.",
   "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://*/*", "http://*/*"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://whoareyou.krokenlab.no/*",
+        "http://192.168.1.210:7600/*",
+        "http://192.168.1.210:7650/*",
+        "http://localhost/*"
+      ],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    }
+  ],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": {
     "default_title": "Legg til i WhoareYou",

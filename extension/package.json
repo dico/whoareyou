@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/extract.test.mjs"
+    "test": "node --test test/extract.test.mjs test/bridge.test.mjs"
   }
 }

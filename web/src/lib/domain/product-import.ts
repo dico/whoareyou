@@ -44,6 +44,15 @@ export function productFromHash(hash: string): ImportedProduct | null {
   } catch {
     return null;
   }
+  return productFromData(raw);
+}
+
+/**
+ * What the extension read from a shop's page (extractProduct() in extension/extract.js: in the
+ * #p= fragment, or the answer to lib/api/extension.ts), checked field by field; null when it
+ * is not a product with a web address.
+ */
+export function productFromData(raw: unknown): ImportedProduct | null {
   if (!raw || typeof raw !== 'object') return null;
   const data = raw as Record<string, unknown>;
   if (data.v !== 1 || data.kind !== 'product') return null;

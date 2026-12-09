@@ -2,8 +2,10 @@
   Add or change a product, in a Sheet: name, price, a picture (PhotoInput: a file, the phone's
   camera, or dropped on the box), and where to buy it (a shop link fills in what the page
   says, by itself when the link is left or saved, or with «Hent»; a shop link added under it
-  brings its picture to a product without one). Only what is edited: who got it and who wishes for it are on the product's page
-  (/gifts/products/<uuid>). Without a price of its own, the price is what the last gift
+  brings its picture to a product without one). A shop that stops the server is read by the
+  owner's Chrome extension instead (product-read.ts), with the page's pictures to choose from
+  (ImageChoices). Only what is edited: who got it and who wishes for it are on the product's
+  page (/gifts/products/<uuid>). Without a price of its own, the price is what the last gift
   cost, and says so. The picture it has shows beside the name until a new one is picked.
   «Slett produkt» is the red button in the footer (Sheet `remove`).
 -->
@@ -23,7 +25,6 @@
     productQuery,
     removeProductLink,
     saveProduct,
-    scrapeProduct,
     uploadProductImage
   } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -40,6 +41,8 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { safeHref } from '#lib/safe-href.ts';
   import { isUrl, priceOf, type ProductRef } from './gifts.ts';
+  import ImageChoices from './ImageChoices.svelte';
+  import { readProduct } from './product-read.ts';
   import { allowed } from './permissions.ts';
 
   let {
@@ -82,6 +85,10 @@
   const photo = $derived(photos[0] ?? null);
   let newLink = $state('');
   let fetching = $state(false);
+  /** Which link the Chrome extension is reading now (it takes a few seconds). */
+  let viaExtension = $state<'link' | 'extra' | null>(null);
+  /** The pictures on the shop's page, when it had several (read by the extension). */
+  let choices = $state<string[]>([]);
   let saving = $state(false);
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
@@ -101,6 +108,7 @@
     description = '';
     imageUrl = null;
     photos = [];
+    choices = [];
     newLink = '';
     errors = {};
     failure = '';
@@ -147,6 +155,8 @@
   /** «Hent»: fills in what is still empty from the shop's page. */
   function fetchFromLink(): Promise<void> {
     if (!isUrl(url)) return reading;
+    // Left and then «Hent» at once: the same link is read once (the extension opens a tab).
+    if (fetching && url.trim() === fetchedFrom) return reading;
     fetchedFrom = url.trim();
     reading = readPage(fetchedFrom);
     return reading;
@@ -166,22 +176,28 @@
   async function readPage(link: string) {
     fetching = true;
     try {
-      const page = await scrapeProduct(link);
-      if (page.blocked) toast(t('gifts.scrapeBlocked'), { tone: 'info' });
-      else if (!page.title && !page.image_url && !page.price) toast(t('gifts.scrapeNoData'));
-      else {
-        if (!name.trim() && page.title) name = page.title;
-        if (!price && page.price) price = String(priceOf(page.price) ?? '');
-        if (!description.trim() && page.description) description = page.description;
-        if (!imageUrl && !photo && page.image_url) imageUrl = page.image_url;
+      const found = await readProduct(link, () => (viaExtension = 'link'));
+      if (!found.ok) {
+        if (found.triedExtension) toast(t('gifts.extensionFailed'), { tone: 'info' });
+        else if (found.why === 'blocked') toast(t('gifts.scrapeBlocked'), { tone: 'info' });
+        else toast(t('gifts.scrapeNoData'));
+        return;
       }
-    } catch (error) {
-      toast(t('ui.failed', { message: error instanceof Error ? error.message : '' }), {
-        tone: 'bad'
-      });
+      if (!name.trim() && found.name) name = found.name;
+      if (!price && found.price) price = String(found.price);
+      if (!description.trim() && found.description) description = found.description;
+      if (!imageUrl && !photo) pictures(found.images);
     } finally {
       fetching = false;
+      viaExtension = null;
     }
+  }
+
+  /** The first of the shop's pictures, and the rest to choose from. */
+  function pictures(images: string[]) {
+    if (!images.length) return;
+    imageUrl = images[0];
+    choices = images.length > 1 ? images : [];
   }
 
   async function submit(event: SubmitEvent) {
@@ -237,11 +253,10 @@
           newLink = '';
           // Without a picture, the product takes the one on the shop's page (kept on «Lagre»).
           if (imageUrl || photo) return;
-          void scrapeProduct(link)
-            .then((page) => {
-              if (!page.blocked && page.image_url && !imageUrl && !photo) imageUrl = page.image_url;
-            })
-            .catch(() => {});
+          void readProduct(link, () => (viaExtension = 'extra')).then((found) => {
+            viaExtension = null;
+            if (found.ok && !imageUrl && !photo) pictures(found.images);
+          });
         }
       }
     );
@@ -320,6 +335,9 @@
         />
       </div>
     </div>
+    {#if choices.length > 1 && !photo}
+      <ImageChoices images={choices} bind:value={imageUrl} none={false} />
+    {/if}
     <div class="link">
       <Input
         label={t('gifts.sheet.link')}
@@ -327,6 +345,7 @@
         bind:value={url}
         optional
         placeholder={t('gifts.pasteUrl')}
+        hint={viaExtension === 'link' ? t('gifts.pick.viaExtension') : undefined}
         error={errors.url}
         onchange={linkChanged}
       />
@@ -367,6 +386,7 @@
             type="url"
             bind:value={newLink}
             placeholder={t('gifts.addLinkPlaceholder')}
+            hint={viaExtension === 'extra' ? t('gifts.pick.viaExtension') : undefined}
           />
           <IconButton
             icon={Plus}

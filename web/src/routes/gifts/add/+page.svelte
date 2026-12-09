@@ -14,15 +14,14 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import Check from '@lucide/svelte/icons/check';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import Gift from '@lucide/svelte/icons/gift';
-  import ImageOff from '@lucide/svelte/icons/image-off';
   import Package from '@lucide/svelte/icons/package';
   import Puzzle from '@lucide/svelte/icons/puzzle';
   import { planningQuery, productsByUrlQuery, saveProduct } from '#lib/api/queries/gifts.ts';
   import GiftSheet from '#lib/domain/GiftSheet.svelte';
   import GiftsNav from '#lib/domain/GiftsNav.svelte';
+  import ImageChoices from '#lib/domain/ImageChoices.svelte';
   import { priceOf, type ProductRef } from '#lib/domain/gifts.ts';
   import { productFromHash } from '#lib/domain/product-import.ts';
   import { peekProduct } from '#lib/domain/product-peek.svelte.ts';
@@ -168,33 +167,7 @@
         </div>
 
         {#if incoming.images.length}
-          <fieldset class="choices">
-            <legend>{t('gifts.add.image')}</legend>
-            {#each incoming.images as src, i (src)}
-              <button
-                type="button"
-                class="choice"
-                aria-pressed={image === src}
-                aria-label={t('gifts.add.imageN', { n: i + 1 })}
-                onclick={() => (image = src)}
-              >
-                <img {src} alt="" loading="lazy" referrerpolicy="no-referrer" />
-                {#if image === src}<span class="tick">
-                    <Check size={14} aria-hidden="true" />
-                  </span>{/if}
-              </button>
-            {/each}
-            <button
-              type="button"
-              class="choice none"
-              aria-pressed={image === null}
-              aria-label={t('gifts.add.noImage')}
-              title={t('gifts.add.noImage')}
-              onclick={() => (image = null)}
-            >
-              <ImageOff size={18} aria-hidden="true" />
-            </button>
-          </fieldset>
+          <ImageChoices images={incoming.images} bind:value={image} />
         {/if}
 
         <Input label={t('gifts.add.name')} bind:value={name} error={nameError} maxlength={300} />
@@ -270,64 +243,6 @@
 
   .picture {
     width: min(100%, 16rem);
-  }
-
-  .choices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2);
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .choices legend {
-    margin-bottom: var(--s2);
-    padding: 0;
-    color: var(--text-2);
-    font-size: var(--t-sm);
-    font-weight: 550;
-  }
-
-  .choice {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 3.5rem;
-    height: 3.5rem;
-    padding: 0;
-    overflow: hidden;
-    border: var(--hairline) solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--surface-2);
-    color: var(--text-3);
-    cursor: pointer;
-  }
-
-  .choice img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    background: var(--surface);
-  }
-
-  .choice[aria-pressed='true'] {
-    border-color: var(--primary);
-    outline: 2px solid var(--primary);
-    outline-offset: -2px;
-  }
-
-  .tick {
-    position: absolute;
-    right: var(--s1);
-    bottom: var(--s1);
-    display: grid;
-    place-items: center;
-    width: 1.125rem;
-    height: 1.125rem;
-    border-radius: 50%;
-    background: var(--primary);
-    color: var(--on-primary);
   }
 
   .same {

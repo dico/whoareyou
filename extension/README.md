@@ -7,6 +7,12 @@ produktdata (JSON-LD, mikrodata, og-tagger), og åpner «Legg til fra nettbutikk
 ny fane, ferdig utfylt. Der velger du bilde, retter navn og pris, og legger produktet til som idé
 eller gave.
 
+Utvidelsen hjelper også WhoareYou direkte. Når du limer inn en butikklenke i WhoareYou («Ny idé
+eller lenke», eller «Hent» i produktskjemaet) og butikken stopper serveren, spør WhoareYou
+utvidelsen i stedet. Den åpner produktsiden i en fane i bakgrunnen, leser navn, bilder og pris,
+og lukker fanen igjen (etter høyst 20 sekunder). Under feltet står det «Henter med utvidelsen …»
+så lenge. Du trenger altså ikke åpne butikken og trykke på knappen selv.
+
 ## Installere
 
 1. Åpne `chrome://extensions` i Chrome (eller Edge: `edge://extensions`).
@@ -14,7 +20,9 @@ eller gave.
 3. Trykk **Last inn upakket** og velg mappen `Z:\whoareyou\extension`.
 4. Fest utvidelsen: puslespillbrikken i verktøylinja → nålen ved «WhoareYou – legg til gave».
 
-Etter en endring i mappen: trykk ↻ på utvidelsen i `chrome://extensions`.
+Etter en endring i mappen: trykk ↻ (**Last inn på nytt**) på utvidelsen i `chrome://extensions`.
+Åpne WhoareYou-faner får den nye utgaven av seg selv. Virker ikke hentingen likevel, last inn
+WhoareYou-siden på nytt.
 
 ## Bruke
 
@@ -23,14 +31,23 @@ i `chrome://extensions/shortcuts`.
 
 ## Dev eller prod
 
-Utvidelsen åpner https://whoareyou.krokenlab.no. For å prøve mot dev: høyreklikk ikonet →
+Knappen åpner https://whoareyou.krokenlab.no. For å prøve mot dev: høyreklikk ikonet →
 **Alternativer**, skriv `http://192.168.1.210:7600` og lagre.
+
+Hentingen for WhoareYou virker på https://whoareyou.krokenlab.no, dev
+(http://192.168.1.210:7600 og :7650) og http://localhost. En annen adresse må legges til under
+`content_scripts` → `matches` i `manifest.json`.
 
 ## Hva den har tilgang til
 
-- `activeTab` og `scripting`: leser bare fanen du trykker på, og bare når du trykker. Den ser
-  ikke på andre faner eller sider.
-- `storage`: husker adressen til WhoareYou.
+- `activeTab` og `scripting`: knappen leser bare fanen du trykker på, og bare når du trykker.
+- Tilgang til alle nettsider (`host_permissions`): bare for hentingen WhoareYou ber om. Den
+  leser bare fanen den selv åpnet for produktet, og lukker den etterpå. Andre faner og sider ser
+  den ikke på.
+- Et lite skript (`bridge.js`) på WhoareYous egne sider, så WhoareYou kan be om et produkt. Det
+  tar bare imot meldinger fra den samme siden, og bare nettadresser (http og https).
+- `storage`: husker adressen til WhoareYou, og hvilke faner den har åpnet (så en fane som blir
+  hengende igjen, lukkes neste gang).
 
 Produktet sendes i adressens `#`-del, så det havner ikke i noen serverlogg, og det overlever
 innloggingen hvis WhoareYou ber deg logge inn først.
@@ -44,6 +61,15 @@ CHROME_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe" node --test 
 Testen bruker `playwright-core` fra `web/node_modules`, og kjører `extractProduct()` på
 butikklignende sider (JSON-LD, ProductGroup, mikrodata, bare og-tagger, bare `<h1>`, og norske
 prisformater).
+
+`test/bridge.test.mjs` laster hele utvidelsen i Chromium og ber om et produkt slik WhoareYou
+gjør: svaret kommer, og fanen i bakgrunnen er lukket etterpå. Den trenger Playwrights egen
+Chromium (vanlig Chrome laster ikke upakkede utvidelser fra kommandolinjen lenger), så den
+kjøres i Playwright-bildet på dev-serveren (etter en `e2e`-kjøring med navnet `ext`):
+
+```sh
+docker run --rm -v $PWD/web:/src/web:ro -v $PWD/extension:/src/extension:ro   -v way-ext-e2e-nm:/src/web/node_modules:ro -w /src mcr.microsoft.com/playwright:v1.65.2-noble   node --test extension/test/extract.test.mjs extension/test/bridge.test.mjs
+```
 
 ## Senere
 
