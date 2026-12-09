@@ -122,7 +122,9 @@ describe('v1 bridge', () => {
       '/api/portal/x',
       '/api/public/wishlists/t',
       '/api/events',
-      '/api/reports/contacts'
+      '/api/reports/contacts',
+      // «Hent fra profil» asks who has these links with a POST: an event from it looped
+      '/api/contacts/by-links'
     ]) {
       expect(areaOf(url)).toBeNull();
     }

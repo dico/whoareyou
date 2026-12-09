@@ -20,7 +20,15 @@ const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  */
 const SKIP = new Set(['auth', 'portal', 'public', 'events', 'system', 'export', 'reports']);
 
+/**
+ * POSTs that only read (a list of addresses in the body): an event from them made every open
+ * screen ask again, which POSTed again. «Hent fra profil» did that ~150 times a second on
+ * 9 Dec 2026, until the rate limit locked the household out of prod.
+ */
+const READS = [/^\/api\/contacts\/by-links(?:[/?]|$)/];
+
 export function areaOf(originalUrl: string): string | null {
+  if (READS.some((read) => read.test(originalUrl))) return null;
   const match = /^\/api\/([a-z][a-z0-9-]*)/.exec(originalUrl);
   const area = match?.[1];
   return area && !SKIP.has(area) ? area : null;
