@@ -352,7 +352,7 @@ test('a post is sent again when the network fails, and made only once', async ({
   });
   await sheet.getByRole('button', { name: 'Del' }).click();
   await expect(sheet.getByRole('alert')).toHaveText(
-    'Kunne ikke dele innlegget: Fikk ikke kontakt. Sjekk nettet og prøv igjen.',
+    'Kunne ikke dele innlegget. Fikk ikke kontakt. Sjekk nettet og prøv igjen.',
     { timeout: 10_000 }
   );
   expect(keys).toHaveLength(3);

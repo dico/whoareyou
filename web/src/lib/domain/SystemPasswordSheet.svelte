@@ -17,6 +17,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { fullName } from './people.ts';
   import { MIN_PASSWORD } from './signin.ts';
+  import { errorText } from './error-text.ts';
 
   let { open = $bindable(false), household }: { open: boolean; household: SystemHousehold | null } =
     $props();
@@ -69,7 +70,7 @@
           toast(t('system.households.resetDone', { name }), { tone: 'ok' });
         },
         onError: (err) => {
-          failure = t('account.failed', { message: err.message });
+          failure = t('account.failed', { reason: errorText(err) });
         }
       }
     );
@@ -84,7 +85,7 @@
   {#if accounts.data && !withLogin.length}
     <EmptyState compact title={t('system.households.noAccounts')} />
   {:else if accounts.isError}
-    <FormError message={t('ui.failed', { message: accounts.error.message })} />
+    <FormError message={errorText(accounts.error)} />
   {:else if !accounts.data}
     <div aria-hidden="true"><Skeleton lines={3} /></div>
   {:else}

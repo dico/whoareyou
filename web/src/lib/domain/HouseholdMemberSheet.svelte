@@ -22,6 +22,7 @@
   import { fullName, type Picked } from './people.ts';
   import { roleOptions } from './permissions.ts';
   import PersonPicker from './PersonPicker.svelte';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -136,9 +137,9 @@
           } else if (error instanceof ApiError && error.status === 401) {
             errors = { admin_password: t('household.wrongPassword') };
           } else if (error instanceof ApiError && error.fields) {
-            errors = { ...error.fields };
+            errors = fieldErrors(error);
           } else {
-            failure = t('account.failed', { message: error.message });
+            failure = t('account.failed', { reason: errorText(error) });
           }
         }
       }

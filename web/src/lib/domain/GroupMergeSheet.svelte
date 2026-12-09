@@ -22,6 +22,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { groupFacts, groupMergeDetails, groupMergeQuestion, groupWhere } from './cleanup.ts';
   import { groupIcon, typeLabel } from './groups.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -61,7 +62,7 @@
           open = false;
           toast(t('cleanup.groupMerge.done', { name: report.keep.name }), { tone: 'ok' });
         },
-        onError: (error) => (failure = t('ui.failed', { message: error.message }))
+        onError: (error) => (failure = t('ui.failed', { reason: errorText(error) }))
       }
     );
   }
@@ -113,7 +114,7 @@
           </ul>
         </div>
       {:else if preview.isError}
-        <FormError message={t('ui.failed', { message: preview.error.message })} />
+        <FormError message={errorText(preview.error)} />
       {:else}
         <div class="preview" aria-busy="true">
           <p class="loading">{t('cleanup.merge.loading')}</p>

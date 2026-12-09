@@ -21,6 +21,7 @@
   import PersonPicker from './PersonPicker.svelte';
   import type { MoveTo } from './post-sheets.svelte.ts';
   import { splitName } from './relations.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -89,7 +90,7 @@
           const uuid = await create.mutateAsync({ values: splitName(name) });
           target = { uuid, name, kind: 'about_contact_uuid' };
         } catch (error) {
-          failure = error instanceof Error ? error.message : String(error);
+          failure = t('people.edit.failed', { reason: errorText(error) });
           return;
         }
       }

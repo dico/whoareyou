@@ -32,6 +32,7 @@
   import { fullName } from '#lib/domain/people.ts';
   import { addressPlaceId, pointOf } from '#lib/domain/places.ts';
   import ResidentSheet from '#lib/domain/ResidentSheet.svelte';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -105,7 +106,7 @@
               run: () => stay.mutate({ linkId: s.link_id, dates: { moved_out_at: null } })
             }
           }),
-        onError: (error) => toast(t('ui.failed', { message: error.message }), { tone: 'bad' })
+        onError: (error) => toast(t('ui.failed', { reason: errorText(error) }), { tone: 'bad' })
       }
     );
   }
@@ -125,7 +126,7 @@
           toast(
             error instanceof ApiError && error.status === 409
               ? t('addresses.livesThere')
-              : t('ui.failed', { message: error.message }),
+              : t('ui.failed', { reason: errorText(error) }),
             { tone: 'bad' }
           )
       }
@@ -296,7 +297,7 @@
   </EmptyState>
 {:else if query.isError}
   <PageHeader title={t('addresses.title')} {back} />
-  <EmptyState title={t('ui.failed', { message: query.error.message })}>
+  <EmptyState title={errorText(query.error)}>
     {#snippet action()}
       <Button onclick={() => query.refetch()}>{t('ui.retry')}</Button>
     {/snippet}

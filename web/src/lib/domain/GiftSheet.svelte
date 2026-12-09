@@ -46,6 +46,7 @@
   } from './gifts.ts';
   import { fullName, type PickPerson } from './people.ts';
   import { allowed } from './permissions.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   type Company = { uuid: string; name: string; avatar: string | null };
 
@@ -321,8 +322,8 @@
       {
         onSuccess: () => (open = false),
         onError: (error) => {
-          if (error instanceof ApiError && error.fields) errors = { ...error.fields };
-          else failure = t('ui.failed', { message: error.message });
+          if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
+          else failure = t('ui.failed', { reason: errorText(error) });
         }
       }
     );

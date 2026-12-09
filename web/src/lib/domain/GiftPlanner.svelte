@@ -96,6 +96,7 @@
   } from './gift-plan.ts';
   import { nextChristmas, occasionIcon, occasionLabel, occasionLine } from './gifts.ts';
   import { fullName } from './people.ts';
+  import { errorText } from './error-text.ts';
 
   let { event }: { event: string } = $props();
 
@@ -528,7 +529,7 @@
 
 {#if !data && plan.error}
   <Card>
-    <EmptyState compact title={t('ui.failed', { message: plan.error.message })}>
+    <EmptyState compact title={errorText(plan.error)}>
       {#snippet action()}
         <Button onclick={() => plan.refetch()}>{t('ui.retry')}</Button>
       {/snippet}

@@ -44,6 +44,7 @@
   import { fullName } from './people.ts';
   import { audienceOf, audienceShown } from './post-edit.ts';
   import { displayPathOf, fileName, isDocument, isImage, isVideo, plainText } from './posts.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -238,9 +239,7 @@
       </div>
     </div>
   {:else if detail.isError}
-    <FormError
-      message={gone ? t('cleanup.posts.gone') : t('ui.failed', { message: detail.error.message })}
-    />
+    <FormError message={gone ? t('cleanup.posts.gone') : errorText(detail.error)} />
   {:else}
     <div class="loading" aria-busy="true">
       <p>{t('cleanup.merge.loading')}</p>

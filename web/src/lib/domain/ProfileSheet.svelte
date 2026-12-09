@@ -14,6 +14,7 @@
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -60,9 +61,9 @@
         if (error instanceof ApiError && error.status === 409) {
           errors = { email: t('account.profile.emailTaken') };
         } else if (error instanceof ApiError && error.fields) {
-          errors = { ...error.fields };
+          errors = fieldErrors(error);
         } else {
-          failure = t('account.failed', { message: error.message });
+          failure = t('account.failed', { reason: errorText(error) });
         }
       }
     });

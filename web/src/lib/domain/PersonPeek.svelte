@@ -41,6 +41,7 @@
   import { groupIcon } from './groups.ts';
   import { contextText, fullName, lifeYears, relationLabel } from './people.ts';
   import { closePeek, peekBack, peekInto, peekLink, peekState } from './peek.svelte.ts';
+  import { errorText } from './error-text.ts';
 
   const uuid = $derived(peekState.stack.at(-1) ?? '');
   const open = $derived(uuid !== '');
@@ -262,9 +263,7 @@
   {:else if profile.isError}
     <EmptyState
       compact
-      title={notFound
-        ? t('people.profile.notFound')
-        : t('ui.failed', { message: profile.error.message })}
+      title={notFound ? t('people.profile.notFound') : errorText(profile.error)}
       text={notFound ? t('people.profile.notFoundText') : undefined}
     />
   {:else}

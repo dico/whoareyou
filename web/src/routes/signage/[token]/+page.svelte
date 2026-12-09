@@ -15,6 +15,7 @@
   import SignageCards from '#lib/domain/SignageCards.svelte';
   import SignageSlideshow from '#lib/domain/SignageSlideshow.svelte';
   import { nothingToShow, reloadMs } from '#lib/domain/signage.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
   const token = $derived(page.params.token ?? '');
@@ -55,7 +56,7 @@
           feed = null;
           failure = t('signage.gone');
         } else if (!feed) {
-          failure = t('ui.failed', { message: error instanceof Error ? error.message : '' });
+          failure = t('ui.failed', { reason: errorText(error) });
         }
       }
       timer = setTimeout(() => void load(), reloadMs(feed));

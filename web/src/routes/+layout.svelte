@@ -50,6 +50,7 @@
   import { feedQuery } from '#lib/api/queries/notifications.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { ApiError, onNetworkErrorText } from '#lib/api/client.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { initialLocale, isLocale, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
 
   let { children }: { children: Snippet } = $props();
@@ -91,7 +92,7 @@
     toast(
       error instanceof ApiError && error.status === 403
         ? t('permissions.denied')
-        : t('ui.failed', { message: error instanceof ApiError ? error.message : String(error) }),
+        : t('ui.failed', { reason: errorText(error) }),
       { tone: 'bad' }
     )
   );

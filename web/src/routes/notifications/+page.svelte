@@ -15,6 +15,7 @@
   import { v2Path } from '#lib/domain/nav.ts';
   import NotificationRow from '#lib/domain/NotificationRow.svelte';
   import { groupByDay, notificationTarget } from '#lib/domain/notifications.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -105,7 +106,7 @@
     </Card>
   {:else if feed.isError}
     <Card>
-      <EmptyState title={t('ui.failed', { message: feed.error.message })}>
+      <EmptyState title={errorText(feed.error)}>
         {#snippet action()}
           <Button onclick={() => feed.refetch()}>{t('ui.retry')}</Button>
         {/snippet}

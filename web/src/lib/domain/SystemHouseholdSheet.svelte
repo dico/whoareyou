@@ -15,6 +15,7 @@
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { MIN_PASSWORD } from './signin.ts';
+  import { errorText } from './error-text.ts';
 
   let { open = $bindable(false) }: { open: boolean } = $props();
 
@@ -70,7 +71,7 @@
           } else if (err instanceof ApiError && /password/i.test(err.message)) {
             errors = { password: t('system.households.tooShort') };
           } else {
-            failure = t('account.failed', { message: err.message });
+            failure = t('account.failed', { reason: errorText(err) });
           }
         }
       }

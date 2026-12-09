@@ -28,6 +28,7 @@
   import { fullName, searchFor } from './people.ts';
   import { focusPlace } from './post-edit.ts';
   import PostCard from './PostCard.svelte';
+  import { errorText } from './error-text.ts';
 
   let {
     scope = $bindable('close'),
@@ -203,7 +204,7 @@
       <Skeleton shape="block" size="var(--s16)" />
     </div>
   {:else if feed.isError}
-    <EmptyState title={t('ui.failed', { message: feed.error.message })} compact>
+    <EmptyState title={errorText(feed.error)} compact>
       {#snippet action()}
         <Button onclick={() => feed.refetch()}>{t('ui.retry')}</Button>
       {/snippet}

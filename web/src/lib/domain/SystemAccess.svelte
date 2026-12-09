@@ -33,6 +33,7 @@
     networkOf,
     splitList
   } from './system.ts';
+  import { errorText, fieldText } from './error-text.ts';
 
   const access = createQuery(() => accessSettingsQuery());
   const save = createMutation(() => saveAccessSettings);
@@ -112,9 +113,9 @@
     } else if (fields.ipgeo_api_key) {
       keyError = t('system.access.keyMissing');
     } else if (fields.login_country_whitelist) {
-      countryError = fields.login_country_whitelist;
+      countryError = fieldText(fields.login_country_whitelist);
     } else {
-      failure = t('account.failed', { message: err.message });
+      failure = t('account.failed', { reason: errorText(err) });
     }
   }
 
@@ -183,7 +184,13 @@
           };
         },
         onError: (err) =>
-          (tested = { ok: false, text: t('system.access.testFailed', { error: err.message }) })
+          (tested = {
+            ok: false,
+            text:
+              err instanceof ApiError && err.fields?.api_key
+                ? t('system.access.keyRejected')
+                : t('system.access.testFailed', { reason: errorText(err) })
+          })
       }
     );
   }
@@ -307,7 +314,7 @@
   </form>
 {:else if access.isError}
   <Card>
-    <EmptyState compact title={t('ui.failed', { message: access.error.message })} />
+    <EmptyState compact title={errorText(access.error)} />
   </Card>
 {:else}
   <Card pad><div aria-hidden="true"><Skeleton lines={5} /></div></Card>

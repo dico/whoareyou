@@ -26,6 +26,7 @@
   import GiftsNav from '#lib/domain/GiftsNav.svelte';
   import { peek } from '#lib/domain/peek.svelte.ts';
   import ProductSheet from '#lib/domain/ProductSheet.svelte';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -149,7 +150,7 @@
     back={{ href: resolve('/gifts/products'), label: t('gifts.products') }}
   />
   <Card>
-    <EmptyState compact title={t('ui.failed', { message: detail.error.message })}>
+    <EmptyState compact title={errorText(detail.error)}>
       {#snippet action()}
         <Button onclick={() => detail.refetch()}>{t('ui.retry')}</Button>
       {/snippet}

@@ -38,6 +38,7 @@
   import { fullName, type Picked } from '#lib/domain/people.ts';
   import PersonPicker from '#lib/domain/PersonPicker.svelte';
   import { allowed } from '#lib/domain/permissions.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -237,14 +238,14 @@
             <p class="none">{t('labels.noContacts')}</p>
           {/if}
         {:else if people.isError}
-          <EmptyState compact title={t('ui.failed', { message: people.error.message })} />
+          <EmptyState compact title={errorText(people.error)} />
         {:else}
           <div class="loading" aria-hidden="true"><Skeleton lines={4} /></div>
         {/if}
       </Card>
     {:else if labels.isError}
       <Card>
-        <EmptyState compact title={t('ui.failed', { message: labels.error.message })} />
+        <EmptyState compact title={errorText(labels.error)} />
       </Card>
     {:else if labels.data}
       <Card>
@@ -288,7 +289,7 @@
           <p class="none">{t('labels.noLabels')}</p>
         {/if}
       {:else if labels.isError}
-        <EmptyState compact title={t('ui.failed', { message: labels.error.message })} />
+        <EmptyState compact title={errorText(labels.error)} />
       {:else}
         <div class="loading" aria-hidden="true"><Skeleton lines={4} /></div>
       {/if}

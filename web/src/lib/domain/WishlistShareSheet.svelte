@@ -30,6 +30,7 @@
   import Toggle from '#lib/ui/Toggle.svelte';
   import { shareTitle, shareUrl } from './gifts.ts';
   import { fullName } from './people.ts';
+  import { errorText } from './error-text.ts';
 
   type ShareLink = WishlistShareList['shares'][number];
   type Person = { uuid: string; first_name: string; last_name: string | null };
@@ -104,7 +105,7 @@
       { contact_uuids: picked.map((p) => p.uuid) },
       {
         onSuccess: (result) => (made = result),
-        onError: (error) => (failure = t('ui.failed', { message: error.message }))
+        onError: (error) => (failure = t('ui.failed', { reason: errorText(error) }))
       }
     );
   }

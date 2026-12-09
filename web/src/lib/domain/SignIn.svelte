@@ -50,6 +50,7 @@
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { errorText } from './error-text.ts';
 
   const queryClient = useQueryClient();
   const options = createQuery(() => signInOptionsQuery());
@@ -90,7 +91,7 @@
   function reason(err: unknown, wrong: string): string {
     if (err instanceof ApiError && err.status === 401) return wrong;
     if (err instanceof ApiError && err.status === 429) return t('signIn.tooMany');
-    return t('signIn.failed', { message: err instanceof Error ? err.message : String(err) });
+    return t('signIn.failed', { reason: errorText(err) });
   }
 
   /**

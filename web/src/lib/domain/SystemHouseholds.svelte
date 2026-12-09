@@ -29,6 +29,7 @@
   import SystemDeleteSheet from './SystemDeleteSheet.svelte';
   import SystemHouseholdSheet from './SystemHouseholdSheet.svelte';
   import SystemPasswordSheet from './SystemPasswordSheet.svelte';
+  import { errorText } from './error-text.ts';
 
   const households = createQuery(() => systemHouseholdsQuery());
   const list = $derived(households.data?.tenants ?? []);
@@ -123,7 +124,7 @@
       <EmptyState compact title={t('system.households.empty')} />
     {/if}
   {:else if households.isError}
-    <EmptyState compact title={t('ui.failed', { message: households.error.message })} />
+    <EmptyState compact title={errorText(households.error)} />
   {:else}
     <div class="loading" aria-hidden="true"><Skeleton lines={4} /></div>
   {/if}

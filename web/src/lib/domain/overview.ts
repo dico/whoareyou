@@ -14,6 +14,7 @@ import type {
 import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
 import type { Column, EditPart, Picks, TableSort } from '#lib/ui/data-table.ts';
 import { ageOn, formatLongDate, monthNames } from '#lib/ui/format.ts';
+import { ShownError } from './error-text.ts';
 import { v2Href } from './nav.ts';
 import { fullName, relationLabel } from './people.ts';
 
@@ -599,7 +600,7 @@ export function overviewColumns(keys: readonly string[], ctx: ColumnContext): Co
         check: (value) => (parseBirthday(value, now) ? null : t('people.table.badBirthday')),
         save: async (r, changed) => {
           const b = parseBirthday(changed.birthday ?? '', now);
-          if (!b) throw new Error(t('people.table.badBirthday'));
+          if (!b) throw new ShownError(t('people.table.badBirthday'));
           await savers.person(r.uuid, {
             birth_day: b.day,
             birth_month: b.month,

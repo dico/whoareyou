@@ -23,6 +23,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import GroupPicker from './GroupPicker.svelte';
   import { isoToday, typeLabel, type PickedGroup } from './groups.ts';
+  import { errorText } from './error-text.ts';
 
   type Link = {
     link_id: number;
@@ -94,7 +95,7 @@
     failure =
       error instanceof ApiError && error.status === 409
         ? t('groups.membership.already', { name: person.first_name, group: groupName })
-        : t('people.edit.failed', { message: error.message });
+        : t('people.edit.failed', { reason: errorText(error) });
   }
 
   function submit(event: SubmitEvent) {

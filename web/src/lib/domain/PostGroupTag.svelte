@@ -16,6 +16,7 @@
   import { formatLongDate, parseDay } from '#lib/ui/format.ts';
   import Popover from '#lib/ui/Popover.svelte';
   import { fullName } from './people.ts';
+  import { errorText } from './error-text.ts';
 
   let { post, group }: { post: string; group: PostGroup } = $props();
 
@@ -62,7 +63,7 @@
           <p class="quiet">{t('timeline.post.membersThenNone')}</p>
         {/if}
       {:else if members.isError}
-        <p class="quiet">{members.error.message}</p>
+        <p class="quiet">{errorText(members.error)}</p>
       {:else}
         <p class="quiet">{t('ui.loading')}</p>
       {/if}

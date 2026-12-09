@@ -105,6 +105,7 @@
     type TaggableMember
   } from './posts.ts';
   import { sensitiveModeOn } from './settings.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -675,7 +676,7 @@
         onSuccess: ({ photosError }) => {
           open = false;
           if (photosError) {
-            toast(t('timeline.composer.savedFilesFailed', { message: photosError }), {
+            toast(t('timeline.composer.savedFilesFailed', { reason: errorText(photosError) }), {
               tone: 'bad'
             });
           } else {
@@ -684,7 +685,7 @@
         },
         onError: (error) => {
           retryable = isNetworkError(error);
-          showFailure(t('timeline.composer.saveFailed', { message: error.message }));
+          showFailure(t('timeline.composer.saveFailed', { reason: errorText(error) }));
         },
         onSettled: () => (uploading = null)
       }
@@ -745,7 +746,7 @@
             const key = withDocuments
               ? 'timeline.composer.attachmentsFailed'
               : 'timeline.composer.photosFailed';
-            toast(t(key, { message: photosError }), { tone: 'bad' });
+            toast(t(key, { reason: errorText(photosError) }), { tone: 'bad' });
           } else if (post.is_sensitive && !sensitiveModeOn(user)) {
             // It is hidden from the timeline here, so say where it went
             toast(t('timeline.composer.sharedSensitive'), { tone: 'ok' });
@@ -765,8 +766,10 @@
                     ? 'timeline.composer.partlyAttachments'
                     : 'timeline.composer.partlyPhotos',
                   { missing: stopped.missing, count: stopped.count }
-                )} ${stopped.message}`
-              : t('timeline.composer.failed', { message: error.message })
+                )} ${errorText(stopped.cause)}`
+              : t('timeline.composer.failed', {
+                  reason: errorText(stopped ? stopped.cause : error)
+                })
           );
         },
         onSettled: () => (uploading = null)

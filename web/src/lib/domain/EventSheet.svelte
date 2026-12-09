@@ -26,6 +26,7 @@
   import { nextChristmas, priceOf } from './gifts.ts';
   import { fullName, type PickPerson, type Picked } from './people.ts';
   import { allowed } from './permissions.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -159,8 +160,8 @@
           onsaved?.(uuid);
         },
         onError: (error) => {
-          if (error instanceof ApiError && error.fields) errors = { ...error.fields };
-          else failure = t('ui.failed', { message: error.message });
+          if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
+          else failure = t('ui.failed', { reason: errorText(error) });
         }
       }
     );

@@ -15,6 +15,7 @@
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { colourChoices, DEFAULT_LABEL_COLOUR } from './labels.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -65,7 +66,7 @@
         },
         onError: (error) => {
           if (error instanceof ApiError && error.status === 409) nameError = t('labels.exists');
-          else failure = t('ui.failed', { message: error.message });
+          else failure = t('ui.failed', { reason: errorText(error) });
         }
       }
     );

@@ -21,6 +21,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import GroupPicker from './GroupPicker.svelte';
   import { typeLabel, type PickedGroup } from './groups.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -69,8 +70,8 @@
   ]);
 
   function fail(error: Error) {
-    if (error instanceof ApiError && error.fields) errors = { ...error.fields };
-    else failure = t('people.edit.failed', { message: error.message });
+    if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
+    else failure = t('people.edit.failed', { reason: errorText(error) });
   }
 
   function submit(event: SubmitEvent) {

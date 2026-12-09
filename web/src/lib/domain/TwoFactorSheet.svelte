@@ -17,6 +17,7 @@
   import Sheet from '#lib/ui/Sheet.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -52,7 +53,7 @@
       if (mode === 'enable') {
         setup.mutate(undefined, {
           onSuccess: (result) => (secret = result),
-          onError: (e) => (failure = t('account.failed', { message: e.message }))
+          onError: (e) => (failure = t('account.failed', { reason: errorText(e) }))
         });
       }
     });
@@ -73,7 +74,7 @@
           onSuccess: (result) => (backupCodes = result.backupCodes),
           onError: (e) => {
             if (e instanceof ApiError && e.status === 400) error = t('account.security.wrongCode');
-            else failure = t('account.failed', { message: e.message });
+            else failure = t('account.failed', { reason: errorText(e) });
           }
         }
       );
@@ -93,7 +94,7 @@
             if (e instanceof ApiError && e.status === 401) {
               error = t('account.security.wrongPassword');
             } else {
-              failure = t('account.failed', { message: e.message });
+              failure = t('account.failed', { reason: errorText(e) });
             }
           }
         }

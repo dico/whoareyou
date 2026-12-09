@@ -12,6 +12,7 @@
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { errorText } from './error-text.ts';
 
   let { open = $bindable(false) }: { open: boolean } = $props();
 
@@ -56,7 +57,7 @@
           open = false;
           toast(t('export.passwordSaved'), { tone: 'ok' });
         },
-        onError: (error) => (failure = t('ui.failed', { message: error.message }))
+        onError: (error) => (failure = t('ui.failed', { reason: errorText(error) }))
       }
     );
   }

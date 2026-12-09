@@ -20,6 +20,7 @@
   import { v2Path } from '#lib/domain/nav.ts';
   import { fullName } from '#lib/domain/people.ts';
   import { isAdmin } from '#lib/domain/settings.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -73,7 +74,7 @@
           error =
             err instanceof ApiError && err.fields?.trusted_ip_ranges
               ? err.fields.trusted_ip_ranges
-              : t('account.failed', { message: err.message });
+              : t('account.failed', { reason: errorText(err) });
         }
       }
     );
@@ -166,7 +167,7 @@
             <p class="hint">{t('household.noSessions')}</p>
           {/each}
         {:else if sessions.isError}
-          <EmptyState compact title={t('ui.failed', { message: sessions.error.message })} />
+          <EmptyState compact title={errorText(sessions.error)} />
         {:else}
           <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
         {/if}

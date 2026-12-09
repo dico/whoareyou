@@ -26,6 +26,7 @@
   import { v2Path } from '#lib/domain/nav.ts';
   import { fullName } from '#lib/domain/people.ts';
   import { allowed } from '#lib/domain/permissions.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -171,7 +172,7 @@
           {/each}
         </ul>
       {:else if people.isError}
-        <EmptyState compact title={t('ui.failed', { message: people.error.message })} />
+        <EmptyState compact title={errorText(people.error)} />
       {:else}
         <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
       {/if}
@@ -252,7 +253,7 @@
           {/each}
         </ul>
       {:else if posts.isError}
-        <EmptyState compact title={t('ui.failed', { message: posts.error.message })} />
+        <EmptyState compact title={errorText(posts.error)} />
       {:else}
         <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
       {/if}

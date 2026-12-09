@@ -42,6 +42,7 @@
     splitName,
     type QuickKind
   } from './relations.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -119,7 +120,7 @@
 
   function explain(error: Error): string {
     if (error instanceof ApiError && error.status === 409) return t('people.relation.exists');
-    return t('people.edit.failed', { message: error.message });
+    return t('people.edit.failed', { reason: errorText(error) });
   }
 
   function submit(event: SubmitEvent) {

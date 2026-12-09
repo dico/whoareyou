@@ -209,14 +209,14 @@ export class ShareStopped extends Error {
  * were taken (v1).
  * When files do not get through, ShareStopped says how many; a post with no text and no file
  * would be empty, so it is taken back (v1). A file the server refuses does not stop the rest:
- * the post is there and `photosError` says why.
+ * the post is there and `photosError` is why (the error, for errorText).
  */
 export const sharePost = mutation({
   fn: async (v: { post: NewPost; files: File[]; keys: ShareKeys; progress?: Progress }) => {
     const { post } = await retrying(() =>
       apiSend('POST', '/posts', v.post, PostCreated, { idempotencyKey: v.keys.post })
     );
-    if (!v.files.length) return { uuid: post.uuid, photosError: null };
+    if (!v.files.length) return { uuid: post.uuid, photosError: null as unknown };
     const { days, sent, refused, unsent, error } = await sendFiles(
       post.uuid,
       v.files,
@@ -236,7 +236,7 @@ export const sharePost = mutation({
       );
     }
     if (unsent) throw new ShareStopped(unsent, v.files.length, false, error);
-    return { uuid: post.uuid, photosError: refused ? messageOf(refused) : null };
+    return { uuid: post.uuid, photosError: refused };
   },
   invalidates: () => [['posts'], ['contacts']],
   silent: true
@@ -270,7 +270,7 @@ export const changePost = mutation({
 /**
  * «Lagre» in the composer's edit mode: the text and settings, then the photos and files taken
  * away, then the new ones one at a time, each tried again when it gets no answer under its
- * own key (`keyOf`). When only the new files fail, the post is saved and `photosError` says why.
+ * own key (`keyOf`). When only the new files fail, the post is saved and `photosError` is why.
  */
 export const savePost = mutation({
   fn: async (v: {
@@ -290,10 +290,10 @@ export const savePost = mutation({
         if (!(error instanceof ApiError && error.status === 404)) throw error;
       });
     }
-    if (!v.files.length) return { photosError: null };
+    if (!v.files.length) return { photosError: null as unknown };
     const { refused, error } = await sendFiles(v.uuid, v.files, v.keyOf, v.progress);
     const failed = error ?? refused;
-    return { photosError: failed ? messageOf(failed) : null };
+    return { photosError: failed };
   },
   invalidates: () => [['posts'], ['contacts'], ['groups']],
   silent: true

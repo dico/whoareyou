@@ -19,6 +19,7 @@
   import Toggle from '#lib/ui/Toggle.svelte';
   import ProductPicker from './ProductPicker.svelte';
   import { thingTitle, type PickedThing } from './gifts.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -99,8 +100,8 @@
       });
       open = false;
     } catch (error) {
-      if (error instanceof ApiError && error.fields) errors = { ...error.fields };
-      else failure = t('ui.failed', { message: error instanceof Error ? error.message : '' });
+      if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
+      else failure = t('ui.failed', { reason: errorText(error) });
     }
   }
 

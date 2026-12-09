@@ -18,6 +18,7 @@
   import Toggle from '#lib/ui/Toggle.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { fullName } from './people.ts';
+  import { errorText } from './error-text.ts';
 
   let { open = $bindable(false), circle }: { open: boolean; circle?: Circle } = $props();
 
@@ -62,7 +63,7 @@
         },
         onError: (error) => {
           if (error instanceof ApiError && error.status === 409) nameError = t('circles.exists');
-          else failure = t('ui.failed', { message: error.message });
+          else failure = t('ui.failed', { reason: errorText(error) });
         }
       }
     );
@@ -94,7 +95,7 @@
           />
         {/each}
       {:else if candidates.isError}
-        <p class="hint">{t('ui.failed', { message: candidates.error.message })}</p>
+        <p class="hint">{errorText(candidates.error)}</p>
       {:else}
         <Skeleton lines={3} />
       {/if}

@@ -28,6 +28,7 @@
   import Status from '#lib/ui/Status.svelte';
   import Toggle from '#lib/ui/Toggle.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { errorText } from './error-text.ts';
 
   const mail = createQuery(() => mailSettingsQuery());
   const save = createMutation(() => saveMailSettings);
@@ -88,7 +89,7 @@
           loaded = false;
           toast(t('system.email.saved'), { tone: 'ok' });
         },
-        onError: (err) => (failure = t('account.failed', { message: err.message }))
+        onError: (err) => (failure = t('account.failed', { reason: errorText(err) }))
       }
     );
   }
@@ -110,7 +111,7 @@
           loaded = false;
           toast(t('system.email.cleared'), { tone: 'ok' });
         },
-        onError: (err) => (failure = t('account.failed', { message: err.message }))
+        onError: (err) => (failure = t('account.failed', { reason: errorText(err) }))
       }
     );
   }
@@ -124,7 +125,7 @@
           : { ok: false, text: t('system.email.testFailed', { error: result.error ?? '' }) };
       },
       onError: (err) =>
-        (tested = { ok: false, text: t('system.email.testFailed', { error: err.message }) })
+        (tested = { ok: false, text: t('system.email.testFailed', { error: errorText(err) }) })
     });
   }
 </script>
@@ -209,7 +210,7 @@
       </div>
     </form>
   {:else if mail.isError}
-    <EmptyState compact title={t('ui.failed', { message: mail.error.message })} />
+    <EmptyState compact title={errorText(mail.error)} />
   {:else}
     <div aria-hidden="true"><Skeleton lines={5} /></div>
   {/if}

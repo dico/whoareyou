@@ -23,6 +23,7 @@
   import IconButton from '#lib/ui/IconButton.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Textarea from '#lib/ui/Textarea.svelte';
+  import { errorText } from './error-text.ts';
 
   let {
     post,
@@ -57,7 +58,7 @@
       { uuid: post, body },
       {
         onSuccess: () => (text = ''),
-        onError: (error) => (failure = t('timeline.comments.failed', { message: error.message }))
+        onError: (error) => (failure = t('timeline.comments.failed', { reason: errorText(error) }))
       }
     );
   }
@@ -87,7 +88,7 @@
       <Skeleton lines={2} />
     </div>
   {:else if list.isError}
-    <p class="quiet">{t('ui.failed', { message: list.error.message })}</p>
+    <p class="quiet">{errorText(list.error)}</p>
   {:else if list.data.comments.length}
     <ol class="list">
       {#each list.data.comments as comment (comment.id)}

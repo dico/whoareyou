@@ -29,6 +29,7 @@
   import type { MenuItem } from '#lib/ui/menu.ts';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { detectFieldType, fieldHref, fieldText, fieldValue } from './contact-info.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     uuid,
@@ -71,7 +72,7 @@
       { uuid, fieldId: field.id, values: { field_type_id: type.id } },
       {
         onError: (error) =>
-          toast(t('people.edit.failed', { message: error.message }), { tone: 'bad' })
+          toast(t('people.edit.failed', { reason: errorText(error) }), { tone: 'bad' })
       }
     );
   }
@@ -134,7 +135,7 @@
           picked = null;
           adding = false;
         },
-        onError: (error) => (failure = t('people.edit.failed', { message: error.message }))
+        onError: (error) => (failure = t('people.edit.failed', { reason: errorText(error) }))
       }
     );
   }

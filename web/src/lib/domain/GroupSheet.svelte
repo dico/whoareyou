@@ -27,6 +27,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import GroupPicker from './GroupPicker.svelte';
   import { ORGANISATION_TYPES, selfAndBelow, typeLabel, type PickedGroup } from './groups.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   type Group = {
     uuid: string;
@@ -234,8 +235,8 @@
           onsaved?.(uuid);
         },
         onError: (error) => {
-          if (error instanceof ApiError && error.fields) errors = { ...error.fields };
-          else failure = t('people.edit.failed', { message: error.message });
+          if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
+          else failure = t('people.edit.failed', { reason: errorText(error) });
         }
       }
     );

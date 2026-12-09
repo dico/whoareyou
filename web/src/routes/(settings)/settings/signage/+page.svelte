@@ -25,6 +25,7 @@
   import { v2Path } from '#lib/domain/nav.ts';
   import { screenLink, screenSummary } from '#lib/domain/signage.ts';
   import SignageSheet from '#lib/domain/SignageSheet.svelte';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -178,7 +179,7 @@
         <EmptyState compact icon={Tv} title={t('signage.none')} />
       {/each}
     {:else if screens.isError}
-      <EmptyState compact title={t('ui.failed', { message: screens.error.message })} />
+      <EmptyState compact title={errorText(screens.error)} />
     {:else}
       <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
     {/if}

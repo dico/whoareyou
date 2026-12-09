@@ -82,6 +82,7 @@
   import { contextText, fullName, lifeYears, type PickPerson } from '#lib/domain/people.ts';
   import { allowed, deniedText } from '#lib/domain/permissions.ts';
   import type { ComposerStart } from '#lib/domain/posts.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -618,7 +619,7 @@
 {:else if profile.isError}
   <PageHeader title={t('people.title')} {back} />
   <Card>
-    <EmptyState title={t('ui.failed', { message: profile.error.message })}>
+    <EmptyState title={errorText(profile.error)}>
       {#snippet action()}
         <Button onclick={() => profile.refetch()}>{t('ui.retry')}</Button>
       {/snippet}

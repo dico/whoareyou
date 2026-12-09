@@ -28,6 +28,7 @@
   import { isUrl, nameFromUrl, type PickedThing, type ProductRef } from './gifts.ts';
   import { readProduct } from './product-read.ts';
   import ProductSheet from './ProductSheet.svelte';
+  import { errorText } from './error-text.ts';
 
   let {
     label,
@@ -167,7 +168,7 @@
       });
       picked({ uuid, name, image_url: image, default_price: price ? String(price) : null });
     } catch (err) {
-      toast(t('ui.failed', { message: err instanceof Error ? err.message : '' }), { tone: 'bad' });
+      toast(t('ui.failed', { reason: errorText(err) }), { tone: 'bad' });
     } finally {
       fetching = false;
       viaExtension = false;

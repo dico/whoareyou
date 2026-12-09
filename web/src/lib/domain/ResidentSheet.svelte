@@ -21,6 +21,7 @@
   import { fullName, type Picked } from './people.ts';
   import PersonPicker from './PersonPicker.svelte';
   import { splitName } from './relations.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -65,7 +66,7 @@
     } else if (error instanceof ApiError && error.status === 409) {
       failure = t('addresses.livesThere');
     } else {
-      failure = t('people.edit.failed', { message: error.message });
+      failure = t('people.edit.failed', { reason: errorText(error) });
     }
   }
 

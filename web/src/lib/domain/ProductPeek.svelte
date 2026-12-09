@@ -48,6 +48,7 @@
     productPeekState
   } from './product-peek.svelte.ts';
   import ProductSheet from './ProductSheet.svelte';
+  import { errorText } from './error-text.ts';
 
   type Order = GiftProductDetail['orders'][number];
 
@@ -286,9 +287,7 @@
   {:else if detail.isError}
     <EmptyState
       compact
-      title={notFound
-        ? t('gifts.productPeek.notFound')
-        : t('ui.failed', { message: detail.error.message })}
+      title={notFound ? t('gifts.productPeek.notFound') : errorText(detail.error)}
     />
   {:else}
     <div class="hero" aria-hidden="true">

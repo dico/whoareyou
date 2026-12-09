@@ -43,6 +43,7 @@
   } from '#lib/domain/places.ts';
   import PostCard from '#lib/domain/PostCard.svelte';
   import { plainText } from '#lib/domain/posts.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -431,7 +432,7 @@
   {#if post.data}
     <PostCard post={post.data.post} />
   {:else if post.isError}
-    <EmptyState compact title={t('ui.failed', { message: post.error.message })} />
+    <EmptyState compact title={errorText(post.error)} />
   {:else}
     <Skeleton lines={4} />
   {/if}

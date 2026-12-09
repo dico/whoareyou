@@ -19,6 +19,7 @@
   import { fullName } from '#lib/domain/people.ts';
   import { dayDate, soonTitle } from '#lib/domain/posts.ts';
   import { GIFT_STATUS, soonHref, soonIcon, soonKey, soonMeta } from '#lib/domain/soon.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -174,7 +175,7 @@
 {#if upcoming.isPending}
   <div aria-busy="true"><Skeleton shape="block" size="280px" /></div>
 {:else if upcoming.isError}
-  <EmptyState title={t('ui.failed', { message: upcoming.error.message })}>
+  <EmptyState title={errorText(upcoming.error)}>
     {#snippet action()}
       <Button onclick={() => upcoming.refetch()}>{t('ui.retry')}</Button>
     {/snippet}

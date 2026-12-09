@@ -32,6 +32,7 @@
   import GiftStatus from './GiftStatus.svelte';
   import { fromText, groupHeading, insightHtml, namesOf } from './gifts.ts';
   import { contextText, fullName } from './people.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     uuid,
@@ -100,7 +101,7 @@
       },
       {
         onSuccess: () => toast(t('gifts.hist.chosen', { title: wish.title }), { tone: 'ok' }),
-        onError: (error) => toast(t('ui.failed', { message: error.message }), { tone: 'bad' })
+        onError: (error) => toast(t('ui.failed', { reason: errorText(error) }), { tone: 'bad' })
       }
     );
   }
@@ -113,7 +114,7 @@
 
 <div class="history" class:flush={!head}>
   {#if !data && history.error}
-    <p class="failed" role="alert">{t('ui.failed', { message: history.error.message })}</p>
+    <p class="failed" role="alert">{errorText(history.error)}</p>
   {:else if !data}
     <div class="loading" aria-busy="true">
       <Skeleton shape="circle" size="40px" />

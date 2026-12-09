@@ -70,6 +70,7 @@
     type TreeNode as Node,
     type TreeView
   } from '#lib/domain/tree.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -578,7 +579,7 @@
       <div class="canvas-state" aria-busy="true"><Skeleton lines={3} width="40%" /></div>
     {:else if graph.isError}
       <div class="canvas-state">
-        <EmptyState title={t('ui.failed', { message: graph.error.message })}>
+        <EmptyState title={errorText(graph.error)}>
           {#snippet action()}
             <Button onclick={() => graph.refetch()}>{t('ui.retry')}</Button>
           {/snippet}

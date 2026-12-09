@@ -16,6 +16,7 @@
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Toggle from '#lib/ui/Toggle.svelte';
+  import { errorText } from './error-text.ts';
 
   const settings = createQuery(() => systemSettingsQuery());
   const mail = createQuery(() => mailSettingsQuery());
@@ -59,7 +60,7 @@
       />
     </div>
   {:else if settings.isError}
-    <EmptyState compact title={t('ui.failed', { message: settings.error.message })} />
+    <EmptyState compact title={errorText(settings.error)} />
   {:else}
     <div aria-hidden="true"><Skeleton lines={3} /></div>
   {/if}

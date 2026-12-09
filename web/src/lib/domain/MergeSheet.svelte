@@ -20,6 +20,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { mergeDetails, mergeQuestion } from './cleanup.ts';
   import { fullName } from './people.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -64,7 +65,7 @@
             }
           );
         },
-        onError: (error) => (failure = t('ui.failed', { message: error.message }))
+        onError: (error) => (failure = t('ui.failed', { reason: errorText(error) }))
       }
     );
   }
@@ -104,7 +105,7 @@
           </ul>
         </div>
       {:else if preview.isError}
-        <FormError message={t('ui.failed', { message: preview.error.message })} />
+        <FormError message={errorText(preview.error)} />
       {:else}
         <div class="preview" aria-busy="true">
           <p class="loading">{t('cleanup.merge.loading')}</p>

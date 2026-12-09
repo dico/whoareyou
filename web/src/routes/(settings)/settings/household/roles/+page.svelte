@@ -29,6 +29,7 @@
     scopeText
   } from '#lib/domain/permissions.ts';
   import { isAdmin } from '#lib/domain/settings.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -179,7 +180,7 @@
           {#snippet control()}<Tag>{t('permissions.adminOnly')}</Tag>{/snippet}
         </SettingRow>
       {:else if matrix.isError}
-        <EmptyState compact title={t('ui.failed', { message: matrix.error.message })} />
+        <EmptyState compact title={errorText(matrix.error)} />
       {:else}
         <div class="loading" aria-hidden="true"><Skeleton lines={6} /></div>
       {/if}

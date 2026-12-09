@@ -57,6 +57,7 @@
   import { productPeekLink } from './product-peek.svelte.ts';
   import Secret from '#lib/ui/Secret.svelte';
   import { priceOf, type PickedThing } from './gifts.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     r,
@@ -170,7 +171,7 @@
       }
       text = '';
     } catch (err) {
-      toast(t('ui.failed', { message: err instanceof Error ? err.message : '' }), { tone: 'bad' });
+      toast(t('ui.failed', { reason: errorText(err) }), { tone: 'bad' });
     } finally {
       adding = false;
     }

@@ -24,6 +24,7 @@
   import Thumb from '#lib/ui/Thumb.svelte';
   import ProductPicker from './ProductPicker.svelte';
   import { namesOf, type PickedThing } from './gifts.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -116,7 +117,7 @@
       });
       open = false;
     } catch (error) {
-      failure = t('ui.failed', { message: error instanceof Error ? error.message : '' });
+      failure = t('ui.failed', { reason: errorText(error) });
     } finally {
       saving = false;
     }

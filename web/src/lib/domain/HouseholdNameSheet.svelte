@@ -12,6 +12,7 @@
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { errorText } from './error-text.ts';
 
   let { open = $bindable(false), current }: { open: boolean; current: string } = $props();
 
@@ -45,7 +46,7 @@
         },
         onError: (err) => {
           if (err instanceof ApiError && err.fields?.name) error = t('household.nameRequired');
-          else failure = t('account.failed', { message: err.message });
+          else failure = t('account.failed', { reason: errorText(err) });
         }
       }
     );

@@ -11,6 +11,7 @@
   import Input from '#lib/ui/Input.svelte';
   import Select from '#lib/ui/Select.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -62,8 +63,8 @@
       {
         onSuccess: () => (open = false),
         onError: (error) => {
-          if (error instanceof ApiError && error.fields) errors = { ...error.fields };
-          else failure = t('people.edit.failed', { message: error.message });
+          if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
+          else failure = t('people.edit.failed', { reason: errorText(error) });
         }
       }
     );

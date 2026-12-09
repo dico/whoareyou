@@ -15,7 +15,6 @@
     SignageScreen,
     SignageVisibility
   } from '#contracts';
-  import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { saveScreen } from '#lib/api/queries/signage.ts';
@@ -32,6 +31,7 @@
   import PersonPicker from './PersonPicker.svelte';
   import { fullName, type Picked } from './people.ts';
   import { INTERVALS, PERIODS, periodLabel, screenLink } from './signage.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -179,9 +179,7 @@
           else created = result.screen;
         },
         onError: (error) => {
-          failure = t('ui.failed', {
-            message: error instanceof ApiError ? error.message : String(error)
-          });
+          failure = t('ui.failed', { reason: errorText(error) });
         }
       }
     );
@@ -193,7 +191,7 @@
       toast(t('signage.linkCopied'), { tone: 'ok' });
     } catch {
       // No clipboard outside https; the link is on the screen to copy by hand
-      toast(t('ui.failed', { message: t('signage.copyLink') }), { tone: 'bad' });
+      toast(t('signage.copyFailed'), { tone: 'bad' });
     }
   }
 </script>

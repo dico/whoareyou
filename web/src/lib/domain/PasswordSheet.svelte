@@ -12,6 +12,7 @@
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { errorText } from './error-text.ts';
 
   let { open = $bindable(false) }: { open: boolean } = $props();
 
@@ -50,7 +51,7 @@
           if (error instanceof ApiError && error.status === 401) {
             errors = { current: t('account.security.wrongPassword') };
           } else {
-            failure = t('account.failed', { message: error.message });
+            failure = t('account.failed', { reason: errorText(error) });
           }
         }
       }

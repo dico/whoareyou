@@ -16,6 +16,7 @@
   import { SIGN_IN_PATH } from '#lib/domain/nav.ts';
   import { MIN_PASSWORD } from '#lib/domain/signin.ts';
   import SignInFrame from '#lib/domain/SignInFrame.svelte';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import FormError from '#lib/ui/FormError.svelte';
@@ -57,7 +58,7 @@
       } else if (err instanceof ApiError && err.status === 429) {
         failure = t('signIn.tooMany');
       } else {
-        failure = t('signIn.failed', { message: err instanceof Error ? err.message : String(err) });
+        failure = t('signIn.failed', { reason: errorText(err) });
       }
     } finally {
       busy = false;
@@ -162,7 +163,7 @@
     {/if}
   {:else if info.isError}
     <h1>{t('signIn.invite.loadFailed')}</h1>
-    <FormError message={t('signIn.failed', { message: info.error.message })} />
+    <FormError message={t('signIn.failed', { reason: errorText(info.error) })} />
     <Button full onclick={() => void info.refetch()}>{t('ui.retry')}</Button>
   {:else}
     <div aria-busy="true"><Skeleton lines={4} /></div>

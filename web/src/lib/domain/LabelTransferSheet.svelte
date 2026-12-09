@@ -16,6 +16,7 @@
   import Toggle from '#lib/ui/Toggle.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { fullName } from './people.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -69,7 +70,7 @@
           open = false;
           toast(move ? t('labels.moved', words) : t('labels.copied', words), { tone: 'ok' });
         },
-        onError: (error) => (failure = t('ui.failed', { message: error.message }))
+        onError: (error) => (failure = t('ui.failed', { reason: errorText(error) }))
       }
     );
   }

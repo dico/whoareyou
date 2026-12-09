@@ -86,6 +86,7 @@
   import type { RelationChoice } from '#lib/domain/relations.ts';
   import { isAdmin } from '#lib/domain/settings.ts';
   import SuggestAsSheet from '#lib/domain/SuggestAsSheet.svelte';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -517,7 +518,7 @@
             {/each}
           </ul>
         {:else if people.isError}
-          <EmptyState compact title={t('ui.failed', { message: people.error.message })} />
+          <EmptyState compact title={errorText(people.error)} />
         {:else}
           {@render loading()}
         {/if}
@@ -586,7 +587,7 @@
             {/each}
           </ul>
         {:else if addresses.isError}
-          <EmptyState compact title={t('ui.failed', { message: addresses.error.message })} />
+          <EmptyState compact title={errorText(addresses.error)} />
         {:else}
           {@render loading()}
         {/if}
@@ -656,7 +657,7 @@
             {/each}
           </ul>
         {:else if family.isError}
-          <EmptyState compact title={t('ui.failed', { message: family.error.message })} />
+          <EmptyState compact title={errorText(family.error)} />
         {:else}
           {@render loading()}
         {/if}
@@ -748,7 +749,7 @@
             {/each}
           </ul>
         {:else if posts.isError}
-          <EmptyState compact title={t('ui.failed', { message: posts.error.message })} />
+          <EmptyState compact title={errorText(posts.error)} />
         {:else}
           {@render loading()}
         {/if}
@@ -801,7 +802,7 @@
             {/each}
           </ul>
         {:else if groups.isError}
-          <EmptyState compact title={t('ui.failed', { message: groups.error.message })} />
+          <EmptyState compact title={errorText(groups.error)} />
         {:else}
           {@render loading()}
         {/if}
@@ -911,7 +912,7 @@
             {/each}
           </ul>
         {:else if relations.isError}
-          <EmptyState compact title={t('ui.failed', { message: relations.error.message })} />
+          <EmptyState compact title={errorText(relations.error)} />
         {:else}
           {@render loading()}
         {/if}

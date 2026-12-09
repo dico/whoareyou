@@ -20,6 +20,7 @@
   import { mediaUrl } from '#lib/api/media.ts';
   import { v2Path } from './nav.ts';
   import { NOTIFICATION_TYPES, notificationIcon, scopeShort, typeLabel } from './notifications.ts';
+  import { errorText } from './error-text.ts';
 
   type Mode = 'rule' | 'always' | 'never';
 
@@ -88,7 +89,7 @@
           toast(t('account.notifications.overridesSaved', { name: person.name }), { tone: 'ok' });
         },
         onError: (error) => {
-          failure = t('account.failed', { message: error.message });
+          failure = t('account.failed', { reason: errorText(error) });
         }
       }
     );

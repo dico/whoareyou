@@ -13,6 +13,7 @@
   import Sheet from '#lib/ui/Sheet.svelte';
   import { lifetimeDays, lifetimeOptions, type InviteLifetime } from './household.ts';
   import InviteLink from './InviteLink.svelte';
+  import { errorText } from './error-text.ts';
 
   let { open = $bindable(false), member }: { open: boolean; member: MemberAccount | null } =
     $props();
@@ -40,7 +41,7 @@
       { uuid: member.uuid, expires_in_days: lifetimeDays(lifetime), language: locale() },
       {
         onSuccess: (result) => (sent = result),
-        onError: (error) => (failure = t('account.failed', { message: error.message }))
+        onError: (error) => (failure = t('account.failed', { reason: errorText(error) }))
       }
     );
   }

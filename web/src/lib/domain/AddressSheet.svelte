@@ -33,6 +33,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { parseAddress } from './address-paste.ts';
   import { addressLine } from './places.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   /** What the sheet needs of an address (the person page's, or the address page's). */
   type EditAddress = Pick<
@@ -136,9 +137,9 @@
   });
 
   function fail(error: Error) {
-    if (error instanceof ApiError && error.fields) errors = { ...error.fields };
+    if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
     else if (error instanceof ApiError && error.status === 409) failure = t('addresses.livesThere');
-    else failure = t('people.edit.failed', { message: error.message });
+    else failure = t('people.edit.failed', { reason: errorText(error) });
   }
 
   function submit(event: SubmitEvent) {

@@ -20,6 +20,7 @@
   import Chip from '#lib/ui/Chip.svelte';
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -72,7 +73,7 @@
           (errors[category] =
             error instanceof ApiError && error.status === 409
               ? t('labels.exists')
-              : t('people.edit.failed', { message: error.message }))
+              : t('people.edit.failed', { reason: errorText(error) }))
       }
     );
   }

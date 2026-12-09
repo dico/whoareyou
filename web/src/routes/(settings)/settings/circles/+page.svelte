@@ -13,6 +13,7 @@
   import CircleSheet from '#lib/domain/CircleSheet.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
   import { allowed } from '#lib/domain/permissions.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -106,7 +107,7 @@
           <p class="none">{t('circles.empty')}</p>
         {/each}
       {:else if circles.isError}
-        <EmptyState compact title={t('ui.failed', { message: circles.error.message })} />
+        <EmptyState compact title={errorText(circles.error)} />
       {:else}
         <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
       {/if}

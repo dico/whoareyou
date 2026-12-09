@@ -15,6 +15,7 @@
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { errorText } from './error-text.ts';
 
   let { open = $bindable(false), household }: { open: boolean; household: SystemHousehold | null } =
     $props();
@@ -54,7 +55,7 @@
           if (err instanceof ApiError && err.fields?.admin_password) {
             passwordError = t('system.households.wrongPassword');
           } else {
-            failure = t('account.failed', { message: err.message });
+            failure = t('account.failed', { reason: errorText(err) });
           }
         }
       }

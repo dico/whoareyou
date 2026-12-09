@@ -39,6 +39,7 @@
   import { fullName } from '#lib/domain/people.ts';
   import ResendInviteSheet from '#lib/domain/ResendInviteSheet.svelte';
   import { isAdmin } from '#lib/domain/settings.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -222,7 +223,7 @@
           {/each}
         </List>
       {:else if members.isError}
-        <EmptyState compact title={t('ui.failed', { message: members.error.message })} />
+        <EmptyState compact title={errorText(members.error)} />
       {:else}
         <div class="loading" aria-hidden="true"><Skeleton lines={4} /></div>
       {/if}

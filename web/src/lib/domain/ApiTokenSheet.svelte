@@ -17,6 +17,7 @@
   import Select from '#lib/ui/Select.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -74,8 +75,8 @@
       {
         onSuccess: (result) => (created = result),
         onError: (error) => {
-          if (error instanceof ApiError && error.fields) errors = { ...error.fields };
-          else failure = t('account.failed', { message: error.message });
+          if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
+          else failure = t('account.failed', { reason: errorText(error) });
         }
       }
     );

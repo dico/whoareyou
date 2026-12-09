@@ -16,6 +16,7 @@
   import Toggle from '#lib/ui/Toggle.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { typeLabel } from './groups.ts';
+  import { errorText } from './error-text.ts';
 
   let { open = $bindable(false), label }: { open: boolean; label: LabelBase } = $props();
 
@@ -47,7 +48,7 @@
           toast(t('labels.toGroupDone', { name }), { tone: 'ok' });
           void goto(resolve('/groups/[uuid=uuid]', { uuid }));
         },
-        onError: (error) => (failure = t('ui.failed', { message: error.message }))
+        onError: (error) => (failure = t('ui.failed', { reason: errorText(error) }))
       }
     );
   }

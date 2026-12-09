@@ -17,6 +17,7 @@
   import ApiTokenSheet from '#lib/domain/ApiTokenSheet.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
   import { isAdmin } from '#lib/domain/settings.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -142,7 +143,7 @@
           <p class="none">{t('apiTokens.none')}</p>
         {/each}
       {:else if tokens.isError}
-        <EmptyState compact title={t('ui.failed', { message: tokens.error.message })} />
+        <EmptyState compact title={errorText(tokens.error)} />
       {:else}
         <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
       {/if}
@@ -169,7 +170,7 @@
       <p class="none">{t('apiTokens.noActivity')}</p>
     {/if}
   {:else if activity.isError}
-    <p class="none">{t('ui.failed', { message: activity.error.message })}</p>
+    <p class="none">{errorText(activity.error)}</p>
   {:else}
     <Skeleton lines={5} />
   {/if}

@@ -44,6 +44,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import Toggle from '#lib/ui/Toggle.svelte';
   import { fold, fullName } from './people.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -153,8 +154,8 @@
           onsaved?.(uuid);
         },
         onError: (error) => {
-          if (error instanceof ApiError && error.fields) errors = { ...error.fields };
-          else failure = t('people.edit.failed', { message: error.message });
+          if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
+          else failure = t('people.edit.failed', { reason: errorText(error) });
         }
       }
     );

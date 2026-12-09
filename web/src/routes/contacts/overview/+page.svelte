@@ -50,6 +50,7 @@
   } from '#lib/domain/overview.ts';
   import { fullName, relationLabel } from '#lib/domain/people.ts';
   import { allowed } from '#lib/domain/permissions.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -404,7 +405,7 @@
 
     {#snippet empty({ filtered })}
       {#if report.isError}
-        <EmptyState title={t('ui.failed', { message: report.error.message })}>
+        <EmptyState title={errorText(report.error)}>
           {#snippet action()}
             <Button onclick={() => report.refetch()}>{t('ui.retry')}</Button>
           {/snippet}

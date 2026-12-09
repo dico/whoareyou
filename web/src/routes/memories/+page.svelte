@@ -29,6 +29,7 @@
     titleOf,
     whoOn
   } from '#lib/domain/posts.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import AvatarStack from '#lib/ui/AvatarStack.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -214,7 +215,7 @@
     <Skeleton shape="block" size="280px" />
   </div>
 {:else if memories.isError}
-  <EmptyState title={t('ui.failed', { message: memories.error.message })}>
+  <EmptyState title={errorText(memories.error)}>
     {#snippet action()}
       <Button onclick={() => memories.refetch()}>{t('ui.retry')}</Button>
     {/snippet}

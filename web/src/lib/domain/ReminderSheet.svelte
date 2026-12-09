@@ -23,6 +23,7 @@
   import type { PickPerson, Picked } from './people.ts';
   import PersonPicker from './PersonPicker.svelte';
   import { aboutPicked, type About } from './picked.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -90,7 +91,7 @@
           open = false;
           onsaved?.(uuid, about.first);
         },
-        onError: (error) => (failure = t('people.edit.failed', { message: error.message }))
+        onError: (error) => (failure = t('people.edit.failed', { reason: errorText(error) }))
       }
     );
   }

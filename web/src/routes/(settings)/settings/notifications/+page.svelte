@@ -26,6 +26,7 @@
   } from '#lib/domain/notifications.ts';
   import PersonPicker from '#lib/domain/PersonPicker.svelte';
   import { fullName, type Picked } from '#lib/domain/people.ts';
+  import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -63,7 +64,7 @@
       if (next === 'on' && push === 'denied')
         toast(t('notifications.pushBlocked'), { tone: 'bad' });
     } catch (error) {
-      toast(t('account.failed', { message: (error as Error).message }), { tone: 'bad' });
+      toast(t('account.failed', { reason: errorText(error) }), { tone: 'bad' });
     } finally {
       pushBusy = false;
     }
@@ -74,7 +75,7 @@
       await testPush();
       toast(t('account.notifications.testSent'), { tone: 'ok' });
     } catch (error) {
-      toast(t('account.failed', { message: (error as Error).message }), { tone: 'bad' });
+      toast(t('account.failed', { reason: errorText(error) }), { tone: 'bad' });
     }
   }
 
@@ -220,7 +221,7 @@
         </SettingRow>
       {/each}
     {:else if prefs.isError}
-      <EmptyState compact title={t('ui.failed', { message: prefs.error.message })}>
+      <EmptyState compact title={errorText(prefs.error)}>
         {#snippet action()}
           <Button onclick={() => prefs.refetch()}>{t('ui.retry')}</Button>
         {/snippet}

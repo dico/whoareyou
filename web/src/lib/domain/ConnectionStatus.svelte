@@ -9,6 +9,7 @@
   import { ApiError } from '#lib/api/client.ts';
   import { t, type MessageKey } from '#lib/i18n/i18n.svelte.ts';
   import { formatTime } from '#lib/ui/format.ts';
+  import { errorText } from './error-text.ts';
 
   const me = createQuery(meQuery);
 
@@ -38,7 +39,8 @@
       {:else if signedOut}
         <span class="dot bad"></span> {t('shell.signedOut.title')}
       {:else if me.isError}
-        <span class="dot bad"></span> {t('shell.preview.loginError', { message: me.error.message })}
+        <span class="dot bad"></span>
+        {t('shell.preview.loginError', { reason: errorText(me.error) })}
       {:else}
         <span class="dot ok"></span>
         {me.data.user.first_name}

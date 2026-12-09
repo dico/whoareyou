@@ -17,6 +17,7 @@
   import PersonPicker from './PersonPicker.svelte';
   import { fullName, type PickPerson, type Picked } from './people.ts';
   import { splitName } from './relations.ts';
+  import { errorText } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -81,7 +82,7 @@
           failure =
             error instanceof ApiError && error.status === 409
               ? t('groups.sheet.already', { name })
-              : t('people.edit.failed', { message: error.message });
+              : t('people.edit.failed', { reason: errorText(error) });
         }
       }
     );

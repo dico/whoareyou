@@ -44,6 +44,7 @@
   import ImageChoices from './ImageChoices.svelte';
   import { readProduct } from './product-read.ts';
   import { allowed } from './permissions.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   let {
     open = $bindable(false),
@@ -236,8 +237,8 @@
         default_price: cost === null ? null : String(cost)
       });
     } catch (error) {
-      if (error instanceof ApiError && error.fields) errors = { ...error.fields };
-      else failure = t('ui.failed', { message: error instanceof Error ? error.message : '' });
+      if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
+      else failure = t('ui.failed', { reason: errorText(error) });
     } finally {
       saving = false;
     }
