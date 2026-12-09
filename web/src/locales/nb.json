@@ -2736,6 +2736,7 @@
       "titleShared": "Delt med lenke",
       "about": "Alle som har lenken, ser ønskene uten å logge inn, for eksempel besteforeldre. Ønsker som er oppfylt eller bare hjemme, vises ikke.",
       "whose": "Hvem sine lister",
+      "whoseHint": "Velg hvem sine ønskelister lenken skal vise.",
       "needPeople": "Velg minst én.",
       "make": "Lag lenke",
       "copy": "Kopier lenken",

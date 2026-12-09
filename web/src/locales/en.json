@@ -2736,6 +2736,7 @@
       "titleShared": "Shared with a link",
       "about": "Anyone with the link sees the wishes without logging in, grandparents for example. Wishes that came true or are home only are not shown.",
       "whose": "Whose lists",
+      "whoseHint": "Choose whose wishlists the link shows.",
       "needPeople": "Choose at least one.",
       "make": "Make link",
       "copy": "Copy the link",

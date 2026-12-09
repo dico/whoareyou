@@ -188,7 +188,6 @@
             </Row>
           {/each}
         </List>
-        <h3>{t('gifts.sharing.newLink')}</h3>
       </section>
     {/if}
     {#if token}
@@ -214,8 +213,11 @@
     {/if}
 
     {#if !made}
-      <fieldset class="people">
-        <legend>{t('gifts.sharing.whose')}</legend>
+      <!-- Under the shared links, a new link is a section of its own: its heading, then which lists -->
+      {@const fresh = !token && links.length > 0}
+      <fieldset class="people" class:fresh>
+        {#if fresh}<h3 class="new">{t('gifts.sharing.newLink')}</h3>{/if}
+        <legend class:hint={fresh}>{fresh ? t('gifts.sharing.whoseHint') : t('gifts.sharing.whose')}</legend>
         {#each people as person (person.uuid)}
           <Toggle
             label={fullName(person)}
@@ -308,10 +310,27 @@
     border: 0;
   }
 
+  .people.fresh {
+    padding-top: var(--s4);
+    border-top: 1px solid var(--border);
+  }
+
   legend {
     margin-bottom: var(--s1);
     padding: 0;
     font-size: var(--t-sm);
     font-weight: 600;
+  }
+
+  /* The legend comes first in a fieldset's box; under «Ny lenke» it reads as the hint below it */
+  .new {
+    margin-bottom: var(--s1);
+  }
+
+  legend.hint {
+    float: left;
+    width: 100%;
+    color: var(--text-2);
+    font-weight: 400;
   }
 </style>
