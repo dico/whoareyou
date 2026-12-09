@@ -88,7 +88,10 @@ test.describe('Chrome-utvidelse', () => {
     // In the notice, and as the first update step
     const downloads = page.getByRole('link', { name: 'Last ned den nye versjonen' });
     await expect(downloads).toHaveCount(2);
-    await expect(downloads.first()).toHaveAttribute('href', '/api/extension/whoareyou-utvidelse.zip');
+    await expect(downloads.first()).toHaveAttribute(
+      'href',
+      '/api/extension/whoareyou-utvidelse.zip'
+    );
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page).toHaveScreenshot('extension-guide-update-desktop.png');
     await page.setViewportSize({ width: WIDTHS.phone, height: 844 });
