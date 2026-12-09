@@ -292,6 +292,28 @@ describe('before the day', () => {
     await as(kari).put(`/api/gifts/wishlists/${list}/items/${wishes.Hodetelefoner}`).send({ is_fulfilled: false }).expect(200);
     expect(await fulfilled(ola, wishes.Hodetelefoner as number)).toBe(true);
   });
+
+  it('marking a wish as got herself makes the mark hers, and it shows; the gift stays hidden', async () => {
+    const wish = async (title: string) =>
+      (await as(kari).post(`/api/gifts/wishlists/${list}/items`).send({ title }).expect(201)).body.id as number;
+    const gloves = await wish('Votter');
+    const scarf = await wish('Skjerf');
+    await as(ola).put(`/api/gifts/wishlists/${list}/items/${gloves}`).send({ is_fulfilled: true }).expect(200);
+    const chosen = await gift({
+      title: 'Skjerf fra ønskelisten',
+      event_uuid: christmas,
+      recipient_uuids: [kari.contactUuid],
+      wishlist_item_id: scarf,
+      visibility: 'shared'
+    });
+    for (const id of [gloves, scarf]) {
+      expect(await fulfilled(kari, id)).toBe(false);
+      await as(kari).put(`/api/gifts/wishlists/${list}/items/${id}`).send({ is_fulfilled: true }).expect(200);
+      expect(await fulfilled(kari, id)).toBe(true);
+      expect(await fulfilled(ola, id)).toBe(true);
+    }
+    expect(await orderUuids(kari)).not.toContain(chosen);
+  });
 });
 
 describe('from the day after', () => {

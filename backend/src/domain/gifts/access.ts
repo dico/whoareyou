@@ -176,8 +176,9 @@ export function visibleProducts(ctx: MemberCtx, selfId: number | null, table = '
 /**
  * Wishes on the caller's own lists whose mark would give a surprise away: chosen for a gift
  * they may not see, or marked as got by someone else without one. They are shown to the
- * caller as open wishes (no is_fulfilled, no chosen gift), and the caller cannot change the
- * mark. Their ids. `handMarks: false` leaves out the marks made by hand (no gift, so no day
+ * caller as open wishes (no is_fulfilled, no chosen gift), and the caller cannot undo the
+ * mark. When they mark one as got themselves, it is theirs and no longer secret: their own
+ * «I have it» gives nothing away (fulfilled_by is them). Their ids. `handMarks: false` leaves out the marks made by hand (no gift, so no day
  * to wait for): the owner may see those on their own list when they ask for them («Vis det
  * som er kjøpt», GET /api/gifts/wishlists/:uuid?bought=1).
  */
@@ -195,6 +196,7 @@ export async function secretWishIds(
         .where((chosen) =>
           chosen
             .whereNotNull('w.fulfilled_by_order_id')
+            .where((by) => by.whereNull('w.fulfilled_by').orWhere('w.fulfilled_by', '<>', ctx.userId))
             .whereNotExists(
               db('gift_orders')
                 .select(db.raw('1'))

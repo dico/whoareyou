@@ -501,8 +501,13 @@ export async function updateWish(anyCtx: Ctx, wishlistUuid: string, id: number, 
     if (patch[key] !== undefined) changes[key] = patch[key];
   }
   // Who marks it as got is kept: the one whose wish it is sees only their own marks until
-  // the gift is no longer a surprise, and cannot change a mark they are not shown.
-  if (patch.is_fulfilled !== undefined && !(await secretWishIds(ctx, await selfContactId(ctx))).has(id)) {
+  // the gift is no longer a surprise, and cannot undo a mark they are not shown. Marking it
+  // as got themselves makes the mark theirs (it was shown to them as open, so the switch
+  // would otherwise do nothing).
+  if (
+    patch.is_fulfilled !== undefined &&
+    (patch.is_fulfilled || !(await secretWishIds(ctx, await selfContactId(ctx))).has(id))
+  ) {
     changes.is_fulfilled = patch.is_fulfilled;
     changes.fulfilled_by = patch.is_fulfilled ? ctx.userId : null;
   }
