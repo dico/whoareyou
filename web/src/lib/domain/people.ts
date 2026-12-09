@@ -4,7 +4,7 @@
 // (domain/contacts/closeness.ts); this only puts them into words and filters.
 import type { ContactDirectory, ContextLine, DirectoryPerson } from '#contracts';
 import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
-import { formatAgo, formatDayMonth, nextBirthday } from '#lib/ui/format.ts';
+import { ageOn, formatAgo, formatDayMonth, nextBirthday } from '#lib/ui/format.ts';
 
 export type Show = 'all' | 'family' | 'following';
 export type Missing = 'birthday' | 'photo' | 'howwemet';
@@ -114,11 +114,20 @@ export function contextText(line: ContextLine | null): string {
   }
 }
 
-/** 1925–2015 for those who have died; nothing for the living. */
-export function lifeYears(p: DirectoryPerson): string {
+/**
+ * «1925–2015 (89 år)» for those who have died, with the age when the whole birth date is
+ * known (otherwise it could be a year off); nothing for the living.
+ */
+export function lifeYears(
+  p: Pick<DirectoryPerson, 'birth_year' | 'birth_month' | 'birth_day' | 'deceased_date'>
+): string {
   if (!p.deceased_date) return '';
-  const died = new Date(p.deceased_date).getFullYear();
-  return p.birth_year ? `${p.birth_year}–${died}` : `† ${died}`;
+  const died = new Date(p.deceased_date);
+  if (!p.birth_year) return `† ${died.getFullYear()}`;
+  const years = `${p.birth_year}–${died.getFullYear()}`;
+  if (!p.birth_month || !p.birth_day) return years;
+  const age = ageOn(p.birth_year, p.birth_month, p.birth_day, died);
+  return t('people.lifeYears', { years, age });
 }
 
 /** Context and life years on one line. */

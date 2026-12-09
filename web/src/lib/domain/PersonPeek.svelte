@@ -39,7 +39,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { fieldHref, fieldText } from './contact-info.ts';
   import { groupIcon } from './groups.ts';
-  import { contextText, fullName, relationLabel } from './people.ts';
+  import { contextText, fullName, lifeYears, relationLabel } from './people.ts';
   import { closePeek, peekBack, peekInto, peekLink, peekState } from './peek.svelte.ts';
 
   const uuid = $derived(peekState.stack.at(-1) ?? '');
@@ -61,10 +61,7 @@
     if (p.birth_year && !p.deceased_date) {
       parts.push(t('people.profile.age', { age: ageOn(p.birth_year, p.birth_month, p.birth_day) }));
     }
-    if (p.deceased_date) {
-      const died = new Date(p.deceased_date).getFullYear();
-      parts.push(p.birth_year ? `${p.birth_year}–${died}` : `† ${died}`);
-    }
+    parts.push(lifeYears(p));
     const home =
       d.addresses.find((a) => !a.moved_out_at && a.is_primary) ??
       d.addresses.find((a) => !a.moved_out_at);

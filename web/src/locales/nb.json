@@ -3340,6 +3340,7 @@
     }
   },
   "people": {
+    "lifeYears": "{years} ({age} år)",
     "table": {
       "open": "Tabell",
       "openHint": "Se de samme som en tabell, og fyll inn det som mangler",

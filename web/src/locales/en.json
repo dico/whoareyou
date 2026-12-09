@@ -3340,6 +3340,7 @@
     }
   },
   "people": {
+    "lifeYears": "{years} (aged {age})",
     "table": {
       "open": "Table",
       "openHint": "See the same people as a table, and fill in what is missing",

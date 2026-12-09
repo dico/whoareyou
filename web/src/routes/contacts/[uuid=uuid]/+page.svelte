@@ -79,7 +79,7 @@
   import { fieldHref } from '#lib/domain/contact-info.ts';
   import { isoToday } from '#lib/domain/groups.ts';
   import { activeReminders } from '#lib/domain/life.ts';
-  import { contextText, fullName, type PickPerson } from '#lib/domain/people.ts';
+  import { contextText, fullName, lifeYears, type PickPerson } from '#lib/domain/people.ts';
   import { allowed, deniedText } from '#lib/domain/permissions.ts';
   import type { ComposerStart } from '#lib/domain/posts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -136,10 +136,7 @@
         })
       );
     }
-    if (person.deceased_date) {
-      const died = new Date(person.deceased_date).getFullYear();
-      parts.push(person.birth_year ? `${person.birth_year}–${died}` : `† ${died}`);
-    }
+    parts.push(lifeYears(person));
     if (home?.city) parts.push(home.city);
     return parts.filter(Boolean).join(' · ');
   });

@@ -84,6 +84,17 @@ describe('context line in words', () => {
     expect(
       lifeYears(person('Marit', { birth_year: 1925, deceased_date: '2015-03-01T23:00:00.000Z' }))
     ).toBe('1925–2015');
+    // With the whole birth date, the age they reached: not yet 90 on 1 March 2015.
+    expect(
+      lifeYears(
+        person('Marit', {
+          birth_year: 1925,
+          birth_month: 9,
+          birth_day: 28,
+          deceased_date: '2015-03-01T23:00:00.000Z'
+        })
+      )
+    ).toBe('1925–2015 (89 år)');
     expect(lifeYears(person('Ola'))).toBe('');
   });
 });
