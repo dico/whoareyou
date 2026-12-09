@@ -66,8 +66,17 @@ export function updatePerson(uuid: string, values: ContactPatch): Promise<void> 
   return apiSend('PUT', `/contacts/${uuid}`, values);
 }
 
-export function addField(uuid: string, fieldTypeId: number, value: string): Promise<void> {
-  return apiSend('POST', `/contacts/${uuid}/fields`, { field_type_id: fieldTypeId, value });
+export function addField(
+  uuid: string,
+  fieldTypeId: number,
+  value: string,
+  label: string | null = null
+): Promise<void> {
+  return apiSend('POST', `/contacts/${uuid}/fields`, {
+    field_type_id: fieldTypeId,
+    value,
+    ...(label ? { label } : {})
+  });
 }
 
 /**

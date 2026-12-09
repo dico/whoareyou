@@ -3430,6 +3430,9 @@
       "photoNew": "Fra profilen",
       "place": "Bor i",
       "hometown": "Fra",
+      "phone": "Telefon",
+      "email": "E-post",
+      "contactOpen": "Vil du ha med telefon og e-post? Åpne «Kontaktinformasjon» på LinkedIn-profilen og klikk på utvidelsen igjen.",
       "hometownNote": "Fra {place}",
       "birthday": "Bursdag",
       "present": "nå",
@@ -4203,7 +4206,7 @@
     "use": {
       "product": "På en produktside i en nettbutikk: trykk på WhoareYou-ikonet i verktøylinja, eller Alt+Shift+W. Produktet åpnes i WhoareYou, ferdig utfylt. Velg bilde, og legg det til som idé eller gave.",
       "paste": "Limer du inn en butikklenke i WhoareYou og butikken stenger oss ute, henter utvidelsen produktet for deg i bakgrunnen.",
-      "profiles": "På en profil på LinkedIn eller Facebook henter den samme knappen jobb, utdanning og familie inn på personen. På Facebook: åpne «Familiemedlemmer» først."
+      "profiles": "På en profil på LinkedIn eller Facebook henter den samme knappen jobb, utdanning, kontaktinfo og familie inn på personen. På LinkedIn: åpne «Kontaktinformasjon» først. På Facebook: åpne «Familiemedlemmer» først."
     },
     "updateTitle": "Oppdatere",
     "updateIntro": "Når det kommer en ny versjon, sier WhoareYou fra én gang. Slik gjør du:",

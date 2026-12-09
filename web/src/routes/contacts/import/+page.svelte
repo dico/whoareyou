@@ -21,7 +21,9 @@
   import House from '@lucide/svelte/icons/house';
   import ImageIcon from '@lucide/svelte/icons/image';
   import Link from '@lucide/svelte/icons/link';
+  import Mail from '@lucide/svelte/icons/mail';
   import MapPin from '@lucide/svelte/icons/map-pin';
+  import Phone from '@lucide/svelte/icons/phone';
   import Puzzle from '@lucide/svelte/icons/puzzle';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import Users from '@lucide/svelte/icons/users';
@@ -49,6 +51,7 @@
   import { contextText, fullName, type PickPerson, type Picked } from '#lib/domain/people.ts';
   import {
     birthdayState,
+    contactState,
     endDate,
     familyChoice,
     groupKey,
@@ -225,6 +228,34 @@
         now: link.now,
         state: link.state,
         run: (uuid) => addField(uuid, fieldType.id, incoming.url)
+      });
+    }
+
+    const fields = have?.fields ?? [];
+    const phoneType = fieldTypes.data?.types.find((ft) => ft.name === 'phone');
+    if (phoneType) {
+      incoming.phones.forEach((phone, i) => {
+        out.push({
+          key: `phone-${i}`,
+          icon: Phone,
+          title: t('people.import.phone'),
+          value: phone.label ? `${phone.value} (${phone.label})` : phone.value,
+          state: contactState('phone', phone.value, fields),
+          run: (uuid) => addField(uuid, phoneType.id, phone.value, phone.label)
+        });
+      });
+    }
+    const emailType = fieldTypes.data?.types.find((ft) => ft.name === 'email');
+    if (emailType) {
+      incoming.emails.forEach((email, i) => {
+        out.push({
+          key: `email-${i}`,
+          icon: Mail,
+          title: t('people.import.email'),
+          value: email,
+          state: contactState('email', email, fields),
+          run: (uuid) => addField(uuid, emailType.id, email)
+        });
       });
     }
 
@@ -633,6 +664,9 @@
             list: formatList(already.map((i) => (i.value ? `${i.title} (${i.value})` : i.title)))
           })}
         </p>
+      {/if}
+      {#if loaded && incoming.source === 'linkedin' && !incoming.phones.length && !incoming.emails.length}
+        <p class="already small muted">{t('people.import.contactOpen')}</p>
       {/if}
     </Card>
 

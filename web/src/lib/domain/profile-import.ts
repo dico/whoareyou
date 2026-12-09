@@ -37,6 +37,9 @@ export type ImportedSchool = {
   end_year: number | null;
 };
 
+/** A phone number from LinkedIn's «Kontaktinformasjon», with its word («privat», «Mobile»). */
+export type ImportedPhone = { value: string; label: string | null };
+
 /** Someone in the profile's family (Facebook), and what they are to the profile's person. */
 export type ImportedRelative = { name: string; relation: string | null; url: string | null };
 
@@ -55,6 +58,9 @@ export type ImportedProfile = {
   birthday: { day: number; month: number; year: number | null } | null;
   jobs: ImportedJob[];
   education: ImportedSchool[];
+  /** LinkedIn's «Kontaktinformasjon», when that window was open. */
+  phones: ImportedPhone[];
+  emails: string[];
   family: ImportedRelative[];
   /** «11 familiemedlemmer»: shown on Facebook, whether or not the names were read. */
   familyCount: number | null;
@@ -194,6 +200,18 @@ export function profileFromData(raw: unknown): ImportedProfile | null {
     }
   }
 
+  const phones: ImportedPhone[] = [];
+  for (const item of list(data.phones, 5)) {
+    if (!item || typeof item !== 'object') continue;
+    const p = item as Record<string, unknown>;
+    const value = text(p.value, 40);
+    if (!value || !/^\+?[\d\s().-]+$/.test(value) || phoneKey(value).length < 5) continue;
+    phones.push({ value, label: text(p.label, 30) });
+  }
+  const emails = list(data.emails, 5)
+    .map((v) => text(v, 200))
+    .filter((v): v is string => !!v && EMAIL.test(v));
+
   const count = data.family_count;
   return {
     source,
@@ -206,6 +224,8 @@ export function profileFromData(raw: unknown): ImportedProfile | null {
     birthday,
     jobs,
     education,
+    phones,
+    emails,
     family,
     familyCount:
       typeof count === 'number' && Number.isInteger(count) && count > 0 && count < 10_000
@@ -258,6 +278,28 @@ export function linkState(
   }
   const other = fields.find((f) => f.type === profile.source);
   return other ? { state: 'differs', now: other.value } : { state: 'new', now: null };
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** A phone number's digits, without +47 / 0047 in front: «+47 975 05 537» → «97505537». */
+export function phoneKey(value: string): string {
+  const digits = value.replace(/\D/g, '');
+  return digits.length === 10 && digits.startsWith('47')
+    ? digits.slice(2)
+    : digits.length === 12 && digits.startsWith('0047')
+      ? digits.slice(4)
+      : digits;
+}
+
+/** A phone number or e-mail from the profile: 'same' when the person has it already. */
+export function contactState(
+  type: 'phone' | 'email',
+  value: string,
+  fields: readonly Pick<ContactField, 'type' | 'value'>[]
+): RowState {
+  const key = (v: string) => (type === 'phone' ? phoneKey(v) : v.trim().toLowerCase());
+  return fields.some((f) => f.type === type && key(f.value) === key(value)) ? 'same' : 'new';
 }
 
 /** The address as one line: «Fjordgata 14, Trondheim». */

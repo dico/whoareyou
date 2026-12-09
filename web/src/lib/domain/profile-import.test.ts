@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   birthdayState,
+  contactState,
   endDate,
   familyChoice,
   groupKey,
   linkState,
   membershipState,
   nameMatches,
+  phoneKey,
   placeState,
   profileFromHash,
   related,
@@ -145,6 +147,27 @@ describe('profileFromHash', () => {
     );
     expect(born?.birthday).toEqual({ day: 9, month: 1, year: null });
   });
+
+  it('keeps phone numbers and e-mail from «Kontaktinformasjon», and drops what is not one', () => {
+    const p = profileFromHash(
+      hashOf({
+        ...linkedin,
+        phones: [
+          { value: '97505537', label: 'privat' },
+          { value: '+47 975 05 538', label: null },
+          { value: 'ring meg', label: 'Mobil' },
+          { value: '123' }
+        ],
+        emails: ['marianne@example.no', 'ikke en adresse', 42]
+      })
+    );
+    expect(p?.phones).toEqual([
+      { value: '97505537', label: 'privat' },
+      { value: '+47 975 05 538', label: null }
+    ]);
+    expect(p?.emails).toEqual(['marianne@example.no']);
+    expect(profileFromHash(hashOf(linkedin))?.phones).toEqual([]);
+  });
 });
 
 describe('who it is', () => {
@@ -178,6 +201,19 @@ describe('what is new', () => {
       now: 'https://linkedin.com/in/marte-h'
     });
     expect(linkState(profile, [{ type: 'facebook', value: 'marte' }]).state).toBe('new');
+  });
+
+  it('a phone number or e-mail: the same with or without +47, spaces or capitals', () => {
+    expect(phoneKey('+47 975 05 537')).toBe('97505537');
+    expect(phoneKey('0047 97505537')).toBe('97505537');
+    const fields = [
+      { type: 'phone', value: '975 05 537' },
+      { type: 'email', value: 'Marianne@Example.no' }
+    ];
+    expect(contactState('phone', '+4797505537', fields)).toBe('same');
+    expect(contactState('phone', '97505538', fields)).toBe('new');
+    expect(contactState('email', 'marianne@example.no', fields)).toBe('same');
+    expect(contactState('email', 'annen@example.no', fields)).toBe('new');
   });
 
   it('the place: compared with the addresses they live at now', () => {

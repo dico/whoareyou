@@ -49,6 +49,12 @@ trykker på knappen igjen.
 - jobber: firma, tittel, fra og til (måned og år), og om den er nåværende. En bedrift med flere
   roller gir én jobb per rolle.
 - utdanning: skole, grad og fag, årene
+- telefon, e-post og bursdag: åpne **Kontaktinformasjon** (under navnet) og klikk på utvidelsen
+  mens vinduet er åpent
+
+LinkedIn har byttet utseende på profilene. Finner ikke utvidelsen det den kjenner igjen, leser den
+teksten slik den står på skjermen: overskriften «Erfaring» eller «Utdanning», og hver linje med
+datoer («mar. 2022 – Nåtid»).
 
 På selve profilen viser LinkedIn bare de første jobbene. Trykk **Vis alle … opplevelser** og
 klikk på utvidelsen der, så kommer hele lista med.
@@ -58,6 +64,7 @@ klikk på utvidelsen der, så kommer hele lista med.
 - navn, profilbilde og lenken til profilen
 - fra «Personlig informasjon» og «Om»: «Bor her/Bor i», «Fra», bursdagen (ofte uten år), jobb
   («Jobber hos …») og skole («Gikk på …», med kullet, «1996-kullet»)
+- «Gift med …» under «Personlig informasjon» blir med som familie
 - familien: åpne **«11 familiemedlemmer»** (vinduet «Familiemedlemmer») på profilen og klikk
   på utvidelsen mens vinduet er åpent. Da kommer navn, lenke og slektskap («Datter», «Bror»,
   «Fetter» …) med. Uten vinduet får WhoareYou bare vite hvor mange det er. Siden

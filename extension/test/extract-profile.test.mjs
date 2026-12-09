@@ -156,6 +156,39 @@ test('LinkedIn without the doubled texts (a newer layout): the lines as they are
   ]);
 });
 
+test('LinkedIn as it reads on the screen (newer layout): top card, jobs, education, contact info', async () => {
+  const p = await read(
+    extractLinkedIn,
+    'https://www.linkedin.com/in/marianne-husby-861970232/overlay/contact-info/',
+    await fixture('linkedin-profile-plain-nb.html')
+  );
+  assert.equal(p.url, 'https://www.linkedin.com/in/marianne-husby-861970232/');
+  assert.equal(p.name, 'Marianne Husby');
+  assert.equal(p.headline, 'Markedsansvarlig i Rissa Kraftlag SA');
+  assert.equal(p.location, 'Rissa, Trøndelag, Norge');
+  assert.match(p.photo_url, /profile-displayphoto/);
+  assert.deepEqual(p.jobs, [
+    { company: 'Rissa Kraftlag SA', title: 'Markedsansvarlig', start: { year: 2022, month: 3 }, end: null, current: true },
+    { company: 'Rissa Kraftlag SA', title: 'Kundebehandler', start: { year: 2022, month: 4 }, end: null, current: true },
+    {
+      company: 'FOSEN RENOVASJON IKS',
+      title: 'Kundebehandler',
+      start: { year: 2009, month: 1 },
+      end: { year: 2019, month: 7 },
+      current: false
+    },
+    { company: 'Fosen IKT', title: 'Rådgiver', start: { year: 2005, month: 1 }, end: { year: 2008, month: 12 }, current: false },
+    { company: 'Fosen IKT', title: 'Lærling', start: { year: 2002, month: 11 }, end: { year: 2004, month: 12 }, current: false }
+  ]);
+  assert.deepEqual(p.education, [
+    { school: 'NTNU', degree: 'Bachelor, Økonomi og administrasjon', start_year: 2000, end_year: 2003 },
+    { school: 'Rissa videregående skole', degree: null, start_year: 1996, end_year: 1999 }
+  ]);
+  assert.deepEqual(p.phones, [{ value: '97505537', label: 'privat' }]);
+  assert.deepEqual(p.emails, ['marianne@example.no']);
+  assert.deepEqual(p.birthday, { day: 9, month: 1, year: null });
+});
+
 test('Facebook (Norwegian): «Personlig informasjon», education, and the open «Familiemedlemmer»', async () => {
   const p = await read(
     extractFacebook,
@@ -207,6 +240,32 @@ test('Facebook with «Familiemedlemmer» closed: no names, only how many', async
   assert.equal(p.location, 'Myking, Hordaland, Norway');
   assert.equal(p.hometown, 'Bergen, Hordaland');
   assert.deepEqual(p.birthday, { day: 9, month: 1, year: null });
+});
+
+test('Facebook after moving there from the feed: the hidden page before it is passed over', async () => {
+  // Facebook keeps the feed in the document (hidden) and the tab title can be just «(1) Facebook»
+  const html = (await fixture('facebook-profile-nb.html'))
+    .replace(/<title>[^<]*<\/title>/, '<title>(1) Facebook</title>')
+    .replace(/<meta property="og:[^>]*>/g, '')
+    .replace(
+      '<body>',
+      '<body><div style="display:none"><div role="main"><h1>Nyhetsfeed</h1><div><span>Bor her: Oslo</span></div></div></div>'
+    )
+    .replace(
+      '<span class="x193iq5w" dir="auto">Singel</span>',
+      '<span class="x193iq5w" dir="auto">Gift med <a href="https://www.facebook.com/per.hansen.4?__cft__[0]=AZ" role="link"><span>Per Hansen</span></a></span><span dir="auto">Siden 23. august 1997</span>'
+    )
+    .replace(/<!--DIALOG-->[\s\S]*<!--\/DIALOG-->/, '');
+  const p = await read(extractFacebook, 'https://www.facebook.com/christine.andresen/', html);
+  assert.equal(p.name, 'Christine Andresen');
+  assert.equal(p.location, 'Myking, Hordaland, Norway');
+  assert.equal(p.hometown, 'Bergen, Hordaland');
+  assert.equal(p.family_count, 11);
+  assert.deepEqual(p.birthday, { day: 9, month: 1, year: null });
+  // «Gift med» in the intro comes along even with «Familiemedlemmer» closed
+  assert.deepEqual(p.family, [
+    { name: 'Per Hansen', relation: 'Gift med', url: 'https://www.facebook.com/per.hansen.4' }
+  ]);
 });
 
 test('Facebook profile.php?id= (English «About»): work, studies, birthday, family list', async () => {

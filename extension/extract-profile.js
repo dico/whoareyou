@@ -42,7 +42,7 @@ export function extractLinkedIn() {
     jan: 1, feb: 2, mar: 3, apr: 4, mai: 5, may: 5, jun: 6, jul: 7, aug: 8, sep: 9,
     okt: 10, oct: 10, nov: 11, des: 12, dec: 12
   };
-  const NOW = /^(nå|i dag|nåværende|present|today|now)$/i;
+  const NOW = /^(nå|nåtid|i dag|nåværende|present|today|now)$/i;
 
   // «jan. 2020», «2015», «Present» → { year, month } | 'now' | null
   const point = (text) => {
@@ -241,6 +241,173 @@ export function extractLinkedIn() {
     photo = real(web(img?.getAttribute('src')));
   }
 
+  // ── As it reads on the screen ───────────────────────────────────────────────
+  // LinkedIn's newer pages have none of the marks above (no ids, <section>s, <li>s or doubled
+  // texts), so when they gave nothing, the same is read from the text as it is shown: a
+  // section is what follows its heading («Erfaring»), an item is the part of it around one
+  // line of dates.
+  const shown = (el) => el.getClientRects().length > 0;
+  const linesIn = (el) =>
+    (el.innerText || '')
+      .split('\n')
+      .map(clean)
+      .filter((l, i, all) => l && l !== clean(all[i - 1] ?? ''));
+  const away = (el) => Boolean(el.closest('[role="dialog"], nav, header, aside, footer'));
+  const texts = new Map();
+  const textOf = (el) => {
+    if (!texts.has(el)) texts.set(el, clean(el.textContent));
+    return texts.get(el);
+  };
+  let candidates = null;
+  const innermost = (test) => {
+    candidates ??= [...document.querySelectorAll('h1, h2, h3, h4, [role="heading"], p, span, div, a, time')];
+    return candidates.filter(
+      (el) =>
+        test(textOf(el)) && ![...el.children].some((c) => test(textOf(c))) && shown(el) && !away(el)
+    );
+  };
+  const SECTIONS =
+    /^(om|about|aktivitet|activity|erfaring|experience|utdanning|utdannelse|education|kompetanse|ferdigheter|skills|anbefalinger|recommendations|interesser|interests|språk|languages|lisenser og sertifiseringer|licenses & certifications|frivillig arbeid|frivillig erfaring|volunteering|volunteer experience|prosjekter|projects|utmerkelser|honors & awards|publikasjoner|publications|kurs|courses|organisasjoner|organizations|fremhevet|featured|analyse|analytics|ressurser|resources|personer du kanskje kjenner|people you may know)$/i;
+  const NOISE =
+    /^(nåværende|current|vis alle\b.*|show all\b.*|se alle\b.*|see all\b.*|kompetanse:.*|skills:.*|.*\bferdigheter|.*\bskills|logo|…se mer|… see more|se mer|see more)$/i;
+  const after = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  // The date lines of a section, in order, up to the next section's heading
+  const sectionDates = (words) => {
+    const head = innermost((t) => words.test(t))[0];
+    if (!head) return null;
+    const next = innermost((t) => SECTIONS.test(t) && !words.test(t)).find((h) => after(head, h));
+    const dates = innermost(isDate).filter((d) => after(head, d) && (!next || after(d, next)));
+    return dates.length ? { head, dates } : null;
+  };
+  const lca = (els) => {
+    let box = els[0].parentElement;
+    while (box && !els.every((e) => box.contains(e))) box = box.parentElement;
+    return box;
+  };
+  // The item around each date: the largest part of the list that holds that date and no other
+  const itemsOf = (head, dates) => {
+    if (dates.length === 1) {
+      let item = dates[0];
+      while (item.parentElement && !item.parentElement.contains(head)) item = item.parentElement;
+      return [{ el: item, dates }];
+    }
+    const list = lca(dates);
+    return [...list.children]
+      .map((el) => ({ el, dates: dates.filter((d) => el.contains(d)) }))
+      .filter((i) => i.dates.length);
+  };
+  const itemLines = (el) => linesIn(el).filter((l) => !NOISE.test(l));
+
+  const textJobs = (head, dates, company = null) => {
+    const out = [];
+    for (const item of itemsOf(head, dates)) {
+      const lines = itemLines(item.el);
+      if (new Set(item.dates.map(textOf)).size > 1) {
+        // A company with several roles: the company on top, the roles under it
+        out.push(...textJobs(item.el, item.dates, companyOf(lines[0])));
+        continue;
+      }
+      const at = lines.findIndex(isDate);
+      if (at < 1) continue;
+      const when = range(lines[at]);
+      const own = at >= 2 ? companyOf(lines[1]) : null;
+      const firm = own ?? company;
+      if (!firm) continue;
+      out.push({ company: firm, title: lines[0], start: when.start, end: when.end, current: when.current });
+    }
+    return out;
+  };
+
+  if (!jobs.length && details !== 'education') {
+    const found = sectionDates(/^(erfaring|experience)$/i);
+    if (found) jobs.push(...textJobs(found.head, found.dates).slice(0, 30));
+  }
+  if (!education.length && details !== 'experience') {
+    const found = sectionDates(/^(utdanning|utdannelse|education)$/i);
+    if (found) {
+      for (const item of itemsOf(found.head, found.dates)) {
+        const lines = itemLines(item.el);
+        const at = lines.findIndex(isDate);
+        if (at < 1) continue;
+        const when = range(lines[at]);
+        education.push({
+          school: lines[0],
+          degree: at >= 2 ? lines[1] : null,
+          start_year: when.end ? when.start.year : null,
+          end_year: when.end ? when.end.year : when.start.year
+        });
+      }
+    }
+  }
+
+  // The top card: the name as the largest text with it, down to «Kontaktinformasjon»
+  const CONTACT = /kontaktinformasjon|contact info/i;
+  if (name && !details && (!headline || !place || !photo)) {
+    const big = innermost((t) => t === name).sort(
+      (a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize)
+    )[0];
+    let card = big?.parentElement ?? null;
+    for (let i = 0; card && i < 12 && !linesIn(card).some((l) => CONTACT.test(l)); i++) card = card.parentElement;
+    if (card && card !== document.body) {
+      const lines = linesIn(card);
+      const at = lines.indexOf(name);
+      const contactAt = lines.findIndex((l) => CONTACT.test(l));
+      const rest = lines
+        .slice(at + 1, contactAt < 0 ? undefined : contactAt)
+        .filter((l) => !/^[·•]$|^(·\s*)?(\d\.|1st|2nd|3rd|\d+th)$|^(han|hun|hen|he|she|they)\/|^(verifisert|verified)\b/i.test(l));
+      headline ??= rest[0] ?? null;
+      if (!place && contactAt >= 0) {
+        const before = clean(lines[contactAt].split('·')[0]);
+        place = before && !CONTACT.test(before) ? before : rest.length > 1 ? rest[rest.length - 1] : null;
+      }
+      if (!photo) {
+        const img =
+          [...(card.parentElement ?? card).querySelectorAll('img')].find(
+            (i) => (clean(i.alt) && clean(i.alt).includes(name)) || /profile-displayphoto/i.test(i.getAttribute('src') ?? '')
+          ) ?? null;
+        photo = real(web(img?.getAttribute('src')));
+      }
+    }
+  }
+
+  // «Kontaktinformasjon», when that window is open: phone numbers, e-mail, birthday
+  const phones = [];
+  const emails = [];
+  let birthday = null;
+  const contactBox = [...document.querySelectorAll('[role="dialog"]')].find(
+    (d) => shown(d) && CONTACT.test(clean(d.querySelector('h1, h2, h3, [role="heading"]')?.textContent ?? ''))
+  );
+  if (contactBox) {
+    let label = null;
+    for (const line of linesIn(contactBox)) {
+      if (/^(telefon|telefonnummer|phone)$/i.test(line)) label = 'phone';
+      else if (/^(e-post|epost|e-postadresse|email)$/i.test(line)) label = 'email';
+      else if (/^(bursdag|fødselsdag|birthday)$/i.test(line)) label = 'birthday';
+      else if (label === 'phone') {
+        const m = /^(\+?[\d][\d\s().-]{4,24}?)\s*(?:\(([^)]{1,30})\))?$/.exec(line);
+        if (m) phones.push({ value: clean(m[1]), label: m[2] ? clean(m[2]) : null });
+        else label = null;
+      } else if (label === 'email') {
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(line)) emails.push(line);
+        else label = null;
+      } else if (label === 'birthday') {
+        let m = /^(\d{1,2})\.?\s+([a-zæøå]+)\.?(?:\s+(\d{4}))?$/i.exec(line);
+        let day = m ? Number(m[1]) : null;
+        let word = m?.[2];
+        let year = m?.[3];
+        if (!m && (m = /^([a-z]+)\s+(\d{1,2})(?:,\s*(\d{4}))?$/i.exec(line))) {
+          day = Number(m[2]);
+          word = m[1];
+          year = m[3];
+        }
+        const month = word ? (MONTHS[word.toLowerCase().slice(0, 3)] ?? null) : null;
+        if (month && day >= 1 && day <= 31) birthday = { day, month, year: year ? Number(year) : null };
+        label = null;
+      } else label = null;
+    }
+  }
+
   // The profile's own address, whatever list or overlay of it is open
   const slug = /^\/in\/([^/?#]+)/.exec(path)?.[1];
   const url = slug ? `https://www.linkedin.com/in/${slug}/` : location.href;
@@ -255,9 +422,11 @@ export function extractLinkedIn() {
     photo_url: photo,
     location: place,
     hometown: null,
-    birthday: null,
+    birthday,
     jobs,
     education,
+    phones: phones.slice(0, 5),
+    emails: emails.slice(0, 5),
     family: [],
     family_count: null
   };
@@ -322,8 +491,15 @@ export function extractFacebook() {
 
   const url = profileUrl(location.href) ?? location.href;
 
-  const root = document.querySelector('[role="main"]') ?? document.body;
   const outside = (el) => Boolean(el.closest('[role="article"], [role="dialog"], [role="banner"], [role="navigation"]'));
+  // Facebook keeps the pages it came from in the document, hidden: only what is on the screen
+  const shown = (el) => el.getClientRects().length > 0;
+  const nameHeading = (box) =>
+    [...box.querySelectorAll('h1')].find(
+      (h) => shown(h) && !outside(h) && clean(h.textContent) && !/^facebook$/i.test(clean(h.textContent))
+    ) ?? null;
+  const mains = [...document.querySelectorAll('[role="main"]')].filter(shown);
+  const root = mains.find((m) => nameHeading(m)) ?? mains[0] ?? document.body;
 
   // The name
   const meta = (k) =>
@@ -334,7 +510,7 @@ export function extractFacebook() {
         .replace(/^\(\d+\+?\)\s*/, '')
         .split(/\s+\|\s+/)[0]
     ).replace(/^facebook$/i, '') || null;
-  const h1 = [...root.querySelectorAll('h1')].find((h) => !outside(h) && clean(h.textContent));
+  const h1 = nameHeading(root) ?? nameHeading(document.body);
   const heading = h1 ? clean((h1.innerText || h1.textContent || '').split('\n')[0]) : '';
   const name =
     heading.replace(/\s*\([^)]*\)\s*$/, '').trim() || fromTitle(meta('og:title') ?? '') || fromTitle(document.title);
@@ -344,7 +520,7 @@ export function extractFacebook() {
   if (!photo) {
     let best = 0;
     for (const image of root.querySelectorAll('svg image')) {
-      if (outside(image)) continue;
+      if (outside(image) || !shown(image)) continue;
       const href = image.getAttribute('xlink:href') ?? image.getAttribute('href');
       const size =
         Number.parseFloat(image.style?.width || image.getAttribute('width') || '0') ||
@@ -368,6 +544,7 @@ export function extractFacebook() {
     if (!raw || raw.length > 200) continue;
     if ([...el.children].some((c) => clean(c.textContent) === raw)) continue;
     if (taken.some((t) => t.contains(el))) continue;
+    if (!shown(el)) continue;
     const seen = el.innerText ?? el.textContent ?? '';
     if (seen.trim().includes('\n')) continue;
     taken.push(el);
@@ -505,6 +682,7 @@ export function extractFacebook() {
     /^(legg til venn|add friend|venner|friends|melding|message|send melding|følg|follow|lukk|close|bekreft|confirm|mer|more)$/i;
   const PARTNER =
     /^(gift med|forlovet med|samboer med|kjæreste med|i et forhold med|i et registrert partnerskap med|separert fra|skilt fra|married to|engaged to|in a relationship with|in a civil union with|in a domestic partnership with|separated from|divorced from)$/i;
+  const PARTNER_START = new RegExp(`^${PARTNER.source.slice(1, -1)}\\s+`, 'i');
   const readFamily = (box) => {
     const found = [];
     const links = [...box.querySelectorAll('a[href]')].filter((a) => {
@@ -557,6 +735,7 @@ export function extractFacebook() {
   };
 
   const dialog = [...document.querySelectorAll('[role="dialog"]')].find((d) => {
+    if (!shown(d)) return false;
     const head = d.querySelector('h1, h2, h3, [role="heading"]');
     return (head && FAMILY.test(clean(head.textContent))) || FAMILY.test(clean(d.getAttribute('aria-label')));
   });
@@ -573,6 +752,24 @@ export function extractFacebook() {
       if (box && readFamily(box).length) break;
     }
     if (box && box !== root.parentElement) family = readFamily(box);
+  }
+
+  // «Gift med Kari Nordby» in the intro, when the family list does not have them already
+  for (const row of rows) {
+    const words = PARTNER_START.exec(row.text);
+    if (!words) continue;
+    const rest = clean(row.text.slice(words[0].length));
+    // The name is the link right after «Gift med»; any text after it («Siden 1997») is not
+    const link = [...row.el.querySelectorAll('a[href]')].find((a) => {
+      const named = clean(a.textContent);
+      return named && rest.startsWith(named);
+    });
+    const who = link ? clean(link.textContent) : rest;
+    if (!who || who.length > 150 || /\d/.test(who)) continue;
+    const to = link ? profileUrl(link.getAttribute('href')) : null;
+    if (to === url) continue;
+    if (family.some((f) => (to && f.url === to) || f.name === who)) continue;
+    family.unshift({ name: who, relation: clean(words[1]), url: to });
   }
 
   // «11 familiemedlemmer» as a link of its own, when the rows put it with other text
