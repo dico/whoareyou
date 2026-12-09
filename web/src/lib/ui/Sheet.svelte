@@ -112,6 +112,31 @@
     }
   });
 
+  // A full-screen sheet on a phone fits the part of the screen that can be seen: with the
+  // keyboard up that is only what is above it (visualViewport), and iOS pushes the page up to
+  // show the caret. Sized to the whole screen, the top of the sheet then went up under the
+  // status bar, and the top of a long text could not be reached.
+  $effect(() => {
+    const view = window.visualViewport;
+    if (!open || !full || !view) return;
+    const fit = () => {
+      dialog.style.setProperty('--seen-top', `${view.offsetTop}px`);
+      dialog.style.setProperty('--seen-height', `${view.height}px`);
+      // The keyboard is up: the room kept for the home bar is under it
+      dialog.toggleAttribute('data-keyboard', view.height < innerHeight * 0.85);
+    };
+    fit();
+    view.addEventListener('resize', fit);
+    view.addEventListener('scroll', fit);
+    return () => {
+      view.removeEventListener('resize', fit);
+      view.removeEventListener('scroll', fit);
+      dialog.style.removeProperty('--seen-top');
+      dialog.style.removeProperty('--seen-height');
+      dialog.removeAttribute('data-keyboard');
+    };
+  });
+
   function onDialogClose() {
     if (active?.shut === shut) active = active.under;
     open = false;
@@ -292,7 +317,11 @@
     font-size: var(--t-sm);
   }
 
+  /* Positioned, so what is placed absolutely inside it (a label for screen readers) stays in
+     its scrolling: otherwise it reached past the sheet, and showing the caret could scroll the
+     whole sheet, with its header, up out of sight */
   .content {
+    position: relative;
     flex: 1;
     min-height: 0;
     padding: var(--s2) var(--s5) var(--s5);
@@ -436,10 +465,12 @@
       flex: 1;
     }
 
-    /* The whole screen: the header stays at the top, above the keyboard */
+    /* The whole screen, or what the keyboard leaves of it (--seen-*: the visible part): the
+       header stays at the top under the status bar, and the content scrolls above the keyboard */
     .full {
-      height: 100dvh;
-      max-height: 100dvh;
+      top: var(--seen-top, 0);
+      height: var(--seen-height, 100dvh);
+      max-height: var(--seen-height, 100dvh);
       margin: 0;
       border-radius: 0;
     }
@@ -447,6 +478,11 @@
     .full .panel {
       height: 100%;
       padding-top: env(safe-area-inset-top);
+    }
+
+    /* Set by the script while the keyboard is up */
+    .full:global([data-keyboard]) .panel {
+      padding-bottom: 0;
     }
 
     .full .head {
