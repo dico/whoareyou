@@ -2,6 +2,8 @@ import { queryOptions } from '@tanstack/svelte-query';
 import {
   AddressMap,
   BrregCompany,
+  BrregSearch,
+  BrregUnit,
   ContactCreated,
   Gallery,
   GroupCreated,
@@ -62,6 +64,26 @@ export const groupGalleryQuery = (uuid: string) =>
 export function lookUpBrreg(orgNumber: string): Promise<BrregCompany> {
   return apiGet(`/companies/brreg/${encodeURIComponent(orgNumber)}`, BrregCompany);
 }
+
+/** Enhetsregisteret's units by name (main units and sub-units), for «Hent fra Brønnøysund». */
+export const brregSearchQuery = (name: string) =>
+  queryOptions({
+    queryKey: ['brreg', 'search', name] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/companies/brreg/search?q=${encodeURIComponent(name)}`, BrregSearch, { signal }),
+    staleTime: 10 * 60_000,
+    retry: false
+  });
+
+/** One unit in Enhetsregisteret by its org number (a main unit, else a sub-unit). */
+export const brregUnitQuery = (orgNumber: string) =>
+  queryOptions({
+    queryKey: ['brreg', 'unit', orgNumber] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/companies/brreg/units/${encodeURIComponent(orgNumber)}`, BrregUnit, { signal }),
+    staleTime: 10 * 60_000,
+    retry: false
+  });
 
 /** Addresses with coordinates and who lives there (the map). */
 export const addressMapQuery = () =>

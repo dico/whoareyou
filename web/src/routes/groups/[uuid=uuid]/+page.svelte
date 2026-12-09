@@ -26,6 +26,7 @@
   import FolderTree from '@lucide/svelte/icons/folder-tree';
   import Globe from '@lucide/svelte/icons/globe';
   import Hash from '@lucide/svelte/icons/hash';
+  import Landmark from '@lucide/svelte/icons/landmark';
   import ImageIcon from '@lucide/svelte/icons/image';
   import LogOut from '@lucide/svelte/icons/log-out';
   import Mail from '@lucide/svelte/icons/mail';
@@ -55,6 +56,7 @@
   } from '#lib/api/queries/groups.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { graphQuery } from '#lib/api/queries/relationships.ts';
+  import BrregSheet from '#lib/domain/BrregSheet.svelte';
   import Composer from '#lib/domain/Composer.svelte';
   import ComposerPrompt from '#lib/domain/ComposerPrompt.svelte';
   import FamilyCard from '#lib/domain/FamilyCard.svelte';
@@ -261,6 +263,7 @@
   let sheetMode = $state<'edit' | 'note'>('edit');
   let groupOpen = $state(false);
   let logoOpen = $state(false);
+  let brregOpen = $state(false);
   let memberOpen = $state(false);
   let memberFamily = $state(false);
   let relationOpen = $state(false);
@@ -322,6 +325,13 @@
   });
   const hasInfo = $derived(
     Boolean(group?.address || group?.org_number || group?.industry || contact.length)
+  );
+  // «Hent fra Brønnøysund»: a company, an association or a club, or anything with an org number
+  const canBrreg = $derived(
+    Boolean(group && (ORGANISATION_TYPES.includes(group.type) || group.org_number))
+  );
+  const brregLabel = $derived(
+    group?.org_number ? t('groups.brreg.update') : t('groups.brreg.fetch')
   );
   const onMap = $derived(`${resolve('/map')}?at=${group ? groupPlaceId(group.uuid) : ''}`);
   /** 912345678 as «912 345 678». */
@@ -452,6 +462,9 @@
     { label: t('timeline.composer.title'), icon: PenLine, onselect: () => compose() },
     { label: t('groups.page.edit'), icon: Pencil, onselect: () => openGroup('edit') },
     { label: t('groups.logo.menu'), icon: ImageIcon, onselect: () => (logoOpen = true) },
+    ...(canBrreg
+      ? [{ label: brregLabel, icon: Landmark, onselect: () => (brregOpen = true) }]
+      : []),
     { label: t('groups.addMember'), icon: UserPlus, onselect: () => openMember(false) },
     ...(data?.families
       ? [
@@ -811,10 +824,20 @@
                 </Fact>
               {/each}
             </div>
-          {:else}
-            <button type="button" class="add-info" onclick={() => openGroup('edit')}>
-              <Plus />{t('groups.info.add')}
-            </button>
+          {/if}
+          {#if !hasInfo || canBrreg}
+            <div class="info-actions">
+              {#if !hasInfo}
+                <button type="button" class="add-info" onclick={() => openGroup('edit')}>
+                  <Plus />{t('groups.info.add')}
+                </button>
+              {/if}
+              {#if canBrreg}
+                <button type="button" class="add-info" onclick={() => (brregOpen = true)}>
+                  <Landmark />{brregLabel}
+                </button>
+              {/if}
+            </div>
           {/if}
         </Card>
       {/if}
@@ -870,6 +893,7 @@
 
   <GroupSheet bind:open={groupOpen} mode={sheetMode} {group} />
   <GroupLogo bind:open={logoOpen} {group} />
+  {#if canBrreg}<BrregSheet bind:open={brregOpen} {group} />{/if}
   <SubgroupSheet
     bind:open={subOpen}
     parent={group}
@@ -1060,12 +1084,22 @@
     text-overflow: ellipsis;
   }
 
+  .info-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    padding: var(--s1) var(--card-pad) var(--card-pad);
+  }
+
+  .facts + .info-actions {
+    margin-top: calc(-1 * var(--s2));
+  }
+
   .add-info {
     display: inline-flex;
     align-items: center;
     gap: var(--s1);
     min-height: var(--control-h-sm);
-    margin: var(--s1) var(--card-pad) var(--card-pad);
     padding: 0 var(--s3);
     border: var(--hairline) dashed var(--border-strong);
     border-radius: var(--radius-full);
