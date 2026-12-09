@@ -7,6 +7,7 @@ import { filterSensitiveContacts, filterSensitivePosts } from '../utils/sensitiv
 import { filterVisibleContacts, filterVisiblePosts } from '../utils/visibility.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
+import { idempotent } from '../platform/idempotency.ts';
 import { allowedUrl, fetchPublicPage } from '../platform/remote-image.ts';
 import { CommentInput, PostInput, PostPatch, safeLinkPreview } from '../contracts.ts';
 import {
@@ -301,8 +302,9 @@ router.put('/mg-bulk-author', async (req, res, next) => {
 });
 
 // POST /api/posts — create post. Who is notified is decided by the
-// notifications subscriber (events/subscribers/notifications.ts).
-router.post('/', async (req, res, next) => {
+// notifications subscriber (events/subscribers/notifications.ts). Sent again with the same
+// Idempotency-Key (the composer after a network failure), it answers with the first post.
+router.post('/', idempotent, async (req, res, next) => {
   try {
     const post = await createPost(ctxFromRequest(req), parse(PostInput, req.body));
     const created = await getPostWithDetails(post.id, req.tenantId);

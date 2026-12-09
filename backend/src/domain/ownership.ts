@@ -103,7 +103,8 @@ export const OWNERS = {
   // infrastructure
   audit_log: 'platform',
   system_settings: 'platform',
-  ip_geo_cache: 'platform'
+  ip_geo_cache: 'platform',
+  idempotency_keys: 'platform'
 } as const satisfies Record<string, `domain/${string}` | 'platform'>;
 
 export type Table = keyof typeof OWNERS;

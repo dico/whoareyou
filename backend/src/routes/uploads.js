@@ -8,6 +8,7 @@ import { processImage, extractImageMetadata } from '../services/image.js';
 import { config } from '../config/index.js';
 import { loadVisiblePost } from '../utils/visibility.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
+import { idempotent } from '../platform/idempotency.ts';
 import { addMedia, removeMedia, rotateMedia } from '../domain/posts/service.ts';
 import { requirePermission } from '../domain/auth/permissions.ts';
 import { storedExtension } from '../utils/upload-types.js';
@@ -205,8 +206,10 @@ router.delete('/contacts/:uuid/photos/:photoId', async (req, res, next) => {
   }
 });
 
-// POST /api/posts/:uuid/media — upload media (images + documents) to a post
-router.post('/posts/:uuid/media', uploadMedia.array('media', 50), async (req, res, next) => {
+// POST /api/posts/:uuid/media — upload media (images + documents) to a post. The composer
+// sends one file at a time, each with its own Idempotency-Key, so one sent again after a
+// network failure is not added twice. taken_at (YYYY-MM-DD from EXIF) is for its day.
+router.post('/posts/:uuid/media', idempotent, uploadMedia.array('media', 50), async (req, res, next) => {
   try {
     if (!req.files?.length) throw new AppError('No files uploaded', 400);
 
@@ -271,6 +274,7 @@ router.post('/posts/:uuid/media', uploadMedia.array('media', 50), async (req, re
       results.push({
         id: mediaId, file_path: filePath, medium_path: mediumPath || null,
         thumbnail_path: thumbnailPath, file_type: fileType, original_name: file.originalname,
+        taken_at: takenAt,
       });
     }
 

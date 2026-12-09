@@ -549,9 +549,13 @@ export async function fakePosts(page: Page, store: PostStore = newStore()) {
             ?.toString('latin1')
             .match(/name="media"/g) ?? []
         ).length;
+        // The composer sends one file at a time: each is added after those before it
         const last = store.sent[store.sent.length - 1];
-        if (last) last.files = files;
-        if (created) created.media = photos('snow', files);
+        if (last) last.files += files;
+        if (created) {
+          const before = created.media.length;
+          created.media = [...created.media, ...photos('snow', before + files).slice(before)];
+        }
         return route.fulfill({
           status: 201,
           json: { media: created?.media ?? [], suggestedDate: null }

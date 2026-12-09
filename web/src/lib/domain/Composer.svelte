@@ -25,6 +25,7 @@
   import ImagePlus from '@lucide/svelte/icons/image-plus';
   import MapPin from '@lucide/svelte/icons/map-pin';
   import Paperclip from '@lucide/svelte/icons/paperclip';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import Search from '@lucide/svelte/icons/search';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import Users from '@lucide/svelte/icons/users';
@@ -35,10 +36,12 @@
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { myCirclesQuery } from '#lib/api/queries/circles.ts';
   import { groupMemberHistoryQuery } from '#lib/api/queries/groups.ts';
+  import { isNetworkError, newKey } from '#lib/api/client.ts';
   import {
     linkPreviewQuery,
     savePost,
     sharePost,
+    ShareStopped,
     type NewPost,
     type PostChange
   } from '#lib/api/queries/posts.ts';
@@ -167,6 +170,21 @@
   let day = $state('');
   let today = $state(isoToday());
   let failure = $state('');
+  /** The failure was no answer from the server: «Prøv igjen» sends the same again. */
+  let retryable = $state(false);
+  /** Which file is being sent, of how many. */
+  let uploading = $state<{ at: number; count: number } | null>(null);
+  // Keys that make «Del» safe to send again (sharePost): the post's for this draft, and one per
+  // file, so «Prøv igjen» goes on with the same post and files instead of making new ones
+  let shareKey: string | null = null;
+  const fileKeys = new WeakMap<File, string>();
+  function fileKey(file: File): string {
+    const known = fileKeys.get(file);
+    if (known) return known;
+    const key = newKey(12);
+    fileKeys.set(file, key);
+    return key;
+  }
   let typing = $state<{ start: number; query: string } | null>(null);
   let active = $state(0);
   let dragging = $state(false);
@@ -248,6 +266,9 @@
       day = '';
       today = isoToday();
       failure = '';
+      retryable = false;
+      uploading = null;
+      shareKey = null;
       typing = null;
       dragging = false;
       initial = undefined;
@@ -642,7 +663,14 @@
     }
     const added = [...files, ...documents];
     save.mutate(
-      { uuid: post.uuid, change, removed, files: added },
+      {
+        uuid: post.uuid,
+        change,
+        removed,
+        files: added,
+        keyOf: (file) => `${post.uuid}.${fileKey(file)}`,
+        progress: (at, count) => (uploading = { at, count })
+      },
       {
         onSuccess: ({ photosError }) => {
           open = false;
@@ -654,9 +682,20 @@
             toast(t('timeline.composer.saved'), { tone: 'ok' });
           }
         },
-        onError: (error) =>
-          (failure = t('timeline.composer.saveFailed', { message: error.message }))
+        onError: (error) => {
+          retryable = isNetworkError(error);
+          showFailure(t('timeline.composer.saveFailed', { message: error.message }));
+        },
+        onSettled: () => (uploading = null)
       }
+    );
+  }
+
+  /** The failure, scrolled into view: on a phone it is under the text, far from «Del». */
+  function showFailure(text: string) {
+    failure = text;
+    void tick().then(() =>
+      form?.querySelector('.failure')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     );
   }
 
@@ -664,6 +703,7 @@
     event.preventDefault();
     if (pending) return;
     failure = '';
+    retryable = false;
     const body = toMarkup(text, named).trim();
     const kept = keptPhotos.length + keptDocuments.length;
     if (!body && !files.length && !documents.length && !kept) {
@@ -689,8 +729,15 @@
     if (sensitive) post.is_sensitive = true;
     if (link) post.link_preview = link;
     const withDocuments = documents.length > 0;
+    shareKey ??= newKey();
+    const key = shareKey;
     share.mutate(
-      { post, files: [...files, ...documents] },
+      {
+        post,
+        files: [...files, ...documents],
+        keys: { post: key, file: (file) => `${key}.${fileKey(file)}` },
+        progress: (at, count) => (uploading = { at, count })
+      },
       {
         onSuccess: ({ photosError }) => {
           open = false;
@@ -706,7 +753,23 @@
             toast(t('timeline.composer.shared'), { tone: 'ok' });
           }
         },
-        onError: (error) => (failure = t('timeline.composer.failed', { message: error.message }))
+        onError: (error) => {
+          const stopped = error instanceof ShareStopped ? error : null;
+          // Taken back: nothing is shared, so a new try is a new post
+          if (stopped?.takenBack) shareKey = null;
+          retryable = isNetworkError(stopped ? stopped.cause : error);
+          showFailure(
+            stopped && !stopped.takenBack
+              ? `${t(
+                  withDocuments
+                    ? 'timeline.composer.partlyAttachments'
+                    : 'timeline.composer.partlyPhotos',
+                  { missing: stopped.missing, count: stopped.count }
+                )} ${stopped.message}`
+              : t('timeline.composer.failed', { message: error.message })
+          );
+        },
+        onSettled: () => (uploading = null)
       }
     );
   }
@@ -1049,7 +1112,26 @@
       </Input>
     {/if}
 
-    <FormError message={failure} />
+    {#if uploading && pending}
+      <p class="uploading" role="status">
+        {t('timeline.composer.uploading', { n: uploading.at, count: uploading.count })}
+      </p>
+    {/if}
+    {#if failure}
+      <div class="failure">
+        <FormError message={failure} />
+        {#if retryable}
+          <Button
+            size="sm"
+            icon={RotateCw}
+            disabled={pending}
+            onclick={() => form?.requestSubmit()}
+          >
+            {t('ui.retry')}
+          </Button>
+        {/if}
+      </div>
+    {/if}
   </form>
 
   {#snippet footer()}
@@ -1182,6 +1264,21 @@
   .write {
     display: grid;
     gap: var(--s2);
+  }
+
+  .uploading {
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .failure {
+    display: grid;
+    justify-items: start;
+    gap: var(--s2);
+  }
+
+  .failure > :global(.form-error) {
+    justify-self: stretch;
   }
 
   .photos.first {

@@ -16,7 +16,7 @@ import {
   type PostVisibility,
   type TimelineScope
 } from '#contracts';
-import { apiGet, apiSend } from '../client.ts';
+import { ApiError, apiGet, apiSend, isNetworkError, retrying } from '../client.ts';
 import { mutation } from '../mutations.ts';
 
 /** Which posts a timeline shows: all, a person's (their page) or a group's (its page). */
@@ -123,36 +123,120 @@ export type NewPost = {
 };
 
 /**
- * Shares a post, then its photos (v1's two steps). Without a day picked, the post gets the
- * day the photos were taken (v1). When only the photos fail, the post is there and
- * `photosError` says why, so the composer can tell without losing the text; a post with no
- * text would be empty, so it is taken back and the error thrown (v1).
+ * The day the photos were taken, worked out as the server does for one upload (v1): the day
+ * more than half of them share, otherwise the middle one; none when that is today.
+ */
+export function photosDay(days: readonly string[], today: string): string | null {
+  if (!days.length) return null;
+  const counts = new Map<string, number>();
+  for (const day of days) counts.set(day, (counts.get(day) ?? 0) + 1);
+  const [top, count] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  const day = count > days.length / 2 ? top : ([...days].sort()[Math.floor(days.length / 2)] ?? '');
+  return day && day !== today ? day : null;
+}
+
+/** Keys that make a share safe to send again (Idempotency-Key): the post's, and each file's. */
+export type ShareKeys = { post: string; file: (file: File) => string };
+
+/** How far the files have come: the one being sent now, of how many. */
+export type Progress = (at: number, count: number) => void;
+
+/**
+ * Sends the files one at a time, each tried again when it gets no answer, under its own key
+ * (so one that did arrive is not added twice). Stops at the first that still gets no answer:
+ * `unsent` counts it and those after it. A file the server refuses is passed over, and the
+ * first such error is `refused`.
+ */
+async function sendFiles(
+  uuid: string,
+  files: readonly File[],
+  keyOf: ((file: File) => string) | undefined,
+  progress: Progress | undefined
+) {
+  const days: string[] = [];
+  let sent = 0;
+  let refused: unknown = null;
+  for (const [i, file] of files.entries()) {
+    progress?.(i + 1, files.length);
+    const form = new FormData();
+    form.append('media', file);
+    try {
+      const added = await retrying(() =>
+        apiSend(
+          'POST',
+          `/posts/${encodeURIComponent(uuid)}/media`,
+          form,
+          MediaAdded,
+          keyOf ? { idempotencyKey: keyOf(file) } : {}
+        )
+      );
+      sent++;
+      for (const m of added.media) if (m.taken_at) days.push(m.taken_at);
+    } catch (error) {
+      if (isNetworkError(error)) return { days, sent, refused, unsent: files.length - i, error };
+      refused ??= error;
+    }
+  }
+  return { days, sent, refused, unsent: 0, error: null };
+}
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/**
+ * Sharing stopped part way, after the post was made: `missing` of the `count` files did not
+ * get through (no answer, even after trying again). `takenBack` when the post had no text and
+ * none of its files came, so it was taken away again (then nothing is shared).
+ */
+export class ShareStopped extends Error {
+  readonly missing: number;
+  readonly count: number;
+  readonly takenBack: boolean;
+
+  constructor(missing: number, count: number, takenBack: boolean, cause: unknown) {
+    super(messageOf(cause), { cause });
+    this.name = 'ShareStopped';
+    this.missing = missing;
+    this.count = count;
+    this.takenBack = takenBack;
+  }
+}
+
+/**
+ * Shares a post, then its photos and files one at a time (v1 sent them all in one request,
+ * which a weak connection on a phone often lost). Each step is tried again when it gets no
+ * answer, with a key (`keys`) so the server does not make it twice; the same keys on «Prøv
+ * igjen» go on from where it stopped. Without a day picked, the post gets the day the photos
+ * were taken (v1).
+ * When files do not get through, ShareStopped says how many; a post with no text and no file
+ * would be empty, so it is taken back (v1). A file the server refuses does not stop the rest:
+ * the post is there and `photosError` says why.
  */
 export const sharePost = mutation({
-  fn: async (v: { post: NewPost; files: File[] }) => {
-    const { post } = await apiSend('POST', '/posts', v.post, PostCreated);
-    let photosError: string | null = null;
-    if (v.files.length) {
-      const form = new FormData();
-      for (const file of v.files) form.append('media', file);
-      let added: MediaAdded | null = null;
-      try {
-        added = await apiSend('POST', `/posts/${post.uuid}/media`, form, MediaAdded);
-      } catch (error) {
-        photosError = error instanceof Error ? error.message : String(error);
-        if (!v.post.body.trim()) {
-          await apiSend('DELETE', `/posts/${post.uuid}`).catch(() => undefined);
-          throw new Error(photosError, { cause: error });
-        }
-      }
-      if (added?.suggestedDate && !v.post.post_date) {
-        // The day stays today if this fails: nothing is lost
-        await apiSend('PUT', `/posts/${post.uuid}`, { post_date: added.suggestedDate }).catch(
-          () => undefined
-        );
-      }
+  fn: async (v: { post: NewPost; files: File[]; keys: ShareKeys; progress?: Progress }) => {
+    const { post } = await retrying(() =>
+      apiSend('POST', '/posts', v.post, PostCreated, { idempotencyKey: v.keys.post })
+    );
+    if (!v.files.length) return { uuid: post.uuid, photosError: null };
+    const { days, sent, refused, unsent, error } = await sendFiles(
+      post.uuid,
+      v.files,
+      v.keys.file,
+      v.progress
+    );
+    const empty = !v.post.body.trim() && sent === 0;
+    if (empty) {
+      await apiSend('DELETE', `/posts/${encodeURIComponent(post.uuid)}`).catch(() => undefined);
+      throw new ShareStopped(unsent, v.files.length, true, error ?? refused);
     }
-    return { uuid: post.uuid, photosError };
+    const day = v.post.post_date ? null : photosDay(days, new Date().toISOString().slice(0, 10));
+    if (day) {
+      // The day stays today if this fails: nothing is lost
+      await apiSend('PUT', `/posts/${encodeURIComponent(post.uuid)}`, { post_date: day }).catch(
+        () => undefined
+      );
+    }
+    if (unsent) throw new ShareStopped(unsent, v.files.length, false, error);
+    return { uuid: post.uuid, photosError: refused ? messageOf(refused) : null };
   },
   invalidates: () => [['posts'], ['contacts']],
   silent: true
@@ -185,25 +269,31 @@ export const changePost = mutation({
 
 /**
  * «Lagre» in the composer's edit mode: the text and settings, then the photos and files taken
- * away, then the new ones (v1's steps). When only the new files fail, the post is saved and
- * `photosError` says why.
+ * away, then the new ones one at a time, each tried again when it gets no answer under its
+ * own key (`keyOf`). When only the new files fail, the post is saved and `photosError` says why.
  */
 export const savePost = mutation({
-  fn: async (v: { uuid: string; change: PostChange; removed: number[]; files: File[] }) => {
+  fn: async (v: {
+    uuid: string;
+    change: PostChange;
+    removed: number[];
+    files: File[];
+    keyOf?: (file: File) => string;
+    progress?: Progress;
+  }) => {
     const uuid = encodeURIComponent(v.uuid);
-    await apiSend('PUT', `/posts/${uuid}`, v.change);
-    for (const id of v.removed) await apiSend('DELETE', `/posts/${uuid}/media/${id}`);
-    let photosError: string | null = null;
-    if (v.files.length) {
-      const form = new FormData();
-      for (const file of v.files) form.append('media', file);
-      try {
-        await apiSend('POST', `/posts/${uuid}/media`, form, MediaAdded);
-      } catch (error) {
-        photosError = error instanceof Error ? error.message : String(error);
-      }
+    // The same change twice is the same post, so it may be sent again
+    await retrying(() => apiSend('PUT', `/posts/${uuid}`, v.change));
+    for (const id of v.removed) {
+      // Already gone (a «Prøv igjen» after it was taken away): as good as done
+      await apiSend('DELETE', `/posts/${uuid}/media/${id}`).catch((error: unknown) => {
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      });
     }
-    return { photosError };
+    if (!v.files.length) return { photosError: null };
+    const { refused, error } = await sendFiles(v.uuid, v.files, v.keyOf, v.progress);
+    const failed = error ?? refused;
+    return { photosError: failed ? messageOf(failed) : null };
   },
   invalidates: () => [['posts'], ['contacts'], ['groups']],
   silent: true

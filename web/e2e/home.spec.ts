@@ -1,8 +1,9 @@
 // Hjem (draft 01) with the fake API on Saturday 5 December 2026: «Snart», reminders, the
 // memory of the day and the timeline with «Nære | Alle»; the composer (v1's layout in v2's
 // look) in pictures, writing a post with a mention, who sees it, the day, a place and a
-// photo, the «@» list above a phone's keyboard, and asking before written text is thrown
-// away; and a post written on a phone showing up on an open desktop without a reload.
+// photo, the «@» list above a phone's keyboard, a post sent again after the network failed,
+// and asking before written text is thrown away; and a post written on a phone showing up on
+// an open desktop without a reload.
 import type { Page, Route } from '@playwright/test';
 import { fakeApi, test, expect } from './fixtures.ts';
 import { fakePosts, storeOf } from './posts.ts';
@@ -329,6 +330,49 @@ test('the «@» list stays above the keyboard on a phone, and closes only when a
   await expect(list).toBeVisible();
   await text.pressSequentially(' ');
   await expect(list).toBeHidden();
+});
+
+test('a post is sent again when the network fails, and made only once', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?compose=post');
+  const store = storeOf(page);
+  const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
+  await sheet.getByRole('textbox', { name: 'Hva har skjedd?' }).fill('Første tur med nye ski');
+  await sheet
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles([photo('ski', '#dbe7f3', '#5b7fa6')]);
+
+  // No answer, three times (the first try and two more): it says so in words, with «Prøv igjen»
+  const keys: string[] = [];
+  let down = true;
+  await page.route('**/api/posts', async (route) => {
+    keys.push((await route.request().headerValue('idempotency-key')) ?? '');
+    return down ? route.abort('internetdisconnected') : route.fallback();
+  });
+  await sheet.getByRole('button', { name: 'Del' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText(
+    'Kunne ikke dele innlegget: Fikk ikke kontakt. Sjekk nettet og prøv igjen.',
+    { timeout: 10_000 }
+  );
+  expect(keys).toHaveLength(3);
+  expect(store?.created).toHaveLength(0);
+
+  // Back on the net: the post goes, and the photo, which gets no answer once, is sent again
+  down = false;
+  let uploads = 0;
+  await page.route('**/api/posts/*/media', (route) =>
+    ++uploads === 1 ? route.abort('failed') : route.fallback()
+  );
+  await sheet.getByRole('button', { name: 'Prøv igjen' }).click();
+  await expect(page.getByText('Innlegget er delt')).toBeVisible({ timeout: 10_000 });
+  // The same key every time, so the server could never make it twice
+  expect(keys).toHaveLength(4);
+  expect(new Set(keys).size).toBe(1);
+  expect(uploads).toBe(2);
+  expect(store?.created).toHaveLength(1);
+  expect(store?.created[0]?.media).toHaveLength(1);
+  await expect(page.locator('[data-post]', { hasText: 'Første tur med nye ski' })).toHaveCount(1);
 });
 
 test('the + sheet opens the composer on Hjem', async ({ page }) => {

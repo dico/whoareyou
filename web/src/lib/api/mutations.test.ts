@@ -1,7 +1,15 @@
 import { QueryClient } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetToken, renewToken, storeLogin } from './auth.ts';
-import { ApiError, apiSend } from './client.ts';
+import {
+  ApiError,
+  NetworkError,
+  apiGet,
+  apiSend,
+  isNetworkError,
+  onNetworkErrorText,
+  retrying
+} from './client.ts';
 import { mutation } from './mutations.ts';
 import { session } from './session.svelte.ts';
 
@@ -159,5 +167,62 @@ describe('mutation', () => {
     expect(seenDuring).toEqual(['a', 'b', 'c']);
     expect(client.getQueryData(['labels'])).toEqual(['a', 'b']);
     expect(client.getQueryState(['labels'])?.isInvalidated).toBe(true);
+  });
+});
+
+describe('no answer from the server', () => {
+  const OFFLINE = 'Fikk ikke kontakt. Sjekk nettet og prøv igjen.';
+  const asIs = { parse: (data: unknown) => data };
+  const failing = (message: string) => () => Promise.reject(new TypeError(message));
+
+  beforeEach(() => onNetworkErrorText(() => OFFLINE));
+
+  it('says so in words, never the browser’s «Load failed»', async () => {
+    for (const message of [
+      'Load failed',
+      'Failed to fetch',
+      'NetworkError when attempting to fetch resource.'
+    ]) {
+      vi.stubGlobal('fetch', failing(message));
+      const sent = await apiSend('POST', '/posts', { body: 'x' }).catch((e: unknown) => e);
+      expect(sent).toBeInstanceOf(NetworkError);
+      expect(sent).toMatchObject({ status: 0, message: OFFLINE });
+      const read = await apiGet('/posts/timeline', asIs).catch((e: unknown) => e);
+      expect(read).toMatchObject({ name: 'NetworkError', message: OFFLINE });
+    }
+  });
+
+  it('leaves a stopped request and an answer with an error as they are', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new DOMException('Stopped', 'AbortError')));
+    const stopped = await apiGet('/posts/timeline', asIs).catch((e: unknown) => e);
+    expect(isNetworkError(stopped)).toBe(false);
+    expect(stopped).toMatchObject({ name: 'AbortError' });
+    stubFetch(json({ error: 'Not allowed', code: 'forbidden' }, 403));
+    const refused = await apiSend('POST', '/posts', {}).catch((e: unknown) => e);
+    expect(isNetworkError(refused)).toBe(false);
+    expect(refused).toMatchObject({ status: 403, message: 'Not allowed' });
+  });
+
+  it('tries again with the same key after no answer, and not after a refusal', async () => {
+    const key = 'a'.repeat(32);
+    const keys: unknown[] = [];
+    let calls = 0;
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+      keys.push((init.headers as Record<string, string>)['Idempotency-Key']);
+      calls++;
+      return calls < 3 ? failing('Load failed')() : Promise.resolve(json({ id: 1 }, 201));
+    });
+    const send = () => apiSend('POST', '/posts', {}, asIs, { idempotencyKey: key });
+    await expect(retrying(send, [0, 0])).resolves.toEqual({ id: 1 });
+    expect(keys).toEqual([key, key, key]);
+
+    // Three times no answer: the last NetworkError is thrown
+    vi.stubGlobal('fetch', failing('Load failed'));
+    await expect(retrying(send, [0, 0])).rejects.toBeInstanceOf(NetworkError);
+
+    // The server said no: once is enough
+    const refused = stubFetch(json({ error: 'Too big', code: 'too_large' }, 413));
+    await expect(retrying(send, [0, 0])).rejects.toMatchObject({ status: 413 });
+    expect(refused).toHaveLength(1);
   });
 });

@@ -29,7 +29,9 @@ export const queryClient = new QueryClient({
       staleTime: 30_000,
       refetchOnWindowFocus: true,
       refetchOnReconnect: true,
-      retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status < 500)
+      // (a NetworkError is status 0: no answer, so it is tried again)
+      retry: (failures, error) =>
+        failures < 1 && !(error instanceof ApiError && error.status > 0 && error.status < 500)
     }
   }
 });

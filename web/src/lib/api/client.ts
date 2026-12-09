@@ -1,7 +1,8 @@
 // The only place in web/ that calls the API (ESLint keeps fetch inside lib/api).
 // Pages and components read through queries in ./queries and write through
 // mutations there. Every call carries the access token (./auth.ts, kept in memory) and is
-// retried once with a renewed token on 401.
+// retried once with a renewed token on 401. A call that gets no answer at all fails with a
+// NetworkError, whose message is said in words, never the browser's «Load failed».
 import { ApiErrorBody, type ErrorCode } from '#contracts';
 import { SignedOutError, freshToken, renewToken } from './auth.ts';
 import { markSignedOut } from './session.svelte.ts';
@@ -25,6 +26,45 @@ export class ApiError extends Error {
     this.status = status;
     this.code = extra.code;
     this.fields = extra.fields;
+  }
+}
+
+let networkText = () => 'Could not connect. Check your connection and try again.';
+
+/** The words for a NetworkError, in the user's language (set by the layout: lib/api has no UI). */
+export function onNetworkErrorText(text: () => string): void {
+  networkText = text;
+}
+
+/**
+ * No answer came: no network, the connection dropped, or the server could not be reached.
+ * fetch says so with a TypeError in the browser's words («Load failed» in Safari, «Failed to
+ * fetch» in Chrome, «NetworkError when attempting to fetch resource.» in Firefox); this says
+ * it in the user's. Status 0, as there was no answer.
+ */
+export class NetworkError extends ApiError {
+  constructor(cause?: unknown) {
+    super(0, networkText());
+    this.name = 'NetworkError';
+    this.cause = cause;
+  }
+}
+
+/** Whether `error` is a request that got no answer (not one that was stopped on purpose). */
+export function isNetworkError(error: unknown): boolean {
+  if (error instanceof NetworkError) return true;
+  if (error instanceof DOMException && error.name === 'AbortError') return false;
+  return error instanceof TypeError;
+}
+
+/** Runs a request, with the browser's network failures as NetworkError. */
+async function reach<T>(request: () => Promise<T>): Promise<T> {
+  try {
+    return await request();
+  } catch (error) {
+    throw isNetworkError(error) && !(error instanceof NetworkError)
+      ? new NetworkError(error)
+      : error;
   }
 }
 
@@ -91,11 +131,13 @@ export async function apiGet<T>(
   schema: Schema<T>,
   options: { signal?: AbortSignal } = {}
 ): Promise<T> {
-  const res = await authorized(path, {
-    headers: { Accept: 'application/json' },
-    signal: options.signal
+  const { res, body } = await reach(async () => {
+    const res = await authorized(path, {
+      headers: { Accept: 'application/json' },
+      signal: options.signal
+    });
+    return { res, body: await bodyOf(res) };
   });
-  const body = await bodyOf(res);
   if (!res.ok) throw errorFrom(res.status, body);
   return schema.parse(body);
 }
@@ -109,16 +151,21 @@ export async function publicGet<T>(
   schema: Schema<T>,
   options: { signal?: AbortSignal } = {}
 ): Promise<T> {
-  const res = await fetch(apiUrl(path), {
-    headers: { Accept: 'application/json' },
-    signal: options.signal
+  const { res, body } = await reach(async () => {
+    const res = await fetch(apiUrl(path), {
+      headers: { Accept: 'application/json' },
+      signal: options.signal
+    });
+    return { res, body: await bodyOf(res) };
   });
-  const body = await bodyOf(res);
   if (!res.ok) throw errorFrom(res.status, body);
   return schema.parse(body);
 }
 
 export type Method = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/** For a write that may be sent again: the server answers a repeat with the first answer. */
+export type SendOptions = { idempotencyKey?: string };
 
 /**
  * Write. Used by the mutations in ./queries (see ./mutations.ts). A plain object is sent as
@@ -129,33 +176,71 @@ export async function apiSend<T>(
   method: Method,
   path: string,
   body: unknown,
-  schema: Schema<T>
+  schema: Schema<T>,
+  options?: SendOptions
 ): Promise<T>;
 export async function apiSend<T>(
   method: Method,
   path: string,
   body?: unknown,
-  schema?: Schema<T>
+  schema?: Schema<T>,
+  options: SendOptions = {}
 ): Promise<T | undefined> {
   const isForm = body instanceof FormData;
-  const res = await authorized(path, {
-    method,
-    headers: {
-      Accept: 'application/json',
-      ...(body === undefined || isForm ? {} : { 'Content-Type': 'application/json' })
-    },
-    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body)
+  const { res, parsed } = await reach(async () => {
+    const res = await authorized(path, {
+      method,
+      headers: {
+        Accept: 'application/json',
+        ...(body === undefined || isForm ? {} : { 'Content-Type': 'application/json' }),
+        ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {})
+      },
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body)
+    });
+    return { res, parsed: await bodyOf(res) };
   });
-  const parsed = await bodyOf(res);
   if (!res.ok) throw errorFrom(res.status, parsed);
   return schema ? schema.parse(parsed) : undefined;
 }
 
+/**
+ * A random key for Idempotency-Key, `length` hex digits. crypto.randomUUID is only there on
+ * https and localhost; getRandomValues works on the dev server's http too.
+ */
+export function newKey(length = 32): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(Math.ceil(length / 2)));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, length);
+}
+
+/**
+ * Runs `send` again when it gets no answer (NetworkError), after each pause in `pauses`
+ * (two tries more by default). Only for writes the server cannot do twice: reads, or writes
+ * with an Idempotency-Key. Any other error, or the last NetworkError, is thrown.
+ */
+export async function retrying<T>(
+  send: () => Promise<T>,
+  pauses: readonly number[] = [1000, 3000]
+): Promise<T> {
+  for (const pause of pauses) {
+    try {
+      return await send();
+    } catch (error) {
+      if (!isNetworkError(error)) throw error;
+      await new Promise((done) => setTimeout(done, pause));
+    }
+  }
+  return send();
+}
+
 /** Reads a file (a picture) with the login, as a Blob; errors are ApiErrors. */
 export async function apiBlob(path: string, options: { signal?: AbortSignal } = {}): Promise<Blob> {
-  const res = await authorized(path, { signal: options.signal });
-  if (!res.ok) throw errorFrom(res.status, await bodyOf(res));
-  return res.blob();
+  return reach(async () => {
+    const res = await authorized(path, { signal: options.signal });
+    if (!res.ok) throw errorFrom(res.status, await bodyOf(res));
+    return res.blob();
+  });
 }
 
 /**
@@ -163,12 +248,14 @@ export async function apiBlob(path: string, options: { signal?: AbortSignal } = 
  * without a login use publicGet. Errors are ApiErrors, as for the other calls.
  */
 export async function apiOpen<T>(path: string, body: unknown, schema: Schema<T>): Promise<T> {
-  const res = await fetch(apiUrl(path), {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+  const { res, parsed } = await reach(async () => {
+    const res = await fetch(apiUrl(path), {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    return { res, parsed: await bodyOf(res) };
   });
-  const parsed = await bodyOf(res);
   if (!res.ok) throw errorFrom(res.status, parsed);
   return schema.parse(parsed);
 }
@@ -190,10 +277,13 @@ export function filenameFrom(disposition: string | null, fallback: string): stri
  * server gives it. The whole file is read into memory first, as v1 did.
  */
 export async function apiDownload(path: string, fallbackName: string): Promise<string> {
-  const res = await authorized(path, {});
-  if (!res.ok) throw errorFrom(res.status, await bodyOf(res));
+  const { res, blob } = await reach(async () => {
+    const res = await authorized(path, {});
+    if (!res.ok) throw errorFrom(res.status, await bodyOf(res));
+    return { res, blob: await res.blob() };
+  });
   const name = filenameFrom(res.headers.get('Content-Disposition'), fallbackName);
-  const url = URL.createObjectURL(await res.blob());
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

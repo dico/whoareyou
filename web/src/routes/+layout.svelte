@@ -49,7 +49,7 @@
   import { meQuery } from '#lib/api/queries/auth.ts';
   import { feedQuery } from '#lib/api/queries/notifications.ts';
   import { mediaUrl } from '#lib/api/media.ts';
-  import { ApiError } from '#lib/api/client.ts';
+  import { ApiError, onNetworkErrorText } from '#lib/api/client.ts';
   import { initialLocale, isLocale, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
 
   let { children }: { children: Snippet } = $props();
@@ -83,6 +83,8 @@
   // Signed in or out (also in another tab), asked once before the first render (the page it
   // opens on); public pages don't ask
   const stopSession = watchSession(queryClient, { check: !untrack(() => publicPage) });
+  // A call that got no answer says so in words, wherever its message is shown
+  onNetworkErrorText(() => t('ui.offline'));
   // Failed writes are reported here, unless the screen shows the error itself
   // A write the role does not allow (403) says so in words (lib/domain/permissions.ts).
   onMutationError((error) =>

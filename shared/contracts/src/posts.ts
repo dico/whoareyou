@@ -313,10 +313,14 @@ export type PostCreated = z.infer<typeof PostCreated>;
 
 /**
  * POST /api/posts/:uuid/media (v1) answers with the files and the day most of the photos
- * were taken (YYYY-MM-DD, from EXIF; null when none or today). v2 reads only the day, and
+ * were taken (YYYY-MM-DD, from EXIF; null when none or today). v2 sends one file at a time and
+ * reads the day each was taken (taken_at), to work out the post's day from all of them;
  * anything else counts as no day: the photos are saved either way.
  */
-export const MediaAdded = z.object({ suggestedDate: z.string().nullable().catch(null) });
+export const MediaAdded = z.object({
+  suggestedDate: z.string().nullable().catch(null),
+  media: z.array(z.object({ taken_at: z.string().nullable().catch(null) })).catch([])
+});
 export type MediaAdded = z.infer<typeof MediaAdded>;
 
 /** POST /api/posts/:uuid/comments and the portal's. */

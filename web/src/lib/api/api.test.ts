@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { msUntilExpiry } from './auth.ts';
 import { ApiError, errorFrom, filenameFrom } from './client.ts';
 import { createSseParser } from './sse.ts';
+import { photosDay } from './queries/posts.ts';
 
 describe('createSseParser', () => {
   it('yields the data of each complete message and skips comments and retry', () => {
@@ -80,5 +81,21 @@ describe('filenameFrom', () => {
   it('falls back when there is no name', () => {
     expect(filenameFrom(null, 'export.zip')).toBe('export.zip');
     expect(filenameFrom('attachment', 'export.zip')).toBe('export.zip');
+  });
+});
+
+describe('photosDay', () => {
+  const today = '2026-12-05';
+
+  it('takes the day more than half the photos share, else the middle one', () => {
+    expect(photosDay(['2026-11-20', '2026-11-20', '2026-10-01'], today)).toBe('2026-11-20');
+    expect(photosDay(['2026-11-20', '2026-10-01', '2026-09-01', '2026-11-02'], today)).toBe(
+      '2026-11-02'
+    );
+  });
+
+  it('gives no day without dates, or when it is today', () => {
+    expect(photosDay([], today)).toBeNull();
+    expect(photosDay([today, today, '2026-11-20'], today)).toBeNull();
   });
 });

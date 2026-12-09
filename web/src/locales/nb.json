@@ -948,6 +948,9 @@
       "members": "Merk medlemmer",
       "membersOf": "Medlemmer i {name}",
       "membersAll": "Merk alle ({count})",
+      "partlyPhotos": "Innlegget er delt, men {missing} av {count} bilder kom ikke fram.",
+      "partlyAttachments": "Innlegget er delt, men {missing} av {count} vedlegg kom ikke fram.",
+      "uploading": "Laster opp {n} av {count} …",
       "membersAllHint": "Alle som var med i gruppen og levde den {date}",
       "membersThen": "Medlemmer i {name} den {date}",
       "notThen": {
@@ -3289,6 +3292,7 @@
       "rows": "{count} rader",
       "count": "{shown} av {total}",
       "csv": "Last ned CSV",
+    "offline": "Fikk ikke kontakt. Sjekk nettet og prøv igjen.",
       "print": "Skriv ut",
       "sortBy": "Sorter etter",
       "asc": "stigende",

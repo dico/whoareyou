@@ -948,6 +948,9 @@
       "members": "Tag members",
       "membersOf": "Members of {name}",
       "membersAll": "Tag everyone ({count})",
+      "partlyPhotos": "The post is shared, but {missing} of {count} photos did not get through.",
+      "partlyAttachments": "The post is shared, but {missing} of {count} attachments did not get through.",
+      "uploading": "Uploading {n} of {count} …",
       "membersAllHint": "Everyone who was in the group and alive on {date}",
       "membersThen": "Members of {name} on {date}",
       "notThen": {
@@ -3289,6 +3292,7 @@
       "rows": "{count} rows",
       "count": "{shown} of {total}",
       "csv": "Download CSV",
+    "offline": "Couldn't connect. Check your connection and try again.",
       "print": "Print",
       "sortBy": "Sort by",
       "asc": "ascending",
