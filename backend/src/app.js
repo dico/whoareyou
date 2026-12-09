@@ -40,6 +40,7 @@ import {
   contactDirectoryRoute,
   contactProfileRoute,
   contactReportRoute,
+  profileLinksRoute,
   relationshipGraphRoute
 } from './http/routes/contacts.ts';
 import {
@@ -209,6 +210,7 @@ app.get('/api/events', authenticate, tenantScope, eventsRoute);
 // v2 routes that sit inside a v1 area go before that area's router
 app.get('/api/contacts/directory', authenticate, tenantScope, contactDirectoryRoute);
 app.get('/api/contacts/:uuid/profile', authenticate, tenantScope, contactProfileRoute);
+app.post('/api/contacts/by-links', authenticate, tenantScope, profileLinksRoute);
 app.get('/api/relationships/graph', authenticate, tenantScope, relationshipGraphRoute);
 app.post('/api/reports/contacts', authenticate, tenantScope, contactReportRoute);
 app.get('/api/companies/directory', authenticate, tenantScope, groupDirectoryRoute);

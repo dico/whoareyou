@@ -1,11 +1,12 @@
 // v2's routes for people and their relationships. Thin: read the request, call the domain, answer.
 // Mounted in app.js before v1's contact routes, under authenticate + tenantScope.
 import type { RequestHandler } from 'express';
-import { ContactReportRequest, type ContactSaved } from '../../contracts.ts';
+import { ContactReportRequest, ProfileLinksRequest, type ContactSaved } from '../../contracts.ts';
 import { requireMember } from '../../domain/contacts/access.ts';
 import { contactDetail, type ContactRow } from '../../domain/contacts/detail.ts';
 import { contactProfile } from '../../domain/contacts/profile.ts';
 import { contactReport } from '../../domain/contacts/report.ts';
+import { findByProfileLinks } from '../../domain/contacts/profile-links.ts';
 import { directory } from '../../domain/contacts/queries.ts';
 import { recordView } from '../../domain/contacts/service.ts';
 import { relationshipGraph } from '../../domain/relationships/queries.ts';
@@ -16,6 +17,19 @@ import { parse } from '../parse.ts';
 export const contactDirectoryRoute: RequestHandler = async (req, res, next) => {
   try {
     res.json(await directory(ctxFromRequest(req)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /api/contacts/by-links: who has these LinkedIn or Facebook profiles as a contact field
+ * («Hent fra profil»). A read sent as POST: the profile's link and its family's.
+ */
+export const profileLinksRoute: RequestHandler = async (req, res, next) => {
+  try {
+    const { urls } = parse(ProfileLinksRequest, req.body);
+    res.json(await findByProfileLinks(ctxFromRequest(req), urls));
   } catch (err) {
     next(err);
   }

@@ -65,6 +65,7 @@ The refresh token is never in a body. Every way in sets it as the httpOnly cooki
 |--------|----------|-------------|
 | GET | `/directory` | Everyone the caller can see (not themselves), in one list, for the app's people list |
 | GET | `/:uuid/profile` | The app's person page: the person, fields, addresses, groups, relationships, household, recent posts |
+| POST | `/by-links` | «Hent fra profil»: `{ urls: [...] }` (1–100 LinkedIn/Facebook profile links) → `{ links: [{ url, people }] }`, one per link in order: the people the caller can see whose linkedin/facebook (or website) field is the same profile, however it is written (`profileLinkKey` in [profile-links.ts](../shared/contracts/src/profile-links.ts)). A read sent as POST |
 | GET | `/` | List contacts (search, filter, sort, paginate). Filters: `label` (name), `company` (uuid) + optional `company_active=true` (current members only) and `company_subgroups=true` (include members of subgroups — used by group tagging), `favorite`, `birth_year` |
 | GET | `/:uuid` | Contact detail with photos, fields, labels, relationships, addresses |
 | POST | `/` | Create contact |
