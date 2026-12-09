@@ -401,8 +401,11 @@
     min-width: 0;
   }
 
+  /* «Robert med Anne Lisbeth, Arne, Harald, Christine og Teo» wraps between the names; a long
+     run that could not wrap pushed past the screen, and iOS then zoomed out the whole page. */
   .line {
     line-height: var(--leading-tight);
+    overflow-wrap: anywhere;
   }
 
   .name {
@@ -416,7 +419,7 @@
 
   .joiner {
     color: var(--text-2);
-    white-space: pre;
+    white-space: pre-wrap;
   }
 
   .meta {
