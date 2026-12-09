@@ -53,10 +53,12 @@ playwright() {
 case $mode in
   web-check)
     status=0
+    # The contracts' own check too, as the Dockerfile runs it: a type error there stops the
+    # image on Docker Hub, and nothing reaches prod.
     # shellcheck disable=SC2086
     docker run --rm $web_mounts \
       -v "$p-web-nm:/src/web/node_modules" -v "$p-contracts-nm:/src/shared/contracts/node_modules" \
-      -w /src/web node:24-alpine sh -c "$install_web && npm run check" || status=$?
+      -w /src/web node:24-alpine sh -c "$install_web && npm run check --prefix /src/shared/contracts && npm run check" || status=$?
     give_back
     exit $status
     ;;

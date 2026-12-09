@@ -38,6 +38,17 @@ const FACEBOOK_NOT_PEOPLE = new Set([
   "search",
 ]);
 
+/**
+ * The WHATWG URL that both Node and the browser have. The contracts are compiled with the
+ * ES library only (no DOM, no Node types), so the part used here is named by hand.
+ */
+type ParsedUrl = {
+  readonly hostname: string;
+  readonly pathname: string;
+  readonly searchParams: { get(name: string): string | null };
+};
+const WebUrl = (globalThis as unknown as { URL: new (input: string) => ParsedUrl }).URL;
+
 function decoded(text: string): string {
   try {
     return decodeURIComponent(text);
@@ -85,9 +96,9 @@ export function profileLinkKey(
     return null;
   }
 
-  let url: URL;
+  let url: ParsedUrl;
   try {
-    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    url = new WebUrl(/^https?:\/\//i.test(text) ? text : `https://${text}`);
   } catch {
     return null;
   }
