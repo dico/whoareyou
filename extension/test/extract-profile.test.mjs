@@ -1,0 +1,264 @@
+// extractLinkedIn() and extractFacebook() on saved pages modelled on LinkedIn's and Facebook's
+// own markup (test/fixtures/*.html, written by hand: nothing here was fetched from either
+// site, and no request leaves the browser). page.evaluate sends each function's source to the
+// page the same way chrome.scripting.executeScript({ func }) does, so this also proves they
+// are self-contained. Each page is served at a made-up address on the real host via
+// page.route.
+//
+// Run: node --test extension/test/extract-profile.test.mjs   (uses playwright-core from web/node_modules)
+// Set CHROME_PATH to a Chrome/Chromium binary if Playwright's own browser is not installed.
+
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extractFacebook, extractLinkedIn } from '../extract-profile.js';
+
+const require = createRequire(new URL('../../web/package.json', import.meta.url));
+const { chromium } = require('playwright-core');
+
+let browser;
+let page;
+
+before(async () => {
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  page = await browser.newPage();
+});
+after(async () => browser?.close());
+
+const fixture = (name) => readFile(new URL(`fixtures/${name}`, import.meta.url), 'utf8');
+
+/** Serves `html` at `url` (everything else is a 404, so nothing goes out) and runs `fn`. */
+async function read(fn, url, html) {
+  await page.unroute('**/*');
+  await page.route('**/*', (route) =>
+    route.request().isNavigationRequest()
+      ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: html })
+      : route.fulfill({ status: 404, body: '' })
+  );
+  await page.goto(url);
+  return page.evaluate(fn);
+}
+
+test('LinkedIn profile (Norwegian): top card, jobs with a company of two roles, education', async () => {
+  const p = await read(
+    extractLinkedIn,
+    'https://www.linkedin.com/in/marte-haugen-4b1a2c/?miniProfileUrn=urn%3Ali%3Afs#x',
+    await fixture('linkedin-profile-nb.html')
+  );
+  assert.equal(p.v, 1);
+  assert.equal(p.kind, 'profile');
+  assert.equal(p.source, 'linkedin');
+  assert.equal(p.url, 'https://www.linkedin.com/in/marte-haugen-4b1a2c/');
+  assert.equal(p.name, 'Marte Haugen');
+  assert.equal(p.headline, 'Prosjektleder i Fosen IKT | Digitalisering i kommunene');
+  assert.equal(p.location, 'Trondheim, Trøndelag, Norge');
+  // og:image is LinkedIn's grey shape; the top card has the real picture
+  assert.match(p.photo_url, /^https:\/\/media\.licdn\.com\/dms\/image\/.*profile-displayphoto/);
+  assert.equal(p.hometown, null);
+  assert.equal(p.birthday, null);
+  assert.deepEqual(p.family, []);
+  assert.deepEqual(p.jobs, [
+    {
+      company: 'Fosen IKT',
+      title: 'Prosjektleder',
+      start: { year: 2021, month: 3 },
+      end: null,
+      current: true
+    },
+    {
+      company: 'NAV',
+      title: 'Seniorrådgiver',
+      start: { year: 2019, month: 8 },
+      end: { year: 2021, month: 2 },
+      current: false
+    },
+    {
+      company: 'NAV',
+      title: 'Rådgiver',
+      start: { year: 2017, month: 1 },
+      end: { year: 2019, month: 7 },
+      current: false
+    },
+    {
+      company: 'Trondheim kommune',
+      title: 'Sommervikar',
+      start: { year: 2014, month: null },
+      end: { year: 2016, month: null },
+      current: false
+    }
+  ]);
+  assert.deepEqual(p.education, [
+    {
+      school: 'NTNU Norges teknisk-naturvitenskapelige universitet',
+      degree: 'Master, Industriell økonomi',
+      start_year: 2011,
+      end_year: 2016
+    },
+    { school: 'Strinda videregående skole', degree: null, start_year: 2008, end_year: 2011 }
+  ]);
+});
+
+test('LinkedIn /details/experience/ (English): the whole list, the name from the title', async () => {
+  const p = await read(
+    extractLinkedIn,
+    'https://www.linkedin.com/in/lars-%C3%B8deg%C3%A5rd/details/experience/',
+    await fixture('linkedin-details-experience-en.html')
+  );
+  assert.equal(p.url, 'https://www.linkedin.com/in/lars-%C3%B8deg%C3%A5rd/');
+  assert.equal(p.name, 'Lars Ødegård');
+  assert.equal(p.photo_url, null);
+  assert.equal(p.location, null);
+  assert.deepEqual(p.education, []);
+  assert.deepEqual(
+    p.jobs.map((j) => [j.company, j.title, j.start, j.end, j.current]),
+    [
+      ['Byåsen IL', 'Head Coach', { year: 2022, month: 9 }, null, true],
+      ['Kahoot!', 'Software Engineer', { year: 2018, month: 6 }, { year: 2022, month: 8 }, false],
+      ['Equinor', 'Intern', { year: 2017, month: 6 }, { year: 2017, month: 8 }, false]
+    ]
+  );
+});
+
+test('LinkedIn: a page with nothing on it still gives the address and the title’s name', async () => {
+  const p = await read(
+    extractLinkedIn,
+    'https://no.linkedin.com/in/kari-nordmann/details/education/',
+    '<!doctype html><html><head><title>(12) Kari Nordmann | LinkedIn</title></head><body><main></main></body></html>'
+  );
+  assert.equal(p.url, 'https://www.linkedin.com/in/kari-nordmann/');
+  assert.equal(p.name, 'Kari Nordmann');
+  assert.deepEqual(p.jobs, []);
+  assert.deepEqual(p.education, []);
+});
+
+test('LinkedIn without the doubled texts (a newer layout): the lines as they are shown', async () => {
+  const p = await read(
+    extractLinkedIn,
+    'https://www.linkedin.com/in/per-hansen/',
+    `<!doctype html><html><head><title>Per Hansen | LinkedIn</title></head><body><main>
+       <section><h1>Per Hansen</h1><div class="text-body-medium">Lærer</div></section>
+       <section><h2>Erfaring</h2><ul>
+         <li><div><p>Lærer</p><p>Lilleby skole · Heltid</p><p>aug. 2015 – nå · 9 år 5 mnd</p></div></li>
+       </ul></section>
+       <section><h2>Utdanning</h2><ul>
+         <li><div><p>Høgskolen i Sør-Trøndelag</p><p>Bachelor, Lærerutdanning</p><p>2011 – 2015</p></div></li>
+       </ul></section>
+     </main></body></html>`
+  );
+  assert.equal(p.name, 'Per Hansen');
+  assert.equal(p.headline, 'Lærer');
+  assert.deepEqual(p.jobs, [
+    { company: 'Lilleby skole', title: 'Lærer', start: { year: 2015, month: 8 }, end: null, current: true }
+  ]);
+  assert.deepEqual(p.education, [
+    { school: 'Høgskolen i Sør-Trøndelag', degree: 'Bachelor, Lærerutdanning', start_year: 2011, end_year: 2015 }
+  ]);
+});
+
+test('Facebook (Norwegian): «Personlig informasjon», education, and the open «Familiemedlemmer»', async () => {
+  const p = await read(
+    extractFacebook,
+    'https://www.facebook.com/christine.andresen/?locale=nb_NO',
+    await fixture('facebook-profile-nb.html')
+  );
+  assert.equal(p.source, 'facebook');
+  assert.equal(p.url, 'https://www.facebook.com/christine.andresen');
+  assert.equal(p.name, 'Christine Andresen');
+  assert.equal(p.headline, null);
+  assert.match(p.photo_url, /^https:\/\/scontent-arn2-1\.xx\.fbcdn\.net\/v\/t39\.30808-1\/christine_n\.jpg\?/);
+  assert.equal(p.location, 'Myking, Hordaland, Norway');
+  assert.equal(p.hometown, 'Bergen, Hordaland');
+  assert.deepEqual(p.birthday, { day: 9, month: 1, year: null });
+  assert.deepEqual(p.education, [
+    { school: 'Garnes VGS', degree: null, start_year: null, end_year: 1996 }
+  ]);
+  assert.deepEqual(p.jobs, []);
+  assert.equal(p.family_count, 11);
+  assert.deepEqual(p.family, [
+    { name: 'Kiara Andresen', relation: 'Datter', url: 'https://www.facebook.com/kiara.andresen' },
+    {
+      name: 'Jonas Andresen',
+      relation: 'Sønn',
+      url: 'https://www.facebook.com/profile.php?id=100012345678901'
+    },
+    { name: 'Robert Andresen', relation: 'Bror', url: 'https://www.facebook.com/robert.andresen.7' },
+    { name: 'Åse Andresen', relation: 'Mor', url: 'https://www.facebook.com/aase.andresen' },
+    {
+      name: 'Emma Lie',
+      relation: 'Niese',
+      url: 'https://www.facebook.com/profile.php?id=100099887766'
+    },
+    { name: 'Eirik Lunde', relation: 'Fetter', url: 'https://www.facebook.com/eirik.lunde' },
+    { name: 'Ingrid Lunde', relation: 'Kusine', url: 'https://www.facebook.com/ingrid.lunde.3' }
+  ]);
+});
+
+test('Facebook with «Familiemedlemmer» closed: no names, only how many', async () => {
+  const html = (await fixture('facebook-profile-nb.html')).replace(
+    /<!--DIALOG-->[\s\S]*<!--\/DIALOG-->/,
+    ''
+  );
+  const p = await read(extractFacebook, 'https://www.facebook.com/christine.andresen', html);
+  assert.equal(p.name, 'Christine Andresen');
+  assert.deepEqual(p.family, []);
+  assert.equal(p.family_count, 11);
+  // A post on the page («Bor i Oslo nå», «Fra turen i går», «3. mars») is never read
+  assert.equal(p.location, 'Myking, Hordaland, Norway');
+  assert.equal(p.hometown, 'Bergen, Hordaland');
+  assert.deepEqual(p.birthday, { day: 9, month: 1, year: null });
+});
+
+test('Facebook profile.php?id= (English «About»): work, studies, birthday, family list', async () => {
+  const p = await read(
+    extractFacebook,
+    'https://m.facebook.com/profile.php?id=100004&sk=about_family&__tn__=x',
+    await fixture('facebook-about-en.html')
+  );
+  assert.equal(p.url, 'https://www.facebook.com/profile.php?id=100004');
+  assert.equal(p.name, 'Ola Nordby');
+  assert.match(p.photo_url, /^https:\/\/scontent\.fosl3-1\.fna\.fbcdn\.net\/v\/t39\.30808-1\/ola_n\.jpg/);
+  assert.equal(p.location, 'Trondheim, Norway');
+  assert.equal(p.hometown, 'Steinkjer');
+  assert.deepEqual(p.birthday, { day: 3, month: 3, year: 1985 });
+  assert.deepEqual(p.jobs, [
+    { company: 'Fosen IKT', title: null, start: null, end: null, current: true },
+    { company: 'Lilleby skole', title: 'Teacher', start: null, end: null, current: false }
+  ]);
+  assert.deepEqual(p.education, [
+    { school: 'NTNU', degree: 'Computer Science', start_year: null, end_year: null },
+    { school: 'Strinda videregående skole', degree: null, start_year: null, end_year: 2005 }
+  ]);
+  assert.equal(p.family_count, 3);
+  assert.deepEqual(p.family, [
+    { name: 'Kari Nordby', relation: 'Married to', url: 'https://www.facebook.com/kari.nordby' },
+    { name: 'Ella Nordby', relation: 'Daughter', url: 'https://www.facebook.com/ella.nordby' },
+    { name: 'Leif Nordby', relation: 'Father', url: 'https://www.facebook.com/leif.nordby.9' },
+    {
+      name: 'Per Nordby',
+      relation: 'Brother-in-law',
+      url: 'https://www.facebook.com/profile.php?id=100055'
+    }
+  ]);
+});
+
+test('Facebook birthdays as they are written, Norwegian and English', async () => {
+  const cases = [
+    ['9. januar', { day: 9, month: 1, year: null }],
+    ['9. januar 1980', { day: 9, month: 1, year: 1980 }],
+    ['31. des.', { day: 31, month: 12, year: null }],
+    ['January 9', { day: 9, month: 1, year: null }],
+    ['January 9, 1980', { day: 9, month: 1, year: 1980 }],
+    ['Født 3. mai 1990', { day: 3, month: 5, year: 1990 }],
+    ['Singel', null],
+    ['40. januar', null]
+  ];
+  for (const [text, want] of cases) {
+    const p = await read(
+      extractFacebook,
+      'https://www.facebook.com/someone',
+      `<!doctype html><html><head><title>Someone | Facebook</title></head><body><div role="main"><h1>Someone</h1><div><span>${text}</span></div></div></body></html>`
+    );
+    assert.deepEqual(p.birthday, want, `«${text}»`);
+  }
+});
