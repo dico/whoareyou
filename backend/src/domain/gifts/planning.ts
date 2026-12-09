@@ -657,9 +657,13 @@ async function pastWith(
     };
     for (const g of gifts) {
       if (g.order_type === 'outgoing' && keysOf(g.people.recipients).some((k) => keys.has(k))) {
-        entry(g)?.gave.push({ title: titleOf(g), price: g.price ?? g.product_price });
+        entry(g)?.gave.push({ title: titleOf(g), price: g.price ?? g.product_price, product_uuid: g.product_uuid });
       } else if (g.order_type === 'incoming' && keysOf(g.people.givers).some((k) => keys.has(k))) {
-        entry(g)?.got.push({ title: titleOf(g), to: g.people.recipients.map(participantFirstName) });
+        entry(g)?.got.push({
+          title: titleOf(g),
+          to: g.people.recipients.map(participantFirstName),
+          product_uuid: g.product_uuid
+        });
       }
     }
     return [...byEvent.values()]

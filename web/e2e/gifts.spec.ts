@@ -165,7 +165,8 @@ test('an occasion is under Anledninger, and ⌄ by its name switches to another'
   await page.getByRole('link', { name: /Ella 8 år/ }).click(FIRST);
   await expect(page).toHaveURL(/\/gifts\/events\/e-ella26$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Ella 8 år' })).toBeVisible();
-  // The section's bar above the heading: «Gaver» and its parts, with Anledninger marked
+  // The section's bar above the heading: «Gaver» and its parts. Anledninger is the way to
+  // the list (darker, not underlined as on the list itself).
   const nav = page.getByRole('main').getByRole('navigation', { name: 'Gaver' });
   await expect(nav.getByRole('link')).toHaveText([
     'Gaver',
@@ -173,15 +174,39 @@ test('an occasion is under Anledninger, and ⌄ by its name switches to another'
     'Ønskelister',
     'Produkter'
   ]);
-  await expect(nav.getByRole('link', { name: 'Anledninger' })).toHaveAttribute(
-    'aria-current',
-    'true'
-  );
+  const tab = nav.getByRole('link', { name: 'Anledninger' });
+  await expect(tab).toHaveAttribute('aria-current', 'true');
+  await expect(tab).toHaveAttribute('href', '/gifts/events');
 
   await page.getByRole('button', { name: 'Bytt anledning' }).click();
   await page.getByRole('menuitemradio', { name: /Jul 2026/ }).click();
   await expect(page).toHaveURL(/\/gifts\/events\/e-jul26$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Jul 2026' })).toBeVisible();
+
+  // «Ny anledning» is the last in ⌄, and opens the sheet for a new one
+  await page.getByRole('button', { name: 'Bytt anledning' }).click();
+  const menu = page.getByRole('menu', { name: 'Bytt anledning' });
+  await expect(menu.getByRole('menuitem').last()).toHaveText('Ny anledning');
+  await menu.getByRole('menuitem', { name: 'Ny anledning' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Ny hendelse' });
+  await expect(sheet.getByLabel('Navn på hendelse')).toHaveValue('Jul 2026');
+  await sheet.getByRole('button', { name: 'Avbryt' }).click();
+
+  // The tab goes to the list, with «Ny anledning»
+  await tab.click();
+  await expect(page).toHaveURL(/\/gifts\/events$/);
+  await expect(page.getByRole('button', { name: 'Ny anledning' }).first()).toBeVisible();
+});
+
+test('an occasion that is over, with nothing coming, offers the next Christmas', async ({
+  page
+}) => {
+  await page.clock.setFixedTime(new Date('2027-01-10T12:00:00+01:00'));
+  await page.goto('/gifts/events/e-jul26');
+  await expect(page.getByRole('heading', { level: 1, name: 'Jul 2026' })).toBeVisible(FIRST);
+  await page.getByRole('button', { name: 'Planlegg Jul 2027' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Ny hendelse' });
+  await expect(sheet.getByLabel('Navn på hendelse')).toHaveValue('Jul 2027');
 });
 
 test('old links: ?event= and v1’s ideas go to the occasion’s page', async ({ page }) => {

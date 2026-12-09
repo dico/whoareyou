@@ -26,12 +26,13 @@ Reglene for hvordan appen (`web/`) ser ut og oppfører seg. Komponentene står i
 
 ## 3. Navigasjon
 
-- **En seksjons navigasjon står øverst, over sidetittelen** (Gaver: Anledninger | Ønskelister | Produkter). Det som står under tittelen, hører til det tittelen handler om.
+- **En seksjons navigasjon står øverst, over sidetittelen** (Gaver: Anledninger | Ønskelister | Produkter). Det som står under tittelen, hører til det tittelen handler om. En fane er understreket bare på sin egen liste; på en side under den (en anledning, et produkt) er den bare mørkere, så den leser som veien til lista og ikke som «her er du».
 - **Valg under tittelen endrer innholdet, ikke siden.** Et `Segmented` eller faner under «Jul 2026» skal aldri ta deg ut av julen.
 - **Alt som ser ut som en fane eller lenke, er klikkbart.** En seksjonsetikett som ikke er en lenke, skal ikke se ut som en fane.
 - **Tilbake-lenke** («‹ Anledninger») over tittelen når siden ligger under en liste.
 - **Filter og åpning er to ting.** Å klikke en gruppe i et filterkort filtrerer listen. Det finnes alltid en synlig vei til selve gruppen («Åpne gruppen →»).
 - **Hurtigvisning (`PersonPeek`)** brukes der man vil se en person uten å forlate siden: Opprydding, kartet, gruppesidene og listene. Lenken går fortsatt til personsiden, men et vanlig klikk (eller Enter) åpner hurtigvisningen (`peekLink`); ⌘/Ctrl-klikk og «Åpne siden» i panelet åpner hele siden. Navnet man kom fra, er markert så lenge panelet er åpent (`peeking`), og Escape lukker og gir fokus tilbake. Hovedlisten i Personer beholder klikk på raden til personsiden; der åpner ansiktet hurtigvisningen.
+- **Et produktnavn åpner produktpanelet** (`ProductPeek`, `peekProduct(uuid)`, `productPeekLink`), på samme måte: i gaveplanen, i «Fått», under «Tidligere år» og på kortene i Produkter. Panelet har bildet, butikkene med pris, hvem som har fått eller ønsket det og når, lignende produkter, «Endre», «Slå sammen med et annet produkt» og «Åpne siden». Man forlater aldri planen for å se på et produkt.
 
 ## 4. Verktøylinjer
 
@@ -52,9 +53,11 @@ Reglene for hvordan appen (`web/`) ser ut og oppfører seg. Komponentene står i
 - **Ark med skjema:** «Slett …» er en rød `danger`-knapp **til venstre i bunnlinjen**, og «Avbryt» og «Lagre» står til høyre. Den står aldri som en grå knapp inne i skjemaet. Det er én løsning i `Sheet`, brukt i alle redigeringsark: `remove={{ label, onclick, loading }}` (og `icon` for «Slutt å dele» eller «Fjern relasjonen»). På telefon står den på en egen linje under.
 - **Et ark som åpnes fra et kort som også kan stå i et ark** (et innlegg i Minner eller på kartet), åpnes av en vert i layouten (`PostSheets`), ikke inne i kortet. Det er bare ett ark om gangen. Unntaket er et ark som står inne i det åpne arket (bildeviseren til et innlegg i et ark): det legger seg oppå, og det under kommer tilbake når det lukkes. Et ark som skal erstatte kortets ark (Endre, Flytt), hører derfor hjemme i verten.
 - **Et redigeringsark inneholder bare det som redigeres.** Historikk og bruk (hvem fikk produktet) hører hjemme i visningen av tingen, ikke i «Endre».
-- **En ting som brukes mange steder har en egen side** (et produkt: `/gifts/products/<uuid>`), med bilde, fakta, «Endre» (`secondary`) og historikken. Et klikk på kortet i lista åpner siden, ikke redigeringsarket.
+- **En ting som brukes mange steder har en egen side** (et produkt: `/gifts/products/<uuid>`), med bilde, fakta, «Endre» (`secondary`) og historikken. Et klikk på kortet i lista åpner panelet (§3), ikke redigeringsarket; ⌘/Ctrl-klikk og «Åpne siden» åpner siden.
+- **«Slå sammen med et annet produkt»** står i ⋯ på hver gave og idé med et produkt (Gitt og Fått) og i produktpanelet.
+- **En lenke som ikke kan leses** (bot-beskyttelse, tidsavbrudd, ingen produktdata) lagrer ingenting av seg selv. Produktskjemaet åpnes med lenken og et navn fra adressen (`nameFromUrl`), og en kort toast sier hvorfor. En lenke som leses, legges til i ett steg.
 - **Et felt som er tomt, men som vi vet noe om, fylles ut og sier hvorfra** (prisen fra siste gave: «Sist betalt 7 990 (Jul 2026)»).
-- **«Dupliser»** står i tingens ⋯ og i redigeringsarket. Det åpner det samme arket som en kopi («Kopi av gaven», med en linje om at originalen blir som den er), så man bytter mottaker eller anledning før man lagrer. Det som hører til originalen (notatet, at den er kjøpt), blir ikke med.
+- **«Dupliser»** står i tingens ⋯ og i redigeringsarket. Det åpner det samme arket som en kopi («Kopi av gaven», med en linje om at originalen blir som den er). «Til» er tom med markøren der, for en kopi er den samme gaven til noen andre; produkt, pris og anledning blir med. Det som hører til originalen (notatet, at den er kjøpt), blir ikke med.
 - **En lenke til en ting på en side** (`/gifts?person=<uuid>`) åpner tingen der den står, ruller fram til den og markerer den et øyeblikk. Står den ikke der, åpnes det som finnes om den (historikken), med «Legg til på listen».
 
 ## 6. Lister, rader og kort
@@ -70,7 +73,7 @@ Reglene for hvordan appen (`web/`) ser ut og oppfører seg. Komponentene står i
 - **Fliser i et rutenett er like høye** (innstillingene: `Tile` med `icon`). Tittel og beskrivelse står på én linje hver, med ellipse og hele teksten i `title`. Beskrivelsen er kort, om lag 30 tegn, så den får plass på en telefon også: hva du finner der («Passord, tofaktor og enheter»), ikke en forklaring.
 - **Et av/på-valg per rad** som er viktig å se (et ønske som bare er for husstanden), er en liten knapp ved siden av raden: et stille ikon når det er av, og en farget pille med ord («Bare hjemme») når det er på. På telefon står ordene under tittelen, så tittelen får plassen. Det samme valget står også i arket, med en forklaring.
 - **Over budsjett** er gult (`--warn`), synlig men ikke alarm. Rødt er for feil og sletting.
-- **En oppsummeringslinje** («9 gaver fra 5 givere», budsjettlinjen) har tall og valg, aldri en forklaring i setninger. Tomt er «Ingen gaver ennå»; hvordan man gjør det, står i (i). **Ingenting ser ut som et felt uten å være et.**
+- **En oppsummeringslinje** («9 gaver fra 5 givere», budsjettlinjen) har tall og valg, aldri en forklaring i setninger. Tomt er «Ingen gaver ennå»; hvordan man gjør det, står i (i). **Ingenting ser ut som et felt uten å være et:** linja er vanlig, rolig tekst uten ramme eller boks.
 - **Gaver til noen i husstanden er skjult** (`Secret`): navnet, bildet og prisen er uskarpe, med en liten «Vis» (øye). «Vis» gjelder den mottakeren til man forlater siden; «Vis alle gavene» står i anledningens ⋯. Alt skjules igjen når fanen skjules eller skjermen står urørt noen minutter. Antall, budsjett og steg kan stå synlige. Innholdet er skjult for skjermlesere også (`aria-hidden` og `inert`, og «Skjult gave til Ailo. Vis» på knappen). Det uskarpe er aldri smalere enn «Vis»-knappen, så en kort tittel ikke blir en tynn stripe under pillen. Det som er skjult på skjermen, er også skjult i CSV og utskrift («Skjult gave»), til man har trykket «Vis».
 
 ## 7. Velgere og skjema

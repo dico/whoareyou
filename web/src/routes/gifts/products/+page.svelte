@@ -1,7 +1,8 @@
 <!--
   Produkter: the things gifts and wishes are, with picture, price and where to buy them.
   Search by name; a card shows the picture, price and how many gifts it has been, and opens
-  the product's page (/gifts/products/<uuid>: shop links, who got it, who wishes for it).
+  the product's panel (ProductPeek: shop links, who got it, who wishes for it, «Endre», «Slå
+  sammen»); ⌘/Ctrl-click and «Åpne siden» in the panel open its page (/gifts/products/<uuid>).
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -12,6 +13,7 @@
   import { mediaUrl } from '#lib/api/media.ts';
   import { productsQuery } from '#lib/api/queries/gifts.ts';
   import GiftsNav from '#lib/domain/GiftsNav.svelte';
+  import { productPeekLink } from '#lib/domain/product-peek.svelte.ts';
   import ProductSheet from '#lib/domain/ProductSheet.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
@@ -74,7 +76,11 @@
   <ul class="grid">
     {#each products.data.products as product (product.uuid)}
       <li>
-        <a class="product" href={resolve('/gifts/products/[uuid=uuid]', { uuid: product.uuid })}>
+        <a
+          class="product"
+          href={resolve('/gifts/products/[uuid=uuid]', { uuid: product.uuid })}
+          onclick={productPeekLink(product.uuid)}
+        >
           <Thumb size="fill" src={mediaUrl(product.image_url)} />
           <span class="name" title={product.name}>{product.name}</span>
           <span class="meta">

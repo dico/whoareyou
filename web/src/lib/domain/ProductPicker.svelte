@@ -6,7 +6,9 @@
   With `onpick` it is the quick gift field instead (Fått's «Gave», Gitt's «Ny idé eller
   lenke»): what was typed comes first («Ny: «ull»», so Enter keeps it as free text), the
   products under it, and a link offers to fetch the product; the field empties when the
-  caller is done.
+  caller is done. A link whose page cannot be read saves nothing: the product's form
+  (ProductSheet) opens with the link and a name from the address (nameFromUrl), and the
+  product is picked once it is saved.
 -->
 <script lang="ts">
   import { createMutation, createQuery, keepPreviousData } from '@tanstack/svelte-query';
@@ -22,7 +24,8 @@
   import IconButton from '#lib/ui/IconButton.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
-  import { isUrl, priceOf, type PickedThing, type ProductRef } from './gifts.ts';
+  import { isUrl, nameFromUrl, priceOf, type PickedThing, type ProductRef } from './gifts.ts';
+  import ProductSheet from './ProductSheet.svelte';
 
   let {
     label,
@@ -110,25 +113,42 @@
     default_price: p.default_price
   });
 
+  /** The product is there: the quick field hands it on, the form keeps it. */
+  function picked(product: ProductRef) {
+    if (onpick) onpick({ product });
+    else {
+      value = { product };
+      query = '';
+    }
+  }
+
+  // A page that cannot be read (a bot check, a time-out, no product on it): nothing is saved
+  // by itself. The product's form opens with the link and a name from the address, to check
+  // and save (the owner's note, 9 Dec: «www.elkjop.no» with «pris?» was saved anyway).
+  let draftOpen = $state(false);
+  let draft = $state<{ url: string; name: string } | null>(null);
+
   async function fromLink(url: string) {
     fetching = true;
     try {
       const page = await scrapeProduct(url).catch(() => null);
-      if (page?.blocked) toast(t('gifts.scrapeBlocked'), { tone: 'info' });
       // What the shop's page says, unless it showed a bot check instead.
-      const found = page && !page.blocked ? page : null;
-      const name = found?.title.trim() || new URL(url).hostname;
-      const image = found?.image_url || null;
-      const price = priceOf(found?.price);
+      const found = page && !page.blocked && page.title.trim() ? page : null;
+      if (!found) {
+        toast(t(page?.blocked ? 'gifts.pick.blockedForm' : 'gifts.pick.noDataForm'), {
+          tone: 'info'
+        });
+        draft = { url, name: nameFromUrl(url) };
+        draftOpen = true;
+        return;
+      }
+      const name = found.title.trim();
+      const image = found.image_url || null;
+      const price = priceOf(found.price);
       const uuid = await create.mutateAsync({
         values: { name, url, image_url: image, default_price: price }
       });
-      const product = { uuid, name, image_url: image, default_price: price ? String(price) : null };
-      if (onpick) onpick({ product });
-      else {
-        value = { product };
-        query = '';
-      }
+      picked({ uuid, name, image_url: image, default_price: price ? String(price) : null });
     } catch (err) {
       toast(t('ui.failed', { message: err instanceof Error ? err.message : '' }), { tone: 'bad' });
     } finally {
@@ -228,6 +248,10 @@
     {error}
     item={option}
   />
+{/if}
+
+{#if draft}
+  <ProductSheet bind:open={draftOpen} {draft} onsaved={picked} />
 {/if}
 
 <style>

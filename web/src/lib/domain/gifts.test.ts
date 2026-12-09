@@ -7,6 +7,7 @@ import {
   insightHtml,
   isUrl,
   lastHint,
+  nameFromUrl,
   nearText,
   nextChristmas,
   occasionLine,
@@ -163,5 +164,33 @@ describe('share links', () => {
     expect(shareFor('ola', [both, ola])).toBe(ola);
     expect(shareFor('kari', [both, ola])).toBe(both);
     expect(shareFor('jonas', [both, ola])).toBeUndefined();
+  });
+});
+
+describe('nameFromUrl', () => {
+  it('guesses a name from the last part of a shop address with words in it', () => {
+    expect(
+      nameFromUrl(
+        'https://www.elkjop.no/product/pc-datautstyr-og-kontor/pc-tilbehor/mus-tastatur/tastatur/logitech-g-g316-x-98-gamingtastatur-hvit/1109235?qid=abc'
+      )
+    ).toBe('Logitech G G316 X 98 gamingtastatur hvit');
+    expect(nameFromUrl('https://www.amazon.de/Logitech-G316-Keyboard/dp/B0CX12ABCD/')).toBe(
+      'Logitech G316 Keyboard'
+    );
+    expect(nameFromUrl('https://shop.no/ullgenser-til-barn-p1109235.html')).toBe(
+      'Ullgenser til barn'
+    );
+    expect(nameFromUrl('https://www.xxl.no/sony-playstation-5/p/1234567_1_style')).toBe(
+      'Sony playstation 5'
+    );
+    expect(nameFromUrl('https://www.power.no/tv/samsung-55-4k-qled-tv/p-3200001/')).toBe(
+      'Samsung 55 4K qled tv'
+    );
+    expect(nameFromUrl('https://shop.no/gave-i-3-farger')).toBe('Gave i 3 farger');
+  });
+
+  it('falls back to the shop when the path has no name', () => {
+    expect(nameFromUrl('https://www.komplett.no/product/1109235')).toBe('komplett.no');
+    expect(nameFromUrl('https://www.komplett.no/')).toBe('komplett.no');
   });
 });

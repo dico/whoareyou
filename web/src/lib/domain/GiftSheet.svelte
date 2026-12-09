@@ -3,10 +3,10 @@
   occasion (none makes it a loose idea), status, price and a note. A gift you give is from
   the family unless you say otherwise, and a new gift is shared with the family (hidden from
   its recipient until it is given). Changing one shows «Bytt produkt» (the caller opens
-  SwapProductSheet: only one sheet is open at a time), «Dupliser» and «Slett». «Dupliser» (or
-  `copy` from a gift's ⋯) makes the form a new gift with the same product, people, occasion
-  and price, to change the recipient or occasion before saving; a gift you give starts as an
-  idea again, and the note stays with the original (v1's «Dupliser»).
+  SwapProductSheet: only one sheet is open at a time), «Dupliser» and «Slett». «Dupliser» (or `copy` from a gift's ⋯) makes the form a new gift with the same
+  product, givers, occasion and price, and «Til» empty with the cursor in it: a copy is the
+  same thing for someone else. A gift you give starts as an idea again, and the note stays
+  with the original (v1's «Dupliser»).
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -113,6 +113,8 @@
   let shared = $state(false);
   /** The form is a copy of `gift`: saving makes a new one. */
   let copying = $state(false);
+  /** «Til»'s field, for the cursor in a copy. */
+  let toInput = $state<HTMLInputElement>();
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
   // Givers were set by hand (or come with the gift): the family default stays out of it.
@@ -165,13 +167,20 @@
     if (gift && copy) duplicate();
   }
 
-  /** The same gift as a new one: a gift you give is an idea again, and the note stays. */
+  /**
+   * The same gift as a new one, for someone else: «Til» starts empty with the cursor in it (the
+   * owner's note, 9 Dec). A gift you give is an idea again, and the note stays.
+   */
   function duplicate() {
     copying = true;
+    recipients = [];
+    recipientGroups = [];
     if (direction === 'outgoing') status = 'idea';
     notes = '';
     errors = {};
     failure = '';
+    // After the sheet has put focus on itself.
+    requestAnimationFrame(() => toInput?.focus());
   }
 
   // A gift you give is from the family, until you change who it is from.
@@ -337,6 +346,7 @@
     <WhoPicker
       label={t('gifts.to')}
       placeholder={t('gifts.sheet.addRecipient')}
+      bind:input={toInput}
       first={whoOf(familyPeople, [])}
       bind:value={
         () => whoOf(recipients, recipientGroups),

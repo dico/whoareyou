@@ -2,7 +2,9 @@
   The gift section's bar, above the page's own heading: «Gaver» and its parts, Anledninger,
   Ønskelister and Produkter. It sits over the heading so it reads as where you are in the
   app, not as a switch inside an occasion (the owner's note, 8 Dec). Wish lists and products
-  are the family's, not an occasion's. An occasion's page has «Anledninger» marked.
+  are the family's, not an occasion's. A tab is underlined on its own list only; on a page under
+  it (an occasion, a product) the tab is just darker, so it reads as the way to the list with
+  «Ny anledning», not as where you are (the owner's note, 9 Dec).
   «Gaver» is the section's title, with its icon and a line after it, so it does not look like
   one of the tabs; it is a link to /gifts (the next occasion). Scrolls sideways on a phone,
   where the top bar already says «Gaver».
@@ -105,8 +107,11 @@
   }
 
   .tab[aria-current] {
-    border-color: var(--primary);
     color: var(--text);
+  }
+
+  .tab[aria-current='page'] {
+    border-color: var(--primary);
   }
 
   @media (width <= 767px) {

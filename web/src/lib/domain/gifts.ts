@@ -194,6 +194,63 @@ export function isUrl(text: string): boolean {
   return /^https?:\/\/\S+\.\S+/i.test(text.trim());
 }
 
+/** A product number in an address: 1109235, p1109235, B0CX12ABCD (not «g316», «98» or «ps5»). */
+const PRODUCT_ID = /^(?:[a-z]{0,2}\d{5,}|(?=(?:[a-z]*\d){2})(?=[a-z0-9]*[a-z])[a-z0-9]{8,})$/i;
+/** Parts of a shop's path that say where, not what. */
+const NOT_A_NAME = /^(products?|produkt(er)?|items?|varer?|shop|butikk|catalog|category)$/i;
+/** A model code in a lower-case address: «g316», «ps5», «4k». */
+const MODEL = /^(?=.*\d)(?=.*\p{L})[\p{L}\d]+$/u;
+
+/** Model codes in capitals, and a lone letter beside a number or a code («g g316 x 98»). */
+function capitals(words: string[]): string[] {
+  return words.map((word, i) => {
+    if (word !== word.toLowerCase()) return word;
+    const letter =
+      /^\p{L}$/u.test(word) &&
+      !/^[aeioå]$/.test(word) &&
+      [words[i - 1], words[i + 1]].some((next) => next && /\d/.test(next));
+    return MODEL.test(word) || letter ? word.toUpperCase() : word;
+  });
+}
+
+/**
+ * A name guessed from a shop's address, for when its page cannot be read: the last part of
+ * the path with words in it, without product numbers and file endings, dashes as spaces, model
+ * codes in capitals and the first letter capital.
+ * «…/tastatur/logitech-g-g316-x-98-gamingtastatur-hvit/1109235» is «Logitech G G316 X 98
+ * gamingtastatur hvit». The shop's name when the path has none.
+ */
+export function nameFromUrl(link: string): string {
+  let url: URL;
+  try {
+    url = new URL(link.trim());
+  } catch {
+    return link.trim();
+  }
+  const parts = url.pathname.split('/').map((part) => {
+    try {
+      return decodeURIComponent(part);
+    } catch {
+      return part;
+    }
+  });
+  for (const part of parts.reverse()) {
+    const words = part
+      .replace(/\.(html?|aspx?|php)$/i, '')
+      .split(/[-_+\s]+/)
+      .filter(Boolean);
+    // A product number at the end of the name («…-tastatur-p1109235») goes too.
+    while (words.length > 1 && PRODUCT_ID.test(words.at(-1) ?? '')) words.pop();
+    const name = capitals(words).join(' ');
+    // A part with a number left in it («1234567_1_style») is the shop's, not a name.
+    const id =
+      words.some((w) => PRODUCT_ID.test(w)) || (words.length === 1 && NOT_A_NAME.test(name));
+    if (name.length < 3 || !/\p{L}/u.test(name) || id) continue;
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+  return url.hostname.replace(/^www\./, '');
+}
+
 const OCCASION_ICONS: Record<GiftEventType, Component> = {
   christmas: Snowflake,
   birthday: Cake,

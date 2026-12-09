@@ -1,7 +1,8 @@
 <!--
   Add or change a product, in a Sheet: name, price, a picture (PhotoInput: a file, the phone's
   camera, or dropped on the box), and where to buy it (a shop link fills in what the page
-  says). Only what is edited: who got it and who wishes for it are on the product's page
+  says, by itself when the link is left or saved, or with «Hent»; a shop link added under it
+  brings its picture to a product without one). Only what is edited: who got it and who wishes for it are on the product's page
   (/gifts/products/<uuid>). Without a price of its own, the price is what the last gift
   cost, and says so. The picture it has shows beside the name until a new one is picked.
   «Slett produkt» is the red button in the footer (Sheet `remove`).
@@ -38,19 +39,25 @@
   import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { safeHref } from '#lib/safe-href.ts';
-  import { isUrl, priceOf } from './gifts.ts';
+  import { isUrl, priceOf, type ProductRef } from './gifts.ts';
   import { allowed } from './permissions.ts';
 
   let {
     open = $bindable(false),
     uuid = null,
-    ondeleted
+    draft = null,
+    ondeleted,
+    onsaved
   }: {
     open: boolean;
     /** null: a new product. */
     uuid?: string | null;
+    /** A new product from a link whose page could not be read: the link and a guessed name. */
+    draft?: { url: string; name: string } | null;
     /** After «Slett produkt» (the product's page goes back to the list). */
     ondeleted?: () => void;
+    /** After «Lagre», with the product as saved (ProductPicker picks it). */
+    onsaved?: (product: ProductRef) => void;
   } = $props();
 
   const detail = createQuery(() => ({
@@ -79,6 +86,9 @@
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
   let filled = '';
+  /** The link last read, and the reading (so «Lagre» can wait for it). */
+  let fetchedFrom = '';
+  let reading: Promise<void> = Promise.resolve();
 
   $effect.pre(() => {
     if (open) untrack(reset);
@@ -95,6 +105,14 @@
     errors = {};
     failure = '';
     filled = '';
+    fetchedFrom = '';
+    reading = Promise.resolve();
+    if (!uuid && draft) {
+      // Its page was just tried: not again by itself, only with «Hent».
+      name = draft.name;
+      url = draft.url;
+      fetchedFrom = draft.url;
+    }
     fill();
   }
 
@@ -126,12 +144,29 @@
     failure = t('gifts.swapNotImage');
   });
 
-  /** Fills in what is still empty from the shop's page. */
-  async function fetchFromLink() {
-    if (!isUrl(url)) return;
+  /** «Hent»: fills in what is still empty from the shop's page. */
+  function fetchFromLink(): Promise<void> {
+    if (!isUrl(url)) return reading;
+    fetchedFrom = url.trim();
+    reading = readPage(fetchedFrom);
+    return reading;
+  }
+
+  /**
+   * A link pasted and left, or saved straight away, is read by itself when something is still
+   * empty, the picture above all: the owner added a shop's link with «Lagre» and no «Hent»,
+   * and the product stayed without a picture (9 Dec).
+   */
+  function linkChanged(): Promise<void> {
+    const empty = !name.trim() || !price.trim() || (!imageUrl && !photo);
+    if (empty && isUrl(url) && url.trim() !== fetchedFrom) return fetchFromLink();
+    return reading;
+  }
+
+  async function readPage(link: string) {
     fetching = true;
     try {
-      const page = await scrapeProduct(url.trim());
+      const page = await scrapeProduct(link);
       if (page.blocked) toast(t('gifts.scrapeBlocked'), { tone: 'info' });
       else if (!page.title && !page.image_url && !page.price) toast(t('gifts.scrapeNoData'));
       else {
@@ -153,11 +188,15 @@
     event.preventDefault();
     errors = {};
     failure = '';
+    saving = true;
+    // A link not read yet (no «Hent»), or still being read: what it has comes along.
+    if (!name.trim() || (!imageUrl && !photo)) await linkChanged();
+    else await reading;
     if (!name.trim()) {
       errors.name = t('gifts.sheet.needName');
+      saving = false;
       return;
     }
-    saving = true;
     try {
       const saved = await save.mutateAsync({
         uuid: uuid ?? undefined,
@@ -169,8 +208,17 @@
           image_url: imageUrl
         }
       });
-      if (photo) await upload.mutateAsync({ uuid: saved, file: photo });
+      const image = photo
+        ? (await upload.mutateAsync({ uuid: saved, file: photo })).image_url
+        : imageUrl;
       open = false;
+      const cost = priceOf(price);
+      onsaved?.({
+        uuid: saved,
+        name: name.trim(),
+        image_url: image,
+        default_price: cost === null ? null : String(cost)
+      });
     } catch (error) {
       if (error instanceof ApiError && error.fields) errors = { ...error.fields };
       else failure = t('ui.failed', { message: error instanceof Error ? error.message : '' });
@@ -181,13 +229,21 @@
 
   function addShopLink() {
     if (!uuid || !isUrl(newLink)) return;
+    const link = newLink.trim();
     addLink.mutate(
+      { uuid, url: link, store_name: new URL(link).hostname.replace(/^www\./, '') },
       {
-        uuid,
-        url: newLink.trim(),
-        store_name: new URL(newLink.trim()).hostname.replace(/^www\./, '')
-      },
-      { onSuccess: () => (newLink = '') }
+        onSuccess: () => {
+          newLink = '';
+          // Without a picture, the product takes the one on the shop's page (kept on «Lagre»).
+          if (imageUrl || photo) return;
+          void scrapeProduct(link)
+            .then((page) => {
+              if (!page.blocked && page.image_url && !imageUrl && !photo) imageUrl = page.image_url;
+            })
+            .catch(() => {});
+        }
+      }
     );
   }
 
@@ -265,6 +321,7 @@
         optional
         placeholder={t('gifts.pasteUrl')}
         error={errors.url}
+        onchange={linkChanged}
       />
       <Button icon={Download} onclick={fetchFromLink} loading={fetching} disabled={!isUrl(url)}>
         {t('gifts.sheet.fetch')}

@@ -1,7 +1,8 @@
 <!--
   «Slå sammen med et annet produkt»: the gift's product and another one are the same thing
   (two «Ullgenser» from two Christmases). Every gift and wish with this product gets the other
-  one, and this one is deleted. Asks first.
+  one, and this one is deleted. Asks first. From a gift's ⋯ (`gift`) or from the product's
+  panel (`product`, ProductPeek, which then shows the one that is left: `onmerged`).
 -->
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
@@ -18,10 +19,17 @@
 
   let {
     open = $bindable(false),
-    gift
+    gift = null,
+    product = null,
+    onmerged
   }: {
     open: boolean;
-    gift: GiftCard | null;
+    /** A gift's product (from a gift's ⋯) … */
+    gift?: GiftCard | null;
+    /** … or the product itself (ProductPeek). */
+    product?: { uuid: string; name: string } | null;
+    /** After the merge, with the product that is left. */
+    onmerged?: (into: string) => void;
   } = $props();
 
   const merge = createMutation(() => mergeProducts);
@@ -31,11 +39,14 @@
     if (open) into = null;
   });
 
-  const from = $derived(gift ? giftTitle(gift) : '');
+  const uuid = $derived(product?.uuid ?? gift?.product_uuid ?? null);
+  const from = $derived(product ? product.name : gift ? giftTitle(gift) : '');
   const target = $derived(into && 'product' in into ? into.product : null);
 
   async function save() {
-    if (!gift?.product_uuid || !target) return;
+    const merged = uuid;
+    if (!merged || !target) return;
+    const kept = target.uuid;
     const ok = await confirmDialog({
       title: t('gifts.planner.got.mergeConfirm', { from, into: target.name }),
       text: t('gifts.planner.got.mergeText', { from, into: target.name }),
@@ -44,11 +55,12 @@
     });
     if (!ok) return;
     merge.mutate(
-      { uuid: gift.product_uuid, into: target.uuid },
+      { uuid: merged, into: kept },
       {
         onSuccess: () => {
           toast(t('gifts.planner.got.merged'));
           open = false;
+          onmerged?.(kept);
         }
       }
     );
@@ -56,11 +68,11 @@
 </script>
 
 <Sheet bind:open title={t('gifts.planner.got.mergeProduct')}>
-  {#if gift}
+  {#if uuid}
     <ProductPicker
       label={t('gifts.planner.got.mergeLabel', { name: from })}
       bind:value={into}
-      exclude={gift.product_uuid ?? undefined}
+      exclude={uuid}
     />
   {/if}
   {#snippet footer()}

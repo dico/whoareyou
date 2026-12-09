@@ -649,12 +649,19 @@ export const RecipientMember = z.discriminatedUnion('type', [
 ]);
 export type RecipientMember = z.infer<typeof RecipientMember>;
 
-/** An earlier occasion with a recipient: what the family gave them, and what they gave. */
+/**
+ * An earlier occasion with a recipient: what the family gave them, and what they gave. A gift
+ * with a product has its uuid, so its name opens the product's panel.
+ */
 export const PastOccasion = z.object({
   name: z.string(),
   date: z.string().nullable(),
-  gave: z.array(z.object({ title: z.string(), price: Money.nullable() })),
-  got: z.array(z.object({ title: z.string(), to: z.array(z.string()) }))
+  gave: z.array(
+    z.object({ title: z.string(), price: Money.nullable(), product_uuid: z.string().nullable() })
+  ),
+  got: z.array(
+    z.object({ title: z.string(), to: z.array(z.string()), product_uuid: z.string().nullable() })
+  )
 });
 export type PastOccasion = z.infer<typeof PastOccasion>;
 

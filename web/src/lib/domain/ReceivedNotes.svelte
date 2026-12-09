@@ -2,7 +2,8 @@
   «Fått» (draft 03c, C, and the owner's notes of 8 Dec): what the family got, shaped like
   «Gitt». A card per family member (and one for the grown-ups together) with avatar, name and
   how many gifts, then a row per gift: who gave it (avatar and name), the gift with its
-  picture, and ⋯ (change it, link or change its product, merge the product, delete).
+  picture (with a product it opens the product's panel, ProductPeek; without one it opens the
+  gift), and ⋯ (change it, link or change its product, merge the product, delete).
   «+ Legg til gave» on a card opens a row in it: «Fra» (WhoPicker; a name that is nobody yet
   is kept as typed and can be linked later, «Koble»), «Gave» (several with commas), a photo,
   Enter saves. With «Fra» empty, «Mormor: ullgenser» in «Gave» works too. «Legg til
@@ -10,6 +11,7 @@
   the page's bar) turns it around: a card per giver, a row per gift with who got it.
 -->
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { createMutation } from '@tanstack/svelte-query';
   import Camera from '@lucide/svelte/icons/camera';
   import Copy from '@lucide/svelte/icons/copy';
@@ -36,6 +38,7 @@
   import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import ProductPicker from './ProductPicker.svelte';
+  import { productPeekLink } from './product-peek.svelte.ts';
   import WhoPicker from './WhoPicker.svelte';
   import type { PickedThing, ProductRef } from './gifts.ts';
   import {
@@ -485,10 +488,23 @@
                 {:else}
                   <span></span><span></span>
                 {/if}
-                <button type="button" class="what" onclick={() => onedit(g)}>
-                  <Thumb size="sm" src={mediaUrl(g.image)} icon={g.title ? undefined : Camera} />
-                  <span class="t" class:quiet={!g.title}>{giftTitle(g)}</span>
-                </button>
+                {#if g.product_uuid}
+                  <!-- A product: its panel (ProductPeek); «Endre gaven» is in ⋯. -->
+                  <a
+                    class="what"
+                    href={resolve('/gifts/products/[uuid=uuid]', { uuid: g.product_uuid })}
+                    onclick={productPeekLink(g.product_uuid)}
+                    title={giftTitle(g)}
+                  >
+                    <Thumb size="sm" src={mediaUrl(g.image)} />
+                    <span class="t">{giftTitle(g)}</span>
+                  </a>
+                {:else}
+                  <button type="button" class="what" onclick={() => onedit(g)}>
+                    <Thumb size="sm" src={mediaUrl(g.image)} icon={g.title ? undefined : Camera} />
+                    <span class="t" class:quiet={!g.title}>{giftTitle(g)}</span>
+                  </button>
+                {/if}
                 <span class="menu">
                   <Menu
                     label={t('gifts.planner.got.more', { title: giftTitle(g) })}
@@ -745,6 +761,7 @@
     margin: 0 calc(-1 * var(--s2));
     padding: var(--s1) var(--s2);
     border-radius: var(--radius-md);
+    color: inherit;
     font-size: var(--t-sm);
     text-align: left;
   }

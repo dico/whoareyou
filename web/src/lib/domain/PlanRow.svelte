@@ -50,7 +50,8 @@
     onrename,
     onremove,
     onedit,
-    oncopy
+    oncopy,
+    onmerge
   }: {
     r: PlanRecipient;
     event: string;
@@ -64,9 +65,10 @@
     onbudget: (r: PlanRecipient, budget: number | null) => Promise<unknown> | void;
     onrename: (r: PlanRecipient) => void;
     onremove: (r: PlanRecipient) => void;
-    /** An idea's «Endre gaven» and «Dupliser» (PlanDetail). */
+    /** An idea's «Endre gaven», «Dupliser» and «Slå sammen …» (PlanDetail). */
     onedit?: (gift: GiftCard) => void;
     oncopy?: (gift: GiftCard) => void;
+    onmerge?: (gift: GiftCard) => void;
   } = $props();
 
   const status = createMutation(() => setGiftStatus);
@@ -229,7 +231,7 @@
     </span>
   </div>
   {#if open && inline}
-    <PlanDetail {r} {event} {shared} {onedit} {oncopy} />
+    <PlanDetail {r} {event} {shared} {onedit} {oncopy} {onmerge} />
   {/if}
 </article>
 

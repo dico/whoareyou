@@ -76,7 +76,12 @@ describe('recipients', () => {
     expect(list[2]).toMatchObject({ label: 'Naboen', budget: null });
     // Last year's gifts both ways, for «Tidligere år».
     expect(list[0]?.past).toEqual([
-      { name: 'Jul i fjor', date: '2025-12-24', gave: [{ title: 'Vinglass', price: '400.00' }], got: [{ title: 'Ullpledd', to: ['Ola'] }] }
+      {
+        name: 'Jul i fjor',
+        date: '2025-12-24',
+        gave: [{ title: 'Vinglass', price: '400.00', product_uuid: null }],
+        got: [{ title: 'Ullpledd', to: ['Ola'], product_uuid: null }]
+      }
     ]);
   });
 

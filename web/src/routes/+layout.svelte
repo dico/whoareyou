@@ -40,6 +40,7 @@
   import GlobalSearch from '#lib/domain/GlobalSearch.svelte';
   import PersonPeek from '#lib/domain/PersonPeek.svelte';
   import PostSheets from '#lib/domain/PostSheets.svelte';
+  import ProductPeek from '#lib/domain/ProductPeek.svelte';
   import QuickAdd from '#lib/domain/QuickAdd.svelte';
   import SignIn from '#lib/domain/SignIn.svelte';
   import { onMutationError, queryClient } from '#lib/api/query-client.ts';
@@ -225,6 +226,7 @@
     </AppShell>
     <GlobalSearch bind:open={searching} />
     <PersonPeek />
+    <ProductPeek />
     <PostSheets />
     <QuickAdd bind:sheet={quickAdd} />
   {/if}

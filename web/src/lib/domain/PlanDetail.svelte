@@ -3,10 +3,14 @@
   (more than one may be picked), a field for a new idea or a shop link, «Fra felles idéer…»,
   the note about them («Gjelder alle anledninger»: the person's own note), and «Tidligere år»
   folded to one line. In the row on a large screen, in a sheet on a phone. Each idea's ⋯ has
-  «Endre gaven» and «Dupliser» (the page opens GiftSheet: onedit, oncopy).
+  «Endre gaven», «Dupliser» (the page opens GiftSheet: onedit, oncopy) and, with a product,
+  «Slå sammen med et annet produkt» (onmerge). An idea's name opens its product in the panel
+  (ProductPeek; ⌘/Ctrl-click the page), or «Endre gaven» when it is only text; so do the
+  products under «Tidligere år».
 -->
 <script lang="ts">
   import { tick } from 'svelte';
+  import { resolve } from '$app/paths';
   import { createMutation } from '@tanstack/svelte-query';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -16,6 +20,7 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Info from '@lucide/svelte/icons/info';
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
+  import Merge from '@lucide/svelte/icons/merge';
   import PenLine from '@lucide/svelte/icons/pen-line';
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
@@ -46,6 +51,7 @@
     stepTone
   } from './gift-plan.ts';
   import ProductPicker from './ProductPicker.svelte';
+  import { productPeekLink } from './product-peek.svelte.ts';
   import Secret from '#lib/ui/Secret.svelte';
   import { priceOf, type PickedThing } from './gifts.ts';
 
@@ -55,7 +61,8 @@
     shared,
     inSheet = false,
     onedit,
-    oncopy
+    oncopy,
+    onmerge
   }: {
     r: PlanRecipient;
     /** The occasion's uuid. */
@@ -67,6 +74,8 @@
     /** «Endre gaven» and «Dupliser» in an idea's ⋯ (the page has the sheet). */
     onedit?: (gift: GiftCard) => void;
     oncopy?: (gift: GiftCard) => void;
+    /** «Slå sammen med et annet produkt» (the page has MergeProductSheet). */
+    onmerge?: (gift: GiftCard) => void;
   } = $props();
 
   const save = createMutation(() => saveGift);
@@ -108,7 +117,11 @@
       ...(onedit
         ? [{ label: t('gifts.planner.got.edit'), icon: PenLine, onselect: () => onedit(g) }]
         : []),
-      ...(oncopy ? [{ label: t('gifts.sheet.copy'), icon: Copy, onselect: () => oncopy(g) }] : [])
+      ...(oncopy ? [{ label: t('gifts.sheet.copy'), icon: Copy, onselect: () => oncopy(g) }] : []),
+      // The same thing from two shops is two products: one of them can take the other in.
+      ...(onmerge && g.product_uuid
+        ? [{ label: t('gifts.planner.got.mergeProduct'), icon: Merge, onselect: () => onmerge(g) }]
+        : [])
     ];
   }
 
@@ -221,6 +234,18 @@
   const lastGave = $derived(r.past.find((o) => o.gave.length));
 </script>
 
+<!-- A gift in «Tidligere år»: with a product, its name opens the product's panel («which frame
+     was it?»); without one («Penger») it is plain text. -->
+{#snippet pastThing(g: { title: string; product_uuid: string | null })}
+  {#if g.product_uuid}<a
+      class="past-link"
+      href={resolve('/gifts/products/[uuid=uuid]', { uuid: g.product_uuid })}
+      onclick={productPeekLink(g.product_uuid)}
+    >
+      {g.title}
+    </a>{:else}{g.title}{/if}
+{/snippet}
+
 <div class="detail" class:sheet={inSheet}>
   <section class="ideas">
     <h4>{t('gifts.planner.ideas')}</h4>
@@ -248,9 +273,29 @@
               >
                 {#if g.chosen}<CircleCheck />{:else}<Circle />{/if}
               </button>
-              <span class="title">
-                {giftTitle(g)}{#if g.shop}<span class="shop">&nbsp;· {g.shop}</span>{/if}
-              </span>
+              {#if g.product_uuid}
+                <a
+                  class="title"
+                  href={resolve('/gifts/products/[uuid=uuid]', { uuid: g.product_uuid })}
+                  onclick={productPeekLink(g.product_uuid)}
+                  title={giftTitle(g)}
+                >
+                  {giftTitle(g)}{#if g.shop}<span class="shop">&nbsp;· {g.shop}</span>{/if}
+                </a>
+              {:else if onedit}
+                <button
+                  type="button"
+                  class="title"
+                  title={`${t('gifts.planner.got.edit')}: ${giftTitle(g)}`}
+                  onclick={() => onedit(g)}
+                >
+                  {giftTitle(g)}
+                </button>
+              {:else}
+                <span class="title">
+                  {giftTitle(g)}{#if g.shop}<span class="shop">&nbsp;· {g.shop}</span>{/if}
+                </span>
+              {/if}
               {#if pricing === g.uuid}
                 <input
                   bind:this={priceInput}
@@ -309,7 +354,7 @@
                   <X />
                 </button>
               {/if}
-              {#if onedit || oncopy}
+              {#if onedit || oncopy || (onmerge && g.product_uuid)}
                 <Menu
                   label={t('gifts.planner.got.more', { title: giftTitle(g) })}
                   items={giftItems(g)}
@@ -403,20 +448,16 @@
             <dd>
               {#if o.gave.length}
                 <span class="faint">{t('gifts.planner.pastGave')}</span>
-                {o.gave
-                  .map((g) => (g.price ? `${g.title} (${formatNumber(Number(g.price))})` : g.title))
-                  .join(', ')}
+                {#each o.gave as g, i (i)}{#if i},
+                  {/if}{@render pastThing(g)}{#if g.price}
+                    ({formatNumber(Number(g.price))}){/if}{/each}
               {/if}
               {#if o.gave.length && o.got.length}<br />{/if}
               {#if o.got.length}
                 <span class="faint">{t('gifts.planner.pastGot')}</span>
-                {o.got
-                  .map((g) =>
-                    g.to.length
-                      ? `${g.title} (${t('gifts.planner.pastTo', { names: formatList(g.to) })})`
-                      : g.title
-                  )
-                  .join(', ')}
+                {#each o.got as g, i (i)}{#if i},
+                  {/if}{@render pastThing(g)}{#if g.to.length}
+                    ({t('gifts.planner.pastTo', { names: formatList(g.to) })}){/if}{/each}
               {/if}
             </dd>
           {/each}
@@ -522,12 +563,23 @@
     height: 19px;
   }
 
+  /* The name opens the product's panel (links, price, pictures, who got it and when); an idea
+     without a product opens «Endre gaven». Only the text is the link, the rest of the line not. */
   .title {
-    flex: 1;
     min-width: 0;
+    margin-right: auto;
     overflow: hidden;
+    color: inherit;
+    text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  a.title:hover,
+  button.title:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   .chosen .title {
@@ -725,6 +777,18 @@
 
   .past dd {
     margin: 0;
+  }
+
+  .past-link {
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 2px;
+  }
+
+  .past-link:hover {
+    color: var(--primary);
+    text-decoration-color: currentColor;
   }
 
   @media (width <= 767px) {

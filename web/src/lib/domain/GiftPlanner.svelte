@@ -7,7 +7,8 @@
   «Fått» has the same shape: a card per family member with a row per gift (ReceivedNotes),
   and the bar says how many gifts from how many givers, with «Per mottaker | Per giver».
   The occasion's page under Gaver › Anledninger (/gifts/events/<uuid>; /gifts leads here for
-  the next one). The occasion is the heading, and its ⌄ switches to another. ?modus=fatt opens
+  the next one). The occasion is the heading, and its ⌄ switches to another, with «Ny anledning»
+  at the bottom; when it is over and nothing is coming, «Planlegg Jul 2026» stands by ⋯. ?modus=fatt opens
   «Fått» (the default from the occasion's day on), ?add=gift (the + sheet) the gift sheet, and
   ?person=<uuid> (the person page's gift card) opens that person's row and scrolls to it, or
   shows their history in a sheet when they are not on the list. ⋯ also has «Last ned CSV» and
@@ -75,6 +76,7 @@
   import PlanGrid from './PlanGrid.svelte';
   import PlanRow from './PlanRow.svelte';
   import PlanSteps from './PlanSteps.svelte';
+  import { productPeekState } from './product-peek.svelte.ts';
   import ReceivedNotes from './ReceivedNotes.svelte';
   import RecipientSheet from './RecipientSheet.svelte';
   import SharedIdeasSheet from './SharedIdeasSheet.svelte';
@@ -130,13 +132,20 @@
   }
 
   // ── Gitt | Fått ─────────────────────────────────────────────────────────
-  /** From the occasion's day on, what the family got is what is written down. */
-  const isPast = $derived.by(() => {
-    if (!occasion?.date) return false;
+  /** Today as YYYY-MM-DD, the way the plan has its dates. */
+  function todayKey(): string {
     const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    return occasion.date.slice(0, 10) <= today;
-  });
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+  /** From the occasion's day on, what the family got is what is written down. */
+  const isPast = $derived(Boolean(occasion?.date && occasion.date.slice(0, 10) <= todayKey()));
+  /**
+   * Over, and nothing coming: Gaver opened the last occasion (Julen 2025), so the next one is
+   * offered right by the heading, not only in ⌄ and on the list (the owner's note, 9 Dec).
+   */
+  const nothingComing = $derived(
+    isPast && !(data?.occasions ?? []).some((o) => o.date && o.date.slice(0, 10) >= todayKey())
+  );
   const modus = $derived.by((): 'gitt' | 'fatt' => {
     const param = page.url.searchParams.get('modus');
     if (param === 'fatt' || param === 'gitt') return param;
@@ -187,6 +196,10 @@
       open.clear();
       sheetKey = null;
     });
+  });
+  // A product's panel (a name in a row) cannot be used under the phone's row sheet: it gives way.
+  $effect(() => {
+    if (productPeekState.uuid) untrack(() => (sheetKey = null));
   });
 
   const addRecs = createMutation(() => addRecipients);
@@ -475,6 +488,11 @@
   {/if}
   {#snippet actions()}
     {#if occasion}
+      {#if nothingComing}
+        <Button icon={Plus} onclick={newEvent}>
+          {t('gifts.plan.planChristmas', { name: christmas.name })}
+        </Button>
+      {/if}
       <Menu label={t('ui.moreActions')} items={moreItems}>
         {#snippet trigger(props)}
           <IconButton icon={Ellipsis} label={t('ui.moreActions')} {...props} />
@@ -641,6 +659,7 @@
           onremove={remove}
           onedit={editGift}
           oncopy={copyGift}
+          onmerge={mergeProduct}
         />
       {/each}
     </div>
@@ -711,6 +730,10 @@
         inSheet
         onedit={editGift}
         oncopy={copyGift}
+        onmerge={(g: GiftCard) => {
+          sheetKey = null;
+          mergeProduct(g);
+        }}
       />
     {/if}
   </Sheet>
@@ -782,17 +805,17 @@
     margin-bottom: var(--s5);
   }
 
+  /* The summary line: plain, quiet text beside the switch, not a box that looks like a field
+     (design §6, the owner's note, 9 Dec). */
   .sum {
     display: flex;
     flex: 1;
     align-items: center;
     gap: var(--s3);
     min-width: 0;
-    min-height: 44px;
-    padding: 0 var(--s1) 0 var(--s4);
-    border: var(--hairline) solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
+    min-height: var(--control-h);
+    padding-left: var(--s2);
+    color: var(--text-2);
     font-size: var(--t-sm);
     font-variant-numeric: tabular-nums;
   }
@@ -802,6 +825,7 @@
   }
 
   .b b {
+    color: var(--text);
     font-weight: 650;
   }
 
@@ -943,7 +967,7 @@
 
     .sum {
       gap: var(--s2);
-      padding: 0 var(--s1) 0 var(--s3);
+      padding-left: 0;
     }
 
     .wide,
