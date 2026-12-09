@@ -144,6 +144,25 @@ describe('recipients', () => {
     expect(seen.flatMap((r) => r.gifts).some((g) => g.title === 'Hodetelefoner')).toBe(false);
   });
 
+  it('a child in the household without a login is blurred too', async () => {
+    const invited = await as(ola)
+      .post('/api/auth/invite')
+      .set({ 'X-Forwarded-For': '10.89.0.1' })
+      .send({ first_name: 'Lille', last_name: 'Nordby', login_enabled: false })
+      .expect(201);
+    const household = (await as(ola).get('/api/auth/household').expect(200)).body.members as {
+      uuid: string;
+      linked_contact_uuid: string;
+    }[];
+    const lille = household.find((m) => m.uuid === invited.body.member.uuid)!.linked_contact_uuid;
+    await as(ola)
+      .post(`/api/gifts/events/${event}/recipients`)
+      .send({ recipients: [{ contact_uuids: [lille] }] })
+      .expect(201);
+    const forLille = (await plan(ola)).recipients.find((r) => r.members.some((m) => m.uuid === lille));
+    expect(forLille).toMatchObject({ hidden_from: 'Lille' });
+  });
+
   it('off the list with its ideas and gifts, ordered ones too (plans change)', async () => {
     const naboen = await recipient('Naboen');
     const idea = await gift({ title: 'Julekake', event_uuid: event, plan_recipient_uuid: naboen?.uuid, visibility: 'shared' });

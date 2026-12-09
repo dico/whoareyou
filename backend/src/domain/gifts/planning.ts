@@ -568,7 +568,8 @@ async function planRecipients(
   // Their gift notes (never the contact note, and not the caller's own).
   const notes = await giftNotes(ctx, contacts.map((c) => c.id), groups.map((g) => g.id), { selfId, groups: myGroups });
   const wishes = await openWishes(ctx, contacts.map((c) => c.id));
-  const adults = new Set(familyList.filter((p) => p.adult).map((p) => p.uuid));
+  // Everyone in the household, with or without a login: a child can read over your shoulder too.
+  const household = new Set(familyList.map((p) => p.uuid));
   const past = await pastWith(ctx, events, event, date, contacts.map((c) => c.id), groups.map((g) => g.id));
 
   const recipients: PlanRecipient[] = [];
@@ -593,7 +594,7 @@ async function planRecipients(
         : 'none';
     const ids = members.flatMap((m) => (m.type === 'contact' ? [contactBy.get(m.uuid)?.id ?? 0] : []));
     const only = members.length === 1 && members[0]?.type === 'contact' ? contactBy.get(members[0].uuid) : undefined;
-    const familyMember = members.find((m) => m.type === 'contact' && adults.has(m.uuid));
+    const familyMember = members.find((m) => m.type === 'contact' && household.has(m.uuid));
     recipients.push({
       key: d.key,
       uuid: d.row?.uuid ?? null,
