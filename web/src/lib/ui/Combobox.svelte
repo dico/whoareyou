@@ -42,6 +42,7 @@
     onremove,
     oneLine = false,
     disabled = false,
+    autofocus = false,
     onkeydown: keydown,
     input = $bindable()
   }: {
@@ -74,6 +75,8 @@
     /** The chips stay on one line (a field in a row of fields). */
     oneLine?: boolean;
     disabled?: boolean;
+    /** The field a Sheet starts in: the cursor is there as it opens, to type at once. */
+    autofocus?: boolean;
     /** Keys the list does not use (Enter with the list closed, Backspace). */
     onkeydown?: (event: KeyboardEvent) => void;
     input?: HTMLInputElement;
@@ -92,6 +95,12 @@
   /** Where «Legg til» and the first match stand in the list. */
   const addAt = $derived(addFirst ? 0 : items.length);
   const shift = $derived(addFirst && adding ? 1 : 0);
+
+  // A Sheet keeps its fields while closed and focuses an [autofocus] field as it opens; Svelte
+  // sets the attribute once, so it follows the prop here (pre: before the Sheet opens).
+  $effect.pre(() => {
+    if (input) input.autofocus = autofocus;
+  });
 
   // Keep the active option inside the list as the results change.
   $effect(() => {
@@ -196,11 +205,14 @@
 </script>
 
 {#snippet control(props: ControlProps)}
+  <!-- Only where a Sheet starts with this search (the prop): the cursor is where you type. -->
+  <!-- svelte-ignore a11y_autofocus -->
   <input
     bind:this={input}
     bind:value={query}
     type="text"
     role="combobox"
+    {autofocus}
     autocomplete="off"
     aria-autocomplete="list"
     aria-expanded={showList}

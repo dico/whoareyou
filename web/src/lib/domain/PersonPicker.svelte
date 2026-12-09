@@ -20,7 +20,8 @@
     allowNew = true,
     value = $bindable(null),
     hint,
-    error
+    error,
+    autofocus = false
   }: {
     label: string;
     people: readonly PickPerson[];
@@ -30,6 +31,8 @@
     value?: Picked | null;
     hint?: string;
     error?: string;
+    /** The sheet starts here (Combobox). */
+    autofocus?: boolean;
   } = $props();
 
   const MAX = 8;
@@ -90,6 +93,7 @@
     onselect={pick}
     {hint}
     {error}
+    {autofocus}
   >
     {#snippet item(o: Option)}
       {#if o.kind === 'person'}

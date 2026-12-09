@@ -40,6 +40,7 @@
     hideLabel = false,
     placeholder,
     disabled = false,
+    autofocus = false,
     onkeydown
   }: {
     label: string;
@@ -57,6 +58,8 @@
     hideLabel?: boolean;
     placeholder?: string;
     disabled?: boolean;
+    /** The sheet starts here (Combobox). */
+    autofocus?: boolean;
     onkeydown?: (event: KeyboardEvent) => void;
   } = $props();
 
@@ -209,6 +212,7 @@
     {hint}
     {error}
     {disabled}
+    {autofocus}
     {onkeydown}
     item={option}
   />
@@ -246,6 +250,7 @@
     placeholder={t('gifts.swapPickerPlaceholder')}
     hint={hint ?? t('gifts.swapPickerHint')}
     {error}
+    {autofocus}
     item={option}
   />
 {/if}

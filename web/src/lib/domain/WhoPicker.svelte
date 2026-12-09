@@ -35,6 +35,7 @@
     hint,
     error,
     oneLine = false,
+    autofocus = false,
     onpick,
     onkeydown,
     input = $bindable(),
@@ -54,6 +55,8 @@
     hint?: string;
     error?: string;
     oneLine?: boolean;
+    /** The sheet starts here (Combobox). */
+    autofocus?: boolean;
     onpick?: (who: Who) => void;
     onkeydown?: (event: KeyboardEvent) => void;
     input?: HTMLInputElement;
@@ -139,6 +142,7 @@
     onadd={allowNew ? addTyped : undefined}
     {chips}
     {oneLine}
+    {autofocus}
     onremove={(key: string) => (value = value.filter((x) => x.uuid !== key))}
     {onkeydown}
   >

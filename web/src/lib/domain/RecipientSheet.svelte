@@ -1,6 +1,6 @@
 <!--
   «+ Mottaker» on the gift plan: who (one person, a couple or a group as one recipient, or a
-  name that is nobody yet: «Naboen») and, if you like, a budget.
+  name that is nobody yet: «Naboen») and, if you like, a budget. The cursor starts in «Hvem».
 -->
 <script lang="ts">
   import type { RecipientValues } from '#lib/api/queries/gifts.ts';
@@ -59,6 +59,7 @@
       hint={t('gifts.planner.addHint')}
       bind:value={who}
       allowNew
+      autofocus
     />
     <Input
       label={t('gifts.planner.colBudget')}

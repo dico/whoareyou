@@ -297,7 +297,14 @@
         </div>
       {/if}
       <div class="fields">
-        <Input label={t('gifts.productName')} bind:value={name} error={errors.name} required />
+        <!-- A new product starts in its name (Sheet focuses it). -->
+        <Input
+          label={t('gifts.productName')}
+          bind:value={name}
+          error={errors.name}
+          required
+          autofocus={!uuid}
+        />
         <Input
           label={t('gifts.price')}
           bind:value={price}

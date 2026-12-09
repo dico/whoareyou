@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { GiftCard, GiftFamilyPerson, GiftParticipant } from '#contracts';
-import { byGiver, byRecipient, familyFromText, normalName, parseLine } from './gift-plan.ts';
+import type { GiftCard, GiftFamilyPerson, GiftParticipant, RecipientMember } from '#contracts';
+import {
+  byGiver,
+  byRecipient,
+  familyFromText,
+  giftValuesFor,
+  giverless,
+  householdGivers,
+  noGiver,
+  normalName,
+  parseLine
+} from './gift-plan.ts';
 
 const kari: GiftFamilyPerson = {
   uuid: 'k',
@@ -89,5 +99,42 @@ describe('«Fått» as a note', () => {
     const sections = byGiver(received, family);
     expect(sections).toHaveLength(1);
     expect(sections[0]?.lines.map((l) => l.gifts[0]?.title)).toEqual(['Bok', 'Sokker']);
+  });
+});
+
+describe('«Fra»: the whole household', () => {
+  const contact = (uuid: string, first_name: string): RecipientMember => ({
+    type: 'contact',
+    uuid,
+    first_name,
+    last_name: null,
+    avatar: null,
+    notes: null
+  });
+
+  it('gives a new gift from everyone at home but the one it is for', () => {
+    const forElla = giftValuesFor({ uuid: 'r1', members: [contact('e', 'Ella')] }, 'e1', family);
+    expect(forElla.giver_uuids).toEqual(['k', 'o']);
+    expect(forElla.recipient_uuids).toEqual(['e']);
+    const forMormor = giftValuesFor(
+      { uuid: null, members: [contact('m', 'Mormor')] },
+      'e1',
+      family
+    );
+    expect(forMormor.giver_uuids).toEqual(['k', 'o', 'e']);
+    expect(householdGivers(family, ['k', 'o', 'e'])).toEqual([]);
+  });
+
+  it('finds the picked gifts that say nobody gave them', () => {
+    const mine = { ...got('a', 'Bok'), order_type: 'outgoing' as const };
+    const gifts = [
+      mine,
+      { ...mine, uuid: 'b', givers: [to(kari)] },
+      { ...mine, uuid: 'c', giver_name: 'Mormor' },
+      { ...mine, uuid: 'd', chosen: false },
+      { ...mine, uuid: 'f', event_uuid: 'e2' }
+    ];
+    expect(giverless({ gifts }, 'e1').map((g) => g.uuid)).toEqual(['a']);
+    expect(noGiver(mine)).toBe(true);
   });
 });

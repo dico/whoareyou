@@ -1,8 +1,10 @@
 <!--
   Add or change a gift, in a Sheet: what it is (ProductPicker), who it is for and from, the
   occasion (none makes it a loose idea), status, price and a note. A gift you give is from
-  the family unless you say otherwise, and a new gift is shared with the family (hidden from
-  its recipient until it is given). Changing one shows «Bytt produkt» (the caller opens
+  the whole household (but not the one it is for) unless you say otherwise; under «Fra»,
+  «Hele husstanden» and each of them set it in one tap. A new gift is shared with the family
+  (hidden from its recipient until it is given). `product` starts a new gift as that product
+  (/gifts/add, from the browser extension). Changing one shows «Bytt produkt» (the caller opens
   SwapProductSheet: only one sheet is open at a time), «Dupliser» and «Slett». «Dupliser» (or `copy` from a gift's ⋯) makes the form a new gift with the same
   product, givers, occasion and price, and «Til» empty with the cursor in it: a copy is the
   same thing for someone else. A gift you give starts as an idea again, and the note stays
@@ -20,6 +22,7 @@
   import { deleteGift, familyQuery, saveGift } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
+  import Chip from '#lib/ui/Chip.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import FormError from '#lib/ui/FormError.svelte';
   import FieldRow from '#lib/ui/FieldRow.svelte';
@@ -31,14 +34,15 @@
   import Toggle from '#lib/ui/Toggle.svelte';
   import ProductPicker from './ProductPicker.svelte';
   import WhoPicker from './WhoPicker.svelte';
-  import type { Who } from './gift-plan.ts';
+  import { householdGivers, type Who } from './gift-plan.ts';
   import {
     occasionLabel,
     priceOf,
     STATUSES,
     statusLabel,
     thingTitle,
-    type PickedThing
+    type PickedThing,
+    type ProductRef
   } from './gifts.ts';
   import { fullName, type PickPerson } from './people.ts';
   import { allowed } from './permissions.ts';
@@ -49,6 +53,7 @@
     open = $bindable(false),
     gift,
     recipient,
+    product = null,
     occasion = null,
     occasions,
     copy = false,
@@ -59,6 +64,8 @@
     gift?: GiftCard | null;
     /** A new gift for this person. */
     recipient?: PickPerson | null;
+    /** A new gift of this product (a GiftProduct will do): picked, its price filled in. */
+    product?: ProductRef | null;
     /** A new gift's occasion (null: a loose idea). */
     occasion?: string | null;
     occasions: readonly GiftOccasion[];
@@ -147,7 +154,16 @@
             }
           }
         : { title: gift.title }
-      : null;
+      : product
+        ? {
+            product: {
+              uuid: product.uuid,
+              name: product.name,
+              image_url: product.image_url,
+              default_price: product.default_price
+            }
+          }
+        : null;
     recipients = gift ? gift.recipients.flatMap(asPerson) : recipient ? [recipient] : [];
     givers = gift ? gift.givers.flatMap(asPerson) : [];
     recipientGroups = gift ? gift.recipients.flatMap(asGroup) : [];
@@ -183,19 +199,38 @@
     requestAnimationFrame(() => toInput?.focus());
   }
 
-  // A gift you give is from the family, until you change who it is from.
+  /** «Fra» for a gift you give: the household, except the ones it is for. */
+  const household = $derived(
+    householdGivers(
+      familyPeople,
+      recipients.map((p) => p.uuid)
+    )
+  );
+
+  // A gift you give is from the whole household, until you change who it is from.
   $effect(() => {
     if (!open || giversTouched || direction !== 'outgoing' || givers.length) return;
-    if (familyPeople.length) givers = [...familyPeople];
+    if (household.length) givers = [...household];
   });
+
+  /** «Hele husstanden» or one of them, in one tap (the owner's note, 9 Dec). */
+  function giveFrom(list: PickPerson[]) {
+    givers = [...list];
+    giverGroups = [];
+    giversTouched = true;
+  }
+  const isFrom = (list: readonly PickPerson[]) =>
+    !giverGroups.length &&
+    givers.length === list.length &&
+    list.every((p) => givers.some((g) => g.uuid === p.uuid));
 
   // Picking a product with a price fills in the price when none is set.
   $effect(() => {
-    const product = thing && 'product' in thing ? thing.product : null;
-    if (!product || product.uuid === pricedFrom) return;
-    pricedFrom = product.uuid;
-    if (product.default_price && !untrack(() => price)) {
-      price = String(Number(product.default_price));
+    const picked = thing && 'product' in thing ? thing.product : null;
+    if (!picked || picked.uuid === pricedFrom) return;
+    pricedFrom = picked.uuid;
+    if (picked.default_price && !untrack(() => price)) {
+      price = String(Number(picked.default_price));
     }
   });
 
@@ -328,7 +363,13 @@
         { value: 'incoming', label: t('gifts.sheet.get') }
       ]}
     />
-    <ProductPicker label={t('gifts.gift')} bind:value={thing} error={errors.title} />
+    <!-- A new one starts in «Gave», or in «Til» when the product came with it. -->
+    <ProductPicker
+      label={t('gifts.gift')}
+      bind:value={thing}
+      error={errors.title}
+      autofocus={!gift && !product}
+    />
     {#if gift && !copying}
       <div class="swap">
         {#if onswap && thing && 'product' in thing}
@@ -347,6 +388,7 @@
       label={t('gifts.to')}
       placeholder={t('gifts.sheet.addRecipient')}
       bind:input={toInput}
+      autofocus={!gift && Boolean(product) && !recipient}
       first={whoOf(familyPeople, [])}
       bind:value={
         () => whoOf(recipients, recipientGroups),
@@ -370,6 +412,24 @@
         }
       }
     />
+    {#if direction === 'outgoing' && household.length > 1}
+      <div class="quick" role="group" aria-label={t('gifts.sheet.fromQuick')}>
+        <Chip
+          label={t('gifts.sheet.wholeHousehold')}
+          active={isFrom(household)}
+          aria-pressed={isFrom(household)}
+          onclick={() => giveFrom(household)}
+        />
+        {#each household as p (p.uuid)}
+          <Chip
+            label={p.first_name}
+            active={isFrom([p])}
+            aria-pressed={isFrom([p])}
+            onclick={() => giveFrom([p])}
+          />
+        {/each}
+      </div>
+    {/if}
 
     <Select label={t('gifts.sheet.occasion')} bind:value={event} options={occasionOptions} />
     <FieldRow>
@@ -407,7 +467,8 @@
     gap: var(--s4);
   }
 
-  .swap {
+  .swap,
+  .quick {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);

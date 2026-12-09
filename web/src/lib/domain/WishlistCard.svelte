@@ -7,10 +7,15 @@
   On your own list it is «Vis det som er kjøpt», off by default so nothing is spoiled by
   accident: it also shows what others marked as bought by hand (?bought=1), which you can
   see but not undo. The page owns the sheets (onadd, onedit, onshare).
+  A wish with a product opens the product's panel (ProductPeek: «Endre» puts its name, price
+  and picture right; ⌘/Ctrl-click opens the page), with a pen for the wish itself; a wish
+  that is only text opens the wish (the owner's note, 9 Dec).
 -->
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import House from '@lucide/svelte/icons/house';
+  import PenLine from '@lucide/svelte/icons/pen-line';
   import Plus from '@lucide/svelte/icons/plus';
   import Share from '@lucide/svelte/icons/share-2';
   import type { WishlistItem } from '#contracts';
@@ -28,6 +33,7 @@
   import { toast } from '#lib/ui/toast.svelte.ts';
   import { wishCount } from './gifts.ts';
   import { fullName } from './people.ts';
+  import { productPeekLink } from './product-peek.svelte.ts';
 
   let {
     person,
@@ -114,7 +120,7 @@
       {#each showDone ? [...open, ...done] : open as wish (wish.id)}
         {@const atHome = !wish.on_shared_links}
         <li class="row" class:done={wish.is_fulfilled}>
-          <button type="button" class="main" onclick={() => onedit(wish)}>
+          {#snippet body()}
             <Thumb src={mediaUrl(wish.product_image_url)} />
             <span class="text">
               <span class="title">{wish.title}</span>
@@ -133,7 +139,28 @@
             {#if wish.default_price}
               <span class="price">{formatKroner(wish.default_price)}</span>
             {/if}
-          </button>
+          {/snippet}
+          {#if wish.product_uuid}
+            <!-- A product opens its panel (name, price, pictures: «Endre»), as in the plan. -->
+            <a
+              class="main"
+              href={resolve('/gifts/products/[uuid=uuid]', { uuid: wish.product_uuid })}
+              onclick={productPeekLink(wish.product_uuid)}
+            >
+              {@render body()}
+            </a>
+            <IconButton
+              icon={PenLine}
+              size="sm"
+              variant="ghost"
+              label={`${t('gifts.editWish')}: ${wish.title}`}
+              onclick={() => onedit(wish)}
+            />
+          {:else}
+            <button type="button" class="main" onclick={() => onedit(wish)}>
+              {@render body()}
+            </button>
+          {/if}
           {#if !wish.is_fulfilled}
             <!-- On the shared links, or only for the household: one tap either way. -->
             <button

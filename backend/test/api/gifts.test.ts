@@ -200,6 +200,24 @@ describe('products', () => {
     ]);
   });
 
+  it('a new name reaches the wishes and gifts named after it, not those with a name of their own', async () => {
+    const uuid = await newProduct({ name: 'Pique Polo Blå til Gutt | Kids Brand Store' });
+    const same = await newGift({ product_uuid: uuid, recipient_uuids: [jonas] });
+    const own = await newGift({ product_uuid: uuid, recipient_uuids: [jonas], title: 'Polo til Jonas' });
+    const list = (await as(ola).post('/api/gifts/wishlists').send({ contact_uuid: jonas, name: 'Klær' }).expect(201))
+      .body.uuid;
+    await as(ola)
+      .post(`/api/gifts/wishlists/${list}/items`)
+      .send({ title: 'Pique Polo Blå til Gutt | Kids Brand Store', product_uuid: uuid })
+      .expect(201);
+    await as(ola).put(`/api/gifts/products/${uuid}`).send({ name: 'Pique polo, blå' }).expect(200);
+    const orders = await ordersFor(`contact_uuid=${jonas}&limit=1000`);
+    expect(orders.find((o) => o.uuid === same)?.title).toBe('Pique polo, blå');
+    expect(orders.find((o) => o.uuid === own)?.title).toBe('Polo til Jonas');
+    const { items } = (await as(ola).get(`/api/gifts/wishlists/${list}`).expect(200)).body;
+    expect(items.map((i: { title: string }) => i.title)).toEqual(['Pique polo, blå']);
+  });
+
   it('DELETE removes it, and the gifts keep their title', async () => {
     const uuid = await newProduct({ name: 'Puslespill' });
     const gift = await newGift({ product_uuid: uuid, recipient_uuids: [jonas] });

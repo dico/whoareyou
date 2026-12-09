@@ -173,6 +173,17 @@ export async function updateProduct(anyCtx: Ctx, uuid: string, patch: GiftProduc
   if (!Object.keys(changes).length) return;
   await withTx(ctx, async (tx, emit) => {
     await tx('gift_products').where({ id: product.id }).update(changes);
+    // A wish or gift that was named after the product follows a new name («… | Kids Brand
+    // Store» put right, the owner's note, 9 Dec); one with a name of its own keeps it.
+    const name = changes.name;
+    if (typeof name === 'string' && name !== product.name) {
+      await tx('gift_wishlist_items')
+        .where({ product_id: product.id, title: product.name })
+        .update({ title: name });
+      await tx('gift_orders')
+        .where({ tenant_id: ctx.tenantId, product_id: product.id, title: product.name })
+        .update({ title: name });
+    }
     emit('gift.product.changed', { uuid });
   });
 }

@@ -148,6 +148,7 @@
       bind:value={thing}
       exclude={gift?.product_uuid ?? undefined}
       newText={(name: string) => t('gifts.createProduct', { name })}
+      autofocus
     />
     {#if !hasPicture}
       <PhotoInput

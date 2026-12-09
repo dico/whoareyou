@@ -7,6 +7,8 @@
   «Slå sammen med et annet produkt» (onmerge). An idea's name opens its product in the panel
   (ProductPeek; ⌘/Ctrl-click the page), or «Endre gaven» when it is only text; so do the
   products under «Tidligere år».
+  A new idea is from the whole household (`family`, but not the one it is for); a picked gift
+  that says nobody gave it has «fra?», which opens «Endre gaven».
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -24,7 +26,7 @@
   import PenLine from '@lucide/svelte/icons/pen-line';
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
-  import type { GiftCard, PlanRecipient, RecipientMember } from '#contracts';
+  import type { GiftCard, GiftFamilyPerson, PlanRecipient, RecipientMember } from '#contracts';
   import {
     deleteGift,
     saveGift,
@@ -46,6 +48,7 @@
     giftTitle,
     giftValuesFor,
     kroner,
+    noGiver,
     shortName,
     stepLabel,
     stepTone
@@ -59,6 +62,7 @@
     r,
     event,
     shared,
+    family = [],
     inSheet = false,
     onedit,
     oncopy,
@@ -69,6 +73,8 @@
     event: string;
     /** The occasion's shared ideas. */
     shared: readonly GiftCard[];
+    /** The household: who a new idea is from. */
+    family?: readonly GiftFamilyPerson[];
     /** In a sheet: menus open as popovers. */
     inSheet?: boolean;
     /** «Endre gaven» and «Dupliser» in an idea's ⋯ (the page has the sheet). */
@@ -86,8 +92,11 @@
   const ideas = $derived([...r.gifts].sort((a, b) => Number(b.chosen) - Number(a.chosen)));
   const who = $derived(firstNames(r));
 
-  /** Who a new idea is for: the row, and its people and groups (so v1 and history see it). */
-  const forThem = (): GiftValues => giftValuesFor(r, event);
+  /**
+   * Who a new idea is for: the row, and its people and groups (so v1 and history see it); and
+   * who it is from: the household.
+   */
+  const forThem = (): GiftValues => giftValuesFor(r, event, family);
 
   function choose(g: GiftCard, on: boolean) {
     save.mutate({
@@ -295,6 +304,22 @@
                 <span class="title">
                   {giftTitle(g)}{#if g.shop}<span class="shop">&nbsp;· {g.shop}</span>{/if}
                 </span>
+              {/if}
+              {#if g.chosen && noGiver(g)}
+                {@const hint = t('gifts.planner.noGiverFor', { title: giftTitle(g) })}
+                {#if onedit}
+                  <button
+                    type="button"
+                    class="price no-giver"
+                    aria-label={hint}
+                    title={hint}
+                    onclick={() => onedit(g)}
+                  >
+                    {t('gifts.planner.noGiver')}
+                  </button>
+                {:else}
+                  <span class="price no-giver" title={hint}>{t('gifts.planner.noGiver')}</span>
+                {/if}
               {/if}
               {#if pricing === g.uuid}
                 <input
@@ -607,6 +632,11 @@
 
   .faint {
     color: var(--text-3);
+  }
+
+  /* A picked gift nobody is written down as giving: visible, without alarm (like over budget). */
+  .no-giver {
+    color: var(--warn);
   }
 
   .price-edit {

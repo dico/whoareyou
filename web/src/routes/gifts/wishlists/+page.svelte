@@ -179,6 +179,7 @@
     exclude={[...listOf.keys()]}
     allowNew={false}
     bind:value={picked}
+    autofocus
   />
 </Sheet>
 

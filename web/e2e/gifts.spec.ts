@@ -3,7 +3,7 @@
 // shows without a login, products and the person page's card.
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
-import { fakeGifts, JONAS_HISTORY, type Sent } from './gifts.ts';
+import { fakeGifts, JONAS_HISTORY, PLANNING, WISHLIST_ITEMS, type Sent } from './gifts.ts';
 import { PROFILES } from './profiles.ts';
 
 let sent: Sent;
@@ -209,6 +209,136 @@ test('an occasion that is over, with nothing coming, offers the next Christmas',
   await expect(sheet.getByLabel('Navn på hendelse')).toHaveValue('Jul 2027');
 });
 
+// «Skriv ut» on an occasion with only ideas gave a white sheet and a 500 behind it (the
+// owner's note, 9 Dec). From ⋯ the list is drawn before the browser prints; Ctrl+P draws it
+// on beforeprint.
+const IDEAS_ONLY = {
+  ...PLANNING,
+  recipients: PLANNING.recipients.map((r, i) => ({
+    ...r,
+    gifts: r.gifts.map((g) => ({ ...g, status: 'idea', chosen: false, price: null })),
+    status: r.gifts.length ? 'pick' : 'none',
+    spent: 0,
+    // A child in the household: its gifts are blurred, and «Skriv ut» says so in a toast.
+    hidden_from: i === 4 ? 'p-kari' : null
+  })),
+  totals: { ...PLANNING.totals, ready: 0, spent: 0 },
+  money: { budget: 0, spent: 0, planned: 0 }
+};
+
+for (const [how, width] of [
+  ['⋯', 1440],
+  ['⋯ on a phone', 390],
+  ['Ctrl+P', 1440]
+] as const) {
+  test(`«Skriv ut» on an occasion with only ideas draws the list (${how})`, async ({ page }) => {
+    await page.route('**/api/gifts/planning*', (route) => route.fulfill({ json: IDEAS_ONLY }));
+    // The browser's print, kept: what was on the paper when it was called.
+    await page.addInitScript(() => {
+      window.print = () => {
+        document.body.dataset.printed = document.querySelector('.gift-print h1')?.textContent ?? '';
+        window.dispatchEvent(new Event('beforeprint'));
+      };
+    });
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/gifts/events/e-jul26');
+    await expect(page.getByRole('heading', { level: 1, name: 'Jul 2026' })).toBeVisible(FIRST);
+    if (how === 'Ctrl+P') {
+      await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    } else {
+      await page.getByRole('button', { name: 'Flere valg' }).click();
+      // On a phone the menu is a sheet of buttons.
+      await (
+        width < 768
+          ? page.getByRole('dialog').getByRole('button', { name: 'Skriv ut' })
+          : page.getByRole('menuitem', { name: 'Skriv ut' })
+      ).click();
+      await expect(page.locator('body')).toHaveAttribute('data-printed', 'Jul 2026');
+    }
+    // Paper is narrower than a screen: an A4 page is laid out as a phone.
+    await page.emulateMedia({ media: 'print' });
+    await page.setViewportSize({ width: 718, height: 1000 });
+    const paper = page.locator('.gift-print');
+    await expect(paper.locator('h1')).toHaveText('Jul 2026');
+    await expect(paper.getByText('Lego Minecraft Grotten')).toBeVisible();
+    await expect(paper.getByText('Skjult gave')).toBeVisible();
+    expect(errors).toEqual([]);
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await expect(paper).toHaveCount(0);
+    await page.emulateMedia({ media: 'screen' });
+    await expect(page.getByRole('heading', { level: 1, name: 'Jul 2026' })).toBeVisible();
+  });
+}
+
+// «Fra» was left empty in «Vi gir», so who gave what was wrong (the owner's note, 9 Dec): a new
+// idea is from the household, a gift nobody gave is marked and can be filtered to, and «Fra»
+// has the household and each of them in one tap.
+test('«Fra»: the household by default, a marker and a filter for gifts without a giver', async ({
+  page
+}) => {
+  const noGiver = {
+    ...PLANNING,
+    recipients: PLANNING.recipients.map((r) => ({
+      ...r,
+      gifts: r.gifts.map((g) =>
+        g.uuid === 'g-kokebok'
+          ? {
+              ...g,
+              givers: [],
+              recipients: [
+                {
+                  type: 'contact',
+                  uuid: 'p-aud',
+                  first_name: 'Aud',
+                  last_name: 'Nordby',
+                  avatar: null
+                }
+              ]
+            }
+          : g
+      )
+    }))
+  };
+  await page.route('**/api/gifts/planning*', (route) => route.fulfill({ json: noGiver }));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/gifts/events/e-jul26');
+  const filter = page.getByRole('button', { name: '1 uten giver' });
+  await filter.click(FIRST);
+  await expect(filter).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Åpne Mats Berg' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Ingen giver på Kokebok: Norsk jul/ }).click();
+
+  const sheet = page.getByRole('dialog', { name: 'Rediger gave' });
+  const quick = sheet.getByRole('group', { name: 'Hvem den er fra' });
+  await expect(quick.getByRole('button', { name: 'Hele husstanden' })).toBeVisible();
+  await quick.getByRole('button', { name: 'Kari' }).click();
+  await expect(quick.getByRole('button', { name: 'Kari' })).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet).toBeHidden();
+  expect(sentTo('PUT', '/api/gifts/orders/g-kokebok')).toEqual([
+    expect.objectContaining({ giver_uuids: ['p-kari'] })
+  ]);
+
+  // A new idea in the quick field is from Kari and Ola.
+  await filter.click();
+  await page.getByRole('button', { name: 'Åpne Jonas Berg' }).click();
+  // Aud's row is still open from the filter; Jonas comes first.
+  const idea = page.getByRole('combobox', { name: 'Ny idé eller lenke' }).first();
+  await idea.fill('Bok om fugler');
+  await idea.press('Enter');
+  await expect
+    .poll(() => sentTo('POST', '/api/gifts/orders'))
+    .toEqual([
+      expect.objectContaining({
+        title: 'Bok om fugler',
+        recipient_uuids: ['p-jonas'],
+        giver_uuids: ['p-kari', 'p-ola']
+      })
+    ]);
+});
+
 test('old links: ?event= and v1’s ideas go to the occasion’s page', async ({ page }) => {
   await page.goto('/gifts?event=e-ella26');
   await expect(page).toHaveURL(/\/gifts\/events\/e-ella26$/, FIRST);
@@ -239,6 +369,89 @@ test('wishlists: ours and others’, with the fulfilled ones tucked away', async
   expect(sentTo('POST', '/api/gifts/wishlists/new-uuid/items')).toEqual([
     { title: 'Hodelykt', product_uuid: null, notes: null, on_shared_links: true }
   ]);
+});
+
+test('a wish with a product opens the product’s panel, a wish in words opens the wish', async ({
+  page
+}) => {
+  const uuid = '3f6b1c2e-8d4a-4f1b-9c7e-2a5d6e8f0b14';
+  const name = 'U.S. Polo Assn. Pique Polo';
+  await page.route('**/api/gifts/wishlists/w-kari', (route) =>
+    route.fulfill({
+      json: {
+        wishlist: {
+          uuid: 'w-kari',
+          name: 'Ønskeliste',
+          contact_uuid: 'p-kari',
+          first_name: 'Kari',
+          last_name: 'Nordby'
+        },
+        items: [
+          { ...WISHLIST_ITEMS['w-kari']?.[0], title: name, product_uuid: uuid },
+          ...(WISHLIST_ITEMS['w-kari'] ?? []).slice(1)
+        ]
+      }
+    })
+  );
+  await page.route(`**/api/gifts/products/${uuid}`, (route) =>
+    route.fulfill({
+      json: {
+        product: {
+          uuid,
+          name,
+          description: null,
+          url: null,
+          image_url: null,
+          default_price: '450.00',
+          currency_code: 'NOK'
+        },
+        links: [],
+        orders: [],
+        wishlist_items: []
+      }
+    })
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/gifts/wishlists');
+  await page.getByRole('link', { name: new RegExp(name) }).click(FIRST);
+  const peek = page.getByRole('region', { name: `Produktet ${name}` });
+  await expect(peek.getByRole('button', { name: 'Endre' })).toBeVisible();
+  await expect(page).toHaveURL(/\/gifts\/wishlists$/);
+  await page.keyboard.press('Escape');
+  await expect(peek).toBeHidden();
+
+  // The pen beside it, and a wish that is only words, open the wish.
+  await page.getByRole('button', { name: `Rediger ønske: ${name}` }).click();
+  await expect(page.getByRole('dialog', { name: 'Rediger ønske' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Ullpledd/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Rediger ønske' })).toBeVisible();
+});
+
+test('a sheet that starts with a search has the cursor in it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/gifts/events/e-jul26');
+  await page.getByRole('button', { name: 'Legg til mottaker' }).click(FIRST);
+  const recipient = page.getByRole('dialog', { name: 'Ny mottaker' });
+  await expect(recipient.getByRole('combobox', { name: 'Hvem' })).toBeFocused();
+  await page.keyboard.type('Nab');
+  await expect(recipient.getByRole('combobox', { name: 'Hvem' })).toHaveValue('Nab');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(recipient).toBeHidden();
+
+  // A wish that is there starts without a cursor; a new one in «Ønske», also when the field
+  // stayed from the last time the sheet was open.
+  await page.goto('/gifts/wishlists');
+  await page.getByRole('button', { name: /^Ullpledd/ }).click(FIRST);
+  const edit = page.getByRole('dialog', { name: 'Rediger ønske' });
+  await edit.getByRole('button', { name: 'Tøm' }).click();
+  await expect(edit.getByRole('combobox', { name: 'Ønske' })).not.toBeFocused();
+  await edit.getByRole('button', { name: 'Avbryt' }).click();
+  await expect(edit).toBeHidden();
+  await page.getByRole('button', { name: 'Legg til ønske for Ola Nordby' }).click();
+  const wish = page.getByRole('dialog', { name: 'Legg til ønske' });
+  await expect(wish.getByRole('combobox', { name: 'Ønske' })).toBeFocused();
 });
 
 test('a new product with a picture from PhotoInput', async ({ page }) => {

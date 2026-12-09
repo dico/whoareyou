@@ -1,9 +1,13 @@
 <!--
   An occasion's gifts on paper («Skriv ut» in the occasion's ⋯, GiftPlanner): the name and
   date, then «Gitt» (to whom, what, from whom, status, price) and «Fått» (to whom, what, from
-  whom), as plain tables. Only there while printing (beforeprint to afterprint, so the page has
-  no hidden copy of every gift); then it is all the page shows. The rows come from
-  gift-export.ts, so the household's blurred gifts stay «Skjult gave».
+  whom), as plain tables. Only there while printing (so the page has no hidden copy of every
+  gift); then it is all the page shows. The rows come from gift-export.ts, so the household's
+  blurred gifts stay «Skjult gave».
+  «Skriv ut» sets `printing` and waits for the list before it opens the browser's print, so
+  nothing else on the page is flushed inside the print. The browser's own print (Ctrl+P) draws
+  it on beforeprint. The list has its own boundary: if it cannot be drawn, the paper says so
+  and the page behind stays (the owner's note, 9 Dec: a white sheet and a 500 behind it).
 -->
 <script lang="ts">
   import { flushSync } from 'svelte';
@@ -12,8 +16,18 @@
   import { formatKroner } from '#lib/ui/format.ts';
   import type { ExportRow } from './gift-export.ts';
 
-  let { plan, rows, date }: { plan: GiftPlanning; rows: readonly ExportRow[]; date: string } =
-    $props();
+  let {
+    plan,
+    rows,
+    date,
+    printing = $bindable(false)
+  }: {
+    plan: GiftPlanning;
+    rows: readonly ExportRow[];
+    date: string;
+    /** The list is drawn: set by «Skriv ut» before it prints, and on the browser's beforeprint. */
+    printing?: boolean;
+  } = $props();
 
   /* A past occasion where nothing was given prints only what came. */
   const given = $derived(
@@ -23,15 +37,25 @@
   );
   const received = $derived(rows.filter((r) => r.direction === 'received'));
 
-  let printing = $state(false);
+  function beforePrint() {
+    if (!printing) flushSync(() => (printing = true));
+  }
 </script>
 
-<svelte:window
-  onbeforeprint={() => flushSync(() => (printing = true))}
-  onafterprint={() => (printing = false)}
-/>
+<svelte:window onbeforeprint={beforePrint} onafterprint={() => (printing = false)} />
 
 {#if printing}
+  <svelte:boundary onerror={(error) => console.error(error)}>
+    {@render paper()}
+    {#snippet failed()}
+      <section class="gift-print" aria-hidden="true">
+        <p>{t('gifts.export.printFailed')}</p>
+      </section>
+    {/snippet}
+  </svelte:boundary>
+{/if}
+
+{#snippet paper()}
   <section class="gift-print" aria-hidden="true">
     <h1>{plan.occasion?.name ?? t('gifts.title')}</h1>
     {#if date}<p class="date">{date}</p>{/if}
@@ -84,7 +108,7 @@
       </table>
     {/if}
   </section>
-{/if}
+{/snippet}
 
 <style>
   .gift-print {

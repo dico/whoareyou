@@ -15,7 +15,7 @@
   «Skriv ut» (gift-export.ts, GiftPrint).
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -86,6 +86,7 @@
     STEPS,
     formatNumber,
     giverKey,
+    giverless,
     isReady,
     kroner,
     membersOf,
@@ -189,12 +190,31 @@
     if (open.has(r.key)) open.delete(r.key);
     else open.add(r.key);
   }
+
+  // Picked gifts nobody is written down as giving (the owner's note, 9 Dec): «2 uten giver» in
+  // the summary shows only their rows, opened, each with «fra?» on the gift.
+  const giverlessCount = $derived(
+    occasion ? recipients.reduce((n, r) => n + giverless(r, occasion.uuid).length, 0) : 0
+  );
+  let onlyGiverless = $state(false);
+  const filtering = $derived(onlyGiverless && giverlessCount > 0);
+  const shown = $derived(
+    filtering && occasion
+      ? recipients.filter((r) => giverless(r, occasion.uuid).length)
+      : recipients
+  );
+  function showGiverless() {
+    onlyGiverless = !filtering;
+    if (onlyGiverless && !phone.current) for (const r of shown) open.add(r.key);
+  }
+
   // A new occasion starts closed.
   $effect(() => {
     void occasion?.uuid;
     untrack(() => {
       open.clear();
       sheetKey = null;
+      onlyGiverless = false;
     });
   });
   // A product's panel (a name in a row) cannot be used under the phone's row sheet: it gives way.
@@ -336,9 +356,13 @@
     downloadCsv(data.occasion.name, exportCsv(data, rows));
     hiddenNote();
   }
-  function printList() {
+  /** «Skriv ut»: the list is drawn first, then the browser prints it (GiftPrint). */
+  let printing = $state(false);
+  async function printList() {
     hiddenNote();
-    print();
+    printing = true;
+    await tick();
+    window.print();
   }
 
   // ── Sheets (one at a time) ────────────────────────────────────────────────
@@ -441,7 +465,7 @@
       onselect: editEvent
     },
     { label: t('gifts.export.csv'), icon: Download, onselect: exportFile },
-    { label: t('gifts.export.print'), icon: Printer, onselect: printList },
+    { label: t('gifts.export.print'), icon: Printer, onselect: () => void printList() },
     // Gifts for the household are blurred (Secret); this shows them all for now.
     ...(recipients.some((r) => r.hidden_from)
       ? [
@@ -564,6 +588,17 @@
             · {t('gifts.planner.ready', { ready, count: recipients.length })}
           </span>
         {/if}
+        {#if giverlessCount}
+          <button
+            type="button"
+            class="b no-giver"
+            aria-pressed={filtering}
+            title={t('gifts.planner.noGiverFilter')}
+            onclick={showGiverless}
+          >
+            · {t('gifts.planner.noGiverCount', { count: giverlessCount })}
+          </button>
+        {/if}
         {#if capOver && cap !== null}
           <span class="b bad wide">· {t('gifts.planner.capOver', { cap: formatNumber(cap) })}</span>
         {/if}
@@ -645,12 +680,13 @@
       <span>{t('gifts.planner.colStatus')}</span>
     </div>
     <div class="rows">
-      {#each recipients as r (r.key)}
+      {#each shown as r (r.key)}
         <PlanRow
           {r}
           highlight={flash === r.key}
           event={occasion.uuid}
           shared={data.shared_ideas}
+          family={data.family}
           open={open.has(r.key) || sheetKey === r.key}
           inline={!phone.current}
           ontoggle={() => toggle(r)}
@@ -675,7 +711,7 @@
 {/if}
 
 {#if data?.occasion}
-  <GiftPrint plan={data} {rows} date={exportDate(data)} />
+  <GiftPrint bind:printing plan={data} {rows} date={exportDate(data)} />
 {/if}
 
 <!-- Someone from their person page who is not on the list: what they got and gave. -->
@@ -686,7 +722,13 @@
   onclose={() => (historyFor = null)}
 >
   {#if historyFor}
-    <GiftHistory uuid={historyFor} {occasion} head={false} onedit={editGift} />
+    <GiftHistory
+      uuid={historyFor}
+      {occasion}
+      head={false}
+      family={data?.family ?? []}
+      onedit={editGift}
+    />
   {/if}
   {#snippet footer()}
     <Button onclick={() => (historyFor = null)}>{t('common.close')}</Button>
@@ -727,6 +769,7 @@
         r={sheetRow}
         event={occasion.uuid}
         shared={data?.shared_ideas ?? []}
+        family={data?.family ?? []}
         inSheet
         onedit={editGift}
         oncopy={copyGift}
@@ -741,7 +784,12 @@
 
 <Sheet bind:open={renameOpen} title={t('gifts.planner.rename')}>
   <form id="recipient-name" onsubmit={saveName}>
-    <Input label={t('gifts.planner.renameLabel')} bind:value={renameText} autocomplete="off" />
+    <Input
+      label={t('gifts.planner.renameLabel')}
+      bind:value={renameText}
+      autocomplete="off"
+      autofocus
+    />
   </form>
   {#snippet footer()}
     <Button onclick={() => (renameOpen = false)}>{t('common.cancel')}</Button>
@@ -758,6 +806,7 @@
     event={occasion.uuid}
     ideas={data?.shared_ideas ?? []}
     {recipients}
+    family={data?.family ?? []}
   />
   <LinkGiverSheet bind:open={linkOpen} event={occasion.uuid} name={linkName} />
 {/if}
@@ -833,6 +882,17 @@
   .sum.over .b:first-child b,
   .bad {
     color: var(--warn);
+  }
+
+  /* «2 uten giver»: amber like over budget; on, it filters the rows. */
+  .no-giver {
+    color: var(--warn);
+  }
+
+  .no-giver:hover,
+  .no-giver[aria-pressed='true'] {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .muted {

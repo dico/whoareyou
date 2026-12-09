@@ -13,7 +13,7 @@
   import PenLine from '@lucide/svelte/icons/pen-line';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { GiftCard, PlanRecipient } from '#contracts';
+  import type { GiftCard, GiftFamilyPerson, PlanRecipient } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { saveGift, setGiftStatus } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -42,6 +42,7 @@
     r,
     event,
     shared,
+    family = [],
     open,
     inline,
     highlight = false,
@@ -56,6 +57,8 @@
     r: PlanRecipient;
     event: string;
     shared: readonly GiftCard[];
+    /** The household: who a new idea is from (PlanDetail). */
+    family?: readonly GiftFamilyPerson[];
     open: boolean;
     /** Opens in place (large screens); otherwise the page shows a sheet. */
     inline: boolean;
@@ -231,7 +234,7 @@
     </span>
   </div>
   {#if open && inline}
-    <PlanDetail {r} {event} {shared} {onedit} {oncopy} {onmerge} />
+    <PlanDetail {r} {event} {shared} {family} {onedit} {oncopy} {onmerge} />
   {/if}
 </article>
 

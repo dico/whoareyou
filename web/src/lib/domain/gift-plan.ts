@@ -122,15 +122,46 @@ export function membersOf(r: Pick<PlanRecipient, 'label' | 'members'>) {
   };
 }
 
-/** A new gift for a recipient at the occasion: for its members, shared with the family. */
-export function giftValuesFor(r: Pick<PlanRecipient, 'uuid' | 'members'>, event: string) {
+/**
+ * «Fra» for a gift the family gives: the whole household, except those it is for. Taking one
+ * away is easier than adding them (the owner's note, 9 Dec: «Fra» was left empty, so the
+ * history of who gave what was wrong).
+ */
+export function householdGivers<P extends { uuid: string }>(
+  family: readonly P[],
+  recipients: readonly string[]
+): P[] {
+  return family.filter((p) => !recipients.includes(p.uuid));
+}
+
+/**
+ * A new gift for a recipient at the occasion: for its members, from the household (`family`,
+ * the plan's), shared with the family.
+ */
+export function giftValuesFor(
+  r: Pick<PlanRecipient, 'uuid' | 'members'>,
+  event: string,
+  family: readonly { uuid: string }[] = []
+) {
+  const recipients = r.members.filter((m) => m.type === 'contact').map((m) => m.uuid);
   return {
     event_uuid: event,
     plan_recipient_uuid: r.uuid,
-    recipient_uuids: r.members.filter((m) => m.type === 'contact').map((m) => m.uuid),
+    recipient_uuids: recipients,
     recipient_company_uuids: r.members.filter((m) => m.type === 'company').map((m) => m.uuid),
+    giver_uuids: householdGivers(family, recipients).map((p) => p.uuid),
     visibility: 'shared' as const
   };
+}
+
+/** Nobody is written down as its giver: no person, no group, no name. */
+export function noGiver(g: Pick<GiftCard, 'givers' | 'giver_name'>): boolean {
+  return !g.givers.length && !g.giver_name;
+}
+
+/** A recipient's picked gifts at the occasion that say nobody gave them. */
+export function giverless(r: Pick<PlanRecipient, 'gifts'>, event: string): GiftCard[] {
+  return r.gifts.filter((g) => g.chosen && g.event_uuid === event && noGiver(g));
 }
 
 /** Ready: the picked gift is wrapped or given. */

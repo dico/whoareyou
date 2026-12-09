@@ -10,7 +10,13 @@
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-  import type { GiftCard, GiftOccasion, HistoryGroup, HistoryWish } from '#contracts';
+  import type {
+    GiftCard,
+    GiftFamilyPerson,
+    GiftOccasion,
+    HistoryGroup,
+    HistoryWish
+  } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { historyQuery, saveGift } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -22,6 +28,7 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { householdGivers } from './gift-plan.ts';
   import GiftStatus from './GiftStatus.svelte';
   import { fromText, groupHeading, insightHtml, namesOf } from './gifts.ts';
   import { contextText, fullName } from './people.ts';
@@ -30,12 +37,15 @@
     uuid,
     occasion,
     head = true,
+    family = [],
     onedit
   }: {
     /** The person. */
     uuid: string;
     /** «Velg» makes the wish an idea for this occasion. */
     occasion: GiftOccasion | null;
+    /** The household: who a wish made an idea is from (not the person it is for). */
+    family?: readonly GiftFamilyPerson[];
     /** Leave out the name when a sheet already shows it (and fit the sheet's edges). */
     head?: boolean;
     /** A gift was tapped: change it (or «Bytt produkt»). */
@@ -84,6 +94,7 @@
           // Shared like every new gift in v2; the recipient does not see it until it is given.
           visibility: 'shared',
           recipient_uuids: [data.person.uuid],
+          giver_uuids: householdGivers(family, [data.person.uuid]).map((p) => p.uuid),
           wishlist_item_id: wish.id
         }
       },

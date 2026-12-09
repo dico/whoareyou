@@ -1,7 +1,8 @@
 <!--
   «Hvem er «Tante Berit»?»: a giver typed in «Fått» becomes people or groups, on every gift
   from that name at the occasion. The name is kept on the gifts, so the next time it is typed
-  it is found by itself. Picked with WhoPicker, the standard search-dropdown.
+  it is found by itself. Picked with WhoPicker, the standard search-dropdown, where the cursor
+  starts with the typed name as the search.
 -->
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
@@ -65,6 +66,7 @@
     placeholder={t('gifts.planner.got.linkPick')}
     bind:value={picked}
     bind:query
+    autofocus
   />
   {#snippet footer()}
     <Button onclick={() => (open = false)}>{t('common.cancel')}</Button>

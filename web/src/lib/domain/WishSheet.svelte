@@ -126,7 +126,12 @@
 >
   <form id="wish-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
-    <ProductPicker label={t('gifts.sheet.wish')} bind:value={thing} error={errors.title} />
+    <ProductPicker
+      label={t('gifts.sheet.wish')}
+      bind:value={thing}
+      error={errors.title}
+      autofocus={!wish}
+    />
     <Textarea
       label={t('gifts.wishNotes')}
       bind:value={notes}

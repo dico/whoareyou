@@ -1,13 +1,13 @@
 <!--
   «Felles idéer»: ideas for the occasion that could suit anyone (a board game, a gift card).
-  «Gi til …» puts a copy on a recipient's row, as one of their ideas; the shared one stays for
-  the next. Shows who has it already.
+  «Gi til …» puts a copy on a recipient's row, as one of their ideas, from the household
+  (`family`); the shared one stays for the next. Shows who has it already.
 -->
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { GiftCard, PlanRecipient } from '#contracts';
+  import type { GiftCard, GiftFamilyPerson, PlanRecipient } from '#contracts';
   import { deleteGift, saveGift } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
@@ -25,12 +25,15 @@
     open = $bindable(false),
     event,
     ideas,
-    recipients
+    recipients,
+    family = []
   }: {
     open: boolean;
     event: string;
     ideas: readonly GiftCard[];
     recipients: readonly PlanRecipient[];
+    /** The household: who a given-on idea is from. */
+    family?: readonly GiftFamilyPerson[];
   } = $props();
 
   const save = createMutation(() => saveGift);
@@ -61,7 +64,7 @@
           onselect: () =>
             save.mutate({
               values: {
-                ...giftValuesFor(r, event),
+                ...giftValuesFor(r, event, family),
                 title: idea.title,
                 product_uuid: idea.product_uuid,
                 price: kroner(idea.price)

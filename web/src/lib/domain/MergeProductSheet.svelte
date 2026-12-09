@@ -35,7 +35,8 @@
   const merge = createMutation(() => mergeProducts);
   let into = $state<PickedThing | null>(null);
 
-  $effect(() => {
+  // Before the Sheet opens (pre), so the search is there for the cursor to start in.
+  $effect.pre(() => {
     if (open) into = null;
   });
 
@@ -73,6 +74,7 @@
       label={t('gifts.planner.got.mergeLabel', { name: from })}
       bind:value={into}
       exclude={uuid}
+      autofocus
     />
   {/if}
   {#snippet footer()}
