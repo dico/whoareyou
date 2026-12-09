@@ -12,10 +12,11 @@
   «Fått» (the default from the occasion's day on), ?add=gift (the + sheet) the gift sheet, and
   ?person=<uuid> (the person page's gift card) opens that person's row and scrolls to it, or
   shows their history in a sheet when they are not on the list. ⋯ also has «Last ned CSV» and
-  «Skriv ut» (gift-export.ts, GiftPrint). The eye beside ⋯ says how much of the gifts shows, so
-  the list can be gone through with the family beside you: «Vis gavene», «Gjør uskarpt» (the
-  first time) or «Skjul gavene» (secret.svelte.ts); the rows, the grid, the phone's sheet, the
-  file and the paper all follow it.
+  «Skriv ut» (gift-export.ts, GiftPrint). How much of the gifts shows, so the list can be gone
+  through with the family beside you, is chosen in ⋯: «Vis gavene», «Gjør uskarpt» (the first
+  time) or «Skjul gavene» (secret.svelte.ts). The eye beside ⋯ hides it all in one press when
+  someone comes into the room, and brings it back blurred. At «Skjul» the household's own rows
+  are gone too. The rows, the grid, the phone's sheet, the file and the paper all follow it.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -114,7 +115,21 @@
   const plan = createQuery(() => planningQuery(event));
   const data = $derived(plan.data);
   const occasion = $derived(data?.occasion ?? null);
-  const recipients = $derived(data?.recipients ?? []);
+  const allRecipients = $derived(data?.recipients ?? []);
+
+  // ── How much of the gifts shows (the eye by ⋯, secret.svelte.ts) ─────────────
+  const me = createQuery(() => meQuery());
+  $effect.pre(() => {
+    if (me.data) useGiftLevel(me.data.user.uuid);
+  });
+  const level = $derived(giftLevel());
+  /**
+   * At «Skjul» the household's own rows are gone as well (the owner's note, 9 Dec: hide it
+   * quickly when they come into the room), and the sums and counts are without them.
+   */
+  const recipients = $derived(
+    level === 'hide' ? allRecipients.filter((r) => !r.hidden_from) : allRecipients
+  );
 
   const phone = new MediaQuery('(width <= 767px)');
 
@@ -181,7 +196,15 @@
   const givers = $derived(new Set((data?.received ?? []).map(giverKey)).size);
 
   // ── Money ───────────────────────────────────────────────────────────────
-  const money = $derived(data?.money ?? { budget: 0, spent: 0, planned: 0 });
+  const money = $derived(
+    level === 'hide' && data
+      ? {
+          budget: recipients.reduce((sum, r) => sum + Number(r.budget ?? 0), 0),
+          spent: recipients.reduce((sum, r) => sum + r.spent, 0),
+          planned: recipients.reduce((sum, r) => sum + r.planned, 0)
+        }
+      : (data?.money ?? { budget: 0, spent: 0, planned: 0 })
+  );
   const cap = $derived(kroner(occasion?.budget));
   /** Without any budget it only says what is spent: no bar, nothing «over». */
   const hasBudget = $derived(money.budget > 0);
@@ -356,12 +379,6 @@
     if (r) showRow(r);
   }
 
-  // ── How much of the gifts shows (the eye by ⋯, secret.svelte.ts) ─────────────
-  const me = createQuery(() => meQuery());
-  $effect.pre(() => {
-    if (me.data) useGiftLevel(me.data.user.uuid);
-  });
-  const level = $derived(giftLevel());
   const LEVEL_ICONS = { show: Eye, blur: EyeDashed, hide: EyeOff } as const;
   const levelLabel = $derived(
     t('gifts.planner.levelNow', {
@@ -369,7 +386,10 @@
       level: t(`gifts.planner.levelIs.${level}`)
     })
   );
+  /** The eye: one press hides it all; another brings it back blurred. */
+  const quickLevel = $derived(level === 'hide' ? 'blur' : 'hide');
   const levelItems: MenuItem[] = $derived([
+    { separator: true } as const,
     { heading: t('gifts.planner.level') },
     ...GIFT_LEVELS.map((l) => ({
       label: t(`gifts.planner.levels.${l}`),
@@ -504,7 +524,8 @@
     { label: t('gifts.export.print'), icon: Printer, onselect: () => void printList() },
     { separator: true } as const,
     { label: t('gifts.planner.editOccasion'), icon: Settings2, onselect: editEvent },
-    { label: t('gifts.planner.newOccasion'), icon: Plus, onselect: newEvent }
+    { label: t('gifts.planner.newOccasion'), icon: Plus, onselect: newEvent },
+    ...levelItems
   ]);
 
   const christmas = $derived(nextChristmas());
@@ -545,11 +566,13 @@
           {t('gifts.plan.planChristmas', { name: christmas.name })}
         </Button>
       {/if}
-      <Menu label={t('gifts.planner.level')} items={levelItems}>
-        {#snippet trigger(props)}
-          <IconButton icon={LEVEL_ICONS[level]} label={levelLabel} {...props} />
-        {/snippet}
-      </Menu>
+      <IconButton
+        icon={LEVEL_ICONS[level]}
+        label={t(`gifts.planner.quick.${quickLevel}`)}
+        title={levelLabel}
+        aria-pressed={level === 'hide'}
+        onclick={() => setGiftLevel(quickLevel)}
+      />
       <Menu label={t('ui.moreActions')} items={moreItems}>
         {#snippet trigger(props)}
           <IconButton icon={Ellipsis} label={t('ui.moreActions')} {...props} />

@@ -100,6 +100,13 @@
   const sub = $derived(contextText(r.context));
   const summary = $derived(giftSummary(r));
   const steps = $derived(stepSummary(r));
+  /**
+   * The household's own row while its gifts are blurred: what it costs and how far it has come
+   * are blurred with them (the owner's note, 9 Dec), until «Vis» on the gift.
+   */
+  const homeVeiled = $derived(
+    Boolean(r.hidden_from) && veil === 'blur' && Boolean(summary.first || summary.ideas.length)
+  );
   const avatars = $derived(r.members.slice(0, 2));
   const idx = (s: string) => (STEPS as readonly string[]).indexOf(s);
 
@@ -213,7 +220,7 @@
         <Plus /><span>{t('gifts.planner.addGift')}</span>
       </button>
     </span>
-    <span class="budget">
+    <span class="budget" class:veiled={homeVeiled} inert={homeVeiled} aria-hidden={homeVeiled}>
       <PlanBudget
         spent={r.spent}
         planned={r.planned}
@@ -223,7 +230,7 @@
         onsave={(b: number | null) => onbudget(r, b)}
       />
     </span>
-    <span class="status">
+    <span class="status" class:veiled={homeVeiled} inert={homeVeiled} aria-hidden={homeVeiled}>
       <PlanSteps
         step={r.status}
         {name}
@@ -256,6 +263,12 @@
 </article>
 
 <style>
+  .veiled {
+    filter: blur(5px);
+    opacity: 0.85;
+    user-select: none;
+  }
+
   .row {
     overflow: hidden;
     border: var(--hairline) solid var(--border);

@@ -109,6 +109,9 @@
   // above) are «Skjult» in the table, and at «Skjul gavene» every gift cell is, with or without
   // something in it. The search does not find what is hidden.
   const veilOf = (r: PlanRecipient) => giftVeil(r.key, Boolean(r.hidden_from));
+  /** The household's row while blurred: its cost and step are «Skjult» too (PlanRow blurs them). */
+  const homeMasked = (r: PlanRecipient) =>
+    Boolean(r.hidden_from) && veilOf(r) !== 'none' && r.gifts.length > 0;
   const masked = (r: PlanRecipient, text: string) => {
     const veil = veilOf(r);
     return veil === 'hide' || (veil === 'blur' && text) ? t('gifts.planner.secretCell') : text;
@@ -182,16 +185,17 @@
       width: 110,
       missing: false,
       // Hidden only at «Skjul», as in the row's budget (one gift's sum is its price).
-      text: (r) => (veilOf(r) === 'hide' ? t('gifts.planner.secretCell') : cost(r)),
-      sortValue: (r) => (veilOf(r) === 'hide' ? null : r.spent + r.planned || null)
+      text: (r) =>
+        veilOf(r) === 'hide' || homeMasked(r) ? t('gifts.planner.secretCell') : cost(r),
+      sortValue: (r) => (veilOf(r) === 'hide' || homeMasked(r) ? null : r.spent + r.planned || null)
     },
     {
       key: 'status',
       label: t('gifts.planner.colStatus'),
       width: 120,
       missing: false,
-      text: (r) => stepLabel(r.status),
-      sortValue: (r) => ORDER.indexOf(r.status)
+      text: (r) => (homeMasked(r) ? t('gifts.planner.secretCell') : stepLabel(r.status)),
+      sortValue: (r) => (homeMasked(r) ? -1 : ORDER.indexOf(r.status))
     },
     {
       key: 'last',

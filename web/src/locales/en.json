@@ -2413,9 +2413,10 @@
       "levelHints": {
         "show": "Only the household's gifts are blurred",
         "blur": "«Show» one recipient at a time",
-        "hide": "No gifts or prices are shown"
+        "hide": "No gifts or prices, and the household is off the list"
       },
-      "hiddenHere": "Hidden. Choose «Show the gifts» or «Blur» with the eye at the top.",
+      "quick": { "hide": "Hide the gifts now", "blur": "Bring the gifts back (blurred)" },
+      "hiddenHere": "Hidden. Press the eye at the top to bring it back.",
       "ideaAdded": "The idea for {name} is added",
       "addHint": "Pick several for a couple or a family. A name that is nobody yet is added as typed.",
       "newRecipient": "New: «{name}»",
