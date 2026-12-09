@@ -84,6 +84,15 @@ export const productsQuery = (search = '') =>
     staleTime: 60_000
   });
 
+/** The products with this shop address (their own or one of their links): «finnes allerede». */
+export const productsByUrlQuery = (url: string) =>
+  queryOptions({
+    queryKey: ['gifts', 'products', 'url', url] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/gifts/products?limit=5&url=${encodeURIComponent(url)}`, GiftProductList, { signal }),
+    staleTime: 30_000
+  });
+
 /** A product with its shop links, who got it and who wishes for it. */
 export const productQuery = (uuid: string) =>
   queryOptions({
