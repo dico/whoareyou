@@ -635,7 +635,7 @@
     "wrong": "Wrong e-mail or password",
     "tooMany": "Too many attempts. Wait a quarter of an hour and try again.",
     "failed": "That did not work: {message}",
-    "passkeyFailed": "The passkey did not work: {message}",
+    "passkeyFailed": "Could not sign in with a passkey here. Sign in with e-mail and password, and you can make a new passkey afterwards.",
     "appCodeTitle": "Code from the app",
     "appCodeText": "Enter the code from your authenticator app. Without your phone, you can use a backup code.",
     "emailCodeTitle": "Code by e-mail",
@@ -681,7 +681,7 @@
       "done": "The passkey is ready. Next time, tap «Sign in with a passkey».",
       "exists": "This device already has a passkey for you.",
       "cancelled": "No passkey was created. Try again, or choose «Not now».",
-      "failed": "It did not work: {message}. You can create one later in Settings → Security."
+      "failed": "The passkey was not made. Your password works as before, and you can try again later in Settings → Security."
     },
     "invite": {
       "tab": "Invitation",
@@ -1756,6 +1756,7 @@
       "twoFactorOn": "Two-factor is on",
       "twoFactorOff": "Two-factor is off",
       "passkeyAdded": "Passkey added",
+      "passkeyFailed": "The passkey was not made. Try again, or keep using your password.",
       "passkeyDevice": "{browser} on {system}",
       "passkeysAbout": "A passkey belongs to the device or password manager where it was created, and your password still works. If your phone has a passkey, you can sign in on a PC by scanning the QR code the browser shows.",
       "passkeyCreated": "Added {created}",

@@ -68,8 +68,9 @@
   let info = $state('');
   let fieldError = $state('');
   let codeInput = $state<HTMLInputElement>();
-  // The options for the offered passkey, fetched when the offer shows (passkeyOptions).
-  let offerOptions = $state<{ options: PasskeyRegistrationOptions; at: number } | null>(null);
+  // The options for the offered passkey, fetched when the offer shows (passkeyOptions). Raw:
+  // a password manager copies them with postMessage, which cannot copy a $state proxy.
+  let offerOptions = $state.raw<{ options: PasskeyRegistrationOptions; at: number } | null>(null);
   // The server keeps the challenge for five minutes; older options are fetched again.
   const OPTIONS_FRESH_MS = 4 * 60 * 1000;
 
@@ -145,9 +146,9 @@
           toast(t('signIn.passkeyOffer.exists'));
           enter(queryClient);
         } else {
-          failure = t('signIn.passkeyOffer.failed', {
-            message: err instanceof Error ? err.message : String(err)
-          });
+          // The browser's or password manager's own words are for us, not the reader.
+          console.warn('Passkey not made', err);
+          failure = t('signIn.passkeyOffer.failed');
         }
       }
     });
@@ -261,9 +262,8 @@
       } catch (err) {
         // Cancelled in the device's own dialog: nothing to say.
         if (err instanceof DOMException && err.name === 'NotAllowedError') return;
-        failure = t('signIn.passkeyFailed', {
-          message: err instanceof Error ? err.message : String(err)
-        });
+        console.warn('Passkey sign-in failed', err);
+        failure = t('signIn.passkeyFailed');
       }
     });
   }

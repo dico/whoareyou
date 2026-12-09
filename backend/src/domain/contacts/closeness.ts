@@ -41,6 +41,21 @@ export type ClosenessInput = {
 /** How far through family relationships someone still counts as family. */
 export const FAMILY_HOPS = 3;
 
+/**
+ * How far when the way goes through a marriage or the like: the spouse's parents and siblings
+ * and the brother's wife count, the wife's sister's husband and her aunts do not (2026-12-09).
+ */
+export const IN_LAW_HOPS = 2;
+
+/** Relationships that join two families; an in-law is one already. */
+const MARRIAGE_TYPES: ReadonlySet<string> = new Set([
+  'spouse',
+  'partner',
+  'cohabitant',
+  'boyfriend_girlfriend',
+  'in-law'
+]);
+
 /** Longest how_we_met text used as a context line. */
 export const NOTE_MAX = 80;
 
@@ -100,15 +115,23 @@ export function buildCloseness(input: ClosenessInput): Closeness {
 
   const family = new Map<number, number>();
   if (selfId !== null && visible.has(selfId)) {
+    // Walked twice over: by blood alone (up to FAMILY_HOPS), and through a marriage (up to
+    // IN_LAW_HOPS). Someone reached both ways keeps the shorter distance.
     family.set(selfId, 0);
-    let frontier = [selfId];
+    const seen = { blood: new Set([selfId]), inLaw: new Set<number>() };
+    let frontier: { id: number; inLaw: boolean }[] = [{ id: selfId, inLaw: false }];
     for (let hops = 1; hops <= FAMILY_HOPS && frontier.length; hops++) {
-      const next: number[] = [];
-      for (const id of frontier) {
+      const next: typeof frontier = [];
+      for (const { id, inLaw: before } of frontier) {
         for (const link of links.get(id) ?? []) {
-          if (link.category !== 'family' || family.has(link.other)) continue;
-          family.set(link.other, hops);
-          next.push(link.other);
+          if (link.category !== 'family') continue;
+          const inLaw = before || MARRIAGE_TYPES.has(link.me);
+          if (inLaw && hops > IN_LAW_HOPS) continue;
+          const way = inLaw ? seen.inLaw : seen.blood;
+          if (way.has(link.other)) continue;
+          way.add(link.other);
+          if (!family.has(link.other)) family.set(link.other, hops);
+          next.push({ id: link.other, inLaw });
         }
       }
       frontier = next;

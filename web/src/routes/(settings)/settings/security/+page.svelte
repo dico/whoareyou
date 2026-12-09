@@ -83,7 +83,8 @@
         toast(t('signIn.passkeyOffer.exists'));
       } else if (!(error instanceof DOMException && error.name === 'NotAllowedError')) {
         // (Cancelled in the system dialog: nothing to say.)
-        toast(t('account.failed', { message: (error as Error).message }), { tone: 'bad' });
+        console.warn('Passkey not made', error);
+        toast(t('account.security.passkeyFailed'), { tone: 'bad' });
       }
     } finally {
       adding = false;

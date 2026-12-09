@@ -635,7 +635,7 @@
     "wrong": "Feil e-post eller passord",
     "tooMany": "For mange forsøk. Vent et kvarter og prøv igjen.",
     "failed": "Det gikk ikke: {message}",
-    "passkeyFailed": "Passnøkkelen virket ikke: {message}",
+    "passkeyFailed": "Det gikk ikke å logge inn med passnøkkel her. Logg inn med e-post og passord, så kan du lage en ny passnøkkel etterpå.",
     "appCodeTitle": "Kode fra appen",
     "appCodeText": "Skriv koden fra autentiseringsappen. Har du ikke telefonen, kan du bruke en reservekode.",
     "emailCodeTitle": "Kode på e-post",
@@ -681,7 +681,7 @@
       "done": "Passnøkkelen er laget. Neste gang trykker du på «Logg inn med passnøkkel».",
       "exists": "Denne enheten har allerede en passnøkkel for deg.",
       "cancelled": "Ingen passnøkkel ble laget. Prøv igjen, eller velg «Ikke nå».",
-      "failed": "Det gikk ikke: {message}. Du kan lage en senere under Innstillinger → Sikkerhet."
+      "failed": "Passnøkkelen ble ikke laget. Passordet virker som før, og du kan prøve igjen senere under Innstillinger → Sikkerhet."
     },
     "invite": {
       "tab": "Invitasjon",
@@ -1756,6 +1756,7 @@
       "twoFactorOn": "Tofaktor er slått på",
       "twoFactorOff": "Tofaktor er slått av",
       "passkeyAdded": "Passnøkkelen er lagt til",
+      "passkeyFailed": "Passnøkkelen ble ikke laget. Prøv igjen, eller bruk passordet som før.",
       "passkeyDevice": "{browser} på {system}",
       "passkeysAbout": "En passnøkkel hører til enheten eller passordbehandleren der den ble laget, og passordet virker fortsatt. Har telefonen en passnøkkel, kan du logge inn på en PC ved å skanne QR-koden nettleseren viser.",
       "passkeyCreated": "Lagt til {created}",

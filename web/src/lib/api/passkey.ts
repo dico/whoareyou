@@ -61,6 +61,15 @@ function fromBase64url(text: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+/**
+ * The options as plain data. Password managers (Bitwarden, 1Password, …) take over
+ * navigator.credentials and send the options on with postMessage, which cannot copy a proxy
+ * (Svelte's $state): «[object Object] could not be cloned». The browser itself reads proxies.
+ */
+function plain<T>(options: T): T {
+  return JSON.parse(JSON.stringify(options)) as T;
+}
+
 function toBase64url(buffer: ArrayBuffer): string {
   let binary = '';
   for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte);
@@ -104,7 +113,7 @@ export async function addPasskey(
   deviceName: string,
   ready?: PasskeyRegistrationOptions
 ): Promise<void> {
-  const options = ready ?? (await passkeyOptions());
+  const options = plain(ready ?? (await passkeyOptions()));
   const publicKey = {
     ...options,
     challenge: fromBase64url(options.challenge),
@@ -149,7 +158,7 @@ function authenticationJson(credential: PublicKeyCredential) {
  * error when the user cancels (a DOMException named NotAllowedError).
  */
 export async function signInWithPasskey(): Promise<SignedIn> {
-  const options = await apiOpen('/auth/passkey/login-options', {}, PasskeyLoginOptions);
+  const options = plain(await apiOpen('/auth/passkey/login-options', {}, PasskeyLoginOptions));
   const publicKey = {
     ...options,
     challenge: fromBase64url(options.challenge),

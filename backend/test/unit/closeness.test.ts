@@ -64,12 +64,33 @@ describe('closeness', () => {
       [1, 0],
       [2, 1],
       [3, 2],
-      [4, 1],
-      [13, 3]
+      [4, 1]
     ]);
-    // 14 and 12 are further away, the colleague is not family.
+    // 13 is three steps away through the spouse, 14 and 12 further; the colleague is not family.
+    expect(c.family.has(13)).toBe(false);
     expect(c.family.has(14)).toBe(false);
     expect(c.family.has(7)).toBe(false);
+  });
+
+  it('goes three steps by blood but two through a marriage', () => {
+    // 15 my sibling, 16 their spouse, 17 the spouse's parent, 18 the sibling's child,
+    // 19 that child's child.
+    const c = buildCloseness(
+      input({
+        visible: new Set([...people, 15, 16, 17, 18, 19]),
+        edges: [
+          ...input().edges,
+          edge(1, 'sibling', 15),
+          edge(15, 'spouse', 16),
+          edge(16, 'parent', 17),
+          edge(18, 'parent', 15),
+          edge(19, 'parent', 18)
+        ]
+      })
+    );
+    expect(c.family.get(16)).toBe(2);
+    expect(c.family.has(17)).toBe(false);
+    expect(c.family.get(19)).toBe(3);
   });
 
   it('has no family without an own contact', () => {
