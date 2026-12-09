@@ -93,11 +93,6 @@ export async function addPhotoFromUrl(uuid: string, url: string, primary: boolea
   }
 }
 
-/** Where they live, as the profile words it («Myking, Hordaland, Norway»). */
-export function addPlace(uuid: string, place: string): Promise<void> {
-  return apiSend('POST', '/addresses', { contact_uuid: uuid, street: place });
-}
-
 /**
  * Finds a group by its name (groupKey), the kind asked for first, or makes it; a group made
  * here is found again by the next row (two roles at one company).

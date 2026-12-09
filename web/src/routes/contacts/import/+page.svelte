@@ -35,7 +35,6 @@
     addField,
     addMembership,
     addPhotoFromUrl,
-    addPlace,
     addRelationship,
     createPerson,
     groupFinder,
@@ -190,6 +189,8 @@
   // ── What ───────────────────────────────────────────────────────────────────
 
   type Group = (name: string, type: 'company' | 'school') => Promise<string>;
+  /** A line added to the person's notes; the lines of one save build on each other. */
+  type Note = (uuid: string, line: string) => Promise<unknown>;
   type Item = {
     key: string;
     icon: Component;
@@ -197,9 +198,11 @@
     value: string;
     sub?: string | null;
     now?: string | null;
+    /** Ticking it changes what is there now («Erstatter …»), it does not add one more. */
+    replaces?: boolean;
     state: RowState;
     photo?: { now: string | null; next: string };
-    run: (uuid: string, group: Group) => Promise<unknown>;
+    run: (uuid: string, group: Group, note: Note) => Promise<unknown>;
   };
 
   const period = (from: YearMonth | null, to: YearMonth | null, current: boolean) => {
@@ -273,17 +276,22 @@
       });
     }
 
+    // «Bor i Rissa, Trøndelag, Norge» is a place, not an address: a line in the notes, as
+    // «Fra». Not ticked when they have an address somewhere else.
     if (incoming.location) {
       const place = incoming.location;
+      const line = t('people.import.placeNote', { place });
       const where = placeState(place, have?.addresses ?? []);
       out.push({
         key: 'place',
         icon: MapPin,
         title: t('people.import.place'),
         value: place,
-        now: where.now,
-        state: where.state,
-        run: (uuid) => addPlace(uuid, place)
+        sub: t('people.import.toNotes'),
+        now: where.state === 'differs' ? where.now : null,
+        state:
+          (person?.notes ?? '').includes(line) || where.state === 'same' ? 'same' : where.state,
+        run: (uuid, _group, note) => note(uuid, line)
       });
     }
 
@@ -305,6 +313,7 @@
         value: shownDay(day, b.year !== null),
         now: nowDay,
         state: birthdayState(b, person),
+        replaces: birthdayState(b, person) === 'differs',
         run: (uuid) =>
           updatePerson(uuid, {
             birth_day: b.day,
@@ -315,21 +324,26 @@
     }
 
     if (incoming.hometown) {
-      const note = t('people.import.hometownNote', { place: incoming.hometown });
-      const notes = person?.notes ?? '';
+      const line = t('people.import.hometownNote', { place: incoming.hometown });
       out.push({
         key: 'hometown',
         icon: House,
         title: t('people.import.hometown'),
         value: incoming.hometown,
-        state: notes.includes(note) ? 'same' : 'new',
-        run: (uuid) => updatePerson(uuid, { notes: notes ? `${notes}\n${note}` : note })
+        sub: t('people.import.toNotes'),
+        state: (person?.notes ?? '').includes(line) ? 'same' : 'new',
+        run: (uuid, _group, note) => note(uuid, line)
       });
     }
 
     const memberships = have?.groups ?? [];
+    // Two roles that clash with the same one: only the first changes it, the next is added
+    const claimed = new Set<number>();
     incoming.jobs.forEach((job, i) => {
-      const { state, link } = membershipState(job.company, job.title, job.current, memberships);
+      const found = membershipState(job.company, job.title, job.current, memberships);
+      const taken = found.state === 'differs' && !!found.link && claimed.has(found.link.link_id);
+      if (found.state === 'differs' && found.link) claimed.add(found.link.link_id);
+      const { state, link } = taken ? { state: 'new' as const, link: null } : found;
       const values = {
         title: job.title,
         start_date: startDate(job.start),
@@ -341,7 +355,8 @@
         title: job.title ?? job.company,
         value: job.title ? job.company : '',
         sub: period(job.start, job.end, job.current),
-        now: state === 'differs' ? (link?.title ?? null) : null,
+        now: state === 'differs' ? (link?.title ?? link?.company_name ?? null) : null,
+        replaces: state === 'differs',
         state,
         run: async (uuid, group) =>
           state === 'differs' && link
@@ -430,11 +445,19 @@
     if (!incoming || nameError || !count) return;
     const group = groupFinder(groups.data?.groups ?? [], groupKey);
     const facebook = fieldTypes.data?.types.find((ft) => ft.name === 'facebook');
+    let notes = targetUuid ? (have?.person?.notes ?? '') : '';
+    const note: Note = (uuid, line) => {
+      notes = notes
+        ? `${notes}
+${line}`
+        : line;
+      return updatePerson(uuid, { notes });
+    };
     const steps: ImportStep[] = offered
       .filter((i) => ticked(i.key, i.state))
       .map((i) => ({
         label: i.value ? `${i.title} (${i.value})` : i.title,
-        run: (uuid) => i.run(uuid, group)
+        run: (uuid) => i.run(uuid, group, note)
       }));
     for (const r of relatives) {
       if (!r.possible || !(ticks[r.key] ?? true) || !r.pick) continue;
@@ -650,7 +673,11 @@
                 {#if item.value}<span class="row-value">{item.value}</span>{/if}
                 {#if item.sub}<span class="muted small">{item.sub}</span>{/if}
                 {#if item.now}
-                  <span class="now small">{t('people.import.now', { value: item.now })}</span>
+                  <span class="now small">
+                    {t(item.replaces ? 'people.import.replaces' : 'people.import.now', {
+                      value: item.now
+                    })}
+                  </span>
                 {/if}
               </div>
             </li>

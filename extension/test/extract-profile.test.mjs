@@ -169,7 +169,14 @@ test('LinkedIn as it reads on the screen (newer layout): top card, jobs, educati
   assert.match(p.photo_url, /profile-displayphoto/);
   assert.deepEqual(p.jobs, [
     { company: 'Rissa Kraftlag SA', title: 'Markedsansvarlig', start: { year: 2022, month: 3 }, end: null, current: true },
-    { company: 'Rissa Kraftlag SA', title: 'Kundebehandler', start: { year: 2022, month: 4 }, end: null, current: true },
+    // One month only: began and ended then
+    {
+      company: 'Rissa Kraftlag SA',
+      title: 'Kundebehandler',
+      start: { year: 2022, month: 4 },
+      end: { year: 2022, month: 4 },
+      current: false
+    },
     {
       company: 'FOSEN RENOVASJON IKS',
       title: 'Kundebehandler',

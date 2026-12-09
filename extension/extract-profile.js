@@ -65,12 +65,17 @@ export function extractLinkedIn() {
     if (parts.length < 1 || parts.length > 2) return null;
     const start = point(parts[0]);
     if (!start || start === 'now') return null;
-    if (parts.length === 1) return { start, end: null, current: true };
+    if (parts.length === 1) return { start, end: null, current: true, single: true };
     const end = point(parts[1]);
     if (!end) return null;
     return end === 'now' ? { start, end: null, current: true } : { start, end, current: false };
   };
   const isDate = (line) => range(line) !== null;
+  // A job with one month only («apr. 2022») began and ended then: an ongoing one says «– Nåtid»
+  const jobTime = (line) => {
+    const when = range(line);
+    return when?.single ? { start: when.start, end: when.start, current: false } : when;
+  };
 
   // The texts of an item, without those of the items inside it.
   const linesOf = (item) => {
@@ -137,7 +142,7 @@ export function extractLinkedIn() {
         const company = companyOf(own[0]);
         if (!company) continue;
         for (const lines of roles) {
-          const when = range(lines.find(isDate));
+          const when = jobTime(lines.find(isDate));
           jobs.push({
             company,
             title: clean(lines[0]) || null,
@@ -150,7 +155,7 @@ export function extractLinkedIn() {
         const date = own.find(isDate);
         const company = companyOf(own.slice(1).find((l) => !isDate(l)));
         if (!company) continue;
-        const when = date ? range(date) : null;
+        const when = date ? jobTime(date) : null;
         jobs.push({
           company,
           title: clean(own[0]) || null,
@@ -310,7 +315,7 @@ export function extractLinkedIn() {
       }
       const at = lines.findIndex(isDate);
       if (at < 1) continue;
-      const when = range(lines[at]);
+      const when = jobTime(lines[at]);
       const own = at >= 2 ? companyOf(lines[1]) : null;
       const firm = own ?? company;
       if (!firm) continue;

@@ -187,7 +187,9 @@ test('LinkedIn: found by the link, what is new is ticked, a clashing job is not'
   await expect(box('NTNU')).toBeChecked();
   // Lagleder in Byåsen J2018 is there already; Trener there clashes with it
   await expect(box('Trener')).not.toBeChecked();
-  await expect(page.getByText('Nå: Lagleder')).toBeVisible();
+  await expect(page.getByText('Erstatter: Lagleder')).toBeVisible();
+  // «Bor i» is a place, not an address: a line in the notes
+  await expect(page.getByText('Legges i notatene').first()).toBeVisible();
   await expect(page.getByText(/Har allerede: Lagleder \(Byåsen J2018\)/)).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath('profile-import-linkedin.png'),
@@ -206,9 +208,9 @@ test('LinkedIn: found by the link, what is new is ticked, a clashing job is not'
     },
     { method: 'POST', path: '/api/contacts/p-marte/photos', body: 'form' },
     {
-      method: 'POST',
-      path: '/api/addresses',
-      body: { contact_uuid: 'p-marte', street: 'Trondheim, Trøndelag, Norge' }
+      method: 'PUT',
+      path: '/api/contacts/p-marte',
+      body: { notes: 'Bor i Trondheim, Trøndelag, Norge' }
     },
     // «Fosen IKT AS» is the group «Fosen IKT» that is there already
     {
@@ -332,8 +334,9 @@ test('nobody with the name: a new person, named from the profile', async ({ page
   expect(sent.map((s) => s.path)).toEqual([
     '/api/contacts',
     expect.stringMatching(/^\/api\/contacts\/new-\d+\/fields$/),
-    '/api/addresses'
+    expect.stringMatching(/^\/api\/contacts\/new-\d+$/)
   ]);
+  expect(sent[2]?.body).toEqual({ notes: 'Bor i Oslo' });
 });
 
 test('without a profile it says how to use the extension; without names it says how to get the family', async ({
