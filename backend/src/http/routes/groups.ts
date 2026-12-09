@@ -2,7 +2,15 @@
 // the request, call the domain, answer. Mounted in app.js before v1's company routes, under
 // authenticate + tenantScope.
 import type { RequestHandler } from 'express';
-import { GroupDateInput, GroupDatePatch, GroupDuplicateDismissal, MergeInput } from '../../contracts.ts';
+import {
+  BrregSearchQuery,
+  GroupDateInput,
+  GroupDatePatch,
+  GroupDuplicateDismissal,
+  MergeInput
+} from '../../contracts.ts';
+import { lookUpBrregUnit, searchBrreg } from '../../domain/groups/brreg.ts';
+import { requireMember } from '../../domain/contacts/access.ts';
 import {
   dismissGroupDuplicate,
   dismissedGroupDuplicates,
@@ -120,6 +128,29 @@ export const mergeGroupsRoute: RequestHandler = async (req, res, next) => {
   try {
     const input = parse(MergeInput, req.body);
     res.json(await mergeGroups(ctxFromRequest(req), input.keep_uuid, input.merge_uuid));
+  } catch (err) {
+    next(err);
+  }
+};
+
+// «Hent fra Brønnøysund» (domain/groups/brreg.ts): members only; nothing of theirs is sent.
+
+/** GET /api/companies/brreg/search?q=<name> */
+export const brregSearchRoute: RequestHandler = async (req, res, next) => {
+  try {
+    requireMember(ctxFromRequest(req));
+    const { q } = parse(BrregSearchQuery, req.query);
+    res.json({ units: await searchBrreg(q) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/companies/brreg/units/:orgNumber */
+export const brregUnitRoute: RequestHandler<{ orgNumber: string }> = async (req, res, next) => {
+  try {
+    requireMember(ctxFromRequest(req));
+    res.json(await lookUpBrregUnit(req.params.orgNumber));
   } catch (err) {
     next(err);
   }

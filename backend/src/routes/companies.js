@@ -15,6 +15,7 @@ import {
   addMember, addPhoto, createGroup, deleteGroup, groupFromPeople, removeMember, removePhoto,
   setLogo, setPrimaryPhoto, updateGroup, updateMember,
 } from '../domain/groups/service.ts';
+import { lookUpBrregUnit } from '../domain/groups/brreg.ts';
 
 const router = Router();
 
@@ -27,41 +28,22 @@ const logoUpload = multer({
   },
 });
 
-// GET /api/companies/brreg/:orgNumber — lookup in Brønnøysundregistrene
+// GET /api/companies/brreg/:orgNumber — lookup in Brønnøysundregistrene (GroupSheet's «Slå opp»).
+// The register is asked by domain/groups/brreg.ts, which v2's «Hent fra Brønnøysund» uses too.
 router.get('/brreg/:orgNumber', async (req, res, next) => {
   try {
-    const orgNr = req.params.orgNumber.replace(/\s/g, '');
-    if (!/^\d{9}$/.test(orgNr)) throw new AppError('Invalid org number (must be 9 digits)', 400);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    const response = await fetch(`https://data.brreg.no/enhetsregisteret/api/enheter/${orgNr}`, {
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      if (response.status === 404) throw new AppError('Organization not found', 404);
-      throw new AppError('Brreg lookup failed', 502);
-    }
-
-    const data = await response.json();
-    const addr = data.forretningsadresse || data.postadresse || {};
-    const address = [addr.adresse?.[0], `${addr.postnummer || ''} ${addr.poststed || ''}`.trim(), addr.kommune]
-      .filter(Boolean).join(', ');
-
+    const unit = await lookUpBrregUnit(req.params.orgNumber);
     res.json({
-      name: data.navn,
-      org_number: data.organisasjonsnummer?.toString(),
-      industry: data.naeringskode1?.beskrivelse || null,
-      address,
-      website: data.hjemmeside || null,
-      employees: data.antallAnsatte || null,
-      founded: data.stiftelsesdato || null,
+      name: unit.name,
+      org_number: unit.org_number,
+      industry: unit.industry,
+      address: unit.address ?? '',
+      website: unit.website,
+      employees: unit.employees,
+      founded: unit.founded,
     });
   } catch (err) {
-    if (err instanceof AppError) return next(err);
-    next(new AppError('Brreg lookup failed', 502));
+    next(err);
   }
 });
 

@@ -229,6 +229,49 @@ export const BrregCompany = z.object({
 });
 export type BrregCompany = z.infer<typeof BrregCompany>;
 
+/**
+ * A unit in Enhetsregisteret (Brønnøysundregistrene), as the group's fields: «Hent fra
+ * Brønnøysund» on a company's page (domain/groups/brreg.ts). A main unit (enhet) has a
+ * business address; a sub-unit (underenhet: the kindergarten, the shop) has the address where
+ * it is, and belongs to a main unit (`parent`). Names and places are written as words
+ * («Akrobaten - Barnehage AS», not the register's capitals); a website has https://.
+ */
+export const BrregUnit = z.object({
+  org_number: z.string(),
+  name: z.string(),
+  kind: z.enum(['main', 'sub']),
+  /** The organisational form in words: «Aksjeselskap», «Forening/lag/innretning». */
+  form: z.string().nullable(),
+  /** Its code: AS, FLI, BEDR … */
+  form_code: z.string().nullable(),
+  industry: z.string().nullable(),
+  /** One line: «Handelsbakken 11, 7105 Stadsbygd». */
+  address: z.string().nullable(),
+  /** The post town, for a list of hits. */
+  place: z.string().nullable(),
+  website: z.string().nullable(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  employees: z.number().int().nullable(),
+  /** YYYY-MM-DD: founded (a main unit) or started (a sub-unit). */
+  founded: z.string().nullable(),
+  /** The main unit a sub-unit belongs to; its name when the register gave it. */
+  parent: z.object({ org_number: z.string(), name: z.string().nullable() }).nullable(),
+  /** YYYY-MM-DD when it was deleted from the register. */
+  deleted: z.string().nullable(),
+  bankrupt: z.boolean(),
+  winding_up: z.boolean()
+});
+export type BrregUnit = z.infer<typeof BrregUnit>;
+
+/** GET /api/companies/brreg/search?q=: main units and sub-units by name, sub-units after their main unit. */
+export const BrregSearch = z.object({ units: z.array(BrregUnit) });
+export type BrregSearch = z.infer<typeof BrregSearch>;
+
+/** The query for GET /api/companies/brreg/search. */
+export const BrregSearchQuery = z.object({ q: z.string().trim().min(2).max(180) });
+export type BrregSearchQuery = z.infer<typeof BrregSearchQuery>;
+
 /** POST /api/companies/:uuid/logo (multipart, the file as `logo`) answers with where it is. */
 export const GroupLogoSaved = z.object({ logo_path: z.string() });
 export type GroupLogoSaved = z.infer<typeof GroupLogoSaved>;

@@ -45,6 +45,8 @@ import {
 } from './http/routes/contacts.ts';
 import {
   addGroupDateRoute,
+  brregSearchRoute,
+  brregUnitRoute,
   deleteGroupDateRoute,
   dismissedGroupDuplicatesRoute,
   groupDirectoryRoute,
@@ -214,6 +216,8 @@ app.post('/api/contacts/by-links', authenticate, tenantScope, profileLinksRoute)
 app.get('/api/relationships/graph', authenticate, tenantScope, relationshipGraphRoute);
 app.post('/api/reports/contacts', authenticate, tenantScope, contactReportRoute);
 app.get('/api/companies/directory', authenticate, tenantScope, groupDirectoryRoute);
+app.get('/api/companies/brreg/search', authenticate, tenantScope, brregSearchRoute);
+app.get('/api/companies/brreg/units/:orgNumber', authenticate, tenantScope, brregUnitRoute);
 app.get('/api/companies/tools/duplicates', authenticate, tenantScope, groupDuplicatesRoute);
 app.get('/api/companies/tools/dismissed-duplicates', authenticate, tenantScope, dismissedGroupDuplicatesRoute);
 app.post('/api/companies/tools/dismiss-duplicate', authenticate, tenantScope, setGroupDuplicateAsideRoute(false));
