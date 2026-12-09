@@ -497,8 +497,11 @@ export function extractFacebook() {
   const url = profileUrl(location.href) ?? location.href;
 
   const outside = (el) => Boolean(el.closest('[role="article"], [role="dialog"], [role="banner"], [role="navigation"]'));
-  // Facebook keeps the pages it came from in the document, hidden: only what is on the screen
-  const shown = (el) => el.getClientRects().length > 0;
+  // Facebook keeps the pages it came from in the document, hidden: only what is on the screen.
+  // An element with display: contents has no box of its own; what is in it may still show.
+  const shown = (el) =>
+    el.getClientRects().length > 0 ||
+    (getComputedStyle(el).display === 'contents' && [...el.children].some(shown));
   const nameHeading = (box) =>
     [...box.querySelectorAll('h1')].find(
       (h) => shown(h) && !outside(h) && clean(h.textContent) && !/^facebook$/i.test(clean(h.textContent))
@@ -517,8 +520,28 @@ export function extractFacebook() {
     ).replace(/^facebook$/i, '') || null;
   const h1 = nameHeading(root) ?? nameHeading(document.body);
   const heading = h1 ? clean((h1.innerText || h1.textContent || '').split('\n')[0]) : '';
+  // No heading (Facebook changes its markup): the name is the largest text in the profile
+  const largest = () => {
+    let best = '';
+    let size = 0;
+    for (const el of root.querySelectorAll('h1, h2, span, div, a, strong')) {
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      const text = clean(el.textContent);
+      if (!text || text.length > 80 || /\d/.test(text) || /^facebook$/i.test(text)) continue;
+      if (outside(el) || !shown(el)) continue;
+      const px = Number.parseFloat(getComputedStyle(el).fontSize) || 0;
+      if (px > size) {
+        size = px;
+        best = text;
+      }
+    }
+    return size >= 20 ? best : '';
+  };
   const name =
-    heading.replace(/\s*\([^)]*\)\s*$/, '').trim() || fromTitle(meta('og:title') ?? '') || fromTitle(document.title);
+    heading.replace(/\s*\([^)]*\)\s*$/, '').trim() ||
+    fromTitle(meta('og:title') ?? '') ||
+    fromTitle(document.title) ||
+    largest().replace(/\s*\([^)]*\)\s*$/, '').trim();
 
   // The profile picture: og:image, or the largest round picture (an <svg><image>) in the header
   let photo = web(meta('og:image'));
@@ -597,9 +620,43 @@ export function extractFacebook() {
     (row.el.tagName === 'A' && row.text === text);
 
   const HEADINGS =
-    /^(personlig informasjon|personal details|intro|introduksjon|om|about|oversikt|overview|arbeid|work|arbeid og utdanning|work and education|utdannelse|utdanning|education|familie|family|familie og forhold|family and relationships|steder du har bodd|places lived|kontaktinformasjon og grunnleggende info|contact and basic info|detaljer|details)$/i;
+    /^(personlig informasjon|personal details|intro|introduksjon|om|about|oversikt|overview|arbeid|work|jobb|arbeid og utdanning|work and education|utdannelse|utdanning|education|familie|family|familie og forhold|family and relationships|steder du har bodd|places lived|kontaktinformasjon og grunnleggende info|contact and basic info|detaljer|details)$/i;
   const MORE = /^(se mer|see more|vis mer|show more|se alle|see all)\b/i;
   const CLASS = /^(?:(\d{4})-kullet|kull(?:et)?\s+(\d{4})|avgangskull\s+(\d{4})|class of\s+(\d{4}))$/i;
+
+  // «10. jan. 2015 til dags dato · 11 år», «mars 2010 – juni 2014», «2015 to present»
+  const NOW_WORDS = /^(dags dato|i dag|nå|nåtid|present|now|today)$/i;
+  const whenOf = (side) => {
+    const text = clean(side).replace(/,/g, ' ');
+    if (NOW_WORDS.test(text)) return 'now';
+    const y = /\b(\d{4})\b/.exec(text);
+    if (!y) return null;
+    const year = Number(y[1]);
+    if (year < 1900 || year > new Date().getFullYear() + 1) return null;
+    const word = text.replace(/\b\d+\.?/g, ' ').trim().split(/\s+/)[0];
+    return { year, month: word ? monthOf(word) : null };
+  };
+  const spanOf = (text) => {
+    const parts = clean(text.split(/\s+[·•]\s+/)[0]).split(/\s+(?:til|to|until)\s+|\s*[–—-]\s*/i);
+    if (parts.length !== 2) return null;
+    const start = whenOf(parts[0]);
+    const end = whenOf(parts[1]);
+    if (!start || start === 'now' || !end) return null;
+    return end === 'now' ? { start, end: null, current: true } : { start, end, current: false };
+  };
+  // The «Jobb» part of «Personlig informasjon»: the job's line, maybe what it is, then when
+  const WORK = /^(jobb|arbeid|work)$/i;
+  let inWork = false;
+  let workLines = [];
+  const workJob = () => {
+    const first = workLines[0];
+    workLines = [];
+    if (!first) return null;
+    const m = /^(?:(tidligere|former)\s+)?(.+?)\s+(?:hos|at|ved)\s+(.+)$/i.exec(first);
+    return m
+      ? { company: clean(m[3]), title: clean(m[2]), start: null, end: null, current: !m[1] }
+      : { company: first, title: null, start: null, end: null, current: false };
+  };
 
   let place = null;
   let hometown = null;
@@ -612,6 +669,29 @@ export function extractFacebook() {
   rows.forEach((row, i) => {
     const text = row.text;
     let m;
+    if (WORK.test(text)) {
+      inWork = true;
+      workLines = [];
+      return;
+    }
+    if (inWork) {
+      if (HEADINGS.test(text)) {
+        const job = workJob();
+        if (job) jobs.push(job);
+        inWork = false;
+      } else {
+        const span = spanOf(text);
+        if (span) {
+          const job = workJob();
+          if (job) jobs.push({ ...job, ...span });
+          return;
+        }
+        if (!MORE.test(text) && !/^(?:jobber|arbeider|works|jobbet|arbeidet|worked)\b/i.test(text)) {
+          if (workLines.length < 3) workLines.push(text);
+          return;
+        }
+      }
+    }
     if (!place && (m = /^(?:bor her|bor i|bor på|lives in|lives here)\s*:?\s+(.+)$/i.exec(text))) {
       place = clean(m[1]);
       return;
@@ -681,6 +761,11 @@ export function extractFacebook() {
     }
   });
 
+  if (inWork) {
+    const job = workJob();
+    if (job) jobs.push(job);
+  }
+
   // The family: the «Familiemedlemmer» window when it is open, else the list on /about_family
   const FAMILY = /^(familiemedlemmer|family members)$/i;
   const BUTTONS =
@@ -739,14 +824,83 @@ export function extractFacebook() {
     return found;
   };
 
-  const dialog = [...document.querySelectorAll('[role="dialog"]')].find((d) => {
-    if (!shown(d)) return false;
-    const head = d.querySelector('h1, h2, h3, [role="heading"]');
-    return (head && FAMILY.test(clean(head.textContent))) || FAMILY.test(clean(d.getAttribute('aria-label')));
-  });
+  // The window: «Familiemedlemmer» anywhere at its top, as a heading or not
+  const familyTitle = (box) =>
+    [...box.querySelectorAll('h1, h2, h3, h4, [role="heading"], span, div')].find(
+      (h) => FAMILY.test(clean(h.textContent)) && shown(h)
+    );
+  let dialog = [...document.querySelectorAll('[role="dialog"]')].find(
+    (d) => shown(d) && (FAMILY.test(clean(d.getAttribute('aria-label'))) || familyTitle(d))
+  );
+  // A window without role="dialog": the box around its title that holds the people
+  if (!dialog) {
+    const title = [...document.querySelectorAll('h1, h2, h3, h4, [role="heading"], span')].find(
+      (h) => FAMILY.test(clean(h.textContent)) && !root.contains(h) && shown(h)
+    );
+    let box = title;
+    for (let i = 0; box && i < 10; i++) {
+      box = box.parentElement;
+      if (box && box !== document.body && readFamily(box).length) break;
+    }
+    if (box && box !== document.body) dialog = box;
+  }
+
+  // In the window by its text: a name, then how they are related («Sønn», «Kusine»), also for
+  // people with no profile link (children's names without an account)
+  const RELATION =
+    /^(mor|far|forelder|sønn|datter|barn|bror|søster|søsken|barnebarn|bestemor|bestefar|besteforelder|oldemor|oldefar|oldebarn|onkel|tante|nevø|niese|fetter|kusine|søskenbarn|svigermor|svigerfar|svigersønn|svigerdatter|svoger|svigerinne|svigerforelder|stemor|stefar|stesønn|stedatter|stebror|stesøster|halvbror|halvsøster|ektemann|ektefelle|kone|hustru|mann|partner|samboer|mother|father|parent|son|daughter|child|brother|sister|sibling|grandchild|grandson|granddaughter|grandmother|grandfather|grandparent|great-grandmother|great-grandfather|aunt|uncle|nephew|niece|cousin|mother-in-law|father-in-law|son-in-law|daughter-in-law|brother-in-law|sister-in-law|stepmother|stepfather|stepson|stepdaughter|stepbrother|stepsister|half-brother|half-sister|husband|wife|spouse)$/i;
+  const readByText = (box) => {
+    const lines = [];
+    const seen = [];
+    for (const el of box.querySelectorAll('span, div, a, h2, h3, h4')) {
+      const text = clean(el.textContent);
+      if (!text || text.length > 100) continue;
+      if ([...el.children].some((c) => clean(c.textContent) === text)) continue;
+      if (seen.some((t) => t.contains(el))) continue;
+      if (!shown(el)) continue;
+      if ((el.innerText ?? '').trim().includes('\n')) continue;
+      seen.push(el);
+      lines.push({ text, el });
+    }
+    const found = [];
+    for (let i = 0; i + 1 < lines.length; i++) {
+      const { text: who, el } = lines[i];
+      const relation = lines[i + 1].text;
+      if (!RELATION.test(relation) && !PARTNER.test(relation)) continue;
+      if (RELATION.test(who) || FAMILY.test(who) || BUTTONS.test(who) || /\d/.test(who)) continue;
+      // Their profile: a link on the name, or the one link in the box around both lines
+      const own = (el.closest('a[href]') ?? el.querySelector('a[href]'))?.getAttribute('href');
+      let to = own ? profileUrl(own) : null;
+      if (!to) {
+        let up = el.parentElement;
+        while (up && up !== box && !up.contains(lines[i + 1].el)) up = up.parentElement;
+        // Out from there to the first box with links: theirs if only one person's
+        let urls = new Set();
+        while (up && up !== box) {
+          urls = new Set(
+            [...up.querySelectorAll('a[href]')]
+              .map((a) => profileUrl(a.getAttribute('href')))
+              .filter((u) => u && u !== url)
+          );
+          if (urls.size) break;
+          up = up.parentElement;
+        }
+        to = urls.size === 1 ? [...urls][0] : null;
+      }
+      if (to && to === url) continue;
+      found.push({ name: who, relation, url: to });
+      i++;
+      if (found.length >= 60) break;
+    }
+    return found;
+  };
+
   let family = [];
   if (dialog) {
-    family = readFamily(dialog);
+    const byText = readByText(dialog);
+    const byLink = readFamily(dialog);
+    // Names with a relation first; those only the links found after them
+    family = byText.length ? [...byText, ...byLink.filter((f) => !byText.some((b) => (b.url && b.url === f.url) || b.name === f.name))] : byLink;
   } else {
     const head = [...root.querySelectorAll('h2, h3, h4, span, [role="heading"]')].find(
       (h) => !outside(h) && FAMILY.test(clean(h.textContent))
@@ -760,14 +914,17 @@ export function extractFacebook() {
   }
 
   // «Gift med Kari Nordby» in the intro, when the family list does not have them already
-  for (const row of rows) {
-    const words = PARTNER_START.exec(row.text);
+  for (const [i, row] of rows.entries()) {
+    // «Gift med Kari Nordby» on one line, or «Gift med» with the name on the line after it
+    const alone = PARTNER.test(row.text) && rows[i + 1] ? rows[i + 1] : null;
+    const words = alone ? [`${row.text} `, row.text] : PARTNER_START.exec(row.text);
     if (!words) continue;
-    const rest = clean(row.text.slice(words[0].length));
+    const rest = alone ? alone.text : clean(row.text.slice(words[0].length));
+    const named = alone ?? row;
     // The name is the link right after «Gift med»; any text after it («Siden 1997») is not
-    const link = [...row.el.querySelectorAll('a[href]')].find((a) => {
-      const named = clean(a.textContent);
-      return named && rest.startsWith(named);
+    const link = [...named.el.querySelectorAll('a[href]'), named.el.closest('a[href]')].find((a) => {
+      const text = a && clean(a.textContent);
+      return text && rest.startsWith(text);
     });
     const who = link ? clean(link.textContent) : rest;
     if (!who || who.length > 150 || /\d/.test(who)) continue;

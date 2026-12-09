@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WhoareYou – legg til",
   "short_name": "WhoareYou",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Legg produktet på siden du ser på til som gave eller idé i WhoareYou, eller hent jobb, utdanning, bilde og familie fra en profil på LinkedIn eller Facebook inn på personen i WhoareYou.",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["https://*/*", "http://*/*"],

@@ -63,11 +63,12 @@ klikk på utvidelsen der, så kommer hele lista med.
 
 - navn, profilbilde og lenken til profilen
 - fra «Personlig informasjon» og «Om»: «Bor her/Bor i», «Fra», bursdagen (ofte uten år), jobb
-  («Jobber hos …») og skole («Gikk på …», med kullet, «1996-kullet»)
+  («Jobber hos …», eller under «Jobb» med datoene, «10. jan. 2015 til dags dato») og skole
+  («Gikk på …», med kullet, «1996-kullet»)
 - «Gift med …» under «Personlig informasjon» blir med som familie
 - familien: åpne **«11 familiemedlemmer»** (vinduet «Familiemedlemmer») på profilen og klikk
   på utvidelsen mens vinduet er åpent. Da kommer navn, lenke og slektskap («Datter», «Bror»,
-  «Fetter» …) med. Uten vinduet får WhoareYou bare vite hvor mange det er. Siden
+  «Fetter» …) med, også de som ikke har egen profil (barnebarn med bare fornavn). Uten vinduet får WhoareYou bare vite hvor mange det er. Siden
   `…/about_family` virker også.
 
 Innlegg på profilen leses aldri.

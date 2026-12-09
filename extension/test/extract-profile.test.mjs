@@ -249,6 +249,56 @@ test('Facebook with «Familiemedlemmer» closed: no names, only how many', async
   assert.deepEqual(p.birthday, { day: 9, month: 1, year: null });
 });
 
+const HARALD_FAMILY = [
+  { name: 'Grazyna Maria Andresen', relation: 'Gift med', url: 'https://www.facebook.com/grazyna.andresen' },
+  { name: 'Roger Andresen', relation: 'Sønn', url: 'https://www.facebook.com/roger.andresen.3' },
+  { name: 'Robert Andresen', relation: 'Sønn', url: 'https://www.facebook.com/robert.andresen.7' },
+  { name: 'Lillian Andresen', relation: 'Søster', url: 'https://www.facebook.com/lillian.andresen' },
+  { name: 'Inger Anita Andresen', relation: 'Niese', url: 'https://www.facebook.com/profile.php?id=100023456789' },
+  { name: 'Mette Astrid Andresen', relation: 'Kusine', url: 'https://www.facebook.com/mette.astrid.andresen' },
+  { name: 'Unni Rørvik Davidsen', relation: 'Kusine', url: 'https://www.facebook.com/unni.davidsen' },
+  { name: 'Ørjan', relation: 'Barnebarn', url: null },
+  { name: 'Maja', relation: 'Barnebarn', url: null },
+  { name: 'Tommy H. Andresen', relation: 'Nevø', url: 'https://www.facebook.com/tommy.h.andresen' }
+];
+
+test('Facebook «Personlig informasjon»: name, job with its dates, «Gift med» on its own line, the family window', async () => {
+  const p = await read(
+    extractFacebook,
+    'https://www.facebook.com/harald.andresen.5',
+    await fixture('facebook-personal-nb.html')
+  );
+  assert.equal(p.name, 'Harald Andresen');
+  assert.equal(p.url, 'https://www.facebook.com/harald.andresen.5');
+  assert.equal(p.location, 'Vemundstad, Sor-Trondelag, Norway');
+  assert.equal(p.hometown, 'Vemundstad, Sor-Trondelag, Norway');
+  assert.equal(p.birthday, null);
+  assert.deepEqual(p.jobs, [
+    {
+      company: 'Forfatter lokalhistoriker',
+      title: null,
+      start: { year: 2015, month: 1 },
+      end: null,
+      current: true
+    }
+  ]);
+  assert.deepEqual(p.education, [
+    { school: 'Bakketun Folkehøgskole', degree: null, start_year: null, end_year: null }
+  ]);
+  assert.equal(p.family_count, 9);
+  assert.deepEqual(p.family, HARALD_FAMILY);
+});
+
+test('Facebook with no name heading at all: the largest text is the name', async () => {
+  const html = (await fixture('facebook-personal-nb.html')).replace(
+    /<h1 style="display: contents">(.*?)<\/h1>/,
+    '<div>$1</div>'
+  );
+  const p = await read(extractFacebook, 'https://www.facebook.com/harald.andresen.5', html);
+  assert.equal(p.name, 'Harald Andresen');
+  assert.deepEqual(p.family, HARALD_FAMILY);
+});
+
 test('Facebook after moving there from the feed: the hidden page before it is passed over', async () => {
   // Facebook keeps the feed in the document (hidden) and the tab title can be just «(1) Facebook»
   const html = (await fixture('facebook-profile-nb.html'))
