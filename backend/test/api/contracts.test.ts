@@ -87,6 +87,25 @@ describe('contracts match the API', () => {
 
     const short = await as(ola).get('/api/contacts/search/global?q=M').expect(200);
     expect(short.body).toEqual({ contacts: [], posts: [], companies: [] });
+
+    // Someone calls: the number, written any way, finds who has it, and says which number.
+    const types = (await as(ola).get('/api/contacts/field-types/list')).body.types as {
+      id: number;
+      name: string;
+    }[];
+    const phone = types.find((t) => t.name === 'phone')!;
+    await as(ola)
+      .post(`/api/contacts/${matsUuid}/fields`)
+      .send({ field_type_id: phone.id, value: '912 34 567' })
+      .expect(201);
+    for (const q of ['+47 91234567', '91234567', '912 34', '0047 912 34 567']) {
+      const byNumber = await as(ola)
+        .get(`/api/contacts/search/global?q=${encodeURIComponent(q)}`)
+        .expect(200);
+      expect(byNumber.body.contacts, q).toMatchObject([{ uuid: matsUuid, matched: '912 34 567' }]);
+    }
+    const other = await as(ola).get('/api/contacts/search/global?q=99999999').expect(200);
+    expect(other.body.contacts).toEqual([]);
   });
 
   it('notifications: the list, the feed, rules and overrides', async () => {

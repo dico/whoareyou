@@ -42,7 +42,7 @@
           key: c.uuid,
           href: v2Path(`/contacts/${c.uuid}`),
           title: fullName(c),
-          sub: c.nickname ?? undefined,
+          sub: c.matched ?? c.nickname ?? undefined,
           avatar: { name: fullName(c), src: mediaUrl(c.avatar) }
         }))
       },

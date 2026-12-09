@@ -14,6 +14,7 @@ import { emptyBin, listBin, purgeContact, restoreContact } from '../domain/conta
 import { requirePermission } from '../domain/auth/permissions.ts';
 import { dismissDuplicate, dismissedDuplicates, findDuplicates, restoreDuplicate } from '../domain/contacts/duplicates.ts';
 import { mergeContacts, mergePreview } from '../domain/contacts/merge.ts';
+import { normalizedPhoneSql, phoneDigits } from '../utils/phone-search.js';
 
 const router = Router();
 
@@ -343,7 +344,21 @@ router.get('/search/global', async (req, res, next) => {
 
     const like = `%${q}%`;
 
-    // Search contacts (name, nickname, notes, how_we_met)
+    // A phone number (someone calls: is it someone we know?) or an e-mail address is looked
+    // for among the contact's fields too, and the one that matched is shown under the name.
+    const digits = phoneDigits(q);
+    const email = q.includes('@') ? q.trim() : null;
+    const fieldMatch = digits
+      ? { type: 'phone', sql: `${normalizedPhoneSql('cf.value')} LIKE ?`, value: `%${digits}%` }
+      : email
+        ? { type: 'email', sql: 'cf.value LIKE ?', value: `%${email}%` }
+        : null;
+    const fieldSql = fieldMatch
+      ? `FROM contact_fields cf JOIN contact_field_types cft ON cft.id = cf.field_type_id
+         WHERE cf.contact_id = contacts.id AND cft.name = '${fieldMatch.type}' AND ${fieldMatch.sql}`
+      : null;
+
+    // Search contacts (name, nickname; or a phone number or e-mail)
     const contacts = await db('contacts')
       .where('contacts.tenant_id', req.tenantId)
       .whereNull('contacts.deleted_at')
@@ -351,19 +366,25 @@ router.get('/search/global', async (req, res, next) => {
       .modify(filterSensitiveContacts(req))
       .where(function () {
         // Multi-word search: each term must match somewhere
-        const terms = q.trim().split(/\s+/).filter(Boolean);
-        for (const term of terms) {
-          const tLike = `%${term}%`;
-          this.where(function () {
-            this.where('contacts.first_name', 'like', tLike)
-              .orWhere('contacts.last_name', 'like', tLike)
-              .orWhere('contacts.nickname', 'like', tLike);
-          });
-        }
+        this.where(function () {
+          const terms = q.trim().split(/\s+/).filter(Boolean);
+          for (const term of terms) {
+            const tLike = `%${term}%`;
+            this.where(function () {
+              this.where('contacts.first_name', 'like', tLike)
+                .orWhere('contacts.last_name', 'like', tLike)
+                .orWhere('contacts.nickname', 'like', tLike);
+            });
+          }
+        });
+        if (fieldSql) this.orWhereRaw(`EXISTS (SELECT 1 ${fieldSql})`, [fieldMatch.value]);
       })
       .select(
         'contacts.uuid', 'contacts.first_name', 'contacts.last_name', 'contacts.nickname',
-        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`)
+        db.raw(`(SELECT cp.thumbnail_path FROM contact_photos cp WHERE cp.contact_id = contacts.id AND cp.is_primary = true LIMIT 1) as avatar`),
+        fieldSql
+          ? db.raw(`(SELECT cf.value ${fieldSql} ORDER BY cf.sort_order LIMIT 1) as matched`, [fieldMatch.value])
+          : db.raw('NULL as matched')
       )
       .orderByRaw(`CASE WHEN contacts.first_name LIKE ? THEN 0 WHEN contacts.first_name LIKE ? THEN 1 ELSE 2 END ASC`, [`${q.split(/\s+/)[0]}%`, `%${q.split(/\s+/)[0]}%`])
       .limit(10);

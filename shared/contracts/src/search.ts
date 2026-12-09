@@ -10,7 +10,9 @@ export const GlobalSearchResponse = z.object({
       last_name: z.string().nullable(),
       nickname: z.string().nullable(),
       /** Thumbnail path of the primary photo, under /uploads. */
-      avatar: z.string().nullable()
+      avatar: z.string().nullable(),
+      /** The phone number or e-mail that matched, when it was not the name. */
+      matched: z.string().nullable().optional()
     })
   ),
   posts: z.array(
