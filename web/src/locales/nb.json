@@ -2277,7 +2277,7 @@
     "scrapeResults": "Fant produktinfo",
     "scrapeSelectHint": "Velg hva du vil overføre til dette produktet:",
     "scrapeNoData": "Fant ingen produktinfo på denne siden.",
-    "scrapeBlocked": "Denne siden blokkerte automatisk henting (bot-beskyttelse). Prøv en annen butikklenke, eller legg til produktinfo manuelt.",
+    "scrapeBlocked": "Butikken stoppet hentingen. Med WhoareYou-utvidelsen i Chrome får du bilde og pris: åpne produktsiden og trykk på knappen. Ellers fyller du inn selv.",
     "product": "Produkt",
     "productName": "Produktnavn",
     "productLinks": "Produktlenker",
@@ -2644,7 +2644,7 @@
       "typed": "Ny: «{title}»",
       "fromLink": "Hent produktet fra lenken",
       "noProduct": "Uten produkt",
-      "blockedForm": "Butikken stoppet hentingen (bot-beskyttelse). Sjekk navnet og prisen, og lagre.",
+      "blockedForm": "Butikken stoppet hentingen, så bilde og pris mangler. Med WhoareYou-utvidelsen i Chrome får du dem: åpne produktsiden og trykk på knappen. Ellers: sjekk navnet og lagre.",
       "noDataForm": "Fant ikke produktet på siden. Sjekk navnet og prisen, og lagre."
     },
     "sheet": {
