@@ -81,7 +81,8 @@ test.describe('Chrome-utvidelse', () => {
     await toast.getByRole('button', { name: 'Se hvordan' }).click();
     await expect(page).toHaveURL(/\/settings\/extension#oppdatere$/);
 
-    await expect(page.getByText(NEW_VERSION)).toBeVisible();
+    // On the page itself (the toast may still be fading out).
+    await expect(page.getByRole('main').getByText(NEW_VERSION)).toBeVisible();
     await expect(
       page.getByText('Du har versjon 1.1.0, den nye er 1.2.0.', { exact: false })
     ).toBeVisible();

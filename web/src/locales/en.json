@@ -1646,7 +1646,7 @@
     "modeDefault": "As usual",
     "neverHidesUpcoming": "“Never” on birthday and anniversary also hides them in Upcoming.",
     "usualRule": "As usual: {rule}",
-    "closeExplained": "Close means your family up to three steps away (in-laws too) and the people you follow.",
+    "closeExplained": "Close means your family up to three steps away (in-laws up to two) and the people you follow.",
     "personClose": {
       "family": "{name} is family, so counts as close.",
       "followed": "You follow {name}, so they count as close.",

@@ -1646,7 +1646,7 @@
     "modeDefault": "Som vanlig",
     "neverHidesUpcoming": "«Aldri» på bursdag og merkedag skjuler dem også i Kommer.",
     "usualRule": "Som vanlig: {rule}",
-    "closeExplained": "Nære er familien din, opptil tre ledd unna (også svigerfamilie), og de du følger.",
+    "closeExplained": "Nære er familien din, opptil tre ledd unna (svigerfamilien opptil to), og de du følger.",
     "personClose": {
       "family": "{name} er familie og hører til Nære.",
       "followed": "Du følger {name}, som derfor hører til Nære.",
