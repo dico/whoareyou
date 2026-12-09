@@ -718,6 +718,7 @@ ${line}`
             <p class="muted">{t('people.import.familyHint', { name: targetName || site })}</p>
             <ul class="rows relatives">
               {#each relatives as r (r.key)}
+                {@const bare = r.linkedAlready || r.self}
                 <li class="row relative">
                   <Checkbox
                     label={r.relative.name}
@@ -743,14 +744,17 @@ ${line}`
                           .join(' · ')}
                       </span>
                     </div>
-                    {#if !r.linkedAlready && !r.self}
-                      <div class="relative-controls">
-                        <Select
-                          label={t('people.import.relation')}
-                          hideLabel
-                          options={relationOptions}
-                          bind:value={() => r.choice, (v: string) => (relativeType[r.index] = v)}
-                        />
+                    <!-- Who it is stays changeable, also when they are linked already or are
+                         the person themselves: nothing is saved before «Lagre» -->
+                    {#if !bare || relativePick[r.index] !== undefined}
+                      <div class="relative-controls" class:bare>
+                        {#if !bare}
+                          <Select
+                            label={t('people.import.relation')}
+                            options={relationOptions}
+                            bind:value={() => r.choice, (v: string) => (relativeType[r.index] = v)}
+                          />
+                        {/if}
                         {#if r.pick}
                           <div class="member">
                             {#if 'person' in r.pick}
@@ -785,7 +789,6 @@ ${line}`
                               }
                             />
                             <Button
-                              size="sm"
                               icon={UserPlus}
                               onclick={() => (relativePick[r.index] = { newName: r.relative.name })}
                             >
@@ -1074,7 +1077,11 @@ ${line}`
     display: grid;
     grid-template-columns: minmax(9rem, 12rem) 1fr;
     gap: var(--s2);
-    align-items: start;
+    align-items: end;
+  }
+
+  .relative-controls.bare {
+    grid-template-columns: 1fr;
   }
 
   .member {

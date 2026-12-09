@@ -268,6 +268,14 @@ test('Facebook: found by name, and the family as relationships the right way rou
     fullPage: true
   });
 
+  // Picking someone who is linked already says so, and the pick can still be undone
+  const noraRow = family.getByRole('listitem').filter({ hasText: 'Nora Nordby' });
+  await noraRow.getByRole('combobox', { name: 'Hvem i WhoareYou' }).fill('Ella');
+  await page.getByRole('option', { name: /Ella Nordby/ }).click();
+  await expect(noraRow.getByText('Allerede koblet')).toBeVisible();
+  await noraRow.getByRole('button', { name: 'Bytt person' }).click();
+  await expect(noraRow.getByRole('combobox', { name: 'Relasjon' })).toBeVisible();
+
   await family.getByRole('button', { name: 'Ny person' }).click();
   await expect(box('Nora Nordby')).toBeChecked();
   await page.screenshot({
