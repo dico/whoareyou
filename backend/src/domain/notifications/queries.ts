@@ -10,7 +10,7 @@ import type { Ctx } from '../../platform/ctx.ts';
 import { requireMember } from '../contacts/access.ts';
 import { avatarColumn, loadCircle, toIso } from '../contacts/queries.ts';
 import { visiblePosts } from '../posts/access.ts';
-import { NOTIFICATION_TYPES, defaultPref, type Pref } from './rules.ts';
+import { NOTIFICATION_TYPES, defaultPref, type NotificationType, type Pref } from './rules.ts';
 
 type PrefRow = {
   type: string;
@@ -70,6 +70,25 @@ export async function listOverrides(anyCtx: Ctx): Promise<NotificationOverride[]
       avatarColumn()
     )
     .orderBy(['contacts.first_name', 'user_notification_overrides.type']);
+}
+
+/**
+ * The people the user set to «Aldri» for these types, per type. «Kommer» and «Snart» leave
+ * out their birthdays and yearly days too (domain/calendar/upcoming.ts): it is the user's
+ * own choice not to hear about them.
+ */
+export async function mutedContacts(
+  userId: number,
+  tenantId: number,
+  types: readonly NotificationType[]
+): Promise<Map<NotificationType, Set<number>>> {
+  const rows: { type: NotificationType; contact_id: number }[] = await db('user_notification_overrides')
+    .where({ user_id: userId, tenant_id: tenantId, mode: 'never' })
+    .whereIn('type', types)
+    .select('type', 'contact_id');
+  const muted = new Map(types.map((type) => [type, new Set<number>()]));
+  for (const r of rows) muted.get(r.type)?.add(r.contact_id);
+  return muted;
 }
 
 type Row = {

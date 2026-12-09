@@ -829,7 +829,13 @@
         "months3": "3 months",
         "months12": "12 months",
         "empty": "No birthdays or occasions in this period.",
-        "count": "{count} coming up"
+        "count": "{count} coming up",
+        "more": "More for {title}",
+        "hideBirthday": "Hide {whose} birthday",
+        "hideYearly": "Hide {whose} anniversaries",
+        "hideHint": "Not shown in Upcoming, and no notification",
+        "hiddenBirthday": "{whose} birthday is hidden",
+        "hiddenYearly": "{whose} anniversaries are hidden"
       },
       "events": {
         "married": "Wedding anniversary",
@@ -1593,7 +1599,7 @@
     "settingsIntro": "Notifications apply to you only. Other users in the household have their own settings.",
     "globalRules": "General rules",
     "specificContacts": "Specific contacts",
-    "overrideHint": "Override the general rules for individual contacts. E.g. never notify about X, or always notify about Y.",
+    "overrideHint": "Exceptions to the rules for single people: always or never notify. “Never” on birthday and anniversary also hides them in Upcoming.",
     "addOverride": "Add contact",
     "removeOverrideConfirm": "Remove this override?",
     "removeAllOverridesConfirm": "Remove all overrides for {name}?",
@@ -1603,11 +1609,20 @@
     "mode": "Override",
     "modeAlways": "Always notify",
     "modeNever": "Never notify",
-    "modeDefault": "Follow rule",
-    "overridesPerType": "Pick one override per type. Blank rows follow the general rule.",
+    "modeDefault": "As usual",
+    "neverHidesUpcoming": "“Never” on birthday and anniversary also hides them in Upcoming.",
+    "usualRule": "As usual: {rule}",
+    "closeExplained": "Close means your family up to three steps away (in-laws too) and the people you follow.",
+    "personClose": {
+      "family": "{name} is family, so counts as close.",
+      "followed": "You follow {name}, so they count as close.",
+      "none": "{name} is not among your close people."
+    },
+    "rulesWhere": "Change the general rules in",
+    "rulesLink": "Settings → Notifications",
     "contactModalTitle": "Notifications about contact",
     "muteContact": "No notifications about this person",
-    "resetContact": "Follow general rules",
+    "resetContact": "All as usual",
     "contactMenu": "Notifications",
     "channelApp": "In-app notification",
     "channelPush": "Push (browser/mobile)",
@@ -1641,12 +1656,22 @@
     "scope": {
       "none": "None",
       "all": "All",
-      "favorites": "Family and people you follow",
+      "favorites": "Close – family and people you follow",
       "family": "Family only",
       "guests": "Guests only",
       "both": "Family and guests",
       "my_posts": "My posts only",
       "all_posts": "All posts"
+    },
+    "scopeShort": {
+      "none": "off",
+      "all": "everyone",
+      "favorites": "Close",
+      "family": "family only",
+      "guests": "guests only",
+      "both": "family and guests",
+      "my_posts": "my posts",
+      "all_posts": "all posts"
     },
     "list": {
       "title": "Notifications",

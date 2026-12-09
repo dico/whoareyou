@@ -596,6 +596,13 @@
       bind:open={notifyOpen}
       person={{ uuid: person.uuid, name, avatar: person.avatar }}
       current={theirOverrides}
+      closeness={person.is_self
+        ? undefined
+        : person.family
+          ? 'family'
+          : person.followed
+            ? 'followed'
+            : 'none'}
     />
   {/if}
 {:else if notFound}

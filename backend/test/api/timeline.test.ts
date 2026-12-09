@@ -369,4 +369,24 @@ describe('GET /api/calendar/upcoming', () => {
     const later = Upcoming.parse((await as(ola).get('/api/calendar/upcoming?from=2027-12-01&days=31').expect(200)).body);
     expect(later.items.filter((i) => i.kind === 'birthday').map((i) => i.date)).toEqual(['2027-12-12', '2027-12-20']);
   });
+
+  it('leaves out birthdays and yearly days you never want notifications about, under «Alle» too', async () => {
+    const never = async (contact_uuid: string, type: string) =>
+      (await as(ola).post('/api/notifications/overrides').send({ contact_uuid, type, mode: 'never' }).expect(201))
+        .body.id as number;
+    const overrides = [await never(ids.Jonas as string, 'birthday'), await never(ola.contactUuid, 'anniversary')];
+    const people = async (who: Member, scope: string) =>
+      Upcoming.parse(
+        (await as(who).get(`/api/calendar/upcoming?from=2026-12-05&days=21&scope=${scope}`).expect(200)).body
+      ).items.flatMap((i) => (i.kind === 'birthday' || i.kind === 'anniversary' ? [`${i.kind} ${i.person.first_name}`] : []));
+    try {
+      expect(await people(ola, 'close')).toEqual(['birthday Kari']);
+      expect(await people(ola, 'all')).toEqual(['birthday Marte', 'birthday Kari']);
+      // Ola's choice only: Kari still sees them
+      expect(await people(kari, 'close')).toEqual(['birthday Ola', 'birthday Jonas', 'anniversary Ola']);
+    } finally {
+      for (const id of overrides) await as(ola).delete(`/api/notifications/overrides/${id}`).expect(200);
+    }
+    expect(await people(ola, 'close')).toEqual(['birthday Jonas', 'anniversary Ola', 'birthday Kari']);
+  });
 });

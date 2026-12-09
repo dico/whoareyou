@@ -6,6 +6,7 @@ import {
   notificationTarget,
   overridesByPerson,
   scopeLabel,
+  scopeShort,
   typeLabel
 } from './notifications.ts';
 
@@ -99,7 +100,9 @@ describe('typeLabel and scopeLabel', () => {
     expect(typeLabel('family_post')).toBe('Nytt innlegg');
     expect(typeLabel('birthday')).toBe('Bursdag');
     expect(typeLabel('something_new')).toBe('something_new');
-    expect(scopeLabel('favorites')).toBe('Familie og de du følger');
+    expect(scopeLabel('favorites')).toBe('Nære – familie og de du følger');
+    expect(scopeShort('favorites')).toBe('Nære');
+    expect(scopeShort('none')).toBe('av');
   });
 });
 

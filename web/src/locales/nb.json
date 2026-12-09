@@ -829,7 +829,13 @@
         "months3": "3 måneder",
         "months12": "12 måneder",
         "empty": "Ingen bursdager eller anledninger i denne perioden.",
-        "count": "{count} kommende"
+        "count": "{count} kommende",
+        "more": "Mer for {title}",
+        "hideBirthday": "Skjul {whose} bursdag",
+        "hideYearly": "Skjul {whose} merkedager",
+        "hideHint": "Vises ikke i Kommer, og du får ikke varsel",
+        "hiddenBirthday": "{whose} bursdag er skjult",
+        "hiddenYearly": "{whose} merkedager er skjult"
       },
       "events": {
         "married": "Bryllupsdag",
@@ -1593,7 +1599,7 @@
     "settingsIntro": "Varsler gjelder kun for deg. Andre brukere i familien har egne innstillinger.",
     "globalRules": "Generelle regler",
     "specificContacts": "Spesifikke kontakter",
-    "overrideHint": "Overstyr de generelle reglene for enkeltkontakter. F.eks. aldri varsle om X, eller alltid varsle om Y.",
+    "overrideHint": "Unntak fra reglene for enkeltpersoner: alltid eller aldri varsel. «Aldri» på bursdag og merkedag skjuler dem også i Kommer.",
     "addOverride": "Legg til kontakt",
     "removeOverrideConfirm": "Fjerne denne overstyringen?",
     "removeAllOverridesConfirm": "Fjerne alle overstyringer for {name}?",
@@ -1603,11 +1609,20 @@
     "mode": "Overstyring",
     "modeAlways": "Alltid varsle",
     "modeNever": "Aldri varsle",
-    "modeDefault": "Følg regel",
-    "overridesPerType": "Velg én overstyring per type. Tomme rader følger den generelle regelen.",
+    "modeDefault": "Som vanlig",
+    "neverHidesUpcoming": "«Aldri» på bursdag og merkedag skjuler dem også i Kommer.",
+    "usualRule": "Som vanlig: {rule}",
+    "closeExplained": "Nære er familien din, opptil tre ledd unna (også svigerfamilie), og de du følger.",
+    "personClose": {
+      "family": "{name} er familie og hører til Nære.",
+      "followed": "Du følger {name}, som derfor hører til Nære.",
+      "none": "{name} hører ikke til Nære."
+    },
+    "rulesWhere": "De generelle reglene endrer du i",
+    "rulesLink": "Innstillinger → Varsler",
     "contactModalTitle": "Varsler om kontakt",
     "muteContact": "Ingen varsler om denne personen",
-    "resetContact": "Følg generelle regler",
+    "resetContact": "Alt som vanlig",
     "contactMenu": "Varsler",
     "channelApp": "Varsel i app",
     "channelPush": "Push (nettleser/mobil)",
@@ -1641,12 +1656,22 @@
     "scope": {
       "none": "Ingen",
       "all": "Alle",
-      "favorites": "Familie og de du følger",
+      "favorites": "Nære – familie og de du følger",
       "family": "Kun familie",
       "guests": "Kun gjester",
       "both": "Familie og gjester",
       "my_posts": "Kun mine innlegg",
       "all_posts": "Alle innlegg"
+    },
+    "scopeShort": {
+      "none": "av",
+      "all": "alle",
+      "favorites": "Nære",
+      "family": "kun familie",
+      "guests": "kun gjester",
+      "both": "familie og gjester",
+      "my_posts": "mine innlegg",
+      "all_posts": "alle innlegg"
     },
     "list": {
       "title": "Varsler",

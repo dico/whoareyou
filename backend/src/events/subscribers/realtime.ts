@@ -58,8 +58,9 @@ export function keysFor(event: AppEvent): QueryKey[] {
       return [['contacts'], ['relationships']];
     case 'address.changed':
       return [['contacts'], ['addresses']];
+    // «Aldri» for someone's birthday or yearly day leaves it out of «Snart» and «Kommer» too.
     case 'notification.changed':
-      return [['notifications']];
+      return [['notifications'], ['contacts', 'upcoming']];
     case 'account.changed':
       return [['me'], ['account']];
     // The name is in /auth/me and the household switcher; members are «dere» in gifts.

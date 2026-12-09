@@ -71,7 +71,7 @@ describe('realtime subscriber', () => {
     await publish(eventFor(systemCtx(1), 'account.changed', { userId: 7 }));
 
     const expected = [
-      { type: 'notification.changed', keys: [['notifications']] },
+      { type: 'notification.changed', keys: [['notifications'], ['contacts', 'upcoming']] },
       { type: 'account.changed', keys: [['me'], ['account']] }
     ];
     expect(mine).toEqual(expected);

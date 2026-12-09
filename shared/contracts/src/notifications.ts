@@ -105,6 +105,10 @@ export const NotificationOverrideInput = z.object({
 });
 export type NotificationOverrideInput = z.infer<typeof NotificationOverrideInput>;
 
+/** The answer to POST /api/notifications/overrides: the override's id (to remove it again). */
+export const NotificationOverrideSaved = z.object({ id: z.number().int() });
+export type NotificationOverrideSaved = z.infer<typeof NotificationOverrideSaved>;
+
 /** GET /api/notifications/push/vapid-key: the public key a browser subscribes with. */
 export const VapidKey = z.object({ publicKey: z.string() });
 export type VapidKey = z.infer<typeof VapidKey>;

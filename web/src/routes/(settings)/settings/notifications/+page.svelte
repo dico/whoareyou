@@ -189,6 +189,7 @@
   </Card>
 
   <Card title={t('account.notifications.rulesTitle')}>
+    <p class="hint">{t('notifications.closeExplained')}</p>
     {#if prefs.data}
       {#each prefs.data.prefs as pref (pref.type)}
         <SettingRow
@@ -263,7 +264,12 @@
 </div>
 
 {#if editing}
-  <NotificationOverrideSheet bind:open={sheetOpen} person={editing} current={editing.list} />
+  <NotificationOverrideSheet
+    bind:open={sheetOpen}
+    person={editing}
+    current={editing.list}
+    settingsLink={false}
+  />
 {/if}
 
 <style>

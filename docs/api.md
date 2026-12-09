@@ -130,7 +130,7 @@ The bin and clean-up:
 | GET | `/duplicates` | The same moment stored more than once («Like innlegg») |
 | POST | `/duplicates/merge` | Merge such copies into one post |
 
-`GET /api/calendar/upcoming` gives «Snart»: birthdays, anniversaries, gift events and group dates ahead (`scope`: `close` or `all`).
+`GET /api/calendar/upcoming` gives «Snart»: birthdays, anniversaries, gift events and group dates ahead (`scope`: `close` or `all`). A person the user set to `never` for `birthday` or `anniversary` notifications is left out of those, under both scopes.
 
 ## Uploads (`/api`)
 
@@ -219,7 +219,7 @@ Notification payloads beyond `title` put structured data in `body` as pipe-separ
 | GET | `/prefs` | List of per-type rules + valid scopes (`meta`) for UI rendering |
 | PUT | `/prefs/:type` | Upsert `{ scope, deliver_app, deliver_email }` for a type. Validates scope per type. |
 | GET | `/overrides` | Per-contact overrides for current user (joined with contact name + avatar) |
-| POST | `/overrides` | Create/update override `{ contact_uuid, type, mode }` where `mode ∈ {'always','never'}` |
+| POST | `/overrides` | Create/update override `{ contact_uuid, type, mode }` where `mode ∈ {'always','never'}`; answers `{ id }` |
 | DELETE | `/overrides/:id` | Remove an override |
 
 **Filter logic** (`shouldNotify`): override (always/never) → global type scope → channel toggles. Never notifies the actor about their own actions. `family_post` scope filters by `authorIsGuest`; `family_comment` scope filters by whether the post is the viewer's own.

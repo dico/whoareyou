@@ -135,8 +135,8 @@ describe('GET /api/events', () => {
 
     const expected = [
       { type: 'hello', keys: [] },
-      { type: 'notification.changed', keys: [['notifications']] },
-      { type: 'notification.changed', keys: [['notifications']] }
+      { type: 'notification.changed', keys: [['notifications'], ['contacts', 'upcoming']] },
+      { type: 'notification.changed', keys: [['notifications'], ['contacts', 'upcoming']] }
     ];
     expect(await karisPhone.waitFor(3)).toEqual(expected);
     expect(await karisLaptop.waitFor(3)).toEqual(expected);

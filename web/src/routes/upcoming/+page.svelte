@@ -1,16 +1,21 @@
 <!--
   Kommer: everything coming up as a timeline, by month and then by day. Same items and links as
   «Snart» on Hjem (lib/domain/soon.ts). «3 uker | 3 måneder | 12 måneder» and «Nære | Alle»
-  (whose birthdays) live in the URL: ?period=3m|12m, ?scope=all.
+  (whose birthdays) live in the URL: ?period=3m|12m, ?scope=all. A birthday or yearly day has
+  a ⋯ to hide it: «Aldri» notifications for that person and type, which Kommer and Snart follow.
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { createQuery } from '@tanstack/svelte-query';
-  import { SvelteURLSearchParams } from 'svelte/reactivity';
+  import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
+  import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
   import type { TimelineScope, UpcomingItem } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { upcomingRangeQuery } from '#lib/api/queries/calendar.ts';
+  import { hideYearly, unhideYearly, type YearlyType } from '#lib/api/queries/notifications.ts';
+  import { possessive } from '#lib/domain/group-dates.ts';
   import { fullName } from '#lib/domain/people.ts';
   import { dayDate, soonTitle } from '#lib/domain/posts.ts';
   import { GIFT_STATUS, soonHref, soonIcon, soonKey, soonMeta } from '#lib/domain/soon.ts';
@@ -19,12 +24,16 @@
   import Button from '#lib/ui/Button.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { formatMonthYear, formatToday } from '#lib/ui/format.ts';
+  import IconButton from '#lib/ui/IconButton.svelte';
   import List from '#lib/ui/List.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
+  import type { MenuItem } from '#lib/ui/menu.ts';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Row from '#lib/ui/Row.svelte';
   import Segmented from '#lib/ui/Segmented.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Status from '#lib/ui/Status.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
 
   type Period = '3w' | '3m' | '12m';
   const DAYS: Record<Period, number> = { '3w': 21, '3m': 92, '12m': 366 };
@@ -55,7 +64,61 @@
   }
 
   const upcoming = createQuery(() => upcomingRangeQuery(today, DAYS[period], scope));
-  const items: UpcomingItem[] = $derived(upcoming.data?.items ?? []);
+
+  // «Skjul» on a birthday or yearly day: «Aldri» for that person and type (no notification,
+  // and the server leaves it out from then on). Gone at once here; «Angre» puts it back.
+  const hide = createMutation(() => hideYearly);
+  const unhide = createMutation(() => unhideYearly);
+  const hidden = new SvelteSet<string>();
+  type Yearly = Extract<UpcomingItem, { kind: YearlyType }>;
+  const hiddenKey = (type: YearlyType, uuid: string) => `${type}:${uuid}`;
+  const isYearly = (item: UpcomingItem): item is Yearly =>
+    item.kind === 'birthday' || item.kind === 'anniversary';
+
+  const items: UpcomingItem[] = $derived(
+    (upcoming.data?.items ?? []).filter(
+      (item) => !isYearly(item) || !hidden.has(hiddenKey(item.kind, item.person.uuid))
+    )
+  );
+
+  function hideItem(item: Yearly) {
+    const type = item.kind;
+    const contactUuid = item.person.uuid;
+    const key = hiddenKey(type, contactUuid);
+    const whose = possessive(item.person.first_name);
+    const done =
+      type === 'birthday' ? 'home.soon.page.hiddenBirthday' : 'home.soon.page.hiddenYearly';
+    hidden.add(key);
+    hide.mutate(
+      { contactUuid, type },
+      {
+        onSuccess: ({ id, before }) => {
+          const run = () => {
+            hidden.delete(key);
+            unhide.mutate({ contactUuid, type, id, before });
+          };
+          toast(t(done, { whose }), { tone: 'ok', action: { label: t('ui.undo'), run } });
+        },
+        onError: () => hidden.delete(key)
+      }
+    );
+  }
+
+  /** The ⋯ menu on a birthday or yearly day. */
+  function menuOf(item: Yearly): MenuItem[] {
+    const whose = possessive(item.person.first_name);
+    return [
+      {
+        label: t(
+          item.kind === 'birthday' ? 'home.soon.page.hideBirthday' : 'home.soon.page.hideYearly',
+          { whose }
+        ),
+        hint: t('home.soon.page.hideHint'),
+        icon: EyeOff,
+        onselect: () => hideItem(item)
+      }
+    ];
+  }
 
   type Day = { date: string; items: UpcomingItem[] };
   type Month = { key: string; label: string; days: Day[] };
@@ -129,7 +192,24 @@
             <List inset label={formatToday(dayDate(day.date))}>
               {#each day.items as item (soonKey(item))}
                 {@const Icon = soonIcon(item)}
-                <Row title={soonTitle(item)} sub={soonMeta(item, now)} href={soonHref(item)}>
+                {@const title = soonTitle(item)}
+                {@const gift =
+                  item.kind === 'birthday' && item.gift ? GIFT_STATUS[item.gift] : null}
+                {#snippet more()}
+                  {#if isYearly(item)}
+                    <Menu label={t('home.soon.page.more', { title })} items={menuOf(item)}>
+                      {#snippet trigger(props)}
+                        <IconButton
+                          icon={Ellipsis}
+                          size="sm"
+                          label={t('home.soon.page.more', { title })}
+                          {...props}
+                        />
+                      {/snippet}
+                    </Menu>
+                  {/if}
+                {/snippet}
+                <Row href={soonHref(item)} menu={isYearly(item) ? more : undefined}>
                   {#snippet start()}
                     {#if item.kind === 'birthday'}
                       <Avatar name={fullName(item.person)} src={mediaUrl(item.person.avatar)} />
@@ -137,10 +217,16 @@
                       <span class="icon-tile"><Icon /></span>
                     {/if}
                   {/snippet}
+                  <span class="title">{title}</span>
+                  <span class="sub">{soonMeta(item, now)}</span>
+                  {#if gift}
+                    <span class="gift under"><Status tone={gift.tone}>{t(gift.key)}</Status></span>
+                  {/if}
                   {#snippet end()}
-                    {#if item.kind === 'birthday' && item.gift}
-                      {@const status = GIFT_STATUS[item.gift]}
-                      <Status tone={status.tone}>{t(status.key)}</Status>
+                    {#if gift}
+                      <span class="gift beside">
+                        <Status tone={gift.tone}>{t(gift.key)}</Status>
+                      </span>
                     {/if}
                   {/snippet}
                 </Row>
@@ -168,10 +254,50 @@
     font-size: var(--t-sm);
   }
 
+  /* minmax(0, …): long names are cut with an ellipsis instead of widening the page */
   .months {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s8);
     max-width: 44rem;
+    container-type: inline-size;
+  }
+
+  /* A row's text, as List's rows have it (lib/ui/Row.svelte) */
+  .title,
+  .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .title {
+    font-weight: 550;
+  }
+
+  .sub {
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .gift {
+    display: flex;
+  }
+
+  .under {
+    display: none;
+    margin-top: var(--s1);
+  }
+
+  /* A narrow list has the gift under the text, beside the ⋯ there is room for «om 7 dager» */
+  @container (width < 30rem) {
+    .under {
+      display: flex;
+    }
+
+    .beside {
+      display: none;
+    }
   }
 
   section h2 {

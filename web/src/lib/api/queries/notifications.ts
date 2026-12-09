@@ -1,11 +1,13 @@
 import { queryOptions } from '@tanstack/svelte-query';
 import {
   NotificationFeed,
+  NotificationOverrideSaved,
   NotificationOverrides,
   NotificationPrefSaved,
   NotificationPrefs,
   type NotificationOverrideInput,
-  type NotificationPrefPatch
+  type NotificationPrefPatch,
+  type OverrideMode
 } from '#contracts';
 import { apiGet, apiSend } from '../client.ts';
 import { mutation } from '../mutations.ts';
@@ -112,7 +114,11 @@ export const saveOverrides = mutation({
     }
     await Promise.all(calls);
   },
-  invalidates: () => [['notifications', 'overrides']],
+  // «Aldri» for a birthday or yearly day leaves it out of Kommer and Snart too.
+  invalidates: () => [
+    ['notifications', 'overrides'],
+    ['contacts', 'upcoming']
+  ],
   silent: true
 });
 
@@ -122,5 +128,50 @@ export const clearOverrides = mutation({
     Promise.all(v.ids.map((id) => apiSend('DELETE', `/notifications/overrides/${id}`))).then(
       () => undefined
     ),
-  invalidates: () => [['notifications', 'overrides']]
+  invalidates: () => [
+    ['notifications', 'overrides'],
+    ['contacts', 'upcoming']
+  ]
+});
+
+/** What Kommer can hide: someone's birthday, or their yearly days (anniversaries). */
+export type YearlyType = 'birthday' | 'anniversary';
+
+/**
+ * «Skjul» on a birthday or yearly day in Kommer: «Aldri» for that person and type, so it is
+ * neither shown in Kommer and Snart nor notified. Gives what «Angre» needs: the override and
+ * the mode the person had before (null: the general rule).
+ */
+export const hideYearly = mutation({
+  fn: async (v: { contactUuid: string; type: YearlyType }) => {
+    const { overrides } = await apiGet('/notifications/overrides', NotificationOverrides);
+    const before = overrides.find((o) => o.contact_uuid === v.contactUuid && o.type === v.type);
+    const { id } = await apiSend(
+      'POST',
+      '/notifications/overrides',
+      { contact_uuid: v.contactUuid, type: v.type, mode: 'never' },
+      NotificationOverrideSaved
+    );
+    return { id, before: before?.mode ?? null };
+  },
+  invalidates: () => [
+    ['notifications', 'overrides'],
+    ['contacts', 'upcoming']
+  ]
+});
+
+/** «Angre» after hideYearly: the person's override for the type back as it was. */
+export const unhideYearly = mutation({
+  fn: (v: { contactUuid: string; type: YearlyType; id: number; before: OverrideMode | null }) =>
+    v.before
+      ? apiSend('POST', '/notifications/overrides', {
+          contact_uuid: v.contactUuid,
+          type: v.type,
+          mode: v.before
+        })
+      : apiSend('DELETE', `/notifications/overrides/${v.id}`),
+  invalidates: () => [
+    ['notifications', 'overrides'],
+    ['contacts', 'upcoming']
+  ]
 });

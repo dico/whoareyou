@@ -1,7 +1,8 @@
 // «Snart» on the home page: birthdays of people close to you, yearly life
 // events, and gift occasions in the next weeks. Read only; birthdays and life
 // events are written by contacts, gift events by gifts (plan phase 5), which
-// may later give a richer gift status than the minimal one here.
+// may later give a richer gift status than the minimal one here. A person set to «Aldri»
+// for birthday or anniversary notifications is left out of those here too.
 import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type { BirthdayGift, Upcoming, UpcomingItem, UpcomingQuery } from '../../contracts.ts';
@@ -10,6 +11,7 @@ import { AppError } from '../../platform/errors.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { loadCircle } from '../contacts/queries.ts';
 import { selfContactId, visibleOrders } from '../gifts/access.ts';
+import { mutedContacts } from '../notifications/queries.ts';
 import { addDays, formatDay, parseDay } from '../posts/memories.ts';
 import { ancestorIds, loadGroupTree } from '../../utils/group-tree.js';
 
@@ -153,8 +155,9 @@ export async function upcoming(anyCtx: Ctx, query: UpcomingQuery): Promise<Upcom
   const to = addDays(from, days);
   const selfId = await selfContactId(ctx);
 
-  const [circle, lifeEvents, giftEvents, gifts] = await Promise.all([
+  const [circle, muted, lifeEvents, giftEvents, gifts] = await Promise.all([
     loadCircle(ctx),
+    mutedContacts(ctx.userId, ctx.tenantId, ['birthday', 'anniversary']),
     db('life_events')
       .join('life_event_types', 'life_events.event_type_id', 'life_event_types.id')
       .where('life_events.tenant_id', ctx.tenantId)
@@ -182,9 +185,13 @@ export async function upcoming(anyCtx: Ctx, query: UpcomingQuery): Promise<Upcom
   };
   const items: UpcomingItem[] = [];
 
-  // Birthdays: close people only (most people are acquaintances), not yourself or the dead
+  // Birthdays: close people only (most people are acquaintances), not yourself or the dead.
+  // Not those you never want a birthday notification about, under «Alle» either.
+  const mutedBirthdays = muted.get('birthday');
+  const mutedYearly = muted.get('anniversary');
   for (const c of circle.contacts) {
     if (c.id === circle.selfId || c.deceased_date || !c.birth_day || !c.birth_month) continue;
+    if (mutedBirthdays?.has(c.id)) continue;
     if (query.scope !== 'all' && !circle.closeness.isClose(c.id)) continue;
     const date = nextOccurrence(c.birth_month, c.birth_day, from, days);
     const who = person(c.id);
@@ -201,7 +208,8 @@ export async function upcoming(anyCtx: Ctx, query: UpcomingQuery): Promise<Upcom
     });
   }
 
-  // Yearly life events (married, engaged …) for people you can see
+  // Yearly life events (married, engaged …) for people you can see, not those you never want
+  // an anniversary notification about (it is about the event's own person, as there)
   const shared = lifeEvents.length
     ? ((await db('life_event_contacts')
         .whereIn(
@@ -211,6 +219,7 @@ export async function upcoming(anyCtx: Ctx, query: UpcomingQuery): Promise<Upcom
         .select('life_event_id', 'contact_id')) as { life_event_id: number; contact_id: number }[])
     : [];
   for (const e of lifeEvents) {
+    if (mutedYearly?.has(e.contact_id)) continue;
     const who = person(e.contact_id);
     const start = new Date(e.event_date);
     const date = nextOccurrence(start.getMonth() + 1, start.getDate(), from, days);

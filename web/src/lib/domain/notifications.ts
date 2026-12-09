@@ -57,9 +57,15 @@ export function typeDescription(type: string): string {
   return hasMessage(key) ? t(key) : '';
 }
 
-/** A scope in words; «favorites» is shown as «Familie og de du følger». */
+/** A scope in words; «favorites» is shown as «Nære – familie og de du følger». */
 export function scopeLabel(scope: string): string {
   const key = `notifications.scope.${scope}`;
+  return hasMessage(key) ? t(key) : scope;
+}
+
+/** A scope in a word or two, after «Som vanlig:»: «Nære», «alle», «av». */
+export function scopeShort(scope: string): string {
+  const key = `notifications.scopeShort.${scope}`;
   return hasMessage(key) ? t(key) : scope;
 }
 
