@@ -85,23 +85,55 @@ export function mentionAt(text: string, caret: number): { start: number; query: 
   return { start: caret - query.length - 1, query };
 }
 
-/** People to suggest for «@query»: close people first, then by name. */
+/** Days for how much you tag someone to fall by half. */
+const TAG_HALF_LIFE = 60;
+
+/** How much you tag someone: each post counts, fading as the newest one gets older. */
+function tagWeight(p: DirectoryPerson, now: number): number {
+  const count = p.tagged_by_me ?? 0;
+  if (!count || !p.tagged_by_me_at) return count;
+  const days = Math.max(0, (now - Date.parse(p.tagged_by_me_at)) / 86_400_000);
+  return count * 0.5 ** (days / TAG_HALF_LIFE);
+}
+
+/** 0 whom you have tagged, 1 your household and closest family, 2 «Nære» and «Følg», 3 the rest. */
+const nearness = (p: DirectoryPerson) =>
+  p.tagged_by_me ? 0 : p.inner ? 1 : p.family || p.followed ? 2 : 3;
+
+/**
+ * People to suggest for «@query». Whose first name starts with it comes before whose other
+ * names do (a last name, a nickname, «Lisbeth» in «Anne Lisbeth»). Then whom you tag most and
+ * latest, your household and closest family, those in «Nære» and «Følg», and the rest by name.
+ */
 export function suggestPeople(
   people: readonly DirectoryPerson[],
   query: string,
-  max = 6
+  max = 6,
+  now = Date.now()
 ): DirectoryPerson[] {
   const q = fold(query.trim());
-  const words = (p: DirectoryPerson) =>
-    [p.first_name, p.last_name, p.nickname].filter(Boolean).map((w) => fold(w ?? ''));
+  const words = (name: string | null) => fold(name ?? '').split(/[\s-]+/);
+  /** 0 the first name starts with it, 1 another name does, null no match. */
+  const match = (p: DirectoryPerson): number | null => {
+    if (!q || fold(p.first_name).startsWith(q)) return 0;
+    const others = [...words(p.first_name).slice(1), ...words(p.last_name), ...words(p.nickname)];
+    return others.some((w) => w && w.startsWith(q)) ? 1 : null;
+  };
   return people
-    .filter((p) => !p.deceased_date && (!q || words(p).some((w) => w.startsWith(q))))
+    .filter((p) => !p.deceased_date)
+    .flatMap((p) => {
+      const how = match(p);
+      return how === null ? [] : [{ p, how, near: nearness(p), weight: tagWeight(p, now) }];
+    })
     .sort(
       (a, b) =>
-        Number(b.family || b.followed) - Number(a.family || a.followed) ||
-        fullName(a).localeCompare(fullName(b), 'nb')
+        a.how - b.how ||
+        a.near - b.near ||
+        b.weight - a.weight ||
+        fullName(a.p).localeCompare(fullName(b.p), 'nb')
     )
-    .slice(0, max);
+    .slice(0, max)
+    .map(({ p }) => p);
 }
 
 /** A group the composer can tag (the directory's groups). */

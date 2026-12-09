@@ -138,6 +138,36 @@ describe('GET /api/contacts/directory', () => {
     expect(gerd.context).toEqual({ kind: 'relation', type: 'parent' });
   });
 
+  it('says whom you tag, and who lives with you or is one family step away (for «@»)', async () => {
+    // Ola lives with Mona; Kari is his spouse, Gerd her mother (two steps from him)
+    const address = (
+      await as(ola)
+        .post('/api/addresses')
+        .send({ contact_uuid: ola.contactUuid, street: 'Fjordgata 12', postal_code: '7010', city: 'Trondheim' })
+        .expect(201)
+    ).body.address.id as number;
+    await as(ola).post('/api/addresses/link').send({ contact_uuid: uuids.Mona, address_id: address }).expect(201);
+    await as(ola)
+      .post('/api/posts')
+      .send({ body: 'Tur med Lise og Gerd', contact_uuids: [uuids.Lise, uuids.Gerd] })
+      .expect(201);
+    const of = async (who: Member) => {
+      const dir = ContactDirectory.parse((await as(who).get('/api/contacts/directory')).body);
+      return (name: string) => dir.people.find((p) => p.first_name === name);
+    };
+
+    const olas = await of(ola);
+    expect(olas('Gerd')).toMatchObject({ tagged_by_me: 2, inner: false });
+    expect(olas('Gerd')?.tagged_by_me_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(olas('Lise')).toMatchObject({ tagged_by_me: 1, inner: false });
+    expect(olas('Kari')).toMatchObject({ tagged_by_me: 0, tagged_by_me_at: null, inner: true });
+    expect(olas('Mona')).toMatchObject({ tagged_by_me: 0, inner: true });
+    // Kari wrote none of the posts, and Mona does not live with her
+    const karis = await of(kari);
+    expect(karis('Gerd')).toMatchObject({ tagged_by_me: 0, inner: true });
+    expect(karis('Mona')).toMatchObject({ inner: false });
+  });
+
   it('says when each person was added, and when you (not the others) last opened their page', async () => {
     await as(ola).get(`/api/contacts/${uuids.Mona}/profile`).expect(200);
     await settle(200);

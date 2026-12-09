@@ -1,8 +1,8 @@
 // Hjem (draft 01) with the fake API on Saturday 5 December 2026: «Snart», reminders, the
 // memory of the day and the timeline with «Nære | Alle»; the composer (v1's layout in v2's
 // look) in pictures, writing a post with a mention, who sees it, the day, a place and a
-// photo, and asking before written text is thrown away; and a post written on a phone
-// showing up on an open desktop without a reload.
+// photo, the «@» list above a phone's keyboard, and asking before written text is thrown
+// away; and a post written on a phone showing up on an open desktop without a reload.
 import type { Page, Route } from '@playwright/test';
 import { fakeApi, test, expect } from './fixtures.ts';
 import { fakePosts, storeOf } from './posts.ts';
@@ -254,6 +254,81 @@ test('closing asks before written text is thrown away', async ({ page }) => {
   await sheet.locator('header').getByRole('button', { name: 'Lukk' }).click();
   await ask.getByRole('button', { name: 'Forkast' }).click();
   await expect(sheet).toBeHidden();
+});
+
+/**
+ * A phone with the keyboard up: only the top 55 % of the window can be seen
+ * (window.visualViewport), drawn as a grey block where the keyboard would be.
+ */
+async function keyboardUp(page: Page) {
+  await page.addInitScript(() => {
+    const view = new EventTarget();
+    const sizes: Record<string, () => number> = {
+      offsetTop: () => 0,
+      offsetLeft: () => 0,
+      pageTop: () => scrollY,
+      pageLeft: () => scrollX,
+      width: () => innerWidth,
+      height: () => Math.round(innerHeight * 0.55),
+      scale: () => 1
+    };
+    for (const [key, get] of Object.entries(sizes)) Object.defineProperty(view, key, { get });
+    Object.defineProperty(window, 'visualViewport', { get: () => view });
+  });
+}
+
+async function drawKeyboard(page: Page) {
+  await page.evaluate(() => {
+    const keyboard = document.createElement('div');
+    keyboard.popover = 'manual';
+    keyboard.style.cssText =
+      'inset:auto 0 0;top:auto;width:100%;height:45%;margin:0;border:0;background:#c9ccd3';
+    document.body.append(keyboard);
+    keyboard.showPopover();
+  });
+}
+
+test('the «@» list stays above the keyboard on a phone, and closes only when asked', async ({
+  page
+}) => {
+  await keyboardUp(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?compose=post');
+  const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
+  const text = sheet.getByRole('textbox', { name: 'Hva har skjedd?' });
+  await text.fill(Array.from({ length: 7 }, (_, i) => `Linje ${i + 1}`).join('\n') + '\n');
+  await text.pressSequentially('Tur med @');
+  const list = page.getByRole('list', { name: 'Personer å nevne' });
+  await expect(list.getByRole('button').first()).toBeVisible();
+
+  // Over the caret, since the keyboard leaves too little room under it
+  const seen = Math.round(844 * 0.55);
+  // The box around the list, which scrolls when the list is longer
+  const at = await list.locator('..').boundingBox();
+  const field = await text.boundingBox();
+  if (!at || !field) throw new Error('no box');
+  expect(at.y).toBeGreaterThanOrEqual(0);
+  expect(at.y + at.height).toBeLessThanOrEqual(seen);
+  expect(at.y + at.height).toBeLessThan(field.y + field.height - 20);
+  await drawKeyboard(page);
+  await expect(page).toHaveScreenshot('composer-mention-keyboard-phone-light.png');
+
+  // The keyboard going down blurs the field; the list stays
+  await text.evaluate((el) => el.blur());
+  await expect(list).toBeVisible();
+  // A press outside closes it, and so does Escape (not the sheet)
+  await sheet.getByRole('heading', { name: 'Nytt innlegg' }).click();
+  await expect(list).toBeHidden();
+  await text.pressSequentially(' @El');
+  await expect(list).toBeVisible();
+  await text.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(sheet).toBeVisible();
+  // The «@word» ending closes it too
+  await text.pressSequentially('l');
+  await expect(list).toBeVisible();
+  await text.pressSequentially(' ');
+  await expect(list).toBeHidden();
 });
 
 test('the + sheet opens the composer on Hjem', async ({ page }) => {

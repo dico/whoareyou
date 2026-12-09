@@ -1,8 +1,10 @@
 <!--
   Writing a post, laid out like v1's composer in v2's look: you and who it is for («Kari
   Nordby → Ella»), who sees it and the day as chips (and «Sensitivt» when it is), a big text
-  field where «@» suggests people (close people first) and groups (tag the group itself, or
-  «Velg medlemmer …» to tick its members one by one), a card for the first link in the text,
+  field where «@» suggests people (whom you tag most first, then your household and closest
+  family, then «Nære» and «Følg»: suggestPeople) and groups (tag the group itself, or
+  «Velg medlemmer …» to tick its members one by one) in a list at the caret that stays above a
+  phone's keyboard (Floating), a card for the first link in the text,
   the photos, documents and people on it, and a toolbar for photos, documents, people, the
   group's members (in a group), place and «Sensitivt», with «Del». A dialog on a desktop; on
   a phone the whole screen, with «Del» at the top where the keyboard cannot cover it. Opened
@@ -43,9 +45,11 @@
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
+  import { caretBox } from '#lib/ui/caret.ts';
   import Chip from '#lib/ui/Chip.svelte';
   import Combobox from '#lib/ui/Combobox.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import Floating from '#lib/ui/Floating.svelte';
   import FormError from '#lib/ui/FormError.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
   import IconTile from '#lib/ui/IconTile.svelte';
@@ -168,6 +172,7 @@
   let dragging = $state(false);
   let form = $state<HTMLFormElement>();
   let area = $state<HTMLTextAreaElement>();
+  let suggestBox = $state<HTMLDivElement>();
   let placeInput = $state<HTMLInputElement>();
   let dayInput = $state<HTMLInputElement>();
   let docInput = $state<HTMLInputElement>();
@@ -398,6 +403,26 @@
     active = 0;
   }
 
+  /** The «@» list stands at the line with the caret, from where the «@» is. */
+  function mentionSpot() {
+    if (!area || !typing) return null;
+    const line = caretBox(area, area.selectionStart);
+    return { ...line, left: caretBox(area, typing.start).left };
+  }
+
+  // The list stays open when the field loses focus (on a phone the keyboard going down does
+  // that): it closes on Escape, a press outside it and the field, or when the «@word» ends.
+  $effect(() => {
+    if (!suggestions.length) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (area?.contains(target) || suggestBox?.contains(target)) return;
+      typing = null;
+    };
+    document.addEventListener('pointerdown', outside, true);
+    return () => document.removeEventListener('pointerdown', outside, true);
+  });
+
   function pick(person: DirectoryPerson) {
     if (!typing || !area) return;
     const name = mentionName(person);
@@ -471,6 +496,9 @@
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
       active = (active + step + suggestions.length) % suggestions.length;
+      void tick().then(() =>
+        suggestBox?.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
+      );
     } else if (event.key === 'Enter' || event.key === 'Tab') {
       const choice = suggestions[active];
       if (!choice) return;
@@ -796,9 +824,13 @@
         oninput={track}
         onclick={track}
         onkeydown={keys}
-        onblur={() => (typing = null)}
       />
-      {#if suggestions.length}
+      <Floating
+        open={suggestions.length > 0}
+        anchor={mentionSpot}
+        width={360}
+        bind:element={suggestBox}
+      >
         <ul class="suggestions" aria-label={t('timeline.composer.suggestions')}>
           {#each suggestions as choice, i (choice.key)}
             <li>
@@ -839,7 +871,7 @@
             </li>
           {/each}
         </ul>
-      {/if}
+      </Floating>
     </div>
 
     <div class="photos" class:first={photosFirst}>
@@ -1158,13 +1190,9 @@
 
   .suggestions {
     display: grid;
-    overflow: hidden;
     margin: 0;
     padding: 0;
     list-style: none;
-    border: var(--hairline) solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--surface);
   }
 
   .suggestion {
@@ -1174,6 +1202,7 @@
     width: 100%;
     min-height: var(--tap);
     padding: var(--s1) var(--s3);
+    border-radius: var(--radius-md);
     text-align: left;
   }
 

@@ -106,22 +106,54 @@ function describe(
   }
 }
 
-/** Newest visible post about or tagging each person. */
-async function lastMentioned(ctx: MemberCtx): Promise<Map<number, string>> {
+type Mentions = { last: string; mine: number; mineAt: string | null };
+
+/**
+ * Newest visible post about or tagging each person, and how many of those the caller wrote
+ * (and when the newest of them was written): «@» in the composer suggests them first.
+ */
+async function mentionsOf(ctx: MemberCtx): Promise<Map<number, Mentions>> {
   const links = db('post_contacts')
     .select('contact_id', 'post_id')
     .unionAll((q) => {
       q.from('posts').whereNotNull('contact_id').select('contact_id', 'id as post_id');
     })
     .as('links');
-  const rows: { contact_id: number; last: Date | string }[] = await db
+  const rows: {
+    contact_id: number;
+    last: Date | string;
+    mine: number | string;
+    mine_at: Date | string | null;
+  }[] = await db
     .from(links)
     .join('posts', 'posts.id', 'links.post_id')
     .modify(visiblePosts(ctx))
     .groupBy('links.contact_id')
     .select('links.contact_id')
-    .max('posts.post_date as last');
-  return new Map(rows.map((r) => [r.contact_id, toIso(r.last)]));
+    .max('posts.post_date as last')
+    .select(
+      db.raw('COUNT(DISTINCT CASE WHEN posts.created_by = ? THEN posts.id END) as mine', [ctx.userId]),
+      db.raw('MAX(CASE WHEN posts.created_by = ? THEN posts.created_at END) as mine_at', [ctx.userId])
+    );
+  return new Map(
+    rows.map((r) => [
+      r.contact_id,
+      { last: toIso(r.last), mine: Number(r.mine), mineAt: r.mine_at === null ? null : toIso(r.mine_at) }
+    ])
+  );
+}
+
+/** Others who live at one of the caller's own current addresses. */
+async function livesWithMe(ctx: MemberCtx, selfId: number | null): Promise<Set<number>> {
+  if (selfId === null) return new Set();
+  const rows: { id: number }[] = await db('contact_addresses as mine')
+    .join('contact_addresses as theirs', 'theirs.address_id', 'mine.address_id')
+    .where({ 'mine.contact_id': selfId, 'mine.tenant_id': ctx.tenantId, 'theirs.tenant_id': ctx.tenantId })
+    .whereNull('mine.moved_out_at')
+    .whereNull('theirs.moved_out_at')
+    .whereNot('theirs.contact_id', selfId)
+    .distinct('theirs.contact_id as id');
+  return new Set(rows.map((r) => r.id));
 }
 
 /** When each person was added, and when the caller last opened their page. */
@@ -196,8 +228,9 @@ export async function loadCircle(ctx: MemberCtx) {
 /** GET /api/contacts/directory */
 export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
   const ctx = requireMember(anyCtx);
-  const [circle, mentions, seen] = await Promise.all([loadCircle(ctx), lastMentioned(ctx), addedAndViewed(ctx)]);
+  const [circle, mentions, seen] = await Promise.all([loadCircle(ctx), mentionsOf(ctx), addedAndViewed(ctx)]);
   const { contacts, groups, selfId, closeness, memberships, people, groupById } = circle;
+  const home = await livesWithMe(ctx, selfId);
 
   // Labels on the people the caller can see.
   const labelRows = (await db('contact_labels')
@@ -253,7 +286,10 @@ export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
         context: circle.contextOf(c.id),
         groups: groupsOf.get(c.id) ?? [],
         labels: labelsOf.get(c.id) ?? [],
-        last_mentioned_at: mentions.get(c.id) ?? null,
+        last_mentioned_at: mentions.get(c.id)?.last ?? null,
+        tagged_by_me: mentions.get(c.id)?.mine ?? 0,
+        tagged_by_me_at: mentions.get(c.id)?.mineAt ?? null,
+        inner: home.has(c.id) || closeness.family.get(c.id) === 1,
         has_how_we_met: Boolean(c.how_we_met?.trim()),
         added_at: seen.get(c.id)?.added ?? null,
         viewed_at: seen.get(c.id)?.viewed ?? null

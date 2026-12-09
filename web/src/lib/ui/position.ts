@@ -30,6 +30,35 @@ export function placeBelow(
   return { top: Math.round(top), left: Math.round(left), maxHeight: Math.floor(room) };
 }
 
+/**
+ * The part of the page that can be seen, in the coordinates getBoundingClientRect and
+ * position: fixed use. On a phone with the keyboard up that is only what is above the keyboard
+ * (window.visualViewport), while innerHeight still counts what is behind it.
+ */
+export function visibleArea(): Box {
+  const view = window.visualViewport;
+  return view
+    ? { top: view.offsetTop, left: view.offsetLeft, width: view.width, height: view.height }
+    : { top: 0, left: 0, width: innerWidth, height: innerHeight };
+}
+
+/**
+ * placeBelow inside the visible part of the page: next to `anchor`, kept above the keyboard.
+ * Above the anchor when there is not room enough below it and more room there.
+ */
+export function placeInView(
+  anchor: Box,
+  floating: { width: number; height: number },
+  area: Box = visibleArea()
+): { top: number; left: number; maxHeight: number } {
+  const at = placeBelow(
+    { ...anchor, top: anchor.top - area.top, left: anchor.left - area.left },
+    floating,
+    area
+  );
+  return { ...at, top: at.top + area.top, left: at.left + area.left };
+}
+
 /** A point (right-click), as a zero-size anchor box. */
 export function pointBox(x: number, y: number): Box {
   return { top: y, left: x, width: 0, height: 0 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hueFor, initials } from './avatar.ts';
 import { formatFileSize } from './format.ts';
-import { placeBelow, pointBox } from './position.ts';
+import { placeBelow, placeInView, pointBox } from './position.ts';
 
 describe('initials', () => {
   it('takes the first letter of the first and last name', () => {
@@ -46,6 +46,25 @@ describe('placeBelow', () => {
   it('stays inside the viewport', () => {
     expect(placeBelow(pointBox(390, 10), menu, viewport).left).toBe(192);
     expect(placeBelow(pointBox(-20, 10), menu, viewport).left).toBe(8);
+  });
+});
+
+describe('placeInView', () => {
+  // A phone with the keyboard up: 844 tall, but only the top 464 can be seen, and the page
+  // is pushed 100 up to keep the caret in view
+  const view = { top: 100, left: 0, width: 390, height: 464 };
+  const list = { width: 300, height: 264 };
+
+  it('goes under the caret when it fits above the keyboard', () => {
+    const caret = { top: 200, left: 40, width: 0, height: 24 };
+    expect(placeInView(caret, list, view)).toEqual({ top: 228, left: 40, maxHeight: 328 });
+  });
+
+  it('goes over the caret when the keyboard leaves too little room under it', () => {
+    const caret = { top: 450, left: 40, width: 0, height: 24 };
+    const at = placeInView(caret, list, view);
+    expect(at).toEqual({ top: 450 - 4 - 264, left: 40, maxHeight: 338 });
+    expect(at.top).toBeGreaterThanOrEqual(view.top);
   });
 });
 

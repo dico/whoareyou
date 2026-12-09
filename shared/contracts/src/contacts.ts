@@ -90,6 +90,11 @@ export const DirectoryPerson = z.object({
   labels: z.array(z.number().int()),
   /** Date of the newest post you can see that is about or tags them. */
   last_mentioned_at: Timestamp.nullable(),
+  /** Posts you wrote about or tagging them, and when you wrote the newest: «@» puts them first. */
+  tagged_by_me: z.number().int().optional(),
+  tagged_by_me_at: Timestamp.nullable().optional(),
+  /** Lives with you, or is one family step away (partner, parent, child, sibling). */
+  inner: z.boolean().optional(),
   has_how_we_met: z.boolean(),
   /** When they were added (the «Nyeste» sort, v1's «Nylig lagt til»). */
   added_at: Timestamp.nullable(),

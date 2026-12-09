@@ -101,6 +101,52 @@ describe('mentions', () => {
     ]);
     expect(suggestPeople(people, 'ber', 2)).toHaveLength(2);
   });
+
+  it('suggests whom you tag first, then home and closest family, then «Nære» and «Følg»', () => {
+    const now = Date.parse('2026-12-05T12:00:00Z');
+    const p = (first_name: string, extra: Partial<DirectoryPerson> = {}) =>
+      ({
+        uuid: first_name,
+        first_name,
+        last_name: 'Berg',
+        nickname: null,
+        family: false,
+        followed: false,
+        deceased_date: null,
+        ...extra
+      }) as DirectoryPerson;
+    const tagged = (count: number, at: string) => ({ tagged_by_me: count, tagged_by_me_at: at });
+    const people = [
+      p('Anna'),
+      p('Arne', { followed: true }),
+      p('Astrid', { family: true }),
+      p('Aud', { family: true, inner: true }),
+      p('Ali', tagged(1, '2026-12-04T10:00:00Z')),
+      p('Atle', tagged(9, '2026-11-20T10:00:00Z')),
+      // As often as Atle, but long ago
+      p('Asle', tagged(9, '2024-01-01T10:00:00Z')),
+      // Only a later name matches: after every first name, however often she is tagged
+      p('Berit', { last_name: 'Aasen', ...tagged(20, '2026-12-05T10:00:00Z') }),
+      p('Ola Andreas')
+    ];
+    expect(suggestPeople(people, 'a', 20, now).map((x) => x.first_name)).toEqual([
+      'Atle',
+      'Ali',
+      'Asle',
+      'Aud',
+      'Arne',
+      'Astrid',
+      'Anna',
+      'Berit',
+      'Ola Andreas'
+    ]);
+    // «@» alone: whom you tag, the newest and most often first
+    expect(suggestPeople(people, '', 3, now).map((x) => x.first_name)).toEqual([
+      'Berit',
+      'Atle',
+      'Ali'
+    ]);
+  });
 });
 
 describe('the composer', () => {
