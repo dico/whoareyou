@@ -217,7 +217,9 @@
       {@const fresh = !token && links.length > 0}
       <fieldset class="people" class:fresh>
         {#if fresh}<h3 class="new">{t('gifts.sharing.newLink')}</h3>{/if}
-        <legend class:hint={fresh}>{fresh ? t('gifts.sharing.whoseHint') : t('gifts.sharing.whose')}</legend>
+        <legend class:hint={fresh}>
+          {fresh ? t('gifts.sharing.whoseHint') : t('gifts.sharing.whose')}
+        </legend>
         {#each people as person (person.uuid)}
           <Toggle
             label={fullName(person)}
