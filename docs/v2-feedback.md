@@ -62,3 +62,12 @@ Det eieren ser når v2 brukes med ekte data. Én linje per sak, med hvor den ble
 - [x] **Innlegg: navnene øverst går ut av boksen på telefon** og over ⋯-knappen. Raden med navn skal brytes eller kuttes før menyknappen (rettet for lange linjer tidligere, men ikke for navnene mot ⋯). Lot seg ikke gjenskape etter rettingen 9143d67 (Chromium og WebKit, 390 px); testen måler nå selve teksten mot ⋯, og stedsnålen følger stedet når det brytes. Sjekk at telefonen har siste versjon.
 - [x] **Video i innlegg spiller lyd av seg selv:** etter å ha lagt ut et innlegg med video, og senere når man blar nedover Hjem, spiller lyden innimellom. Videoer i strømmen skal ikke spille lyd uten at man trykker (ingen `autoplay` med lyd; dempet hvis de forhåndsvises, og pause når de ruller ut av syne). Årsaken: bildevisningen ligger lukket på hvert innlegg, og videoen i den hadde `autoplay`; nå finnes den bare mens visningen er åpen.
 - [x] **Gaver: «Ny mottaker» skal ha markøren i «Hvem»:** «+ Mottaker» åpner arket, men man må trykke i søkefeltet før man kan skrive. Første felt skal ha fokus med en gang, og det samme bør gjelde andre ark som starter med et søk eller et navn (sjekk alle `Sheet` med et skjema).
+
+## 9. desember, senere
+
+- [x] **Personsiden: alderen de ble** ved siden av leveårene («1933–2026 (92 år)»), også i hurtigvisningen og lista. Bare når hele fødselsdatoen er kjent.
+- [x] **Gaver: appen spør Chrome-utvidelsen selv** når butikken stopper «Hent» (eller navn, bilde eller pris mangler): utvidelsen leser siden i en bakgrunnsfane og fyller ut skjemaet.
+- [x] **Ingen tekniske feilmeldinger:** alle feil vises med vanlige ord om hva man kan gjøre (`lib/domain/error-text.ts`); den rå feilen går til konsollen.
+- [ ] **Skjemaer som får feltfeil for felt de ikke viser, sier ingenting:** når serveren svarer med `fields` for et felt skjemaet ikke har (f.eks. `contact_uuid`), vises ingen melding. Gjelder rundt 12 skjemaer.
+- [x] **Søk på telefonnummer og e-post:** ringer noen, kan nummeret søkes opp (med eller uten mellomrom og +47), og nummeret står under navnet.
+- [ ] **Utvidelsen: hent fra LinkedIn og Facebook (venter på eieren):** ett klikk på en profil åpner «Hent fra profil» i WhoareYou, som foreslår hvem det gjelder og viser det nye ved siden av det som finnes, med avkrysning for hva som skal lagres. LinkedIn først (jobber og utdanning); Facebook gir sikkert bare navn, bilde, lenke og sted.
