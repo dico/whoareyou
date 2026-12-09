@@ -841,7 +841,7 @@
               {/snippet}
             </Menu>
           {/if}
-          <span class="day">
+          <span class="day" class:set={day !== ''}>
             <Chip
               label={dayText}
               icon={CalendarDays}
@@ -1259,6 +1259,27 @@
     border: 0;
     opacity: 0;
     pointer-events: none;
+  }
+
+  /* On a touch screen the tap goes to the date field itself, unseen over the chip (all but
+     its ×): iOS opens its picker only for a tap on the field, not for showPicker() */
+  @media (pointer: coarse) {
+    .day-input {
+      top: 0;
+      right: 0;
+      width: auto;
+      height: auto;
+
+      /* 16 px or more, or iOS zooms in on the field */
+      font-size: var(--t-lg);
+      pointer-events: auto;
+      appearance: none;
+    }
+
+    /* Clear of the × (22 px and the chip's edge) */
+    .day.set .day-input {
+      right: calc(var(--s6) + var(--s1));
+    }
   }
 
   .write {
