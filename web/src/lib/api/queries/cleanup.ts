@@ -16,6 +16,7 @@ import {
   GroupMergeReport,
   MergeReport,
   PeopleDuplicates,
+  PostDuplicateDetail,
   PostDuplicates,
   PostsMerged,
   RelationshipCreated,
@@ -83,6 +84,16 @@ export const postDuplicatesQuery = () =>
   queryOptions({
     queryKey: ['contacts', 'cleanup', 'posts'] as const,
     queryFn: ({ signal }) => apiGet('/posts/duplicates', PostDuplicates, { signal })
+  });
+
+/** One group, its copies side by side and what merging will do, asked fresh each time the sheet opens. */
+export const postDuplicateQuery = (uuid: string) =>
+  queryOptions({
+    queryKey: ['contacts', 'cleanup', 'posts', 'group', uuid] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/posts/duplicates/${enc(uuid)}`, PostDuplicateDetail, { signal }),
+    staleTime: 0,
+    gcTime: 0
   });
 
 /** Groups with the same name. Under ['contacts'] too, so group events refresh it. */

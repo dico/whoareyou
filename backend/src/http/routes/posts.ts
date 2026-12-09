@@ -4,7 +4,7 @@
 import type { RequestHandler } from 'express';
 import { MemoryDayQuery, PostMergeInput, TimelineQuery, UpcomingQuery } from '../../contracts.ts';
 import { upcoming } from '../../domain/calendar/upcoming.ts';
-import { listPostDuplicates, mergePostDuplicates } from '../../domain/posts/duplicates.ts';
+import { listPostDuplicates, mergePostDuplicates, postDuplicateGroup } from '../../domain/posts/duplicates.ts';
 import { memoryDay, photoMap, postGroupMembers, postView, timeline } from '../../domain/posts/queries.ts';
 import { hideMemory } from '../../domain/posts/service.ts';
 import { ctxFromRequest } from '../../platform/ctx.ts';
@@ -69,6 +69,15 @@ export const hideMemoryRoute: RequestHandler<{ uuid: string }> = async (req, res
 export const postDuplicatesRoute: RequestHandler = async (req, res, next) => {
   try {
     res.json(await listPostDuplicates(ctxFromRequest(req)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/posts/duplicates/:uuid: the group the post is in, the copies side by side */
+export const postDuplicateGroupRoute: RequestHandler<{ uuid: string }> = async (req, res, next) => {
+  try {
+    res.json(await postDuplicateGroup(ctxFromRequest(req), req.params.uuid));
   } catch (err) {
     next(err);
   }

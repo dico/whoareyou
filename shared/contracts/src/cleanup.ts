@@ -4,6 +4,7 @@
 // shapes, so v1's pages work until the switch; v2 adds the merge preview.
 import { z } from 'zod';
 import { Timestamp } from './common.ts';
+import { PostMedia, PostVisibility } from './posts.ts';
 
 /** A person in a list. */
 export const CleanupPerson = z.object({
@@ -311,7 +312,9 @@ export const PostDuplicateGroup = z.object({
   people: z.array(CleanupPerson),
   posts: z.array(DuplicatePostCopy),
   /** Files on the other copies that look the same as one the kept post has (same type and size). */
-  same_media: z.number().int()
+  same_media: z.number().int(),
+  /** The first photo on the copies (the kept one's first), for a small picture in the row. */
+  cover: PostMedia.nullable()
 });
 export type PostDuplicateGroup = z.infer<typeof PostDuplicateGroup>;
 
@@ -340,6 +343,69 @@ export const PostsMerged = z.object({
   reactions_same: z.number().int()
 });
 export type PostsMerged = z.infer<typeof PostsMerged>;
+
+/** A file on one copy, and how it compares with the others' files. */
+export const DuplicatePostFile = PostMedia.extend({
+  /** Another copy has a file of the same type and size: the same photo. */
+  same: z.boolean(),
+  /** Merging moves it to the kept post: it is on another copy, and the kept post has (or gets) no file like it. */
+  moves: z.boolean()
+});
+export type DuplicatePostFile = z.infer<typeof DuplicatePostFile>;
+
+/** A comment on one copy: who (first name, as the post shows it) and what. */
+export const DuplicatePostComment = z.object({
+  id: z.number().int(),
+  body: z.string(),
+  created_at: Timestamp,
+  name: z.string(),
+  /** Merging moves it to the kept post: not the same text from the same person as one there. */
+  moves: z.boolean()
+});
+export type DuplicatePostComment = z.infer<typeof DuplicatePostComment>;
+
+/** One copy in full, to compare it with the others. */
+export const DuplicatePostSide = z.object({
+  uuid: z.string(),
+  /** v1's markup: mentions are written @[uuid:Name]. */
+  body: z.string(),
+  about: CleanupPerson.nullable(),
+  /** Tagged people, without `about`, whom the caller may see. */
+  people: z.array(CleanupPerson),
+  /** Who wrote it: the contact an import named, a portal guest or a member. */
+  author: z.string().nullable(),
+  visibility: PostVisibility,
+  /** The circle that sees it, when `visibility` is 'circle'. */
+  circle: z.object({ uuid: z.string(), name: z.string() }).nullable(),
+  is_sensitive: z.boolean(),
+  /** Photos, videos and documents, in the order the post shows them. */
+  media: z.array(DuplicatePostFile),
+  /** Oldest first. */
+  comments: z.array(DuplicatePostComment),
+  reactions: z.number().int(),
+  created_at: Timestamp
+});
+export type DuplicatePostSide = z.infer<typeof DuplicatePostSide>;
+
+/**
+ * GET /api/posts/duplicates/:uuid (cleanup): the group a post is in, its copies side by side,
+ * and what «Slå sammen» will do, counted as the merge counts it. 404 when the post has no
+ * copies (any more).
+ */
+export const PostDuplicateDetail = z.object({
+  post_date: Timestamp,
+  /** Everyone the copies are about or tag, whom the caller may see: the kept post's people after. */
+  people: z.array(CleanupPerson),
+  /** The oldest, the one kept, first. */
+  posts: z.array(DuplicatePostSide),
+  merge: PostsMerged.extend({
+    /** The people in `people` (the count) whom the caller may see. */
+    added: z.array(CleanupPerson),
+    /** The kept post becomes sensitive, since a copy is. */
+    sensitive: z.boolean()
+  })
+});
+export type PostDuplicateDetail = z.infer<typeof PostDuplicateDetail>;
 
 // ---- Groups with the same name ----
 

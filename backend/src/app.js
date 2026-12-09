@@ -70,6 +70,7 @@ import {
   memoryDayRoute,
   mergePostDuplicatesRoute,
   photoMapRoute,
+  postDuplicateGroupRoute,
   postDuplicatesRoute,
   postGroupMembersRoute,
   postViewRoute,
@@ -230,6 +231,7 @@ app.get('/api/posts/memories/day', authenticate, tenantScope, memoryDayRoute);
 app.get('/api/posts/map', authenticate, tenantScope, photoMapRoute);
 app.get('/api/posts/duplicates', authenticate, tenantScope, postDuplicatesRoute);
 app.post('/api/posts/duplicates/merge', authenticate, tenantScope, mergePostDuplicatesRoute);
+app.get('/api/posts/duplicates/:uuid', authenticate, tenantScope, postDuplicateGroupRoute);
 app.get('/api/posts/:uuid/view', authenticate, tenantScope, postViewRoute);
 app.get('/api/posts/:uuid/groups/:groupUuid/members', authenticate, tenantScope, postGroupMembersRoute);
 app.post('/api/posts/:uuid/hide-memory', authenticate, tenantScope, hideMemoryRoute);

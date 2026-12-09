@@ -4,8 +4,9 @@
   stored more than once. Familie: family links that seem to be missing, answered «Ja» or «Nei»
   (or added as another kind from ⋯: a stepparent, not a parent). Relasjoner: rows that do not
   add up, turned around or deleted. Like innlegg: the same moment stored once per child (the
-  MomentGarden import), merged into the oldest post. Like grupper: two groups with the same
-  name, side by side, merged in a sheet where you choose which stays. Merging and deleting ask first and say
+  MomentGarden import), with a small picture when it has photos; a row opens the copies side by
+  side (PostDuplicatesSheet), and they are merged into the oldest post. Like grupper: two
+  groups with the same name, side by side, merged in a sheet where you choose which stays. Merging and deleting ask first and say
   exactly what they change; the rest («Ja», «Nei», «Snu», «not the same») happens at once,
   with «Angre». A name opens the person in the quick view (PersonPeek); ⌘/Ctrl-click opens
   their page.
@@ -17,6 +18,7 @@
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import Check from '@lucide/svelte/icons/check';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import ImageIcon from '@lucide/svelte/icons/image';
   import Merge from '@lucide/svelte/icons/merge';
   import Replace from '@lucide/svelte/icons/replace';
   import Sparkles from '@lucide/svelte/icons/sparkles';
@@ -28,7 +30,9 @@
     CleanupPerson,
     DuplicateGroup,
     DuplicatePair,
-    DuplicatePerson
+    DuplicatePerson,
+    PostDuplicateGroup,
+    PostMedia
   } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
@@ -77,7 +81,8 @@
   import { v2Path } from '#lib/domain/nav.ts';
   import { peekLink } from '#lib/domain/peek.svelte.ts';
   import { fullName } from '#lib/domain/people.ts';
-  import { plainText } from '#lib/domain/posts.ts';
+  import PostDuplicatesSheet from '#lib/domain/PostDuplicatesSheet.svelte';
+  import { displayPathOf, isVideo, plainText } from '#lib/domain/posts.ts';
   import type { RelationChoice } from '#lib/domain/relations.ts';
   import { isAdmin } from '#lib/domain/settings.ts';
   import SuggestAsSheet from '#lib/domain/SuggestAsSheet.svelte';
@@ -95,6 +100,7 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Tabs from '#lib/ui/Tabs.svelte';
   import Tag from '#lib/ui/Tag.svelte';
+  import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
 
   const me = createQuery(() => meQuery());
@@ -242,6 +248,20 @@
   }
 
   // ---- The same post more than once ----
+
+  let comparing = $state(false);
+  let postGroup = $state<PostDuplicateGroup | null>(null);
+
+  function openPosts(group: PostDuplicateGroup) {
+    postGroup = group;
+    comparing = true;
+  }
+
+  /** The row's small square: the photo's own small version (sharp at this size), or a video's poster. */
+  const smallOf = (m: PostMedia) =>
+    mediaUrl(
+      isVideo(m) ? (m.thumbnail_path ?? m.medium_path) : (m.thumbnail_path ?? displayPathOf(m))
+    );
 
   async function mergePostGroup(index: number) {
     const group = posts.data?.groups[index];
@@ -687,9 +707,17 @@
         {#if posts.data}
           <ul class="rows">
             {#each posts.data.groups as group, index (group.posts.map((p) => p.uuid).join('-'))}
-              <li class="row">
+              <li class="row post-row">
                 <span class="what">
-                  <span class="title excerpt">{plainText(group.body)}</span>
+                  <!-- Covers the whole row (::after); the names and «Slå sammen» lie above it -->
+                  <button
+                    type="button"
+                    class="title excerpt open"
+                    aria-haspopup="dialog"
+                    onclick={() => openPosts(group)}
+                  >
+                    {plainText(group.body)}
+                  </button>
                   <span class="sub">
                     {formatDateTime(group.post_date)} · {postGroupText(group)}
                   </span>
@@ -701,6 +729,9 @@
                     </span>
                   {/if}
                 </span>
+                {#if group.cover}
+                  <Thumb src={smallOf(group.cover)} size="lg" icon={ImageIcon} />
+                {/if}
                 <span class="actions">
                   <Button
                     size="sm"
@@ -891,6 +922,7 @@
 
 <MergeSheet bind:open={merging} {pair} />
 <GroupMergeSheet bind:open={mergingGroups} pair={groupPair} />
+<PostDuplicatesSheet bind:open={comparing} group={postGroup} />
 <SuggestAsSheet bind:open={addingAs} suggestion={addAs} onadd={addAsChoice} />
 
 <style>
@@ -1012,5 +1044,42 @@
 
   .loading {
     padding: var(--s3) var(--card-pad);
+  }
+
+  /* The same post more than once: the text opens the copies, and so does the rest of the row */
+  .post-row {
+    position: relative;
+    transition: background var(--fast);
+  }
+
+  .post-row:hover {
+    background: var(--surface-hover);
+  }
+
+  .post-row:has(.open:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+
+  .open {
+    text-align: left;
+    outline: none;
+  }
+
+  .open::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Room for the small picture beside the text on a phone; «Slå sammen» goes under them */
+  .post-row .what {
+    flex-basis: 12rem;
+  }
+
+  /* The names and «Slå sammen» lie above the text's cover */
+  .post-row .who,
+  .post-row .actions {
+    position: relative;
   }
 </style>

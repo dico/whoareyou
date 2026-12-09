@@ -1,6 +1,7 @@
 <!--
   Page tabs as links, so the tab is in the URL and the back button works (plan §4.3).
-  Scrolls sideways on narrow screens. `count` is shown quietly after the label.
+  Scrolls sideways on narrow screens, with the current tab in view (a link to the last tab
+  on a phone). `count` is shown quietly after the label.
   Design: _design/a-oversikt app.css ".tabs".
 -->
 <script lang="ts" module>
@@ -9,9 +10,22 @@
 
 <script lang="ts">
   let { items, label }: { items: TabItem[]; label: string } = $props();
+
+  let nav: HTMLElement;
+
+  // Only the row scrolls, never the page (scrollIntoView would move the page too)
+  $effect(() => {
+    void items.findIndex((item) => item.current);
+    const tab = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!tab) return;
+    const row = nav.getBoundingClientRect();
+    const box = tab.getBoundingClientRect();
+    if (box.left < row.left) nav.scrollLeft += box.left - row.left;
+    else if (box.right > row.right) nav.scrollLeft += box.right - row.right;
+  });
 </script>
 
-<nav class="tabs" aria-label={label}>
+<nav class="tabs" aria-label={label} bind:this={nav}>
   {#each items as item (item.href)}
     <a
       href={item.href}

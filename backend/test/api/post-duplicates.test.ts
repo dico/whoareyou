@@ -1,9 +1,11 @@
 // The same moment stored more than once (the MomentGarden import wrote one post per child):
 // the lists show it as one card, the oldest post, about all the children and with each
-// photo once; Opprydding («Like innlegg») merges the copies into that post for real.
+// photo once; Opprydding («Like innlegg») shows the copies side by side with what a merge
+// will do, and merges them into that post for real, doing just that.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   MemoryDay,
+  PostDuplicateDetail,
   PostDuplicates,
   PostsMerged,
   TimelinePage
@@ -123,6 +125,7 @@ describe('the lists show one card per moment', () => {
 describe('Opprydding: Like innlegg', () => {
   it('is for those who may clean up', async () => {
     await as(kari).get('/api/posts/duplicates').expect(403);
+    await as(kari).get(`/api/posts/duplicates/${ids.ailo}`).expect(403);
     await as(kari).post('/api/posts/duplicates/merge').send({ uuids: [ids.ailo] }).expect(403);
   });
 
@@ -138,9 +141,33 @@ describe('Opprydding: Like innlegg', () => {
       [2, 1, 1],
       [0, 0, 1]
     ]);
+    expect(group?.cover?.file_path).toMatch(/\/a\.webp$/);
   });
 
-  it('merges into the oldest post, whichever copy is named', async () => {
+  let planned: PostDuplicateDetail['merge'] | undefined;
+
+  it('shows the copies of a group side by side, and what merging will do', async () => {
+    const detail = PostDuplicateDetail.parse(
+      (await as(ola).get(`/api/posts/duplicates/${ids.ailo2}`).expect(200)).body
+    );
+    expect(detail.posts.map((p) => [p.uuid, p.about?.uuid, p.author])).toEqual([
+      [ids.teo, ids.Teo, 'Ola Test'],
+      [ids.ailo, ids.Ailo, 'Ola Test'],
+      [ids.ailo2, ids.Ailo, 'Ola Test']
+    ]);
+    expect(detail.posts.map((p) => p.body)).toEqual([MOMENT, MOMENT, MOMENT]);
+    // The photo on two copies is «the same»; the one only on Ailo's moves to Teo's
+    const files = detail.posts.map((p) => p.media.map((m) => [m.file_path.split('/').at(-1), m.same, m.moves]));
+    expect(files).toEqual([[['a.webp', true, false]], [['a-copy.webp', true, false], ['b.webp', false, true]], []]);
+    expect(detail.posts[1]?.comments.map((c) => [c.name, c.body, c.moves])).toEqual([['Kari', 'Så fint!', true]]);
+    expect(detail.people.map((p) => p.uuid)).toEqual([ids.Teo, ids.Ailo]);
+    expect(detail.merge.added.map((p) => p.uuid)).toEqual([ids.Ailo]);
+    planned = detail.merge;
+
+    await as(ola).get(`/api/posts/duplicates/${ids.later}`).expect(404);
+  });
+
+  it('merges into the oldest post, whichever copy is named, as planned', async () => {
     heard.length = 0;
     const report = PostsMerged.parse(
       (await as(ola).post('/api/posts/duplicates/merge').send({ uuids: [ids.ailo2] }).expect(200)).body
@@ -156,6 +183,9 @@ describe('Opprydding: Like innlegg', () => {
       reactions_moved: 1,
       reactions_same: 1
     });
+    // Just what «Like innlegg» said it would do
+    expect({ ...planned, added: undefined, sensitive: undefined }).toEqual(report);
+    expect(planned?.sensitive).toBe(false);
 
     const keep = await idOf(ids.teo as string);
     const tagged = (await db('post_contacts').where({ post_id: keep }).select('contact_id')) as { contact_id: number }[];

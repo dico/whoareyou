@@ -1,7 +1,8 @@
 // Opprydding under Innstillinger (admins), with v1's clean-up routes faked: pictures at phone
 // and desktop width and of the merge sheet; for merges, that nothing is sent before the
 // question that says what will change is answered, and what is sent after; «Ja» and «Snu»
-// happen at once, with «Angre» in the toast. A member sees none of it.
+// happen at once, with «Angre» in the toast. «Like innlegg» opens the copies side by side,
+// with their photos, before merging. A member sees none of it.
 import type { Page } from '@playwright/test';
 import { ME, test, expect } from './fixtures.ts';
 
@@ -203,6 +204,114 @@ async function fakeCleanup(page: Page) {
   return { sent, writes: () => sent.filter((s) => s.method !== 'GET') };
 }
 
+const ELLA = { uuid: 'p-ella', first_name: 'Ella', last_name: 'Nordby', avatar: null };
+const JONAS = { uuid: 'p-jonas', first_name: 'Jonas', last_name: 'Nordby', avatar: null };
+const SKI =
+  'Første skidag i Bymarka! Ella sto hele bakken ned uten å falle, og Jonas fikk sin første tur i heisen.';
+
+/** A photo drawn by the fake /uploads route (./posts.ts): the name picks the colours. */
+const file = (id: number, name: string, same: boolean, moves = false) => ({
+  id,
+  file_path: `/uploads/posts/${name}.jpg`,
+  medium_path: null,
+  thumbnail_path: `/uploads/posts/${name}-thumb.jpg`,
+  file_type: 'image/jpeg',
+  original_name: `${name}.jpg`,
+  same,
+  moves
+});
+
+/** «Like innlegg»: one moment stored once per child (with photos), and one without photos. */
+async function fakePostDuplicates(page: Page) {
+  const sent: Sent[] = [];
+  const copy = (uuid: string, about: typeof ELLA, media: number, comments: number) => ({
+    uuid,
+    about,
+    media,
+    comments,
+    reactions: 1,
+    created_at: '2023-03-02T08:15:00.000Z'
+  });
+  const ski = {
+    post_date: '2021-12-11T09:40:17.000Z',
+    body: SKI,
+    people: [ELLA, JONAS],
+    posts: [copy('pd-ella', ELLA, 1, 1), copy('pd-jonas', JONAS, 2, 1)],
+    same_media: 1,
+    cover: file(1, 'snow-0', true)
+  };
+  const party = {
+    post_date: '2021-06-20T14:00:00.000Z',
+    body: 'Bursdagsfeiring hos besteforeldrene',
+    people: [ELLA],
+    posts: [copy('pd-party1', ELLA, 0, 0), copy('pd-party2', ELLA, 0, 0)],
+    same_media: 0,
+    cover: null
+  };
+  let groups = [ski, party];
+  const comment = (id: number, moves: boolean) => ({
+    id,
+    body: 'For en dag! Så flinke dere er.',
+    created_at: '2021-12-11T18:00:00.000Z',
+    name: 'Ola',
+    moves
+  });
+  const side = (uuid: string, about: typeof ELLA, media: object[], id: number) => ({
+    uuid,
+    body: SKI,
+    about,
+    people: [],
+    author: 'Kari Nordby',
+    visibility: 'family',
+    circle: null,
+    is_sensitive: false,
+    media,
+    comments: [comment(id, false)],
+    reactions: 1,
+    created_at: '2023-03-02T08:15:00.000Z'
+  });
+  const report = {
+    groups: 1,
+    removed: 1,
+    people: 1,
+    media_moved: 1,
+    media_same: 1,
+    comments_moved: 0,
+    comments_same: 1,
+    reactions_moved: 1,
+    reactions_same: 0
+  };
+  const detail = {
+    post_date: ski.post_date,
+    people: [ELLA, JONAS],
+    posts: [
+      side('pd-ella', ELLA, [file(1, 'snow-0', true)], 1),
+      side('pd-jonas', JONAS, [file(2, 'snow-0', true), file(3, 'fjord-0', false, true)], 2)
+    ],
+    merge: { ...report, added: [JONAS], sensitive: false }
+  };
+
+  await page.route(
+    (url) => url.pathname.startsWith('/api/posts/duplicates'),
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const method = request.method();
+      const body = method === 'GET' ? null : (request.postDataJSON() as unknown);
+      sent.push({ method, path: url.pathname, query: url.search, body });
+      if (url.pathname === '/api/posts/duplicates') return route.fulfill({ json: { groups } });
+      if (url.pathname === '/api/posts/duplicates/merge') {
+        groups = groups.filter((g) => g !== ski);
+        return route.fulfill({ json: report });
+      }
+      if (url.pathname === '/api/posts/duplicates/pd-ella' && groups.includes(ski))
+        return route.fulfill({ json: detail });
+      return route.fulfill({ status: 404, json: { error: 'Post not found', code: 'not_found' } });
+    }
+  );
+  return { writes: () => sent.filter((s) => s.method !== 'GET') };
+}
+
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-05T12:00:00+01:00'));
 });
@@ -348,6 +457,58 @@ test('a relationship stored the wrong way round is turned around, at once and wi
   expect(api.writes()).toEqual([
     { method: 'PUT', path: '/api/relationships/7', query: '', body: { swap: true } }
   ]);
+});
+
+for (const [device, width] of WIDTHS) {
+  test(`the same post twice, side by side at ${device} width`, async ({ page }) => {
+    await fakePostDuplicates(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/settings/cleanup?tab=posts');
+    await expect(page.getByText('Bursdagsfeiring hos besteforeldrene')).toBeVisible({
+      timeout: 15_000
+    });
+    await expect(page).toHaveScreenshot(`settings-cleanup-posts-${device}-light.png`, {
+      fullPage: true
+    });
+    await page.getByRole('button', { name: /^Første skidag/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Samme innlegg 2 ganger' });
+    await expect(sheet.getByTestId('post-merge-plan')).toBeVisible();
+    await expect(sheet).toHaveScreenshot(`settings-cleanup-posts-sheet-${device}-light.png`);
+  });
+}
+
+test('a row opens the copies side by side, and «Slå sammen» there says first what it does', async ({
+  page
+}) => {
+  const api = await fakePostDuplicates(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/settings/cleanup?tab=posts');
+
+  await page.getByRole('button', { name: /^Første skidag/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Samme innlegg 2 ganger' });
+  const plan = sheet.getByTestId('post-merge-plan');
+  await expect(plan).toContainText('Flyttes over til kopi 1: Jonas Nordby, 1 bilde og 1 reaksjon.');
+  await expect(plan).toContainText(
+    'Fantes allerede på kopi 1, så det blir med kopien i papirkurven: 1 bilde og 1 kommentar.'
+  );
+  await expect(plan).toContainText('Kopi 2 legges i papirkurven.');
+
+  // A photo opens large on top of the sheet, which is still there when it closes
+  await sheet.getByRole('button', { name: 'Bilde 2 av 2, Bare her' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Kopi 2' });
+  await expect(viewer.getByText('Bare her')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+  await expect(sheet).toBeVisible();
+  expect(api.writes()).toEqual([]);
+
+  await sheet.getByRole('button', { name: 'Slå sammen', exact: true }).click();
+  await expect(sheet).toBeHidden();
+  expect(api.writes()).toEqual([
+    { method: 'POST', path: '/api/posts/duplicates/merge', query: '', body: { uuids: ['pd-ella'] } }
+  ]);
+  await expect(page.getByText('Innleggene er slått sammen')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Første skidag/ })).toBeHidden();
 });
 
 test('a member sees no clean-up', async ({ page }) => {

@@ -6,18 +6,21 @@ import type {
   ConsistencyIssue,
   DuplicateAddress,
   DuplicateGroup,
+  DuplicatePostFile,
+  DuplicatePostSide,
   DuplicateReason,
   GroupMergeArea,
   GroupMergeReport,
   MergeArea,
   MergeField,
   MergeReport,
+  PostDuplicateDetail,
   PostDuplicateGroup,
   PostsMerged,
   SuggestionReason
 } from '#contracts';
 import { hasMessage, t, type MessageKey } from '#lib/i18n/i18n.svelte.ts';
-import { formatLongDate } from '#lib/ui/format.ts';
+import { formatLongDate, formatShortDate } from '#lib/ui/format.ts';
 import { fullName, relationLabel } from './people.ts';
 
 export type CleanupTab = 'people' | 'addresses' | 'family' | 'relations' | 'posts' | 'groups';
@@ -190,17 +193,76 @@ export function allAddressesQuestion(groups: readonly AddressDuplicateGroup[]): 
 
 // ---- The same post more than once ----
 
+/** «1 kommentar», «4 kommentarer», or nothing for none: for lists of what there is. */
+const amount = (n: number, one: MessageKey, many: MessageKey) =>
+  n === 1 ? [t(one)] : n > 1 ? [t(many, { n })] : [];
+
 /** «3 kopier · 2 like bilder · 4 kommentarer»: what a group holds. */
 export function postGroupText(group: PostDuplicateGroup): string {
   const sum = (key: 'comments' | 'reactions') => group.posts.reduce((n, p) => n + p[key], 0);
-  const counted = (n: number, one: MessageKey, many: MessageKey) =>
-    n === 1 ? [t(one)] : n > 1 ? [t(many, { n })] : [];
   return [
     t('cleanup.posts.copies', { n: group.posts.length }),
-    ...counted(group.same_media, 'cleanup.posts.sameMediaOne', 'cleanup.posts.sameMedia'),
-    ...counted(sum('comments'), 'cleanup.posts.commentsOne', 'cleanup.posts.comments'),
-    ...counted(sum('reactions'), 'cleanup.posts.reactionsOne', 'cleanup.posts.reactions')
+    ...amount(group.same_media, 'cleanup.posts.sameMediaOne', 'cleanup.posts.sameMedia'),
+    ...amount(sum('comments'), 'cleanup.posts.commentsOne', 'cleanup.posts.comments'),
+    ...amount(sum('reactions'), 'cleanup.posts.reactionsOne', 'cleanup.posts.reactions')
   ].join(' · ');
+}
+
+/** «Skrevet av Kari Nordby · lagret 7. des. 2026»: who wrote a copy and when it was stored. */
+export function copyByline(copy: Pick<DuplicatePostSide, 'author' | 'created_at'>): string {
+  const stored = t('cleanup.posts.stored', { date: formatShortDate(copy.created_at) });
+  return copy.author ? `${t('cleanup.posts.by', { name: copy.author })} · ${stored}` : stored;
+}
+
+/** «1 kommentar · 2 reaksjoner», or that there are none. */
+export function copyResponses(copy: Pick<DuplicatePostSide, 'comments' | 'reactions'>): string {
+  const parts = [
+    ...amount(copy.comments.length, 'cleanup.posts.commentsOne', 'cleanup.posts.comments'),
+    ...amount(copy.reactions, 'cleanup.posts.reactionsOne', 'cleanup.posts.reactions')
+  ];
+  return parts.length ? parts.join(' · ') : t('cleanup.posts.quiet');
+}
+
+/** «Likt bilde» when another copy has the same file, «Bare her» when none has. */
+export function fileMark(file: Pick<DuplicatePostFile, 'same' | 'file_type'>): string {
+  if (!file.same) return t('cleanup.posts.onlyHere');
+  if (file.file_type.startsWith('image/')) return t('cleanup.posts.sameImage');
+  if (file.file_type.startsWith('video/')) return t('cleanup.posts.sameVideo');
+  return t('cleanup.posts.sameFile');
+}
+
+/**
+ * What «Slå sammen» does with one group, a sentence each: copy 1 is kept; what moves over to
+ * it; what it has already, so it goes to the bin with the copies; and the copies to the bin.
+ */
+export function postMergeLines(detail: Pick<PostDuplicateDetail, 'merge' | 'posts'>): string[] {
+  const m = detail.merge;
+  const moved = [
+    ...m.added.map((p) => fullName(p)),
+    ...amount(m.people - m.added.length, 'cleanup.posts.hiddenOne', 'cleanup.posts.hidden'),
+    ...amount(m.media_moved, 'cleanup.posts.filesOne', 'cleanup.posts.files'),
+    ...amount(m.comments_moved, 'cleanup.posts.commentsOne', 'cleanup.posts.comments'),
+    ...amount(m.reactions_moved, 'cleanup.posts.reactionsOne', 'cleanup.posts.reactions')
+  ];
+  const same = [
+    ...amount(m.media_same, 'cleanup.posts.filesOne', 'cleanup.posts.files'),
+    ...amount(m.comments_same, 'cleanup.posts.commentsOne', 'cleanup.posts.comments'),
+    ...amount(m.reactions_same, 'cleanup.posts.reactionsOne', 'cleanup.posts.reactions')
+  ];
+  const gone = detail.posts.slice(1).map((_, i) => String(i + 2));
+  const lines = [t('cleanup.posts.planKeep')];
+  if (moved.length) lines.push(t('cleanup.posts.planMoved', { what: listText(moved) }));
+  if (same.length) {
+    const key = gone.length === 1 ? 'cleanup.posts.planSameOne' : 'cleanup.posts.planSame';
+    lines.push(t(key, { what: listText(same) }));
+  }
+  if (m.sensitive) lines.push(t('cleanup.posts.planSensitive'));
+  lines.push(
+    gone.length === 1
+      ? t('cleanup.posts.planBinOne', { n: gone[0] ?? '2' })
+      : t('cleanup.posts.planBin', { list: listText(gone) })
+  );
+  return lines;
 }
 
 /** The question before merging one group: the oldest copy is kept. */
