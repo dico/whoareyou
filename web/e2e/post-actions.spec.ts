@@ -1,6 +1,7 @@
 // What you can do with a post once it is shared (fake API, Saturday 5 December 2026):
 // comments in place, «Endre» in the composer, «Flytt», who sees it, turning a photo, a
-// «?post=» link from a notification or search, and files dropped on the timeline.
+// «?post=» link from a notification or search, files dropped on the timeline, and «Vis mer»
+// on a long text.
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { storeOf } from './posts.ts';
@@ -203,4 +204,47 @@ test('files dropped on the timeline open the composer with them', async ({ page 
   await feed.dispatchEvent('drop', { dataTransfer: transfer });
   const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
   await expect(sheet.getByRole('list', { name: '1 valgt' })).toBeVisible();
+});
+
+test('a long text stops at seven lines with «Vis mer», on Hjem and on a person page', async ({
+  page
+}) => {
+  const days = ['mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag', 'søndag'];
+  const body = [
+    '@[p-ola:Ola] og Ella bygde snøhule hele uka:',
+    ...days.map((day) => `På ${day} gravde de videre, og hulen ble litt større.`),
+    'Og så raste taket.'
+  ].join('\n');
+  store(page).changes.push({ uuid: 't-snow', body: { body } });
+
+  for (const [width, path] of [
+    [1440, '/'],
+    [390, '/contacts/p-ella']
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    const card = page.locator('[data-post="t-snow"]');
+    const text = card.locator('#text-t-snow');
+    const more = card.getByRole('button', { name: 'Vis mer' });
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    // The mention is still a link in the shortened text; the end is hidden
+    await expect(text.getByRole('link', { name: 'Ola' })).toHaveAttribute(
+      'href',
+      '/contacts/p-ola'
+    );
+    const short = await text.evaluate((el) => el.clientHeight);
+    expect(await text.evaluate((el) => el.scrollHeight)).toBeGreaterThan(short);
+
+    await more.click();
+    const less = card.getByRole('button', { name: 'Vis mindre' });
+    await expect(less).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => text.evaluate((el) => el.clientHeight)).toBeGreaterThan(short);
+    await less.click();
+    await expect(more).toBeVisible();
+  }
+
+  // A short text has no button
+  await page.goto('/');
+  await expect(page.locator('[data-post="t-dinner"]')).toBeVisible();
+  await expect(page.getByRole('feed').getByRole('button', { name: 'Vis mer' })).toHaveCount(1);
 });

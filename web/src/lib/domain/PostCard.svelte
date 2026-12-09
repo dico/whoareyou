@@ -1,7 +1,8 @@
 <!--
   One post in the timeline (draft 01): who wrote it and who it is about («Kari med Jonas og
   Ella», and tagged groups with who was in them then: PostGroupTag), when and where (and in which group), the text with mentions as links, photos,
-  documents as rows that open the file, a link card, and likes and comments. Who sees it is
+  documents as rows that open the file, a link card, and likes and comments. A long text stops
+  at seven lines, with «Vis mer» only when it really runs over (measured). Who sees it is
   said next to the time unless it is everyone, and a sensitive post says so too. The comments
   open in place (PostComments). A photo can be turned in the viewer («Roter»).
   The ⋯ menu: «Endre» (the composer with the post in it), «Flytt» to a person, a group or back
@@ -116,6 +117,23 @@
     return out;
   });
   const parts = $derived(parseBody(post.body.trim()));
+
+  // A long text stops at seven lines, with «Vis mer». Measured rather than counted, so the
+  // button is there only when the text really runs over at this width.
+  let textEl: HTMLElement | undefined = $state();
+  let expanded = $state(false);
+  let overflows = $state(false);
+  $effect(() => {
+    const el = textEl;
+    void parts;
+    if (!el || expanded) return;
+    const measure = () => (overflows = el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  });
+
   const shownMedia = $derived(post.media.filter((m) => isImage(m) || isVideo(m)));
   const photos = $derived.by(() => {
     const items = shownMedia;
@@ -302,13 +320,24 @@
   </header>
 
   {#if parts.length}
-    <p class="text">
+    <p class="text" class:clamped={!expanded} id="text-{post.uuid}" bind:this={textEl}>
       {#each parts as part, i (i)}{#if 'uuid' in part}<a
             href={resolve('/contacts/[uuid=uuid]', { uuid: part.uuid })}
           >
             {part.name}
           </a>{:else}{part.text}{/if}{/each}
     </p>
+    {#if overflows}
+      <button
+        type="button"
+        class="more"
+        aria-expanded={expanded}
+        aria-controls="text-{post.uuid}"
+        onclick={() => (expanded = !expanded)}
+      >
+        {expanded ? t('ui.collapse') : t('ui.expand')}
+      </button>
+    {/if}
   {/if}
 
   {#if photos.length}
@@ -451,6 +480,25 @@
   .text a {
     color: var(--primary);
     font-weight: 550;
+  }
+
+  .text.clamped {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 7;
+    line-clamp: 7;
+    -webkit-box-orient: vertical;
+  }
+
+  .more {
+    min-height: var(--control-h-sm);
+    color: var(--text-2);
+    font-weight: 600;
+  }
+
+  .more:hover {
+    color: var(--text);
+    text-decoration: underline;
   }
 
   .photos {
