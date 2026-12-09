@@ -1,6 +1,8 @@
 # «Legg til i WhoareYou» (Chrome-utvidelse)
 
-Legger produktet på siden du ser på inn som gave eller idé i WhoareYou, også fra butikker som
+To ting, med samme knapp: henter en person fra en profil på LinkedIn eller Facebook inn i
+WhoareYou (se [Hent fra profil](#hent-fra-profil-linkedin-og-facebook)), og legger produktet på
+siden du ser på inn som gave eller idé i WhoareYou, også fra butikker som
 stenger serveren ute (elkjop.no, multicom.no og andre). Utvidelsen leser siden i din egen
 nettleser, der butikken allerede har sluppet deg inn. Den henter navn, bilder og pris fra sidens
 produktdata (JSON-LD, mikrodata, og-tagger), og åpner «Legg til fra nettbutikk» i WhoareYou i en
@@ -18,7 +20,7 @@ så lenge. Du trenger altså ikke åpne butikken og trykke på knappen selv.
 1. Åpne `chrome://extensions` i Chrome (eller Edge: `edge://extensions`).
 2. Slå på **Utviklermodus** øverst til høyre.
 3. Trykk **Last inn upakket** og velg mappen `Z:\whoareyou\extension`.
-4. Fest utvidelsen: puslespillbrikken i verktøylinja → nålen ved «WhoareYou – legg til gave».
+4. Fest utvidelsen: puslespillbrikken i verktøylinja → nålen ved «WhoareYou – legg til».
 
 Etter en endring i mappen: trykk ↻ (**Last inn på nytt**) på utvidelsen i `chrome://extensions`.
 Åpne WhoareYou-faner får den nye utgaven av seg selv. Virker ikke hentingen likevel, last inn
@@ -28,6 +30,40 @@ WhoareYou-siden på nytt.
 
 Åpne en produktside og trykk på WhoareYou-ikonet, eller **Alt+Shift+W**. Snarveien kan endres
 i `chrome://extensions/shortcuts`.
+
+## Hent fra profil (LinkedIn og Facebook)
+
+Står du på en persons profil på LinkedIn (`linkedin.com/in/…`) eller Facebook
+(`facebook.com/navn` eller `profile.php?id=…`), åpner den samme knappen **Hent fra profil** i
+WhoareYou i stedet. Der foreslår WhoareYou hvem det gjelder (først på profillenken, så på
+navnet), du kan velge en annen eller lage en ny person, og du krysser av for det du vil ta med.
+
+Utvidelsen leser bare det som står på skjermen når du trykker. Den klikker ikke, blar ikke og
+åpner ingen andre sider på LinkedIn eller Facebook. Vil du ha med mer, åpner du det selv og
+trykker på knappen igjen.
+
+**LinkedIn** (profilen, eller listene under «Vis alle», `/details/experience/` og
+`/details/education/`):
+
+- navn, overskrift, profilbilde, sted og lenken til profilen
+- jobber: firma, tittel, fra og til (måned og år), og om den er nåværende. En bedrift med flere
+  roller gir én jobb per rolle.
+- utdanning: skole, grad og fag, årene
+
+På selve profilen viser LinkedIn bare de første jobbene. Trykk **Vis alle … opplevelser** og
+klikk på utvidelsen der, så kommer hele lista med.
+
+**Facebook** (så godt det går, Facebook endrer sidene sine ofte):
+
+- navn, profilbilde og lenken til profilen
+- fra «Personlig informasjon» og «Om»: «Bor her/Bor i», «Fra», bursdagen (ofte uten år), jobb
+  («Jobber hos …») og skole («Gikk på …», med kullet, «1996-kullet»)
+- familien: åpne **«11 familiemedlemmer»** (vinduet «Familiemedlemmer») på profilen og klikk
+  på utvidelsen mens vinduet er åpent. Da kommer navn, lenke og slektskap («Datter», «Bror»,
+  «Fetter» …) med. Uten vinduet får WhoareYou bare vite hvor mange det er. Siden
+  `…/about_family` virker også.
+
+Innlegg på profilen leses aldri.
 
 ## Dev eller prod
 
@@ -41,6 +77,7 @@ Hentingen for WhoareYou virker på https://whoareyou.krokenlab.no, dev
 ## Hva den har tilgang til
 
 - `activeTab` og `scripting`: knappen leser bare fanen du trykker på, og bare når du trykker.
+  På LinkedIn og Facebook leser den bare det du ser; den åpner eller laster ingen sider der.
 - Tilgang til alle nettsider (`host_permissions`): bare for hentingen WhoareYou ber om. Den
   leser bare fanen den selv åpnet for produktet, og lukker den etterpå. Andre faner og sider ser
   den ikke på.
@@ -49,7 +86,7 @@ Hentingen for WhoareYou virker på https://whoareyou.krokenlab.no, dev
 - `storage`: husker adressen til WhoareYou, og hvilke faner den har åpnet (så en fane som blir
   hengende igjen, lukkes neste gang).
 
-Produktet sendes i adressens `#`-del, så det havner ikke i noen serverlogg, og det overlever
+Produktet eller profilen sendes i adressens `#`-del, så det havner ikke i noen serverlogg, og det overlever
 innloggingen hvis WhoareYou ber deg logge inn først.
 
 ## Teste
@@ -62,16 +99,20 @@ Testen bruker `playwright-core` fra `web/node_modules`, og kjører `extractProdu
 butikklignende sider (JSON-LD, ProductGroup, mikrodata, bare og-tagger, bare `<h1>`, og norske
 prisformater).
 
+`test/extract-profile.test.mjs` kjører `extractLinkedIn()` og `extractFacebook()` på sider i
+`test/fixtures/`. De er skrevet for hånd etter hvordan LinkedIn og Facebook ser ut (norsk og
+engelsk), ikke hentet fra nettstedene, og testen sender ingenting ut.
+
 `test/bridge.test.mjs` laster hele utvidelsen i Chromium og ber om et produkt slik WhoareYou
 gjør: svaret kommer, og fanen i bakgrunnen er lukket etterpå. Den trenger Playwrights egen
 Chromium (vanlig Chrome laster ikke upakkede utvidelser fra kommandolinjen lenger), så den
 kjøres i Playwright-bildet på dev-serveren (etter en `e2e`-kjøring med navnet `ext`):
 
 ```sh
-docker run --rm -v $PWD/web:/src/web:ro -v $PWD/extension:/src/extension:ro   -v way-ext-e2e-nm:/src/web/node_modules:ro -w /src mcr.microsoft.com/playwright:v1.65.2-noble   node --test extension/test/extract.test.mjs extension/test/bridge.test.mjs
+docker run --rm -v $PWD/web:/src/web:ro -v $PWD/extension:/src/extension:ro   -v way-ext-e2e-nm:/src/web/node_modules:ro -w /src mcr.microsoft.com/playwright:v1.65.2-noble   node --test extension/test/extract.test.mjs extension/test/extract-profile.test.mjs extension/test/bridge.test.mjs
 ```
 
 ## Senere
 
-Uttrekket har en `kind` (i dag bare `product`). Det gir plass til flere typer, for eksempel å
-fylle ut kontaktinformasjon fra en profilside eller en jobbhistorikk (se docs/v2-feedback.md).
+Uttrekket har en `kind`: `product` (butikker) og `profile` (LinkedIn og Facebook). Andre
+nettsteder med profiler kan få sin egen funksjon i `extract-profile.js`, med samme form.

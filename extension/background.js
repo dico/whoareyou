@@ -1,15 +1,50 @@
-// «Legg til i WhoareYou»: the toolbar button (or Alt+Shift+W) reads the product on the page
-// in this tab and opens WhoareYou's «Legg til fra nettbutikk» (/gifts/add) next to it, filled
-// in. The data goes in the address's #fragment, so it never reaches a server log, and it
-// survives the sign-in screen if WhoareYou asks for a login first.
+// «Legg til i WhoareYou»: the toolbar button (or Alt+Shift+W) reads the page in this tab and
+// opens WhoareYou next to it, filled in: a person's profile on LinkedIn or Facebook goes to
+// «Hent fra profil» (/contacts/import, read by extract-profile.js), anything else to «Legg
+// til fra nettbutikk» (/gifts/add, read by extract.js). The data goes in the address's
+// #fragment, so it never reaches a server log, and it survives the sign-in screen if
+// WhoareYou asks for a login first.
 //
 // The app can also ask for a product itself (bridge.js on WhoareYou's pages): when a shop
 // stops the server's «Hent», the page is opened in a tab in the background here, read with
 // extractProduct() once it has loaded, and the tab is closed again, also on an error.
 
 import { extractProduct } from './extract.js';
+import { extractFacebook, extractLinkedIn } from './extract-profile.js';
 
 export const DEFAULT_APP = 'https://whoareyou.krokenlab.no';
+
+// Facebook pages that are not a person's profile: those are read as any other page.
+const FACEBOOK_OTHER = new Set(
+  (
+    'groups events marketplace watch photo photos photo.php gaming reel reels stories story.php ' +
+    'messages notifications settings help hashtag search pages bookmarks saved friends memories ' +
+    'login share sharer sharer.php permalink.php ads business privacy policies fundraisers live ' +
+    'media l.php home.php me find-friends'
+  ).split(' ')
+);
+
+/** 'linkedin' or 'facebook' when the tab shows a person's profile there, otherwise null. */
+export function profileSite(address) {
+  let url;
+  try {
+    url = new URL(address);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if ((host === 'linkedin.com' || host.endsWith('.linkedin.com')) && /^\/in\/[^/]+/.test(url.pathname)) {
+    return 'linkedin';
+  }
+  if (/^(www\.|m\.|web\.|mbasic\.)?facebook\.com$/.test(host)) {
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (parts[0] === 'profile.php') return url.searchParams.get('id') ? 'facebook' : null;
+    if (parts[0] === 'people' && parts[2]) return 'facebook';
+    if (!parts[0] || FACEBOOK_OTHER.has(parts[0].toLowerCase()) || parts[0].includes('.php')) return null;
+    return 'facebook';
+  }
+  return null;
+}
 
 /** JSON → base64url (UTF-8 safe), for the #p= fragment. */
 function encode(data) {
@@ -27,7 +62,54 @@ function hostOf(url) {
   }
 }
 
+async function appBase() {
+  const { appUrl } = await chrome.storage.sync.get({ appUrl: DEFAULT_APP });
+  return String(appUrl || DEFAULT_APP).replace(/\/+$/, '');
+}
+
+/**
+ * A person's profile on LinkedIn or Facebook: read what is on the screen (nothing is clicked
+ * or opened) and open «Hent fra profil» (/contacts/import) next to it.
+ */
+async function importProfile(tab, site) {
+  let profile = null;
+  try {
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: site === 'linkedin' ? extractLinkedIn : extractFacebook
+    });
+    profile = res?.result ?? null;
+  } catch {
+    // The page could not be read: the address and the tab's title still say who it is
+  }
+  if (!profile) {
+    profile = {
+      v: 1,
+      kind: 'profile',
+      source: site,
+      url: tab.url ?? '',
+      name: (tab.title ?? '').replace(/^\(\d+\+?\)\s*/, '').split(' | ')[0] || null,
+      headline: null,
+      photo_url: null,
+      location: null,
+      hometown: null,
+      birthday: null,
+      jobs: [],
+      education: [],
+      family: [],
+      family_count: null
+    };
+  }
+  await chrome.tabs.create({
+    url: `${await appBase()}/contacts/import#p=${encode(profile)}`,
+    index: tab.index + 1,
+    openerTabId: tab.id
+  });
+}
+
 async function addFrom(tab) {
+  const site = profileSite(tab.url ?? '');
+  if (site) return importProfile(tab, site);
   let product = null;
   try {
     const [res] = await chrome.scripting.executeScript({
@@ -52,10 +134,8 @@ async function addFrom(tab) {
       source: 'tab'
     };
   }
-  const { appUrl } = await chrome.storage.sync.get({ appUrl: DEFAULT_APP });
-  const base = String(appUrl || DEFAULT_APP).replace(/\/+$/, '');
   await chrome.tabs.create({
-    url: `${base}/gifts/add#p=${encode(product)}`,
+    url: `${await appBase()}/gifts/add#p=${encode(product)}`,
     index: tab.index + 1,
     openerTabId: tab.id
   });
