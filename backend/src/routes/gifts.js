@@ -7,6 +7,7 @@ import path from 'path';
 import fs from 'fs/promises';
 import { AppError } from '../utils/errors.js';
 import { decodeHtmlEntities } from '../utils/html-entities.js';
+import { productNameFromTitle } from '../utils/shop-title.js';
 import { config } from '../config/index.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
@@ -69,8 +70,14 @@ router.get('/products/scrape', async (req, res, next) => {
       const ogTitle = html.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i)?.[1]
         || html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*property=["']og:title["']/i)?.[1];
       const titleTag = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1];
+      const siteName = html.match(/<meta[^>]*property=["']og:site_name["'][^>]*content=["']([^"']+)["']/i)?.[1]
+        || html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*property=["']og:site_name["']/i)?.[1];
       result.title = ogTitle || titleTag || '';
-      result.title = decodeHtmlEntities(result.title).replace(/\s+/g, ' ').trim();
+      // «Polo til gutt | Kids Brand Store» → «Polo til gutt» (utils/shop-title.js)
+      result.title = productNameFromTitle(decodeHtmlEntities(result.title), {
+        siteName: siteName ? decodeHtmlEntities(siteName) : null,
+        url,
+      });
 
       // Detect bot-blocked pages and discard results
       const blockedPatterns = /security checkpoint|access denied|captcha|just a moment|cloudflare|verify you are human/i;

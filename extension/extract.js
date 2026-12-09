@@ -174,14 +174,33 @@ export function extractProduct() {
     addImage(best);
   }
 
-  // «Ryobi lanterne | Obs BYGG» → «Ryobi lanterne» when the tail is the shop's name
+  // «Polo til gutt | Kids Brand Store» → «Polo til gutt» when the tail is the shop: its
+  // og:site_name or its domain, without case, spaces or punctuation (as the server does,
+  // backend/src/utils/shop-title.js). «Logitech G316 - hvit» stays.
   if (name) {
-    const tails = [siteName, location.hostname.replace(/^www\./, '').split('.')[0]].filter(Boolean);
-    for (const tail of tails) {
-      const re = new RegExp(`\\s*[|–—-]\\s*${tail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
-      name = name.replace(re, '');
+    const squash = (s) =>
+      String(s ?? '')
+        .toLowerCase()
+        .replace(/ø/g, 'o')
+        .replace(/æ/g, 'ae')
+        .normalize('NFKD')
+        .replace(/[^a-z0-9]/g, '');
+    const host = location.hostname.replace(/^www\./, '').split('.');
+    const shops = [squash(siteName), squash(host.length > 1 ? host[host.length - 2] : host[0])].filter(
+      (n) => n.length >= 3
+    );
+    name = clean(name);
+    for (let i = 0; i < 2 && shops.length; i++) {
+      const m = /^(.*\S)\s+[|–—-]\s+(.+)$/.exec(name);
+      if (!m) break;
+      const tail = squash(m[2]);
+      const isShop =
+        tail.length > 0 &&
+        shops.some((n) => tail.startsWith(n) || (n.startsWith(tail) && tail.length >= n.length * 0.6));
+      if (!isShop) break;
+      name = m[1].trim();
     }
-    name = clean(name) || null;
+    name = name || null;
   }
 
   // The address the owner sees, without trackers (utm_*, gclid …); a variant (?v=) stays

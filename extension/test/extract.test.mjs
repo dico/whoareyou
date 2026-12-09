@@ -172,3 +172,15 @@ test('prices as shops write them', async () => {
     assert.equal(p.price, want, `«${text}»`);
   }
 });
+
+test('the shop after a bar or dash goes, by domain too; other tails stay', async () => {
+  const polo = await extract(
+    'https://www.kidsbrandstore.no/us-polo-assn-dhm-pique-polo',
+    doc('<meta property="og:title" content="U.S. Polo Assn. DHM Pique Polo Blå til Gutt | Kids Brand Store">')
+  );
+  assert.equal(polo.name, 'U.S. Polo Assn. DHM Pique Polo Blå til Gutt');
+  const elkjop = await extract('https://www.elkjop.no/p/1', doc('<title>Steam gavekort - Elkjøp</title>'));
+  assert.equal(elkjop.name, 'Steam gavekort');
+  const colour = await extract('https://www.elkjop.no/p/2', doc('<title>Logitech G316 - hvit</title>'));
+  assert.equal(colour.name, 'Logitech G316 - hvit');
+});
