@@ -210,6 +210,20 @@
   // «Ny person»: the same sheet as the + sheet's, then the new person's page
   let adding = $state(false);
 
+  /** Groups in the side column before «Vis alle»: the side column must fit on the screen. */
+  const GROUPS_SHOWN = 8;
+  let allGroups = $state(false);
+  /** The groups with most people first; the one filtered on is always there. */
+  const sideGroups = $derived.by(() => {
+    if (!data || !counts) return [];
+    const size = (uuid: string) => counts.groups.get(uuid) ?? 0;
+    const sorted = [...data.groups].sort((a, b) => size(b.uuid) - size(a.uuid));
+    if (allGroups || sorted.length <= GROUPS_SHOWN) return sorted;
+    const shown = sorted.slice(0, GROUPS_SHOWN);
+    const current = sorted.find((g) => g.uuid === filters.group);
+    return current && !shown.includes(current) ? [...shown, current] : shown;
+  });
+
   function onfollow(person: DirectoryPerson, followNow: boolean) {
     const name = fullName(person);
     follow.mutate(
@@ -360,8 +374,11 @@
   {#if data && counts}
     <aside class="facets">
       <Card title={t('people.groups.title')}>
+        {#snippet action()}
+          <a class="all" href={resolve('/groups')}>{t('people.groups.all')}</a>
+        {/snippet}
         <List>
-          {#each data.groups as group (group.uuid)}
+          {#each sideGroups as group (group.uuid)}
             <Row
               title={group.name}
               href={hrefWith({ group: filters.group === group.uuid ? null : group.uuid })}
@@ -384,6 +401,13 @@
             {#snippet end()}<span class="n">{counts.noGroup}</span>{/snippet}
           </Row>
         </List>
+        {#if data.groups.length > GROUPS_SHOWN}
+          <button type="button" class="more" onclick={() => (allGroups = !allGroups)}>
+            {allGroups
+              ? t('people.groups.showFewer')
+              : t('people.groups.showAll', { count: data.groups.length })}
+          </button>
+        {/if}
       </Card>
       {#if data.labels.length}
         <Card title={t('people.labels.title')}>
@@ -467,11 +491,43 @@
     padding: var(--s3) var(--card-pad);
   }
 
+  /* Sticky, and scrolls by itself when taller than the screen (many groups or labels). */
   .facets {
     position: sticky;
     top: var(--s6);
     display: grid;
     gap: var(--s4);
+    max-height: calc(100dvh - 2 * var(--s6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .all {
+    color: var(--primary);
+    font-size: var(--t-sm);
+    text-decoration: none;
+  }
+
+  .all:hover {
+    text-decoration: underline;
+  }
+
+  .more {
+    display: block;
+    width: 100%;
+    padding: var(--s2) var(--card-pad) var(--s3);
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    font-size: var(--t-sm);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .more:hover {
+    text-decoration: underline;
   }
 
   .tile {

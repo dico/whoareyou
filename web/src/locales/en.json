@@ -3478,7 +3478,10 @@
     "groups": {
       "title": "Groups",
       "none": "No group",
-      "open": "Open the group"
+      "open": "Open the group",
+      "showAll": "Show all ({count})",
+      "showFewer": "Show fewer",
+      "all": "All groups"
     },
     "labels": {
       "title": "Labels"

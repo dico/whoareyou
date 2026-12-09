@@ -1,6 +1,6 @@
 // The person list (draft 06) with a faked family: pictures at each width, and that search,
 // filters and «Følg» work and end up in the URL.
-import { test, expect } from './fixtures.ts';
+import { DIRECTORY, test, expect } from './fixtures.ts';
 
 const WIDTHS = { phone: 390, tablet: 900, desktop: 1440 } as const;
 
@@ -72,6 +72,35 @@ test('Familie, groups and the back button', async ({ page }) => {
   await page.goBack();
   await expect(page).toHaveURL(/\/contacts$/);
   await expect(page.getByRole('link', { name: 'Ola Nordby' })).toBeVisible();
+});
+
+test('many groups: the 8 largest, «Vis alle», and the side column scrolls by itself', async ({
+  page
+}) => {
+  const groups = Array.from({ length: 20 }, (_, i) => ({
+    uuid: `g-extra-${i}`,
+    name: `Gruppe ${String(i + 1).padStart(2, '0')}`,
+    type: 'other',
+    is_followed: false
+  }));
+  await page.route('**/api/contacts/directory', (route) =>
+    route.fulfill({ json: { ...DIRECTORY, groups: [...DIRECTORY.groups, ...groups] } })
+  );
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto('/contacts');
+  const side = page.getByRole('complementary').filter({ hasText: 'Mangler' });
+  await expect(side.getByRole('link', { name: /Byåsen J2018/ })).toBeVisible();
+  await expect(side.getByRole('link', { name: /Gruppe 20/ })).toHaveCount(0);
+  await expect(side.getByRole('link', { name: 'Alle grupper' })).toHaveAttribute('href', /\/groups$/);
+
+  await side.getByRole('button', { name: 'Vis alle (23)' }).click();
+  await expect(side.getByRole('link', { name: /Gruppe 20/ })).toBeAttached();
+  // Taller than the screen: the column scrolls on its own, so the last row can be reached.
+  const scrolls = await side.evaluate((el) => el.scrollHeight > el.clientHeight);
+  expect(scrolls).toBe(true);
+  await side.getByRole('link', { name: /Profilbilde/ }).scrollIntoViewIfNeeded();
+  await expect(side.getByRole('button', { name: 'Vis færre' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('contacts-many-groups.png') });
 });
 
 test('«Følg» shows at once, with undo', async ({ page }) => {

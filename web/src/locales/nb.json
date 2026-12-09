@@ -3478,7 +3478,10 @@
     "groups": {
       "title": "Grupper",
       "none": "Uten gruppe",
-      "open": "Åpne gruppen"
+      "open": "Åpne gruppen",
+      "showAll": "Vis alle ({count})",
+      "showFewer": "Vis færre",
+      "all": "Alle grupper"
     },
     "labels": {
       "title": "Merkelapper"
