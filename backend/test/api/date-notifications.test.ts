@@ -46,11 +46,21 @@ describe('birthday', () => {
     await generateNotificationsForTenant(fam.tenantId);
     await generateNotificationsForTenant(fam.tenantId);
 
+    // The body carries the age when the birth year is known: «Gratulér Mats med 40-årsdagen!»
+    const age = now.getFullYear() - 1986;
     for (const m of [ola, kari]) {
       expect(await notificationsFor(m, 'birthday')).toEqual([
-        { type: 'birthday', title: 'Mats Test', body: uuid, link: `/contacts/${uuid}` }
+        { type: 'birthday', title: 'Mats Test', body: `${uuid}|${age}`, link: `/contacts/${uuid}` }
       ]);
     }
+  });
+
+  it('has just the uuid in the body when the birth year is unknown', async () => {
+    await reset();
+    const uuid = await contact({ first_name: 'Mats', ...today, is_favorite: true });
+    await generateNotificationsForTenant(fam.tenantId);
+    await generateNotificationsForTenant(fam.tenantId);
+    expect((await notificationsFor(ola, 'birthday')).map((n) => n.body)).toEqual([uuid]);
   });
 
   it('skips people who are not favourites (default scope "favorites")', async () => {

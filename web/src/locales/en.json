@@ -1562,6 +1562,7 @@
     "markAllRead": "Mark all read",
     "empty": "No notifications",
     "birthday": "Wish {name} happy birthday!",
+    "birthdayAge": "Wish {name} a happy {age} birthday!",
     "anniversary": "{name}: {event} {years} ago",
     "anniversaryByType": {
       "married": "{name}'s wedding anniversary – {years}",
@@ -2495,6 +2496,13 @@
       "changeImage": "Change picture",
       "imageSaved": "The picture is saved"
     },
+    "productPeek": {
+      "title": "Product",
+      "of": "The product {name}",
+      "open": "Open the page",
+      "similar": "Similar products",
+      "notFound": "Product not found"
+    },
     "lastPaid": "Last paid {price} ({name})",
     "plan": {
       "spentOf": "of {budget}",
@@ -2580,7 +2588,9 @@
       "useTitle": "Use “{title}”",
       "typed": "New: “{title}”",
       "fromLink": "Get the product from the link",
-      "noProduct": "No product"
+      "noProduct": "No product",
+      "blockedForm": "The shop stopped the fetch (bot protection). Check the name and price, and save.",
+      "noDataForm": "The product was not found on the page. Check the name and price, and save."
     },
     "sheet": {
       "budget": "Budget",
@@ -2602,7 +2612,7 @@
       "delete": "Delete",
       "copy": "Duplicate",
       "copyTitle": "Copy of the gift",
-      "copyHint": "Change who it is for or the occasion, and save. The gift you copied stays as it is.",
+      "copyHint": "Choose who it is for, and save. The gift you copied stays as it is.",
       "honorees": "Who is it for?",
       "addHonoree": "Add person",
       "birthdayOf": "{name}'s birthday",

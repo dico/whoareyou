@@ -1,4 +1,4 @@
-import { anniversaryText, anniversaryEventType } from './notification-text.js';
+import { anniversaryText, anniversaryEventType, birthdayAge } from './notification-text.js';
 import webpush from 'web-push';
 import { db } from '../db.js';
 import { getSetting, setSetting } from '../utils/settings.js';
@@ -83,8 +83,9 @@ export function payloadFromNotification(n) {
   let title = n.title;
   let body = '';
   if (n.type === 'birthday') {
+    const age = birthdayAge(n);
     title = `🎂 ${n.title}`;
-    body = 'har bursdag i dag';
+    body = age ? `fyller ${age} i dag` : 'har bursdag i dag';
   } else if (n.type === 'anniversary') {
     title = `${anniversaryEventType(n) === 'passed_away' ? '🕯️' : '💝'} ${n.title}`;
     body = anniversaryText(n);

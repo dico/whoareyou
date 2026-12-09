@@ -10,7 +10,7 @@ import History from '@lucide/svelte/icons/history';
 import MessageCircle from '@lucide/svelte/icons/message-circle';
 import MessageSquareText from '@lucide/svelte/icons/message-square-text';
 import type { NotificationItem, NotificationOverride } from '#contracts';
-import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
+import { hasMessage, locale, t } from '#lib/i18n/i18n.svelte.ts';
 import { daysBetween } from '#lib/ui/format.ts';
 
 export type Described = {
@@ -65,14 +65,30 @@ export function scopeLabel(scope: string): string {
 
 const parts = (body: string | null) => (body ?? '').split('|');
 
+const ORDINAL_SUFFIX: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+const ordinalRules = new Intl.PluralRules('en', { type: 'ordinal' });
+/** 35 → «35th», 21 → «21st». */
+export function englishOrdinal(n: number): string {
+  return `${n}${ORDINAL_SUFFIX[ordinalRules.select(n)] ?? 'th'}`;
+}
+/** The age as the birthday text has it: «35» (35-årsdagen), in English «35th». */
+const ageWord = (n: number) => (locale() === 'en' ? englishOrdinal(n) : String(n));
+
 /** «Gratulér Ola med dagen!», «Kari: Første snøen i dag» … */
 export function describeNotification(
   n: Pick<NotificationItem, 'type' | 'title' | 'body'>
 ): Described {
   const icon = ICONS[n.type] ?? Bell;
   switch (n.type) {
-    case 'birthday':
-      return { text: t('notifications.birthday', { name: n.title }), icon, thumb: null };
+    case 'birthday': {
+      // "uuid|age" when the birth year is known: «Gratulér Veronica med 35-årsdagen!»
+      const age = Number.parseInt(parts(n.body)[1] ?? '', 10);
+      const text =
+        age > 0
+          ? t('notifications.birthdayAge', { name: n.title, age: ageWord(age) })
+          : t('notifications.birthday', { name: n.title });
+      return { text, icon, thumb: null };
+    }
     case 'anniversary': {
       const [, eventType = '', years = ''] = parts(n.body);
       const params = {

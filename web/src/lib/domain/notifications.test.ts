@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   describeNotification,
+  englishOrdinal,
   groupByDay,
   notificationTarget,
   overridesByPerson,
@@ -14,6 +15,9 @@ describe('describeNotification', () => {
   it('puts each type into words', () => {
     expect(describeNotification(n('birthday', 'Ola Nordby', 'u1')).text).toBe(
       'Gratulér Ola Nordby med dagen!'
+    );
+    expect(describeNotification(n('birthday', 'Veronica', 'u1|35')).text).toBe(
+      'Gratulér Veronica med 35-årsdagen!'
     );
     expect(describeNotification(n('anniversary', 'Ola', 'u1|married|12')).text).toBe(
       'Ola har bryllupsdag – 12 år'
@@ -39,6 +43,23 @@ describe('describeNotification', () => {
 
   it('has no picture when the post has none', () => {
     expect(describeNotification(n('family_post', 'Kari', 'p1||Hei')).thumb).toBeNull();
+  });
+
+  it('says the English age as an ordinal (a happy 35th birthday)', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 35, 101, 111].map(englishOrdinal)).toEqual([
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '11th',
+      '12th',
+      '13th',
+      '21st',
+      '22nd',
+      '35th',
+      '101st',
+      '111th'
+    ]);
   });
 });
 

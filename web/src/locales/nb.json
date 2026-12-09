@@ -1562,6 +1562,7 @@
     "markAllRead": "Merk alle som lest",
     "empty": "Ingen varsler",
     "birthday": "Gratulér {name} med dagen!",
+    "birthdayAge": "Gratulér {name} med {age}-årsdagen!",
     "anniversary": "{name}: {event} for {years} siden",
     "anniversaryByType": {
       "married": "{name} har bryllupsdag – {years}",
@@ -2495,6 +2496,13 @@
       "changeImage": "Bytt bilde",
       "imageSaved": "Bildet er lagret"
     },
+    "productPeek": {
+      "title": "Produkt",
+      "of": "Produktet {name}",
+      "open": "Åpne siden",
+      "similar": "Lignende produkter",
+      "notFound": "Fant ikke produktet"
+    },
     "lastPaid": "Sist betalt {price} ({name})",
     "plan": {
       "spentOf": "av {budget}",
@@ -2580,7 +2588,9 @@
       "useTitle": "Bruk «{title}»",
       "typed": "Ny: «{title}»",
       "fromLink": "Hent produktet fra lenken",
-      "noProduct": "Uten produkt"
+      "noProduct": "Uten produkt",
+      "blockedForm": "Butikken stoppet hentingen (bot-beskyttelse). Sjekk navnet og prisen, og lagre.",
+      "noDataForm": "Fant ikke produktet på siden. Sjekk navnet og prisen, og lagre."
     },
     "sheet": {
       "budget": "Budsjett",
@@ -2602,7 +2612,7 @@
       "delete": "Slett",
       "copy": "Dupliser",
       "copyTitle": "Kopi av gaven",
-      "copyHint": "Endre hvem den er til eller anledningen, og lagre. Gaven du kopierte blir som den er.",
+      "copyHint": "Velg hvem den er til, og lagre. Gaven du kopierte blir som den er.",
       "honorees": "Hvem gjelder det?",
       "addHonoree": "Legg til person",
       "birthdayOf": "{name} sin bursdag",

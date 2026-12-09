@@ -1,4 +1,4 @@
-import { anniversaryText } from './notification-text.js';
+import { anniversaryText, birthdayText } from './notification-text.js';
 import path from 'path';
 import fs from 'fs/promises';
 import { db } from '../db.js';
@@ -326,7 +326,7 @@ function renderDigest(user, notifications, lang, attachments = [], memoryPosts =
 }
 
 function renderTextLine(n) {
-  if (n.type === 'birthday') return `${n.title} har bursdag i dag`;
+  if (n.type === 'birthday') return birthdayText(n);
   if (n.type === 'anniversary') return anniversaryText(n);
   if (n.type === 'memory') {
     const parts = (n.body || '').split('|');

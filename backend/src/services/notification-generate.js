@@ -38,6 +38,10 @@ export async function generateNotificationsForTenant(tenantId) {
 
   for (const contact of contacts) {
     if ((contact.birth_month - 1) === todayMonth && contact.birth_day === todayDay) {
+      // "uuid|age" when the birth year is known ("Gratulér Veronica med 35-årsdagen!"),
+      // else just the uuid. The LIKE below finds both.
+      const age = contact.birth_year ? today.getFullYear() - contact.birth_year : 0;
+      const body = age > 0 ? `${contact.uuid}|${age}` : `${contact.uuid}`;
       for (const user of users) {
         const existing = await db('notifications')
           .where({ user_id: user.id, tenant_id: tenantId, type: 'birthday' })
@@ -47,7 +51,7 @@ export async function generateNotificationsForTenant(tenantId) {
         if (existing) continue;
         const id = await tryCreateNotification(user.id, tenantId, 'birthday', {
           title: `${contact.first_name} ${contact.last_name || ''}`.trim(),
-          body: `${contact.uuid}`,
+          body,
           link: `/contacts/${contact.uuid}`,
         }, { contactId: contact.id });
         if (id) generated++;

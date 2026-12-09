@@ -4,7 +4,7 @@ import { Timestamp } from './common.ts';
 /**
  * One notification. `title` and `body` follow a format per type, which the app
  * turns into a sentence (web lib/domain/notifications.ts):
- * - birthday: title = name, body = contact uuid
+ * - birthday: title = name, body = "contact uuid|age" (just the uuid without a birth year, and in older ones)
  * - anniversary: title = name, body = "contact uuid|event type|years"
  * - reminder: title = the reminder, body = contact uuid or ''
  * - memory: title = years ago, body = "count|thumbnail|post uuid"

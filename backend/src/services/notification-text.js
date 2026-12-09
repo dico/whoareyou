@@ -29,3 +29,18 @@ export function anniversaryText(n) {
 export function anniversaryEventType(n) {
   return (n.body || '').split('|')[1] || '';
 }
+
+/**
+ * The age in a birthday notification: `n.body` is "{contact_uuid}|{age}" when the
+ * birth year is known, or just the uuid (older ones, and no year). Null without one.
+ */
+export function birthdayAge(n) {
+  const age = Number.parseInt((n.body || '').split('|')[1] || '', 10);
+  return age > 0 ? age : null;
+}
+
+/** "Veronica Nordby fyller 35 i dag", or "… har bursdag i dag" without an age. */
+export function birthdayText(n) {
+  const age = birthdayAge(n);
+  return age ? `${n.title} fyller ${age} i dag` : `${n.title} har bursdag i dag`;
+}
