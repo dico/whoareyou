@@ -2,8 +2,8 @@
 // (GiftPlanner, GiftPrint). One row per gift: what the family gives (Gitt), with a row for a
 // recipient who has nothing yet, and what it got (Fått). The date is the occasion's: a gift
 // that came early or late still belongs to it. What the server leaves out for the caller (the
-// surprises for them) is not here either; gifts for the household that are blurred on the
-// screen (Secret) stay hidden as «Skjult gave» until they are shown with «Vis».
+// surprises for them) is not here either; gifts that are blurred or hidden on the screen (the
+// eye by ⋯, secret.svelte.ts) stay hidden as «Skjult gave», without a price.
 import type { GiftPlanning, PlanRecipient } from '#contracts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import { toCsv } from '#lib/ui/data-table.ts';
@@ -24,14 +24,14 @@ export type ExportRow = {
 };
 
 /**
- * The rows. `veiled(r)`: the recipient's gifts are blurred now (Secret, not shown with «Vis»).
+ * The rows. `veiled(r)`: the recipient's gifts are blurred or hidden on the screen now.
  */
 export function exportRows(plan: GiftPlanning, veiled: (r: PlanRecipient) => boolean): ExportRow[] {
   const occasion = plan.occasion?.uuid;
   const rows: ExportRow[] = [];
   for (const r of plan.recipients) {
     const to = recipientName(r);
-    const secret = Boolean(r.hidden_from) && veiled(r);
+    const secret = veiled(r);
     const gifts = r.gifts.filter((g) => g.event_uuid === occasion);
     if (!gifts.length) {
       rows.push({

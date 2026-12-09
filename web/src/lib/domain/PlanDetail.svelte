@@ -20,6 +20,7 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import Copy from '@lucide/svelte/icons/copy';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import Info from '@lucide/svelte/icons/info';
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
   import Merge from '@lucide/svelte/icons/merge';
@@ -56,6 +57,7 @@
   import ProductPicker from './ProductPicker.svelte';
   import { productPeekLink } from './product-peek.svelte.ts';
   import Secret from '#lib/ui/Secret.svelte';
+  import { giftVeil } from '#lib/ui/secret.svelte.ts';
   import { priceOf, type PickedThing } from './gifts.ts';
   import { errorText } from './error-text.ts';
 
@@ -92,6 +94,12 @@
 
   const ideas = $derived([...r.gifts].sort((a, b) => Number(b.chosen) - Number(a.chosen)));
   const who = $derived(firstNames(r));
+  /**
+   * The eye by ⋯ (secret.svelte.ts): the ideas, the gift note and earlier years blurred until
+   * «Vis», or not there at all. A new idea can still be written.
+   */
+  const veil = $derived(giftVeil(r.key, Boolean(r.hidden_from)));
+  const secretLabel = $derived(t('gifts.planner.secret', { name: shortName(r) }));
 
   /**
    * Who a new idea is for: the row, and its people and groups (so v1 and history see it); and
@@ -170,6 +178,8 @@
         await save.mutateAsync({ values: { ...forThem(), title: thing.title } });
       }
       text = '';
+      // Blurred or hidden, the new idea does not show: say it is there, without its name.
+      if (veil !== 'none') toast(t('gifts.planner.ideaAdded', { name: who }), { tone: 'ok' });
     } catch (err) {
       toast(t('ui.failed', { reason: errorText(err) }), { tone: 'bad' });
     } finally {
@@ -259,13 +269,10 @@
 <div class="detail" class:sheet={inSheet}>
   <section class="ideas">
     <h4>{t('gifts.planner.ideas')}</h4>
-    {#if ideas.length}
-      <Secret
-        key={r.key}
-        hidden={Boolean(r.hidden_from)}
-        label={t('gifts.planner.secret', { name: shortName(r) })}
-        block
-      >
+    {#if veil === 'hide'}
+      <p class="none hidden-note"><EyeOff />{t('gifts.planner.hiddenHere')}</p>
+    {:else if ideas.length}
+      <Secret key={r.key} hidden={veil === 'blur'} label={secretLabel} block>
         <ul class="list">
           {#each ideas as g (g.uuid)}
             <li class:chosen={g.chosen}>
@@ -418,7 +425,7 @@
         onpick={(thing: PickedThing) => void add(thing)}
       />
     </div>
-    {#if sharedItems.length}
+    {#if sharedItems.length && veil !== 'hide'}
       <Menu label={t('gifts.planner.fromShared')} items={sharedItems} align="start" {inSheet}>
         {#snippet trigger(props)}
           <button type="button" class="from-shared" {...props}>
@@ -430,17 +437,31 @@
   </section>
 
   <section class="side">
+    {#if veil === 'hide'}
+      {#if r.members.length}{@render noteHead()}{/if}
+      <p class="none hidden-note"><EyeOff />{t('gifts.planner.secretCell')}</p>
+    {:else}
+      <Secret key={r.key} hidden={veil === 'blur'} label={secretLabel} block>
+        {@render side()}
+      </Secret>
+    {/if}
+  </section>
+</div>
+
+{#snippet noteHead()}
+  <h4>
+    {t('gifts.planner.note', { name: who })}
+    <span class="info" title={t('gifts.planner.noteInfo')} aria-label={t('gifts.planner.noteInfo')}>
+      <Info />
+    </span>
+  </h4>
+{/snippet}
+
+<!-- The gift note and earlier years: blurred together with the ideas, or not there. -->
+{#snippet side()}
+  <div>
     {#if r.members.length}
-      <h4>
-        {t('gifts.planner.note', { name: who })}
-        <span
-          class="info"
-          title={t('gifts.planner.noteInfo')}
-          aria-label={t('gifts.planner.noteInfo')}
-        >
-          <Info />
-        </span>
-      </h4>
+      {@render noteHead()}
       {#each r.members as m (m.uuid)}
         <label class="note">
           {#if r.members.length > 1}<span class="whose">{memberName(m)}</span>{/if}
@@ -492,8 +513,8 @@
     {:else}
       <p class="none">{t('gifts.planner.pastNone')}</p>
     {/if}
-  </section>
-</div>
+  </div>
+{/snippet}
 
 <style>
   .detail {
@@ -693,6 +714,19 @@
   .none {
     color: var(--text-3);
     font-size: var(--t-sm);
+  }
+
+  .hidden-note {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 38px;
+  }
+
+  .hidden-note :global(.lucide) {
+    flex-shrink: 0;
+    width: 15px;
+    height: 15px;
   }
 
   .add {

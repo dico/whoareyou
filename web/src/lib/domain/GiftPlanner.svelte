@@ -12,7 +12,10 @@
   «Fått» (the default from the occasion's day on), ?add=gift (the + sheet) the gift sheet, and
   ?person=<uuid> (the person page's gift card) opens that person's row and scrolls to it, or
   shows their history in a sheet when they are not on the list. ⋯ also has «Last ned CSV» and
-  «Skriv ut» (gift-export.ts, GiftPrint).
+  «Skriv ut» (gift-export.ts, GiftPrint). The eye beside ⋯ says how much of the gifts shows, so
+  the list can be gone through with the family beside you: «Vis gavene», «Gjør uskarpt» (the
+  first time) or «Skjul gavene» (secret.svelte.ts); the rows, the grid, the phone's sheet, the
+  file and the paper all follow it.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -25,6 +28,7 @@
   import Download from '@lucide/svelte/icons/download';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Eye from '@lucide/svelte/icons/eye';
+  import EyeDashed from '@lucide/svelte/icons/eye-dashed';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Gift from '@lucide/svelte/icons/gift';
   import Info from '@lucide/svelte/icons/info';
@@ -36,6 +40,7 @@
   import Settings2 from '@lucide/svelte/icons/settings-2';
   import Wallet from '@lucide/svelte/icons/wallet';
   import type { GiftCard, GiftOccasion, PlanRecipient } from '#contracts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import {
     addRecipients,
     deleteRecipient,
@@ -58,7 +63,13 @@
   import type { MenuItem } from '#lib/ui/menu.ts';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Popover from '#lib/ui/Popover.svelte';
-  import { allShown, hideAll, isShown, revealAll } from '#lib/ui/secret.svelte.ts';
+  import {
+    GIFT_LEVELS,
+    giftLevel,
+    giftVeil,
+    setGiftLevel,
+    useGiftLevel
+  } from '#lib/ui/secret.svelte.ts';
   import Segmented from '#lib/ui/Segmented.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
@@ -345,9 +356,33 @@
     if (r) showRow(r);
   }
 
+  // ── How much of the gifts shows (the eye by ⋯, secret.svelte.ts) ─────────────
+  const me = createQuery(() => meQuery());
+  $effect.pre(() => {
+    if (me.data) useGiftLevel(me.data.user.uuid);
+  });
+  const level = $derived(giftLevel());
+  const LEVEL_ICONS = { show: Eye, blur: EyeDashed, hide: EyeOff } as const;
+  const levelLabel = $derived(
+    t('gifts.planner.levelNow', {
+      title: t('gifts.planner.level'),
+      level: t(`gifts.planner.levelIs.${level}`)
+    })
+  );
+  const levelItems: MenuItem[] = $derived([
+    { heading: t('gifts.planner.level') },
+    ...GIFT_LEVELS.map((l) => ({
+      label: t(`gifts.planner.levels.${l}`),
+      hint: t(`gifts.planner.levelHints.${l}`),
+      icon: LEVEL_ICONS[l],
+      selected: level === l,
+      onselect: () => setGiftLevel(l)
+    }))
+  ]);
+
   // ── CSV and print ───────────────────────────────────────────────────────
-  /** Blurred now (Secret): such a recipient's gifts stay hidden in the file and on paper. */
-  const veiled = (r: PlanRecipient) => !isShown(r.key);
+  /** Blurred or hidden now: such a recipient's gifts stay hidden in the file and on paper. */
+  const veiled = (r: PlanRecipient) => giftVeil(r.key, Boolean(r.hidden_from)) !== 'none';
   const rows = $derived(data ? exportRows(data, veiled) : []);
   function hiddenNote() {
     if (rows.some((r) => r.secret)) toast(t('gifts.export.hiddenNote'));
@@ -467,14 +502,6 @@
     },
     { label: t('gifts.export.csv'), icon: Download, onselect: exportFile },
     { label: t('gifts.export.print'), icon: Printer, onselect: () => void printList() },
-    // Gifts for the household are blurred (Secret); this shows them all for now.
-    ...(recipients.some((r) => r.hidden_from)
-      ? [
-          allShown()
-            ? { label: t('gifts.planner.hideAll'), icon: EyeOff, onselect: hideAll }
-            : { label: t('gifts.planner.showAll'), icon: Eye, onselect: () => revealAll(true) }
-        ]
-      : []),
     { separator: true } as const,
     { label: t('gifts.planner.editOccasion'), icon: Settings2, onselect: editEvent },
     { label: t('gifts.planner.newOccasion'), icon: Plus, onselect: newEvent }
@@ -518,6 +545,11 @@
           {t('gifts.plan.planChristmas', { name: christmas.name })}
         </Button>
       {/if}
+      <Menu label={t('gifts.planner.level')} items={levelItems}>
+        {#snippet trigger(props)}
+          <IconButton icon={LEVEL_ICONS[level]} label={levelLabel} {...props} />
+        {/snippet}
+      </Menu>
       <Menu label={t('ui.moreActions')} items={moreItems}>
         {#snippet trigger(props)}
           <IconButton icon={Ellipsis} label={t('ui.moreActions')} {...props} />
@@ -754,6 +786,7 @@
           planned={sheetRow.planned}
           budget={kroner(sheetRow.budget)}
           name={recipientName(sheetRow)}
+          hideSpent={level === 'hide'}
           onsave={(b: number | null) => setBudget(sheetRow, b)}
         />
         {#if !stepSummary(sheetRow).several}

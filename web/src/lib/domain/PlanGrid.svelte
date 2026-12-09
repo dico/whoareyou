@@ -24,7 +24,7 @@
   import type { Column, TableSort } from '#lib/ui/data-table.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
-  import { isShown } from '#lib/ui/secret.svelte.ts';
+  import { giftVeil } from '#lib/ui/secret.svelte.ts';
   import { STEPS, formatNumber, giftTitle, kroner, recipientName, stepLabel } from './gift-plan.ts';
   import { fold } from './people.ts';
 
@@ -105,6 +105,15 @@
       .filter((c) => c.key === 'all' || c.n)
   );
 
+  // The eye by ⋯ (secret.svelte.ts) holds here too: blurred gifts (until «Vis» in their row
+  // above) are «Skjult» in the table, and at «Skjul gavene» every gift cell is, with or without
+  // something in it. The search does not find what is hidden.
+  const veilOf = (r: PlanRecipient) => giftVeil(r.key, Boolean(r.hidden_from));
+  const masked = (r: PlanRecipient, text: string) => {
+    const veil = veilOf(r);
+    return veil === 'hide' || (veil === 'blur' && text) ? t('gifts.planner.secretCell') : text;
+  };
+
   const rows = $derived.by(() => {
     const q = fold(query.trim());
     return recipients.filter(
@@ -113,26 +122,29 @@
         (!q ||
           [
             recipientName(r),
-            r.comment ?? '',
-            ...(r.hidden_from && !isShown(r.key) ? [] : r.gifts.map((g) => g.title))
+            ...(veilOf(r) === 'none'
+              ? [r.comment ?? '', lastGot(r), ...r.gifts.map((g) => g.title)]
+              : [])
           ].some((v) => fold(v).includes(q)))
     );
   });
 
-  // A gift for someone in the household stays hidden here too, until «Vis» (Secret) in the
-  // row above or «Vis alle» in ⋯.
-  const chosenTitles = (r: PlanRecipient) => {
-    const titles = r.gifts
+  const chosenTitles = (r: PlanRecipient) =>
+    r.gifts
       .filter((g) => g.chosen)
       .map(giftTitle)
       .join(', ');
-    return titles && r.hidden_from && !isShown(r.key) ? t('gifts.planner.secretCell') : titles;
-  };
   const lastGot = (r: PlanRecipient) =>
     r.past
       .find((o) => o.got.length)
       ?.got.map((g) => g.title)
       .join(', ') ?? '';
+  const cost = (r: PlanRecipient) =>
+    r.spent
+      ? formatNumber(r.spent)
+      : r.planned
+        ? t('gifts.planner.about', { amount: formatNumber(r.planned) })
+        : '';
 
   const columns = $derived.by((): Column<PlanRecipient>[] => [
     { key: 'who', label: t('gifts.planner.colWho'), text: recipientName, fixed: true, width: 220 },
@@ -157,20 +169,21 @@
             : t('gifts.planner.colBudget')
       }
     },
-    { key: 'gift', label: t('gifts.planner.colGift'), text: chosenTitles, width: 240 },
+    {
+      key: 'gift',
+      label: t('gifts.planner.colGift'),
+      text: (r) => masked(r, chosenTitles(r)),
+      width: 240
+    },
     {
       key: 'cost',
       label: t('gifts.planner.gridCost'),
       numeric: true,
       width: 110,
       missing: false,
-      text: (r) =>
-        r.spent
-          ? formatNumber(r.spent)
-          : r.planned
-            ? t('gifts.planner.about', { amount: formatNumber(r.planned) })
-            : '',
-      sortValue: (r) => r.spent + r.planned || null
+      // Hidden only at «Skjul», as in the row's budget (one gift's sum is its price).
+      text: (r) => (veilOf(r) === 'hide' ? t('gifts.planner.secretCell') : cost(r)),
+      sortValue: (r) => (veilOf(r) === 'hide' ? null : r.spent + r.planned || null)
     },
     {
       key: 'status',
@@ -180,13 +193,23 @@
       text: (r) => stepLabel(r.status),
       sortValue: (r) => ORDER.indexOf(r.status)
     },
-    { key: 'last', label: t('gifts.planner.gridLast'), text: lastGot, width: 200 },
+    {
+      key: 'last',
+      label: t('gifts.planner.gridLast'),
+      text: (r) => masked(r, lastGot(r)),
+      width: 200
+    },
     {
       key: 'comment',
       label: t('gifts.planner.comment'),
       width: 240,
-      text: (r) => r.comment ?? '',
-      locked: (r) => (r.uuid ? null : t('gifts.planner.setBudget')),
+      text: (r) => masked(r, r.comment ?? ''),
+      locked: (r) =>
+        veilOf(r) !== 'none'
+          ? t('gifts.planner.secret', { name: recipientName(r) })
+          : r.uuid
+            ? null
+            : t('gifts.planner.setBudget'),
       edit: {
         parts: (r) => [{ key: 'comment', value: r.comment ?? '' }],
         save: async (r, changed) => {

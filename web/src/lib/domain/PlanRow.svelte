@@ -8,6 +8,7 @@
   import { createMutation } from '@tanstack/svelte-query';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
   import Lock from '@lucide/svelte/icons/lock';
   import PenLine from '@lucide/svelte/icons/pen-line';
@@ -22,6 +23,7 @@
   import Menu from '#lib/ui/Menu.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
   import Secret from '#lib/ui/Secret.svelte';
+  import { giftVeil } from '#lib/ui/secret.svelte.ts';
   import Thumb from '#lib/ui/Thumb.svelte';
   import PlanBudget from './PlanBudget.svelte';
   import PlanDetail from './PlanDetail.svelte';
@@ -79,8 +81,11 @@
 
   const name = $derived(recipientName(r));
   const short = $derived(shortName(r));
-  /** A gift for someone in the household (the lock): blurred until «Vis». */
-  const secret = $derived(Boolean(r.hidden_from));
+  /**
+   * The eye by ⋯ (secret.svelte.ts): blurred until «Vis» (at «Vis» only for the household,
+   * the lock), or not there at all at «Skjul».
+   */
+  const veil = $derived(giftVeil(r.key, Boolean(r.hidden_from)));
 
   /** «+ Gave/idé»: open the row and go to its field for a new idea. */
   function addGift(e: MouseEvent) {
@@ -165,8 +170,15 @@
       {#if sub}<span class="sub">{sub}</span>{/if}
     </span>
     <span class="gift">
-      {#if summary.first}
-        <Secret key={r.key} hidden={secret} label={t('gifts.planner.secret', { name: short })}>
+      {#if veil === 'hide'}
+        <!-- Not even whether there is something: the same word on every row. -->
+        <span class="t quiet hidden-gifts"><EyeOff />{t('gifts.planner.secretCell')}</span>
+      {:else if summary.first}
+        <Secret
+          key={r.key}
+          hidden={veil === 'blur'}
+          label={t('gifts.planner.secret', { name: short })}
+        >
           <Thumb size="xs" src={mediaUrl(summary.first.image)} />
           <span class="t">{giftTitle(summary.first)}</span>
         </Secret>
@@ -176,7 +188,11 @@
         {/if}
       {:else if summary.ideas.length}
         <span class="idea-icon"><Lightbulb /></span>
-        <Secret key={r.key} hidden={secret} label={t('gifts.planner.secret', { name: short })}>
+        <Secret
+          key={r.key}
+          hidden={veil === 'blur'}
+          label={t('gifts.planner.secret', { name: short })}
+        >
           <span class="t quiet">
             {t(summary.ideas.length === 1 ? 'gifts.planner.ideaOne' : 'gifts.planner.ideaCount', {
               count: summary.ideas.length,
@@ -203,6 +219,7 @@
         planned={r.planned}
         budget={kroner(r.budget)}
         {name}
+        hideSpent={veil === 'hide'}
         onsave={(b: number | null) => onbudget(r, b)}
       />
     </span>
@@ -403,6 +420,19 @@
   .t.quiet {
     color: var(--text-2);
     font-weight: 400;
+  }
+
+  .hidden-gifts {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    color: var(--text-3);
+  }
+
+  .hidden-gifts :global(.lucide) {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
   }
 
   .tag {

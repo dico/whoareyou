@@ -15,6 +15,7 @@
     planned,
     budget,
     name,
+    hideSpent = false,
     onsave
   }: {
     spent: number;
@@ -22,6 +23,11 @@
     budget: number | null;
     /** Whose budget, for the label. */
     name: string;
+    /**
+     * The gifts are hidden («Skjul gavene», secret.svelte.ts): what they cost is not shown (one
+     * gift's sum is its price), only the budget.
+     */
+    hideSpent?: boolean;
     /** Saves a new budget (null: none). Left out: not editable. */
     onsave?: (budget: number | null) => Promise<unknown> | void;
   } = $props();
@@ -31,13 +37,15 @@
   let input = $state<HTMLInputElement>();
 
   const max = $derived(Math.max(budget ?? 0, spent + planned, 1));
-  const over = $derived(budget !== null && spent > budget);
+  const over = $derived(!hideSpent && budget !== null && spent > budget);
   const tip = $derived(
-    over && budget !== null
-      ? t('gifts.planner.overBy', { amount: formatNumber(spent - budget) })
-      : planned
-        ? t('gifts.planner.notOrdered', { amount: formatNumber(planned) })
-        : ''
+    hideSpent
+      ? ''
+      : over && budget !== null
+        ? t('gifts.planner.overBy', { amount: formatNumber(spent - budget) })
+        : planned
+          ? t('gifts.planner.notOrdered', { amount: formatNumber(planned) })
+          : ''
   );
 
   async function start(event: Event) {
@@ -73,18 +81,20 @@
       }}
       onblur={() => void finish(true)}
     />
-  {:else if budget === null && !spent && !planned}
+  {:else if budget === null && (hideSpent || (!spent && !planned))}
     {#if onsave}
       <button type="button" class="set" onclick={start}>{t('gifts.planner.setBudget')}</button>
     {/if}
   {:else}
     <div class="nums">
-      <span class="spent">
-        {spent
-          ? formatNumber(spent)
-          : planned
-            ? t('gifts.planner.about', { amount: formatNumber(planned) })
-            : '0'}
+      <span class="spent" class:faint={hideSpent}>
+        {hideSpent
+          ? '–'
+          : spent
+            ? formatNumber(spent)
+            : planned
+              ? t('gifts.planner.about', { amount: formatNumber(planned) })
+              : '0'}
       </span>
       {#if budget === null}
         {#if onsave}
@@ -104,7 +114,9 @@
       {/if}
     </div>
   {/if}
-  {#if !editing && budget !== null}
+  {#if !editing && budget !== null && hideSpent}
+    <span class="bar" aria-hidden="true"></span>
+  {:else if !editing && budget !== null}
     <span class="bar" class:over aria-hidden="true">
       <span class="fill" style:width="{(spent / max) * 100}%"></span>
       <span class="planned" style:width="{(planned / max) * 100}%"></span>
@@ -140,6 +152,11 @@
 
   .over .spent {
     color: var(--warn);
+  }
+
+  .spent.faint {
+    color: var(--text-3);
+    font-weight: 400;
   }
 
   .of {

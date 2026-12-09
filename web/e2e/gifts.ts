@@ -2,6 +2,7 @@
 // state, Jonas's history (what he got and from whom, his wishlist), the family's lists, the
 // links that share them and the page such a link shows without a login.
 import type { Page, Route } from '@playwright/test';
+import { ME } from './fixtures.ts';
 
 const person = (uuid: string, first_name: string, last_name: string | null = null) => ({
   uuid,
@@ -485,8 +486,16 @@ export type Sent = { method: string; path: string; body: unknown }[];
 /**
  * Fakes /api/gifts, /api/auth/household and the shared links' page (/api/public/wishlists);
  * writes are kept in `sent`, and share links made, changed or stopped stick for the test.
+ * The eye on an occasion starts at «Vis» (the tests read the gifts); `firstTime` leaves it
+ * as a new device has it («Uskarpt»), for gift-level.spec.ts.
  */
-export async function fakeGifts(page: Page, sent: Sent = []) {
+export async function fakeGifts(page: Page, sent: Sent = [], { firstTime = false } = {}) {
+  if (!firstTime)
+    await page.addInitScript((key) => {
+      // «Vis» is kept only while fresh: a time far ahead is fresh whatever the page's clock says.
+      if (!localStorage.getItem(key))
+        localStorage.setItem(key, JSON.stringify({ level: 'show', at: 8.64e15 }));
+    }, `way2-gift-level:${ME.user.uuid}`);
   const shares = structuredClone(SHARES);
   await page.route(
     (url) =>
