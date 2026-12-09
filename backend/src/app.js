@@ -84,6 +84,7 @@ import { remoteImageRoute } from './http/routes/media.ts';
 import { extensionInfoRoute, extensionZipRoute } from './http/routes/extension.ts';
 import { EXTENSION_ZIP_NAME } from './platform/extension-package.ts';
 import { trustProxy } from './http/client-ip.ts';
+import { limitKey, limitStatus, refusedHandler } from './http/rate-watch.ts';
 import { startSubscribers } from './events/subscribers/index.ts';
 import { v1Bridge } from './events/v1-bridge.ts';
 
@@ -112,23 +113,33 @@ app.use(cors({
 // Body parsing
 app.use(express.json());
 
+// Who a limit refuses is written to the log and shows in GET /api/health/limits
+// (http/rate-watch.ts). The strict limits count by address.
+const byAddress = (req) => `ip:${req.ip}`;
+
 // Rate limiting on login/register only (strict)
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
   message: { error: 'Too many attempts, try again later' },
   validate: { xForwardedForHeader: false },
+  handler: refusedHandler('login', byAddress),
 });
 
 // Rate limiting on all API endpoints (generous — gallery browsing can be intensive).
 // Signage's public /feed and /media routes are exempt: they have their own
 // dedicated limiter, and TV displays running 24/7 would otherwise eat into
 // the global budget and lock the admin UI for everyone on the same IP.
+// Counted per login (a whole household shares one address at home), and per address
+// without one: one device in a loop stops only itself (http/rate-watch.ts).
+const apiKey = limitKey(config.jwt.secret);
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 1000,
   message: { error: 'Too many requests, try again later' },
   validate: { xForwardedForHeader: false },
+  keyGenerator: apiKey,
+  handler: refusedHandler('api', apiKey),
   skip: (req) => /^\/signage\/(?:feed|media)\//.test(req.path),
 });
 
@@ -138,6 +149,7 @@ const portalLimiter = rateLimit({
   max: 200,
   message: { error: 'Too many requests, try again later' },
   validate: { xForwardedForHeader: false },
+  handler: refusedHandler('portal', byAddress),
 });
 
 // Health check (no auth)
@@ -155,6 +167,13 @@ app.get('/api/health', async (req, res) => {
       message: 'Database connection failed',
     });
   }
+});
+
+// Whether a rate limit refused anyone in the last two minutes (no auth, no addresses or
+// logins): 503 while it does, for Pulse's monitor (http/rate-watch.ts).
+app.get('/api/health/limits', (req, res) => {
+  const status = limitStatus();
+  res.status(status.ok ? 200 : 503).json(status);
 });
 
 // API info (no auth)
