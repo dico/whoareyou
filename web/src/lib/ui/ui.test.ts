@@ -2,6 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { hueFor, initials } from './avatar.ts';
 import { formatFileSize } from './format.ts';
 import { placeBelow, placeInView, pointBox } from './position.ts';
+import { wheelIntent } from './wheel.ts';
+
+describe('wheelIntent', () => {
+  const wheel = (over: Partial<Parameters<typeof wheelIntent>[0]> = {}) => ({
+    deltaMode: 0,
+    deltaX: 0,
+    deltaY: 100,
+    ctrlKey: false,
+    shiftKey: false,
+    ...over
+  });
+
+  it('zooms for a mouse wheel and a pinch', () => {
+    expect(wheelIntent(wheel())).toBe('zoom');
+    expect(wheelIntent(wheel({ deltaMode: 1, deltaY: 3 }))).toBe('zoom');
+    expect(wheelIntent(wheel({ deltaY: -120, wheelDeltaY: 120 }))).toBe('zoom');
+    expect(wheelIntent(wheel({ ctrlKey: true, deltaX: 2, deltaY: 1.5 }))).toBe('zoom');
+  });
+
+  it('moves for two fingers on a trackpad, Shift + wheel, and the rest of a swipe', () => {
+    expect(wheelIntent(wheel({ deltaX: 3, deltaY: 12 }))).toBe('pan');
+    expect(wheelIntent(wheel({ deltaY: 4.5 }))).toBe('pan');
+    expect(wheelIntent(wheel({ deltaY: 4, wheelDeltaY: -12 }))).toBe('pan');
+    expect(wheelIntent(wheel({ shiftKey: true }))).toBe('pan');
+    expect(wheelIntent(wheel({ deltaY: 8 }), true)).toBe('pan');
+  });
+});
 
 describe('initials', () => {
   it('takes the first letter of the first and last name', () => {

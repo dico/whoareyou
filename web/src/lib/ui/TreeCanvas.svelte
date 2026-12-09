@@ -1,6 +1,7 @@
 <!--
-  A work surface for a tree: nodes at given positions, lines between them, drag to move,
-  Ctrl + scroll or pinch to zoom, right-click or long press for a menu. Knows nothing about
+  A work surface for a tree: nodes at given positions, lines between them, drag (or two
+  fingers on a trackpad) to move, the mouse wheel or a pinch to zoom around the pointer,
+  right-click or long press for a menu. Knows nothing about
   families; lib/domain/tree.ts places the nodes and the page draws each one (`node`, often a
   TreeNode). Around the drawing: hints and a minimap on desktop, zoom buttons on a phone,
   and an optional notice. The page can call fit(), focus(key) and zoomBy(factor) (bind:this).
@@ -12,6 +13,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Scan from '@lucide/svelte/icons/scan';
   import { t } from '#lib/i18n/i18n.svelte.ts';
+  import { SWIPE_MS, wheelIntent } from './wheel.ts';
 
   let {
     items,
@@ -245,22 +247,29 @@
     }
   }
 
-  // Scroll moves the drawing, Ctrl + scroll (and a trackpad pinch) zooms. Not passive,
+  // The mouse wheel (and a trackpad pinch, or Ctrl + scroll) zooms around the pointer; two
+  // fingers on a trackpad move the drawing (lib/ui/wheel.ts tells them apart). Not passive,
   // so the page itself does not scroll or zoom.
+  let swipedAt = -Infinity;
   $effect(() => {
     const onwheel = (event: WheelEvent) => {
       event.preventDefault();
       // Lines and pages become pixels, so every device speaks the same unit.
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
-      if (event.ctrlKey) {
-        // A trackpad pinch sends many small deltas, a wheel notch one big one (about 100):
-        // the zoom follows the delta, and a notch is capped near one button step.
+      const swiping = event.timeStamp - swipedAt < SWIPE_MS;
+      if (wheelIntent(event, swiping) === 'zoom') {
+        // A pinch sends many small deltas, a wheel notch one big one (about 100): the zoom
+        // follows the delta, and a notch is capped near one button step.
         const delta = Math.max(-WHEEL_CAP, Math.min(WHEEL_CAP, event.deltaY * unit));
         const rect = canvas.getBoundingClientRect();
         zoomBy(Math.exp(-delta * WHEEL_ZOOM), event.clientX - rect.left, event.clientY - rect.top);
       } else {
-        x -= event.deltaX * unit;
-        y -= event.deltaY * unit;
+        swipedAt = event.timeStamp;
+        // Shift + wheel: the wheel's turn moves sideways
+        const dx = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
+        const dy = event.shiftKey && !event.deltaX ? 0 : event.deltaY;
+        x -= dx * unit;
+        y -= dy * unit;
       }
     };
     canvas.addEventListener('wheel', onwheel, { passive: false });

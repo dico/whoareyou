@@ -115,6 +115,54 @@ test('adds a parent from the panel, choosing someone who is there', async ({ pag
   await expect(panel).toContainText('Randi');
 });
 
+test('the mouse wheel zooms around the pointer, and the page does not scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(JONAS);
+  await expect(node(page, 'Per Nordby')).toBeVisible();
+  const canvas = page.getByRole('group', { name: 'Slektstre' });
+  const box = (await canvas.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const view = () =>
+    canvas.locator('.stage').evaluate((el) => {
+      const m = new DOMMatrix(getComputedStyle(el).transform);
+      return { scale: m.a, x: m.e, y: m.f };
+    });
+  // How far the page and everything around the tree has scrolled, and whether the last wheel
+  // event was kept from scrolling it.
+  const around = () =>
+    page.evaluate(() => {
+      let scrolled = window.scrollY;
+      const tree = document.querySelector('[role="group"][aria-label="Slektstre"]');
+      for (let el = tree; el; el = el.parentElement) scrolled += el.scrollTop;
+      return { scrolled, prevented: (window as { wheelPrevented?: boolean }).wheelPrevented };
+    });
+  await page.evaluate(() =>
+    window.addEventListener('wheel', (e) => {
+      (window as { wheelPrevented?: boolean }).wheelPrevented = e.defaultPrevented;
+    })
+  );
+
+  const at = { x: box.width / 3, y: box.height / 3 };
+  await page.mouse.move(box.x + at.x, box.y + at.y);
+  const before = await view();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await view()).scale).toBeGreaterThan(before.scale);
+  const after = await view();
+  // The spot under the pointer stays under it
+  expect((at.x - after.x) / after.scale).toBeCloseTo((at.x - before.x) / before.scale, 0);
+  expect((at.y - after.y) / after.scale).toBeCloseTo((at.y - before.y) / before.scale, 0);
+  expect(await around()).toEqual({ scrolled: 0, prevented: true });
+
+  // Two fingers sideways on a trackpad move the drawing instead
+  await page.mouse.wheel(40, 10);
+  await expect.poll(async () => (await view()).x).toBeLessThan(after.x);
+  expect((await view()).scale).toBe(after.scale);
+  expect(await around()).toEqual({ scrolled: 0, prevented: true });
+
+  // The buttons still zoom
+  await page.getByRole('button', { name: 'Zoom ut' }).first().click();
+  await expect.poll(async () => (await view()).scale).toBeLessThan(after.scale);
+});
+
 test('right-click opens the same actions', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(JONAS);
