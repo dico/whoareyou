@@ -290,7 +290,9 @@
       </div>
       <p class="meta">
         <span>{formatAgo(post.post_date)}</span>
-        {#if post.place}<span class="dot">·</span><MapPin /><span>{post.place}</span>{/if}
+        {#if post.place}<span class="dot">·</span><span class="with-icon">
+            <MapPin /><span>{post.place}</span>
+          </span>{/if}
         {#if post.group && post.group.uuid !== inGroup}
           <span class="dot">·</span><a
             class="group"
@@ -301,14 +303,17 @@
         {/if}
         {#if post.visibility !== 'shared'}
           {@const Icon = audienceNow.icon}
-          <span class="dot">·</span><Icon /><span
+          <span class="dot">·</span><span
+            class="with-icon"
             title={t('timeline.composer.audienceNow', { who: audienceNow.label })}
           >
-            {audienceText}
+            <Icon /><span>{audienceText}</span>
           </span>
         {/if}
         {#if post.is_sensitive}
-          <span class="dot">·</span><EyeOff /><span>{t('sensitive.markShort')}</span>
+          <span class="dot">·</span><span class="with-icon">
+            <EyeOff /><span>{t('sensitive.markShort')}</span>
+          </span>
         {/if}
       </p>
     </div>
@@ -462,8 +467,18 @@
   }
 
   .meta :global(svg) {
+    flex: none;
     width: var(--icon-sm);
     height: var(--icon-sm);
+  }
+
+  /* The pin stays with the place when a long one wraps, and so on */
+  .with-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .group:hover {
