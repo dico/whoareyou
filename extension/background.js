@@ -1,7 +1,8 @@
 // «Legg til i WhoareYou»: the toolbar button (or Alt+Shift+W) reads the page in this tab and
 // opens WhoareYou next to it, filled in: a person's profile on LinkedIn or Facebook goes to
-// «Hent fra profil» (/contacts/import, read by extract-profile.js), anything else to «Legg
-// til fra nettbutikk» (/gifts/add, read by extract.js). The data goes in the address's
+// «Hent fra profil» (/contacts/import, read by extract-profile.js), and so does a search on a
+// phone directory, 1881, Gule Sider, 180 or 1850 (its hits, read by extract-directory.js);
+// anything else goes to «Legg til fra nettbutikk» (/gifts/add, read by extract.js). The data goes in the address's
 // #fragment, so it never reaches a server log, and it survives the sign-in screen if
 // WhoareYou asks for a login first.
 //
@@ -9,6 +10,7 @@
 // stops the server's «Hent», the page is opened in a tab in the background here, read with
 // extractProduct() once it has loaded, and the tab is closed again, also on an error.
 
+import { extractDirectory } from './extract-directory.js';
 import { extractProduct } from './extract.js';
 import { extractFacebook, extractLinkedIn } from './extract-profile.js';
 
@@ -44,6 +46,17 @@ export function profileSite(address) {
     return 'facebook';
   }
   return null;
+}
+
+/** '1881', 'gulesider', '180' or '1850' when the tab shows that phone directory, else null. */
+export function directorySite(address) {
+  let host;
+  try {
+    host = new URL(address).hostname.toLowerCase().replace(/^(www\.|m\.)/, '');
+  } catch {
+    return null;
+  }
+  return { '1881.no': '1881', 'gulesider.no': 'gulesider', '180.no': '180', '1850.no': '1850' }[host] ?? null;
 }
 
 /** JSON → base64url (UTF-8 safe), for the #p= fragment. */
@@ -107,9 +120,31 @@ async function importProfile(tab, site) {
   });
 }
 
+/**
+ * A search on a phone directory: read the hits on the screen (nothing is clicked or opened)
+ * and open «Hent fra profil» with them, to pick the right one.
+ */
+async function importDirectory(tab, site) {
+  let results = null;
+  try {
+    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractDirectory });
+    results = res?.result ?? null;
+  } catch {
+    // Not readable: the page says there were no hits it could read
+  }
+  if (!results) results = { v: 1, kind: 'directory', source: site, url: tab.url ?? '', query: null, hits: [] };
+  await chrome.tabs.create({
+    url: `${await appBase()}/contacts/import#p=${encode(results)}`,
+    index: tab.index + 1,
+    openerTabId: tab.id
+  });
+}
+
 async function addFrom(tab) {
   const site = profileSite(tab.url ?? '');
   if (site) return importProfile(tab, site);
+  const directory = directorySite(tab.url ?? '');
+  if (directory) return importDirectory(tab, directory);
   let product = null;
   try {
     const [res] = await chrome.scripting.executeScript({

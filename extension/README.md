@@ -73,6 +73,13 @@ klikk på utvidelsen der, så kommer hele lista med.
 
 Innlegg på profilen leses aldri.
 
+**1881, Gule Sider, 180 og 1850** (finn adresse og telefon): søk på navnet på siden (eller
+velg **Finn adresse og telefon** i ⋯ på personen i WhoareYou, som åpner søket på 1881), og
+trykk på utvidelsen når treffene vises. Den leser navn, adresse og telefonnumre som står fullt
+ut i treffene; et nummer siden skjuler («Vis telefon», «46 66 02 …») kommer ikke med. På
+WhoareYou velger du riktig treff: det som har samme telefon eller adresse som noen du har, er
+valgt. Adressen legges inn som adresse, telefonen som telefon.
+
 ## Dev eller prod
 
 Knappen åpner https://whoareyou.krokenlab.no. For å prøve mot dev: høyreklikk ikonet →

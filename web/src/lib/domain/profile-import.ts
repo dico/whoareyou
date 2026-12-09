@@ -19,6 +19,12 @@ import type { RelationChoice } from './relations.ts';
 
 export type ProfileSource = 'linkedin' | 'facebook';
 
+/** A phone directory whose search page the extension read («Finn adresse og telefon»). */
+export type DirectorySource = '1881' | 'gulesider' | '180' | '1850';
+
+/** A street address, as a phone directory writes it: «Trongseterveien 29, 7105 Stadsbygd». */
+export type ImportedAddress = { street: string; postal_code: string | null; city: string | null };
+
 /** A month in a year; month null when only the year is given. */
 export type YearMonth = { year: number; month: number | null };
 
@@ -44,8 +50,8 @@ export type ImportedPhone = { value: string; label: string | null };
 export type ImportedRelative = { name: string; relation: string | null; url: string | null };
 
 export type ImportedProfile = {
-  source: ProfileSource;
-  /** The profile's address (https). */
+  source: ProfileSource | DirectorySource;
+  /** The profile's address (https); for a phone directory, the hit's page or the search. */
   url: string;
   name: string | null;
   /** LinkedIn's line under the name. */
@@ -64,6 +70,39 @@ export type ImportedProfile = {
   family: ImportedRelative[];
   /** «11 familiemedlemmer»: shown on Facebook, whether or not the names were read. */
   familyCount: number | null;
+  /** The street address, from a phone directory. */
+  address: ImportedAddress | null;
+};
+
+/** One person in a phone directory's search results. */
+export type DirectoryHit = {
+  name: string;
+  address: ImportedAddress | null;
+  phones: string[];
+  /** The hit's own page on the directory, when it links to one. */
+  url: string | null;
+};
+
+/** A phone directory's search page as the extension read it: the hits on the screen. */
+export type DirectoryResults = {
+  source: DirectorySource;
+  url: string;
+  query: string | null;
+  hits: DirectoryHit[];
+};
+
+export const DIRECTORY_NAMES: Record<DirectorySource, string> = {
+  '1881': '1881',
+  gulesider: 'Gule Sider',
+  '180': '180.no',
+  '1850': '1850'
+};
+
+const DIRECTORY_HOSTS: Record<DirectorySource, string[]> = {
+  '1881': ['1881.no'],
+  gulesider: ['gulesider.no'],
+  '180': ['180.no'],
+  '1850': ['1850.no']
 };
 
 const SOURCE_HOSTS: Record<ProfileSource, string[]> = {
@@ -125,15 +164,109 @@ function fromBase64Url(encoded: string): string {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
-/** The profile in a #p=… fragment (location.hash), or null when there is none or it is not one. */
-export function profileFromHash(hash: string): ImportedProfile | null {
+function hashData(hash: string): unknown {
   const encoded = new URLSearchParams(hash.replace(/^#/, '')).get('p');
   if (!encoded || encoded.length > 200_000) return null;
   try {
-    return profileFromData(JSON.parse(fromBase64Url(encoded)));
+    return JSON.parse(fromBase64Url(encoded)) as unknown;
   } catch {
     return null;
   }
+}
+
+/** The profile in a #p=… fragment (location.hash), or null when there is none or it is not one. */
+export function profileFromHash(hash: string): ImportedProfile | null {
+  return profileFromData(hashData(hash));
+}
+
+/** A phone directory's hits in a #p=… fragment, or null when it is not that. */
+export function directoryFromHash(hash: string): DirectoryResults | null {
+  return directoryFromData(hashData(hash));
+}
+
+/** «Trongseterveien 29» with «7105» and «Stadsbygd», checked; null without a street. */
+function addressFrom(value: unknown): ImportedAddress | null {
+  if (!value || typeof value !== 'object') return null;
+  const a = value as Record<string, unknown>;
+  const street = text(a.street, 255);
+  if (!street) return null;
+  const code = text(a.postal_code, 20);
+  return {
+    street,
+    postal_code: code && /^\d{4}$/.test(code) ? code : null,
+    city: text(a.city, 100)
+  };
+}
+
+const phoneText = (v: unknown): string | null => {
+  const value = text(v, 40);
+  return value && /^\+?[\d\s().-]+$/.test(value) && phoneKey(value).length >= 5 ? value : null;
+};
+
+/** What the extension read on a phone directory, checked; null when it is not that. */
+export function directoryFromData(raw: unknown): DirectoryResults | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  if (data.v !== 1 || data.kind !== 'directory') return null;
+  const source = data.source;
+  if (source !== '1881' && source !== 'gulesider' && source !== '180' && source !== '1850') {
+    return null;
+  }
+  const hosts = DIRECTORY_HOSTS[source];
+  const url = webUrl(data.url, hosts);
+  if (!url) return null;
+  const hits: DirectoryHit[] = [];
+  for (const item of list(data.hits, 40)) {
+    if (!item || typeof item !== 'object') continue;
+    const h = item as Record<string, unknown>;
+    const name = text(h.name, 150);
+    if (!name) continue;
+    const phones = [
+      ...new Set(
+        list(h.phones, 5)
+          .map(phoneText)
+          .filter((p): p is string => !!p)
+      )
+    ];
+    hits.push({ name, address: addressFrom(h.address), phones, url: webUrl(h.url, hosts) });
+  }
+  return { source, url, query: text(data.query, 150), hits };
+}
+
+/** The hit as a profile for «Hent fra profil»: its name, phone numbers and address. */
+export function hitProfile(results: DirectoryResults, hit: DirectoryHit): ImportedProfile {
+  return {
+    source: results.source,
+    url: hit.url ?? results.url,
+    name: hit.name,
+    headline: null,
+    photo: null,
+    location: null,
+    hometown: null,
+    birthday: null,
+    jobs: [],
+    education: [],
+    phones: hit.phones.map((value) => ({ value, label: null })),
+    emails: [],
+    family: [],
+    familyCount: null,
+    address: hit.address
+  };
+}
+
+/** Hits named as searched for first: a directory lists companies and other names too. */
+export function hitsFor(results: DirectoryResults): DirectoryHit[] {
+  const words = (s: string) =>
+    fold(s)
+      .split(/[\s-]+/)
+      .filter(Boolean);
+  const wanted = words(results.query ?? '');
+  if (!wanted.length) return results.hits;
+  const named = (h: DirectoryHit) => {
+    const w = words(h.name);
+    return wanted.every((x) => w.includes(x));
+  };
+  return [...results.hits.filter(named), ...results.hits.filter((h) => !named(h))];
 }
 
 /** What the extension read, checked field by field; null when it is not a profile on its site. */
@@ -214,6 +347,7 @@ export function profileFromData(raw: unknown): ImportedProfile | null {
 
   const count = data.family_count;
   return {
+    address: null,
     source,
     url,
     name: text(data.name, 150),
@@ -304,7 +438,7 @@ export function contactState(
 
 /** The address as one line: «Fjordgata 14, Trondheim». */
 export function addressText(
-  a: Pick<ContactAddress, 'street' | 'postal_code' | 'city' | 'country'>
+  a: Pick<ContactAddress, 'street' | 'postal_code' | 'city'> & { country?: string | null }
 ) {
   const town = [a.postal_code, a.city].filter(Boolean).join(' ');
   return [a.street, town, a.country].filter(Boolean).join(', ');
@@ -325,6 +459,44 @@ export function placeState(
   return same
     ? { state: 'same', now: addressText(same) }
     : { state: 'differs', now: addressText(current[0]) };
+}
+
+/** A street as it is compared: no case, accents, punctuation or spaces («Myrveien 11 D»). */
+const streetKey = (s: string) => fold(s).replace(/[^\p{L}\p{N}]+/gu, '');
+
+/** The same street and number, and the same post code when both have one. */
+export function sameAddress(
+  a: ImportedAddress,
+  b: Pick<ContactAddress, 'street' | 'postal_code'>
+): boolean {
+  if (!b.street || streetKey(a.street) !== streetKey(b.street)) return false;
+  return !a.postal_code || !b.postal_code || a.postal_code === b.postal_code.trim();
+}
+
+/** A street address from a phone directory against where they live now. */
+export function addressState(
+  address: ImportedAddress,
+  addresses: readonly Pick<
+    ContactAddress,
+    'street' | 'postal_code' | 'city' | 'country' | 'moved_out_at'
+  >[]
+): { state: RowState; now: string | null } {
+  if (addresses.some((a) => sameAddress(address, a))) return { state: 'same', now: null };
+  const current = addresses.find((a) => !a.moved_out_at);
+  return current ? { state: 'differs', now: addressText(current) } : { state: 'new', now: null };
+}
+
+/** What a hit has in common with what WhoareYou has about someone: a phone, an address. */
+export function hitMatch(
+  hit: DirectoryHit,
+  have: {
+    fields: readonly Pick<ContactField, 'type' | 'value'>[];
+    addresses: readonly Pick<ContactAddress, 'street' | 'postal_code'>[];
+  }
+): 'phone' | 'address' | null {
+  if (hit.phones.some((p) => contactState('phone', p, have.fields) === 'same')) return 'phone';
+  if (hit.address && have.addresses.some((a) => sameAddress(hit.address!, a))) return 'address';
+  return null;
 }
 
 type Birthday = { birth_day: number | null; birth_month: number | null; birth_year: number | null };

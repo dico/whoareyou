@@ -3410,6 +3410,19 @@
   "people": {
     "import": {
       "title": "Get from profile",
+      "findContact": "Find address and phone",
+      "pickHit": "Pick a result above to see what can be saved.",
+      "sameAddress": "Same address as {name}",
+      "samePhone": "Same phone as {name}",
+      "hitsNone": "No people found on the page. Search for the name on {site}, and click the extension when the results show.",
+      "hitsHint": "Pick the right person. One with the same phone or address as someone you have is picked.",
+      "hits": "Results on {site}",
+      "inGroup": "Added to the group {name}",
+      "newSchool": "Becomes a new school in Groups",
+      "newWorkplace": "Becomes a new workplace in Groups",
+      "addressAdds": "Added as a new address",
+      "address": "Address",
+      "openHit": "Open the page",
       "from": "From {site}. Tick what you want to keep.",
       "openProfile": "Open the profile",
       "who": "About",
@@ -3457,7 +3470,7 @@
       "saved": "Saved {count} from the profile on {name}",
       "someFailed": "Some of it was not saved: {list}. {reason}",
       "none": "No profile to get",
-      "noneText": "Open a profile on LinkedIn or Facebook in Chrome and press «Legg til i WhoareYou» in the toolbar (or Alt+Shift+W). What the profile says comes here, and you choose what to save."
+      "noneText": "Open a profile on LinkedIn or Facebook, or a search on 1881 or Gule Sider, in Chrome and click «Add to WhoareYou» in the toolbar (or Alt+Shift+W). What it says comes here, so you can choose what to save."
     },
     "lifeYears": "{years} (aged {age})",
     "table": {

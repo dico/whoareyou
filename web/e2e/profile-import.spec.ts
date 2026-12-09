@@ -364,3 +364,62 @@ test('without a profile it says how to use the extension; without names it says 
   await expect(page.getByText(/11 familiemedlemmer på Facebook/)).toBeVisible(FIRST);
   await expect(page.getByText(/Åpne «Familiemedlemmer» på Facebook/)).toBeVisible();
 });
+
+test('1881: the hit with the phone of someone you have is picked, and its address is added', async ({
+  page
+}) => {
+  const sent = await fakeImport(page);
+  await page.setViewportSize({ width: 1000, height: 1000 });
+  const hits = {
+    v: 1,
+    kind: 'directory',
+    source: '1881',
+    url: 'https://www.1881.no/?query=marte+haugen',
+    query: 'marte haugen',
+    hits: [
+      {
+        name: 'Marte Haugen',
+        address: { street: 'Storgata 1', postal_code: '0155', city: 'Oslo' },
+        phones: ['998 87 766'],
+        url: 'https://www.1881.no/person/oslo/marte-haugen_1/'
+      },
+      {
+        name: 'Marte Haugen',
+        address: { street: 'Fjellveien 3', postal_code: '7020', city: 'Trondheim' },
+        phones: ['91234567'],
+        url: 'https://www.1881.no/person/trondheim/marte-haugen_2/'
+      }
+    ]
+  };
+  await page.goto('/contacts/import' + hashOf(hits));
+  const list = page.getByRole('radiogroup', { name: 'Treff på 1881' });
+  const second = list.getByRole('radio', { name: /Fjellveien 3/ });
+  await expect(second).toHaveAttribute('aria-checked', 'true', FIRST);
+  await expect(second.getByText('Samme telefon som Marte Haugen')).toBeVisible();
+  await expect(list.getByRole('radio', { name: /Storgata 1/ })).toHaveAttribute(
+    'aria-checked',
+    'false'
+  );
+
+  // Marte has that number already; the address is new and ticked
+  const who = page.getByRole('radiogroup', { name: 'Gjelder' });
+  await expect(who.getByRole('radio', { name: /^Marte Haugen/ })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  const box = (name: string) => page.getByRole('checkbox', { name, exact: true });
+  await expect(box('Adresse')).toBeChecked();
+  await expect(box('Telefon')).toHaveCount(0);
+  await expect(page.getByText('Har allerede: Telefon (91234567)')).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath('profile-import-1881.png'),
+    fullPage: true
+  });
+
+  await page.getByRole('button', { name: 'Lagre det som er krysset av' }).click();
+  await expect(page).toHaveURL(/\/contacts\/p-marte$/, FIRST);
+  const writes = sent.map((s) => `${s.method} ${s.path} ${JSON.stringify(s.body)}`);
+  expect(writes).toEqual([
+    'POST /api/addresses {"contact_uuid":"p-marte","street":"Fjellveien 3","postal_code":"7020","city":"Trondheim"}'
+  ]);
+});

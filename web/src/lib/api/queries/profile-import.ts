@@ -79,6 +79,14 @@ export function addField(
   });
 }
 
+/** A new address where they live (from a phone directory). */
+export function addAddress(
+  uuid: string,
+  values: { street: string; postal_code: string | null; city: string | null }
+): Promise<void> {
+  return apiSend('POST', '/addresses', { contact_uuid: uuid, ...values });
+}
+
 /**
  * The profile's picture, fetched by the server (GET /api/media/remote-image: only public web
  * addresses, only real pictures, at most 10 MB) and uploaded as one of theirs. The first

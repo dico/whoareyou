@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addressState,
   birthdayState,
+  directoryFromHash,
+  hitMatch,
+  hitProfile,
+  hitsFor,
   contactState,
   endDate,
   familyChoice,
@@ -365,5 +370,101 @@ describe('family words', () => {
     expect(related('christine', 'kiara', rels)).toBe(true);
     expect(related('kiara', 'christine', rels)).toBe(true);
     expect(related('christine', 'robert', rels)).toBe(false);
+  });
+});
+
+describe('phone directories (1881, Gule Sider)', () => {
+  const results = {
+    v: 1,
+    kind: 'directory',
+    source: '1881',
+    url: 'https://www.1881.no/?query=harald+andresen',
+    query: 'harald andresen',
+    hits: [
+      {
+        name: 'Eurosko AS',
+        address: { street: 'Liegata 7', postal_code: '3717', city: 'Skien' },
+        phones: []
+      },
+      {
+        name: 'Harald Andresen',
+        address: { street: 'Trongseterveien 29', postal_code: '7105', city: 'Stadsbygd' },
+        phones: ['466 60 279', 'ikke et nummer'],
+        url: 'https://www.1881.no/person/stadsbygd/harald-andresen_1/'
+      },
+      {
+        name: 'Harald Andresen',
+        address: { street: 'Myrveien 11 D', postal_code: 'x', city: 'Nesøya' },
+        phones: ['45411380'],
+        url: 'https://evil.example/'
+      },
+      { name: '', address: null, phones: [] }
+    ]
+  };
+
+  it('reads the hits, drops what is not a number, a post code or the site’s own link', () => {
+    const r = directoryFromHash(hashOf(results));
+    expect(r?.source).toBe('1881');
+    expect(r?.hits).toHaveLength(3);
+    expect(r?.hits[1]).toEqual({
+      name: 'Harald Andresen',
+      address: { street: 'Trongseterveien 29', postal_code: '7105', city: 'Stadsbygd' },
+      phones: ['466 60 279'],
+      url: 'https://www.1881.no/person/stadsbygd/harald-andresen_1/'
+    });
+    expect(r?.hits[2]).toMatchObject({ address: { postal_code: null }, url: null });
+    expect(directoryFromHash(hashOf({ ...results, url: 'https://evil.example/' }))).toBeNull();
+    expect(directoryFromHash(hashOf({ ...results, source: 'finn' }))).toBeNull();
+  });
+
+  it('puts the hits with the searched name first, and makes a profile of one', () => {
+    const r = directoryFromHash(hashOf(results))!;
+    expect(hitsFor(r).map((h) => h.name)).toEqual([
+      'Harald Andresen',
+      'Harald Andresen',
+      'Eurosko AS'
+    ]);
+    const p = hitProfile(r, r.hits[1]);
+    expect(p).toMatchObject({
+      source: '1881',
+      name: 'Harald Andresen',
+      url: 'https://www.1881.no/person/stadsbygd/harald-andresen_1/',
+      phones: [{ value: '466 60 279', label: null }],
+      address: { street: 'Trongseterveien 29', postal_code: '7105', city: 'Stadsbygd' }
+    });
+    expect(hitProfile(r, r.hits[2]).url).toBe(r.url);
+  });
+
+  it('knows a hit by the phone or the address of someone you have', () => {
+    const hit = directoryFromHash(hashOf(results))!.hits[1];
+    const none = { fields: [], addresses: [] };
+    expect(hitMatch(hit, none)).toBeNull();
+    expect(hitMatch(hit, { ...none, fields: [{ type: 'phone', value: '+47 46 66 02 79' }] })).toBe(
+      'phone'
+    );
+    expect(
+      hitMatch(hit, { ...none, addresses: [{ street: 'trongseterveien 29', postal_code: '7105' }] })
+    ).toBe('address');
+    expect(
+      hitMatch(hit, { ...none, addresses: [{ street: 'Trongseterveien 29', postal_code: '7100' }] })
+    ).toBeNull();
+  });
+
+  it('the address: there already, another one where they live now, or none', () => {
+    const a = { street: 'Myrveien 11 D', postal_code: '1397', city: 'Nesøya' };
+    const at = (street: string, moved_out_at: string | null = null) => ({
+      street,
+      postal_code: '1397',
+      city: 'Nesøya',
+      country: null,
+      moved_out_at
+    });
+    expect(addressState(a, [])).toEqual({ state: 'new', now: null });
+    expect(addressState(a, [at('Myrveien 11D')])).toEqual({ state: 'same', now: null });
+    expect(addressState(a, [at('Storgata 1')])).toEqual({
+      state: 'differs',
+      now: 'Storgata 1, 1397 Nesøya'
+    });
+    expect(addressState(a, [at('Storgata 1', '2020-01-01')])).toEqual({ state: 'new', now: null });
   });
 });

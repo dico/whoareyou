@@ -3410,6 +3410,19 @@
   "people": {
     "import": {
       "title": "Hent fra profil",
+      "findContact": "Finn adresse og telefon",
+      "pickHit": "Velg et treff over for å se hva som kan lagres.",
+      "sameAddress": "Samme adresse som {name}",
+      "samePhone": "Samme telefon som {name}",
+      "hitsNone": "Fant ingen personer på siden. Søk på navnet på {site}, og trykk på utvidelsen når treffene vises.",
+      "hitsHint": "Velg den som er riktig person. Har en av dem samme telefon eller adresse som noen du har, er den valgt.",
+      "hits": "Treff på {site}",
+      "inGroup": "Legges i gruppen {name}",
+      "newSchool": "Blir ny skole i Grupper",
+      "newWorkplace": "Blir ny arbeidsplass i Grupper",
+      "addressAdds": "Legges til som ny adresse",
+      "address": "Adresse",
+      "openHit": "Åpne siden",
       "from": "Fra {site}. Kryss av det du vil ta vare på.",
       "openProfile": "Åpne profilen",
       "who": "Gjelder",
@@ -3457,7 +3470,7 @@
       "saved": "Lagret {count} fra profilen på {name}",
       "someFailed": "Noe ble ikke lagret: {list}. {reason}",
       "none": "Ingen profil å hente",
-      "noneText": "Åpne en profil på LinkedIn eller Facebook i Chrome og trykk på «Legg til i WhoareYou» i verktøylinja (eller Alt+Shift+W). Da kommer det som står på profilen hit, så du kan velge hva som skal lagres."
+      "noneText": "Åpne en profil på LinkedIn eller Facebook, eller et søk på 1881 eller Gule Sider, i Chrome og trykk på «Legg til i WhoareYou» i verktøylinja (eller Alt+Shift+W). Da kommer det som står der hit, så du kan velge hva som skal lagres."
     },
     "lifeYears": "{years} ({age} år)",
     "table": {

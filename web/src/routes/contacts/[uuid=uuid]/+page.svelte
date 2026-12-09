@@ -31,6 +31,7 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Phone from '@lucide/svelte/icons/phone';
   import Plus from '@lucide/svelte/icons/plus';
+  import Search from '@lucide/svelte/icons/search';
   import Star from '@lucide/svelte/icons/star';
   import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
@@ -448,6 +449,17 @@
             ? { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() }
             : { label: t('people.edit.addField'), icon: Phone, disabled: true, hint: deniedText() },
           { label: t('people.edit.addAddress'), icon: House, onselect: () => openAddress() },
+          // A search on 1881 in a new tab; the extension brings the hits back (/contacts/import)
+          {
+            label: t('people.import.findContact'),
+            icon: Search,
+            onselect: () =>
+              void window.open(
+                `https://www.1881.no/?query=${encodeURIComponent(name)}`,
+                '_blank',
+                'noopener'
+              )
+          },
           mayRelate
             ? { label: t('people.relation.add'), icon: Users, onselect: () => openRelation() }
             : { label: t('people.relation.add'), icon: Users, disabled: true, hint: deniedText() },
