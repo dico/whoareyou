@@ -338,11 +338,12 @@
 
     const memberships = have?.groups ?? [];
     // Two roles that clash with the same one: only the first changes it, the next is added
-    const claimed = new Set<number>();
+    const claimed: number[] = [];
     incoming.jobs.forEach((job, i) => {
       const found = membershipState(job.company, job.title, job.current, memberships);
-      const taken = found.state === 'differs' && !!found.link && claimed.has(found.link.link_id);
-      if (found.state === 'differs' && found.link) claimed.add(found.link.link_id);
+      const taken =
+        found.state === 'differs' && !!found.link && claimed.includes(found.link.link_id);
+      if (found.state === 'differs' && found.link) claimed.push(found.link.link_id);
       const { state, link } = taken ? { state: 'new' as const, link: null } : found;
       const values = {
         title: job.title,

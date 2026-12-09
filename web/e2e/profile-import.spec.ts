@@ -280,7 +280,10 @@ test('Facebook: found by name, and the family as relationships the right way rou
 
   const writes = sent.map((s) => `${s.method} ${s.path} ${JSON.stringify(s.body)}`);
   expect(writes).toContain('PUT /api/contacts/p-ola {"birth_day":9,"birth_month":1}');
-  expect(writes).toContain('PUT /api/contacts/p-ola {"notes":"Fra Bergen, Hordaland"}');
+  // «Bor i» and «Fra» are lines in the notes, the one after the other
+  expect(writes).toContain(
+    'PUT /api/contacts/p-ola {"notes":"Bor i Myking, Hordaland, Norway\\nFra Bergen, Hordaland"}'
+  );
   // Per is Ola's brother; Marte is Ola's cousin
   expect(writes).toContain(
     'POST /api/relationships {"contact_uuid":"p-ola","related_contact_uuid":"p-per","type":"sibling"}'
