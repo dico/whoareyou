@@ -37,7 +37,13 @@ const text = (v) => (typeof v === 'string' ? v : undefined);
 
 // GET /api/gifts/products — search/list products
 router.get('/products', async (req, res) => {
-  res.json(await listProducts(ctx(req), { search: text(req.query.search), limit: text(req.query.limit) }));
+  res.json(
+    await listProducts(ctx(req), {
+      search: text(req.query.search),
+      url: text(req.query.url),
+      limit: text(req.query.limit)
+    })
+  );
 });
 
 // GET /api/gifts/products/scrape — extract metadata from URL (MUST be before :uuid)

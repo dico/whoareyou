@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <title>WhoareYou – innstillinger</title>
+    <style>
+      body {
+        font: 14px/1.5 system-ui, sans-serif;
+        max-width: 480px;
+        margin: 24px;
+        color: #1f2430;
+      }
+      label {
+        display: block;
+        margin-bottom: 4px;
+        font-weight: 600;
+      }
+      input {
+        width: 100%;
+        padding: 8px;
+        box-sizing: border-box;
+        border: 1px solid #c9ced8;
+        border-radius: 8px;
+        font: inherit;
+      }
+      button {
+        margin-top: 12px;
+        padding: 8px 16px;
+        border: 0;
+        border-radius: 8px;
+        background: #6366f1;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      p.hint {
+        color: #667085;
+      }
+      #saved {
+        margin-left: 8px;
+        color: #15803d;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>WhoareYou</h1>
+    <label for="app">Adressen til WhoareYou</label>
+    <input id="app" type="url" placeholder="https://whoareyou.krokenlab.no" />
+    <p class="hint">
+      Knappen åpner «Legg til fra nettbutikk» her. Bruk for eksempel http://whoareyou.local for å prøve mot dev.
+    </p>
+    <button id="save" type="button">Lagre</button><span id="saved" hidden>Lagret</span>
+    <script src="options.js" type="module"></script>
+  </body>
+</html>

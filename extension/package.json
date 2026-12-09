@@ -1,0 +1,8 @@
+{
+  "name": "whoareyou-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/extract.test.mjs"
+  }
+}

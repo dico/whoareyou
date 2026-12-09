@@ -147,6 +147,23 @@ describe('products', () => {
     expect((await as(ola).get(`/api/gifts/products/${uuid}/links`).expect(200)).body.links).toEqual([]);
   });
 
+  it('?url= finds a product by its own address or one of its links (the extension: «finnes allerede»)', async () => {
+    const own = await newProduct({ name: 'Hodelykt', url: 'https://butikk.example/hodelykt/' });
+    const linked = await newProduct({ name: 'Termos' });
+    await as(ola)
+      .post(`/api/gifts/products/${linked}/links`)
+      .send({ url: 'https://annen.example/termos-1l' })
+      .expect(201);
+    const byUrl = async (url: string) =>
+      ((await as(ola).get(`/api/gifts/products?url=${encodeURIComponent(url)}`).expect(200)).body.products as {
+        uuid: string;
+      }[]).map((p) => p.uuid);
+    expect(await byUrl('https://butikk.example/hodelykt')).toEqual([own]);
+    expect(await byUrl('https://butikk.example/hodelykt/')).toEqual([own]);
+    expect(await byUrl('https://annen.example/termos-1l')).toEqual([linked]);
+    expect(await byUrl('https://annen.example/termos')).toEqual([]);
+  });
+
   it('an uploaded picture becomes the product image', async () => {
     const uuid = await newProduct({ name: 'Genser' });
     const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#4f46e5' } })

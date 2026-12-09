@@ -174,10 +174,14 @@ export async function findWishlist(ctx: MemberCtx, uuid: string): Promise<Row & 
 
 // ── Products ────────────────────────────────────────────────────────────────
 
-/** GET /api/gifts/products?search&limit. gift_count: the gifts (that you may see) that are it. */
+/**
+ * GET /api/gifts/products?search&url&limit. gift_count: the gifts (that you may see) that are it.
+ * `url`: the products with this shop address, as their own or as one of their links (with or
+ * without a trailing slash), so «Legg til fra nettbutikk» can say it is already there.
+ */
 export async function listProducts(
   anyCtx: Ctx,
-  q: { search?: string; limit?: string }
+  q: { search?: string; url?: string; limit?: string }
 ): Promise<{ products: GiftProduct[] }> {
   const ctx = requireMember(anyCtx);
   const limit = Math.min(Number.parseInt(q.limit ?? '') || 50, 200);
@@ -188,6 +192,21 @@ export async function listProducts(
     .orderBy('name')
     .limit(limit);
   if (q.search) query.where('name', 'like', `%${q.search}%`);
+  if (q.url) {
+    const bare = q.url.trim().replace(/\/+$/, '');
+    const urls = [bare, `${bare}/`];
+    query.where((w) =>
+      w
+        .whereIn('gift_products.url', urls)
+        .orWhereExists((e) =>
+          e
+            .select(db.raw('1'))
+            .from('gift_product_links')
+            .whereRaw('gift_product_links.product_id = gift_products.id')
+            .whereIn('gift_product_links.url', urls)
+        )
+    );
+  }
   const rows = (await query) as (GiftProduct & { id: number })[];
   if (!rows.length) return { products: [] };
   const counts = (await db('gift_orders')
