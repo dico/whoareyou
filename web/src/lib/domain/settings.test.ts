@@ -28,7 +28,8 @@ describe('sectionsFor', () => {
       '/profile',
       '/settings/notifications',
       '/settings/security',
-      '/settings/signage'
+      '/settings/signage',
+      '/settings/extension'
     ]);
   });
 

@@ -78,6 +78,8 @@ import {
   upcomingRoute
 } from './http/routes/posts.ts';
 import { remoteImageRoute } from './http/routes/media.ts';
+import { extensionInfoRoute, extensionZipRoute } from './http/routes/extension.ts';
+import { EXTENSION_ZIP_NAME } from './platform/extension-package.ts';
 import { trustProxy } from './http/client-ip.ts';
 import { startSubscribers } from './events/subscribers/index.ts';
 import { v1Bridge } from './events/v1-bridge.ts';
@@ -172,6 +174,10 @@ app.use('/uploads', accessControl);
 // need no login had none before, 8 Dec 2026). The info screen's feed and pictures are
 // left out (above); the screen calls nothing under /api/auth.
 app.use('/api', apiLimiter);
+
+// The Chrome extension for download, and its version (no login: http/routes/extension.ts)
+app.get('/api/extension', extensionInfoRoute);
+app.get(`/api/extension/${EXTENSION_ZIP_NAME}`, extensionZipRoute);
 
 // Auth routes — login/register have a strict rate limit as well
 app.post('/api/auth/login', loginLimiter);

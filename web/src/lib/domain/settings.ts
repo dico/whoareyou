@@ -8,6 +8,7 @@ import type { Component } from 'svelte';
 import Bell from '@lucide/svelte/icons/bell';
 import Bot from '@lucide/svelte/icons/bot';
 import House from '@lucide/svelte/icons/house';
+import Puzzle from '@lucide/svelte/icons/puzzle';
 import Server from '@lucide/svelte/icons/server';
 import DatabaseBackup from '@lucide/svelte/icons/database-backup';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
@@ -27,6 +28,7 @@ export type SettingsPath =
   | '/settings/notifications'
   | '/settings/security'
   | '/settings/signage'
+  | '/settings/extension'
   | '/settings/ai-access'
   | '/settings/household'
   | '/settings/circles'
@@ -79,6 +81,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     desc: 'signage.desc',
     icon: Tv,
     tone: 'teal'
+  },
+  {
+    path: '/settings/extension',
+    label: 'extension.title',
+    desc: 'extension.desc',
+    icon: Puzzle,
+    tone: 'pink'
   },
   {
     path: '/settings/ai-access',

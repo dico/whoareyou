@@ -4085,5 +4085,47 @@
     "reminderSaved": "Reminder saved for {name}",
     "eventSaved": "Life event saved for {name}",
     "show": "Show"
+  },
+  "extension": {
+    "title": "Chrome extension",
+    "desc": "Add gifts from online shops",
+    "intro": "With the extension you add a product from an online shop to WhoareYou as an idea or gift, straight from the page you are looking at. It works in Chrome and Edge on PC and Mac, not on phones.",
+    "installed": "The extension is installed and up to date (version {version}).",
+    "newVersion": "There is a new version of the WhoareYou extension",
+    "newVersionText": "You have version {installed}, the new one is {offered}. Download it and follow the steps under «Update».",
+    "howToUpdate": "How to update",
+    "download": "Download the extension",
+    "downloadNew": "Download the new version",
+    "file": "Zip file, version {version}",
+    "unavailable": "The extension cannot be downloaded right now. {reason}",
+    "copyAddress": "Copy the address",
+    "copied": "The address is copied. Paste it into the address bar.",
+    "copyFailed": "Could not copy. Type the address yourself.",
+    "installTitle": "Install",
+    "install": {
+      "download": "Download the extension. The zip file ends up in «Downloads».",
+      "unzip": "Unzip it to a folder that is left alone, for example «Documents\\WhoareYou-extension»: right-click the zip file, choose «Extract All …» and pick the folder. Don't leave it in «Downloads»: it is often cleaned out, and Chrome needs the folder all the time.",
+      "unzipMac": "On a Mac: double-click the zip file, and move the folder it makes to «Documents».",
+      "open": "Open Chrome, paste this address into the address bar and press Enter (in Edge: edge://extensions):",
+      "developer": "Turn on «Developer mode» at the top right.",
+      "load": "Press «Load unpacked» and pick the folder «WhoareYou-extension».",
+      "pin": "Pin it to the toolbar: press the puzzle piece («Extensions») right of the address bar, then the pin next to «WhoareYou – legg til»."
+    },
+    "useTitle": "Use",
+    "use": {
+      "product": "On a product page in an online shop: press the WhoareYou icon in the toolbar, or Alt+Shift+W. The product opens in WhoareYou, filled in. Pick a picture, and add it as an idea or gift.",
+      "paste": "When you paste a shop link into WhoareYou and the shop shuts us out, the extension fetches the product for you in the background.",
+      "profiles": "Soon: on a LinkedIn or Facebook profile, the same button brings work, education and family into the person in WhoareYou."
+    },
+    "updateTitle": "Update",
+    "updateIntro": "When there is a new version, WhoareYou says so once. Here is what to do:",
+    "update": {
+      "download": "Download the new zip file.",
+      "unzip": "Unzip it into the same folder as last time («Documents\\WhoareYou-extension»). When Windows asks, choose «Replace the files in the destination».",
+      "reload": "Open chrome://extensions and press ↻ («Reload») on «WhoareYou – legg til».",
+      "enable": "Is it turned off? Chrome turns off an extension that asks for new permissions. Turn it on again with the switch."
+    },
+    "installLink": "How to install the extension",
+    "seeHow": "See how"
   }
 }

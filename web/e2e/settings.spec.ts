@@ -273,6 +273,7 @@ test('the hub has a tile per section, and no way to v1 any more', async ({ page 
     /Varsler/,
     /Sikkerhet/,
     /Infoskjerm/,
+    /Chrome-utvidelse/,
     /AI-tilgang/,
     /Husstand og medlemmer/,
     /Kretser/,
@@ -301,7 +302,14 @@ test('a member gets no AI keys or administration on the hub', async ({ page }) =
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/settings');
   const tiles = page.getByRole('navigation', { name: 'Innstillinger' }).getByRole('link');
-  await expect(tiles).toHaveText([/Profil/, /Varsler/, /Sikkerhet/, /Infoskjerm/, /Merkelapper/]);
+  await expect(tiles).toHaveText([
+    /Profil/,
+    /Varsler/,
+    /Sikkerhet/,
+    /Infoskjerm/,
+    /Chrome-utvidelse/,
+    /Merkelapper/
+  ]);
 });
 
 test('a system admin who is limited here gets nothing of the household’s', async ({ page }) => {
@@ -318,6 +326,7 @@ test('a system admin who is limited here gets nothing of the household’s', asy
     /Varsler/,
     /Sikkerhet/,
     /Infoskjerm/,
+    /Chrome-utvidelse/,
     /Systemadministrasjon/
   ]);
 });

@@ -5,8 +5,9 @@
   owner checks the name, price and picture (one of the shop's), and then either adds it as an
   idea or gift (GiftSheet, with the product picked) or just saves the product. A product with
   the same link is offered instead of making a second one. Without #p= the page says how to
-  use the extension. The fragment is read once and then dropped from the address, so a reload
-  does not offer the same product again.
+  use the extension, with a link to how to install it (Innstillinger → Chrome-utvidelse). The
+  fragment is read once and then dropped from the address, so a reload does not offer the
+  same product again.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -26,6 +27,7 @@
   import { productFromHash } from '#lib/domain/product-import.ts';
   import { peekProduct } from '#lib/domain/product-peek.svelte.ts';
   import { errorText } from '#lib/domain/error-text.ts';
+  import { v2Path } from '#lib/domain/nav.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -127,7 +129,13 @@
 
 {#if !incoming}
   <Card>
-    <EmptyState icon={Puzzle} title={t('gifts.add.none')} text={t('gifts.add.noneText')} />
+    <EmptyState icon={Puzzle} title={t('gifts.add.none')} text={t('gifts.add.noneText')}>
+      {#snippet action()}
+        <Button size="sm" href={v2Path('/settings/extension')}>
+          {t('extension.installLink')}
+        </Button>
+      {/snippet}
+    </EmptyState>
   </Card>
 {:else}
   <div class="layout">

@@ -4085,5 +4085,47 @@
     "reminderSaved": "Påminnelse lagret for {name}",
     "eventSaved": "Livshendelse lagret for {name}",
     "show": "Vis"
+  },
+  "extension": {
+    "title": "Chrome-utvidelse",
+    "desc": "Legg til gaver fra nettbutikker",
+    "intro": "Med utvidelsen legger du til et produkt fra en nettbutikk som idé eller gave i WhoareYou, rett fra siden du ser på. Den virker i Chrome og Edge på PC og Mac, ikke på mobilen.",
+    "installed": "Utvidelsen er installert og oppdatert (versjon {version}).",
+    "newVersion": "Det finnes en ny versjon av WhoareYou-utvidelsen",
+    "newVersionText": "Du har versjon {installed}, den nye er {offered}. Last den ned og følg stegene under «Oppdatere».",
+    "howToUpdate": "Slik oppdaterer du",
+    "download": "Last ned utvidelsen",
+    "downloadNew": "Last ned den nye versjonen",
+    "file": "Zip-fil, versjon {version}",
+    "unavailable": "Utvidelsen kan ikke lastes ned akkurat nå. {reason}",
+    "copyAddress": "Kopier adressen",
+    "copied": "Adressen er kopiert. Lim den inn i adresselinja.",
+    "copyFailed": "Fikk ikke kopiert. Skriv adressen selv.",
+    "installTitle": "Installere",
+    "install": {
+      "download": "Last ned utvidelsen. Zip-fila havner i «Nedlastinger».",
+      "unzip": "Pakk den ut til en mappe som får være i fred, for eksempel «Dokumenter\\WhoareYou-utvidelse»: høyreklikk zip-fila, velg «Pakk ut alle …» (Extract All) og velg mappen. Ikke la den ligge i «Nedlastinger»: den blir ofte ryddet, og Chrome trenger mappen hele tiden.",
+      "unzipMac": "På Mac: dobbeltklikk zip-fila, og flytt mappen den lager til «Dokumenter».",
+      "open": "Åpne Chrome, lim inn denne adressen i adresselinja og trykk Enter (i Edge: edge://extensions):",
+      "developer": "Slå på «Utviklermodus» (Developer mode) øverst til høyre.",
+      "load": "Trykk «Last inn upakket» (Load unpacked) og velg mappen «WhoareYou-utvidelse».",
+      "pin": "Fest den i verktøylinja: trykk på puslespillbrikken («Utvidelser») til høyre for adresselinja, og så på nålen ved «WhoareYou – legg til»."
+    },
+    "useTitle": "Bruke",
+    "use": {
+      "product": "På en produktside i en nettbutikk: trykk på WhoareYou-ikonet i verktøylinja, eller Alt+Shift+W. Produktet åpnes i WhoareYou, ferdig utfylt. Velg bilde, og legg det til som idé eller gave.",
+      "paste": "Limer du inn en butikklenke i WhoareYou og butikken stenger oss ute, henter utvidelsen produktet for deg i bakgrunnen.",
+      "profiles": "Snart: på en profil på LinkedIn eller Facebook henter den samme knappen jobb, utdanning og familie inn på personen."
+    },
+    "updateTitle": "Oppdatere",
+    "updateIntro": "Når det kommer en ny versjon, sier WhoareYou fra én gang. Slik gjør du:",
+    "update": {
+      "download": "Last ned den nye zip-fila.",
+      "unzip": "Pakk den ut i den samme mappen som sist («Dokumenter\\WhoareYou-utvidelse»). Når Windows spør, velg «Erstatt filene i målet» (Replace the files).",
+      "reload": "Åpne chrome://extensions og trykk ↻ («Last inn på nytt») på «WhoareYou – legg til».",
+      "enable": "Står den slått av? Chrome slår av en utvidelse som ber om nye tillatelser. Slå den på igjen med bryteren."
+    },
+    "installLink": "Slik installerer du utvidelsen",
+    "seeHow": "Se hvordan"
   }
 }

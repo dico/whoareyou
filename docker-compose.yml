@@ -17,6 +17,9 @@ services:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       # The app → Vite dev server (service web) instead of built files
       - ./nginx.v2-dev.conf:/etc/nginx/v2.conf:ro
+      # The Chrome extension: zipped when downloaded (backend/src/platform/extension-package.ts),
+      # as the image's zip from the build is not here
+      - ./extension:/app/extension:ro
       # Persistent uploads
       - ./uploads:/app/uploads
       # Temp: Monica photos for migration (can be removed after import)

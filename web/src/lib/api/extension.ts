@@ -10,6 +10,7 @@
 //
 // Nothing from it is trusted: the product is checked field by field (productFromData), and
 // an error is only logged, never shown.
+import { createSubscriber } from 'svelte/reactivity';
 import { productFromData, type ImportedProduct } from '#lib/domain/product-import.ts';
 
 const APP = 'whoareyou-app';
@@ -25,6 +26,27 @@ export function extensionVersion(): string | null {
 export function extensionAvailable(): boolean {
   return extensionVersion() !== null;
 }
+
+// The mark is there before the app starts (run_at document_start), but background.js marks
+// open tabs again after the extension is updated and reloaded: watch it, so a notice about
+// an old version goes away by itself.
+const watchMark = createSubscriber((update) => {
+  if (typeof document === 'undefined') return;
+  const observer = new MutationObserver(update);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-whoareyou-extension']
+  });
+  return () => observer.disconnect();
+});
+
+/** The installed extension's version, reactive (in a component or $derived); null without it. */
+export const installedExtension = {
+  get version(): string | null {
+    watchMark();
+    return extensionVersion();
+  }
+};
 
 /** Structured product data, a picture or a price: a bot check's page has none of them. */
 function usable(raw: unknown): ImportedProduct | null {

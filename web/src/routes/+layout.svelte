@@ -42,6 +42,7 @@
   import PostSheets from '#lib/domain/PostSheets.svelte';
   import ProductPeek from '#lib/domain/ProductPeek.svelte';
   import QuickAdd from '#lib/domain/QuickAdd.svelte';
+  import ExtensionNotice from '#lib/domain/ExtensionNotice.svelte';
   import SignIn from '#lib/domain/SignIn.svelte';
   import { onMutationError, queryClient } from '#lib/api/query-client.ts';
   import { startRealtime } from '#lib/api/realtime.svelte.ts';
@@ -232,6 +233,7 @@
     <ProductPeek />
     <PostSheets />
     <QuickAdd bind:sheet={quickAdd} />
+    <ExtensionNotice {path} />
   {/if}
   <Toaster />
   <ConfirmDialog />

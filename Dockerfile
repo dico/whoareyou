@@ -28,7 +28,16 @@ COPY shared/contracts shared/contracts
 COPY backend backend
 RUN npm run check --prefix backend && touch /src/backend-checked
 
-# ── Stage 3: runtime (nginx + API, serves the app at /) ──────────────
+# ── Stage 3: the Chrome extension as a zip ────────────────────────────
+# Made from extension/ with the backend's own code (platform/extension-package.ts: only the
+# files the extension runs on, no tests, package.json or README), so the zip on offer always
+# matches the deployed app. The backend serves it at /api/extension/whoareyou-utvidelse.zip,
+# and the guide in the app (Innstillinger → Chrome-utvidelse) links to it.
+FROM backend-check AS extension
+COPY extension /src/extension
+RUN node backend/src/build-extension-zip.ts /src/extension /src/downloads
+
+# ── Stage 4: runtime (nginx + API, serves the app at /) ──────────────
 FROM node:24-alpine
 
 # Install nginx, and pull security fixes for the base image's system packages
@@ -55,6 +64,9 @@ COPY shared/contracts/src /app/shared/contracts/src
 
 # The app, built in stage 1. nginx serves / from here.
 COPY --from=web /src/web/build /app/web
+
+# The Chrome extension's zip, made in stage 3 (backend/src/platform/extension-package.ts)
+COPY --from=extension /src/downloads /app/downloads
 
 # Nginx config (v2.conf: the app from the built files; dev mounts nginx.v2-dev.conf over it)
 COPY nginx.conf /etc/nginx/nginx.conf
