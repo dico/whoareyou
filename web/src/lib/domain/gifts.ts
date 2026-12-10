@@ -11,7 +11,8 @@ import type {
   HistoryGroup,
   NearOccasion,
   PlanPerson,
-  PlanState
+  PlanState,
+  WishlistItem
 } from '#contracts';
 import type { Component } from 'svelte';
 import CalendarDays from '@lucide/svelte/icons/calendar-days';
@@ -182,6 +183,15 @@ export type ProductRef = {
 
 /** What ProductPicker gives back: a product, or just a title (no product). */
 export type PickedThing = { product: ProductRef } | { title: string };
+
+/** The wish in its panel (WishPeek): where it is, and how it looked when it was opened. */
+export type WishAt = {
+  list: string;
+  /** The list was read with ?bought=1 (the caller's own, «Vis det som er kjøpt»). */
+  bought: boolean;
+  person: { uuid: string; first_name: string };
+  wish: WishlistItem;
+};
 
 /** The title a pick gives a gift or a wish. */
 export function thingTitle(thing: PickedThing | null): string {

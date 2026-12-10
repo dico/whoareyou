@@ -13,13 +13,13 @@
   import type { WishlistItem, WishlistShareList } from '#contracts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { familyQuery, sharesQuery, wishlistsQuery } from '#lib/api/queries/gifts.ts';
-  import { shareFor } from '#lib/domain/gifts.ts';
+  import { shareFor, type WishAt } from '#lib/domain/gifts.ts';
   import GiftsNav from '#lib/domain/GiftsNav.svelte';
   import PersonPicker from '#lib/domain/PersonPicker.svelte';
   import type { Picked } from '#lib/domain/people.ts';
   import WishlistCard from '#lib/domain/WishlistCard.svelte';
   import WishlistShareSheet from '#lib/domain/WishlistShareSheet.svelte';
-  import WishPeek, { type WishAt } from '#lib/domain/WishPeek.svelte';
+  import WishPeek from '#lib/domain/WishPeek.svelte';
   import WishSheet from '#lib/domain/WishSheet.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';

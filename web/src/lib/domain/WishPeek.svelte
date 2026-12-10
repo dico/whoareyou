@@ -10,19 +10,6 @@
   wishes what is bought. Mounted by the page; `at` is the wish shown (null: closed), and the
   wish is read from the same query as the list, so it follows every change.
 -->
-<script lang="ts" module>
-  import type { WishlistItem } from '#contracts';
-
-  /** The wish in the panel: where it is, and how it looked when it was opened. */
-  export type WishAt = {
-    list: string;
-    /** The list was read with ?bought=1 (the caller's own, «Vis det som er kjøpt»). */
-    bought: boolean;
-    person: { uuid: string; first_name: string };
-    wish: WishlistItem;
-  };
-</script>
-
 <script lang="ts">
   import { untrack } from 'svelte';
   import { afterNavigate } from '$app/navigation';
@@ -60,7 +47,7 @@
   import Thumb from '#lib/ui/Thumb.svelte';
   import Toggle from '#lib/ui/Toggle.svelte';
   import { safeHref } from '#lib/safe-href.ts';
-  import { thingTitle, type PickedThing } from './gifts.ts';
+  import { thingTitle, type PickedThing, type WishAt } from './gifts.ts';
   import MergeProductSheet from './MergeProductSheet.svelte';
   import { closePeek, peekState } from './peek.svelte.ts';
   import ProductPicker from './ProductPicker.svelte';
@@ -311,7 +298,8 @@
         <Toggle
           label={t('gifts.wish.onLinks')}
           bind:checked={onLinks}
-          onchange={(e) => put({ on_shared_links: e.currentTarget.checked })}
+          onchange={(e: Event) =>
+            put({ on_shared_links: (e.currentTarget as HTMLInputElement).checked })}
         />
         {#if wish.bought_by_other}
           <p class="note">{t('gifts.wish.boughtByOtherHint')}</p>
@@ -319,7 +307,8 @@
           <Toggle
             label={t('gifts.sheet.fulfilled')}
             bind:checked={fulfilled}
-            onchange={(e) => put({ is_fulfilled: e.currentTarget.checked })}
+            onchange={(e: Event) =>
+              put({ is_fulfilled: (e.currentTarget as HTMLInputElement).checked })}
           />
         {/if}
       </div>
