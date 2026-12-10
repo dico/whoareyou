@@ -3,7 +3,8 @@
   list from his mother), in one column as wide as the page. A wish can be a shop link, which
   becomes a product with picture and price. «Del» (on the page or on a list) makes a link
   that shows the lists without a login, for grandparents; how many links there are stands on
-  «Del», and the links themselves (copy, change, stop) are in its sheet.
+  «Del», and the links themselves (copy, change, stop) are in its sheet. A press on a wish
+  opens it in a panel (WishPeek), with its product and everything to change on the wish.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -18,6 +19,7 @@
   import type { Picked } from '#lib/domain/people.ts';
   import WishlistCard from '#lib/domain/WishlistCard.svelte';
   import WishlistShareSheet from '#lib/domain/WishlistShareSheet.svelte';
+  import WishPeek, { type WishAt } from '#lib/domain/WishPeek.svelte';
   import WishSheet from '#lib/domain/WishSheet.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
@@ -81,10 +83,10 @@
     return list.sort((a, b) => a.first_name.localeCompare(b.first_name, 'nb'));
   });
 
-  // The sheets: a wish, or picking whose new list it is.
+  // The sheets: a new wish, or picking whose new list it is; and the panel with a wish.
   let wishOpen = $state(false);
   let wishPerson = $state<Person>({ uuid: '', first_name: '', last_name: null, avatar: null });
-  let wishEdit = $state<WishlistItem | null>(null);
+  let peeked = $state<WishAt | null>(null);
   let pickOpen = $state(false);
   let picked = $state<Picked | null>(null);
 
@@ -92,13 +94,11 @@
 
   function addWish(person: Person) {
     wishPerson = person;
-    wishEdit = null;
     wishOpen = true;
   }
-  function editWish(person: Person, wish: WishlistItem) {
-    wishPerson = person;
-    wishEdit = wish;
-    wishOpen = true;
+  function openWish(person: Person, wish: WishlistItem, bought: boolean) {
+    const list = listOf.get(person.uuid);
+    if (list) peeked = { list, bought, person, wish };
   }
 
   // Sharing: a link that exists, or a new one for these people.
@@ -148,8 +148,9 @@
           {person}
           list={listOf.get(person.uuid) ?? null}
           shared={Boolean(shareFor(person.uuid, links))}
+          current={peeked?.person.uuid === person.uuid ? peeked.wish.id : null}
           onadd={() => addWish(person)}
-          onedit={(wish: WishlistItem) => editWish(person, wish)}
+          onopen={(wish: WishlistItem, bought: boolean) => openWish(person, wish, bought)}
           onshare={() => openShare(shareFor(person.uuid, links) ?? null, [person.uuid])}
         />
       {/each}
@@ -157,12 +158,9 @@
   </section>
 {/snippet}
 
-<WishSheet
-  bind:open={wishOpen}
-  person={wishPerson}
-  list={listOf.get(wishPerson.uuid) ?? null}
-  wish={wishEdit}
-/>
+<WishSheet bind:open={wishOpen} person={wishPerson} list={listOf.get(wishPerson.uuid) ?? null} />
+
+<WishPeek bind:at={peeked} />
 
 <WishlistShareSheet
   bind:open={shareOpen}

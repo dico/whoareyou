@@ -371,7 +371,7 @@ test('wishlists: ours and others’, with the fulfilled ones tucked away', async
   ]);
 });
 
-test('a wish with a product opens the product’s panel, a wish in words opens the wish', async ({
+test('a wish opens in its own panel: the product, the notes, the switches, ⋯ and «Slett ønske»', async ({
   page
 }) => {
   const uuid = '3f6b1c2e-8d4a-4f1b-9c7e-2a5d6e8f0b14';
@@ -399,33 +399,110 @@ test('a wish with a product opens the product’s panel, a wish in words opens t
         product: {
           uuid,
           name,
-          description: null,
-          url: null,
+          description: 'Piké i bomull, marineblå',
+          url: 'https://www.zalando.no/polo',
           image_url: null,
           default_price: '450.00',
           currency_code: 'NOK'
         },
-        links: [],
+        links: [
+          {
+            id: 1,
+            url: 'https://www.boozt.com/no/polo',
+            store_name: 'Boozt',
+            price: '399.00'
+          }
+        ],
         orders: [],
-        wishlist_items: []
+        wishlist_items: [
+          {
+            title: name,
+            notes: null,
+            is_fulfilled: false,
+            contact_uuid: 'p-kari',
+            first_name: 'Kari',
+            last_name: 'Nordby'
+          },
+          {
+            title: name,
+            notes: null,
+            is_fulfilled: false,
+            contact_uuid: 'p-ola',
+            first_name: 'Ola',
+            last_name: 'Nordby'
+          }
+        ]
       }
     })
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/gifts/wishlists');
-  await page.getByRole('link', { name: new RegExp(name) }).click(FIRST);
-  const peek = page.getByRole('region', { name: `Produktet ${name}` });
-  await expect(peek.getByRole('button', { name: 'Endre' })).toBeVisible();
+  // No pen and no house on the row: the row opens the wish.
+  await expect(page.getByRole('button', { name: /Bare hjemme/ })).toHaveCount(0, FIRST);
+  await page.getByRole('button', { name }).click(FIRST);
+  const panel = page.getByRole('region', { name: `Ønsket ${name}` });
+  await expect(panel.getByRole('heading', { name })).toBeVisible();
+  await expect(panel.getByText('Kari ønsker seg')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Endre' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Åpne siden' })).toHaveAttribute(
+    'href',
+    `/gifts/products/${uuid}`
+  );
+  await expect(panel.getByRole('link', { name: /Boozt/ })).toBeVisible();
+  await expect(panel.getByText('Ola Nordby')).toBeVisible();
+  await expect(page.getByRole('button', { name })).toHaveAttribute('aria-current', 'true');
   await expect(page).toHaveURL(/\/gifts\/wishlists$/);
-  await page.keyboard.press('Escape');
-  await expect(peek).toBeHidden();
+  await page.screenshot({ path: 'test-results/wish-panel-desktop.png' });
 
-  // The pen beside it, and a wish that is only words, open the wish.
-  await page.getByRole('button', { name: `Rediger ønske: ${name}` }).click();
-  await expect(page.getByRole('dialog', { name: 'Rediger ønske' })).toBeVisible();
+  // The wish's own fields save as they change: the notes when the field is left.
+  const put = () => sentTo('PUT', '/api/gifts/wishlists/w-kari/items/10');
+  await panel.getByRole('textbox', { name: 'Ønskenotater' }).fill('Str. M');
+  await panel.getByRole('switch', { name: 'Del utenfor husstanden' }).uncheck();
+  await expect.poll(put).toEqual([{ notes: 'Str. M' }, { on_shared_links: false }]);
+  await expect(panel.getByText('Lagret')).toBeVisible();
+  await panel.getByRole('switch', { name: 'Oppfylt' }).check();
+  await expect.poll(put).toHaveLength(3);
+  expect(put()[2]).toEqual({ is_fulfilled: true });
+
+  // ⋯ has what is rarer: another product for this wish, or merging the product.
+  await panel.getByRole('button', { name: 'Flere valg' }).click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Slå sammen med et annet produkt' })
+  ).toBeVisible();
+  await page.screenshot({ path: 'test-results/wish-panel-menu.png' });
+  await page.getByRole('menuitem', { name: 'Bytt produkt' }).click();
+  const swap = page.getByRole('dialog', { name: 'Bytt produkt' });
+  await swap.getByRole('combobox', { name: 'Nytt produkt' }).fill('Hodelykt');
+  await page.getByRole('option', { name: 'Bruk «Hodelykt»' }).click();
+  await swap.getByRole('button', { name: 'Bytt produkt' }).click();
+  await expect(swap).toBeHidden();
+  expect(put()[3]).toEqual({ title: 'Hodelykt', product_uuid: null });
+
+  // Escape closes it, and another wish opens in its place.
   await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
   await page.getByRole('button', { name: /^Ullpledd/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Rediger ønske' })).toBeVisible();
+  const other = page.getByRole('region', { name: 'Ønsket Ullpledd' });
+  await expect(other.getByRole('textbox', { name: 'Ønskenotater' })).toHaveValue(
+    'Grått eller blått'
+  );
+  await other.getByRole('button', { name: 'Slett ønske' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Slett' }).click();
+  await expect(other).toBeHidden();
+  expect(sentTo('DELETE', '/api/gifts/wishlists/w-kari/items/11')).toHaveLength(1);
+});
+
+test('at phone width the wish opens as a sheet from the bottom', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/gifts/wishlists');
+  await page.getByRole('button', { name: /^Kaffekopper fra Figgjo/ }).click(FIRST);
+  const panel = page.getByRole('region', { name: 'Ønsket Kaffekopper fra Figgjo' });
+  await expect(panel.getByRole('switch', { name: 'Del utenfor husstanden' })).toBeChecked();
+  await expect(panel.getByRole('button', { name: 'Slett ønske' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/wish-panel-phone.png' });
+  await panel.getByRole('button', { name: 'Flere valg' }).click();
+  await expect(page.getByRole('dialog', { name: 'Flere valg' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/wish-panel-phone-menu.png' });
 });
 
 test('a sheet that starts with a search has the cursor in it', async ({ page }) => {
@@ -440,17 +517,14 @@ test('a sheet that starts with a search has the cursor in it', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(recipient).toBeHidden();
 
-  // A wish that is there starts without a cursor; a new one in «Ønske», also when the field
-  // stayed from the last time the sheet was open.
+  // A new wish starts in «Ønske», also the second time the sheet opens.
   await page.goto('/gifts/wishlists');
-  await page.getByRole('button', { name: /^Ullpledd/ }).click(FIRST);
-  const edit = page.getByRole('dialog', { name: 'Rediger ønske' });
-  await edit.getByRole('button', { name: 'Tøm' }).click();
-  await expect(edit.getByRole('combobox', { name: 'Ønske' })).not.toBeFocused();
-  await edit.getByRole('button', { name: 'Avbryt' }).click();
-  await expect(edit).toBeHidden();
-  await page.getByRole('button', { name: 'Legg til ønske for Ola Nordby' }).click();
+  await page.getByRole('button', { name: 'Legg til ønske for Ola Nordby' }).click(FIRST);
   const wish = page.getByRole('dialog', { name: 'Legg til ønske' });
+  await expect(wish.getByRole('combobox', { name: 'Ønske' })).toBeFocused();
+  await wish.getByRole('button', { name: 'Avbryt' }).click();
+  await expect(wish).toBeHidden();
+  await page.getByRole('button', { name: 'Legg til ønske for Ola Nordby' }).click();
   await expect(wish.getByRole('combobox', { name: 'Ønske' })).toBeFocused();
 });
 

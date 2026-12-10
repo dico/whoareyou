@@ -1,27 +1,23 @@
 <!--
   One person's wishlist as a card: their wishes (open ones first, by priority), each with
   picture, notes and price, «Ønske» to add one, and «Del» to send it as a link (says
-  «delt med lenke» when it is). Each wish has a quick «Bare hjemme» switch beside it: off
-  the shared links, for dearer wishes the household keeps to itself (the owner's decision,
-  8 Dec), and the pill says so on the wish. Wishes that came true hide behind «Vis oppfylte».
+  «delt med lenke» when it is). A wish kept off the shared links (for dearer wishes the
+  household keeps to itself, the owner's decision of 8 Dec) says «Bare hjemme» under its
+  title. Wishes that came true hide behind «Vis oppfylte».
   On your own list it is «Vis det som er kjøpt», off by default so nothing is spoiled by
   accident: it also shows what others marked as bought by hand (?bought=1), which you can
-  see but not undo. The page owns the sheets (onadd, onedit, onshare).
-  A wish with a product opens the product's panel (ProductPeek: «Endre» puts its name, price
-  and picture right; ⌘/Ctrl-click opens the page), with a pen for the wish itself; a wish
-  that is only text opens the wish (the owner's note, 9 Dec).
+  see but not undo. The page owns the sheets and the panel (onadd, onopen, onshare).
+  A press on a wish opens it in a panel (WishPeek) with its product, notes, switches and
+  «Slett ønske» in one place (the owner's note, 11 Dec); the open one is marked.
 -->
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import House from '@lucide/svelte/icons/house';
-  import PenLine from '@lucide/svelte/icons/pen-line';
+  import { createQuery } from '@tanstack/svelte-query';
   import Plus from '@lucide/svelte/icons/plus';
   import Share from '@lucide/svelte/icons/share-2';
   import type { WishlistItem } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
-  import { saveWish, wishlistQuery } from '#lib/api/queries/gifts.ts';
+  import { wishlistQuery } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
@@ -30,17 +26,16 @@
   import IconButton from '#lib/ui/IconButton.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
-  import { toast } from '#lib/ui/toast.svelte.ts';
   import { wishCount } from './gifts.ts';
   import { fullName } from './people.ts';
-  import { productPeekLink } from './product-peek.svelte.ts';
 
   let {
     person,
     list,
     shared = false,
+    current = null,
     onadd,
-    onedit,
+    onopen,
     onshare
   }: {
     person: { uuid: string; first_name: string; last_name: string | null; avatar: string | null };
@@ -48,8 +43,11 @@
     list: string | null;
     /** A link shows their list. */
     shared?: boolean;
+    /** The wish open in the panel. */
+    current?: number | null;
     onadd: () => void;
-    onedit: (wish: WishlistItem) => void;
+    /** With whether the list was read with what others bought (?bought=1). */
+    onopen: (wish: WishlistItem, bought: boolean) => void;
     onshare: () => void;
   } = $props();
 
@@ -57,8 +55,9 @@
   /** The caller's own list: what others bought for them stays hidden until they ask. */
   const own = $derived(Boolean(me.data && me.data.user.linked_contact_uuid === person.uuid));
   let showDone = $state(false);
+  const bought = $derived(own && showDone);
   const detail = createQuery(() => ({
-    ...wishlistQuery(list ?? '', own && showDone),
+    ...wishlistQuery(list ?? '', bought),
     enabled: Boolean(list)
   }));
   const items = $derived(detail.data?.items ?? []);
@@ -76,23 +75,6 @@
       .filter(Boolean)
       .join(' · ')
   );
-
-  const save = createMutation(() => saveWish);
-  function toggleLinks(wish: WishlistItem) {
-    if (!list) return;
-    const on = !wish.on_shared_links;
-    save.mutate(
-      { list, id: wish.id, values: { on_shared_links: on } },
-      {
-        onSuccess: () =>
-          toast(
-            on
-              ? t('gifts.wish.nowOnLinks', { title: wish.title })
-              : t('gifts.wish.nowHome', { title: wish.title })
-          )
-      }
-    );
-  }
 </script>
 
 <Card flush>
@@ -120,7 +102,13 @@
       {#each showDone ? [...open, ...done] : open as wish (wish.id)}
         {@const atHome = !wish.on_shared_links}
         <li class="row" class:done={wish.is_fulfilled}>
-          {#snippet body()}
+          <!-- The wish in its panel: product, notes, switches and «Slett ønske». -->
+          <button
+            type="button"
+            class="main"
+            aria-current={wish.id === current || undefined}
+            onclick={() => onopen(wish, bought)}
+          >
             <Thumb src={mediaUrl(wish.product_image_url)} />
             <span class="text">
               <span class="title">{wish.title}</span>
@@ -139,43 +127,7 @@
             {#if wish.default_price}
               <span class="price">{formatKroner(wish.default_price)}</span>
             {/if}
-          {/snippet}
-          {#if wish.product_uuid}
-            <!-- A product opens its panel (name, price, pictures: «Endre»), as in the plan. -->
-            <a
-              class="main"
-              href={resolve('/gifts/products/[uuid=uuid]', { uuid: wish.product_uuid })}
-              onclick={productPeekLink(wish.product_uuid)}
-            >
-              {@render body()}
-            </a>
-            <IconButton
-              icon={PenLine}
-              size="sm"
-              variant="ghost"
-              label={`${t('gifts.editWish')}: ${wish.title}`}
-              onclick={() => onedit(wish)}
-            />
-          {:else}
-            <button type="button" class="main" onclick={() => onedit(wish)}>
-              {@render body()}
-            </button>
-          {/if}
-          {#if !wish.is_fulfilled}
-            <!-- On the shared links, or only for the household: one tap either way. -->
-            <button
-              type="button"
-              class="home"
-              class:on={atHome}
-              aria-pressed={atHome}
-              aria-label={t('gifts.wish.homeOnlyFor', { title: wish.title })}
-              title={atHome ? t('gifts.wish.homeHint') : t('gifts.wish.linksHint')}
-              onclick={() => toggleLinks(wish)}
-            >
-              <House />
-              {#if atHome}<span>{t('gifts.wish.homeOnly')}</span>{/if}
-            </button>
-          {/if}
+          </button>
         </li>
       {/each}
     </ul>
@@ -240,26 +192,23 @@
     list-style: none;
   }
 
-  .row {
+  .main {
     display: flex;
     align-items: center;
-    gap: var(--s2);
-    padding-right: var(--s3);
+    gap: var(--s3);
+    width: 100%;
+    min-height: var(--tap);
+    padding: var(--s2) var(--card-pad);
+    text-align: left;
   }
 
-  .row:hover {
+  .main:hover {
     background: var(--surface-hover);
   }
 
-  .main {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: var(--s3);
-    min-width: 0;
-    min-height: var(--tap);
-    padding: var(--s2) 0 var(--s2) var(--card-pad);
-    text-align: left;
+  /* The wish open in the panel */
+  .main[aria-current='true'] {
+    background: var(--primary-subtle);
   }
 
   .done .main {
@@ -286,41 +235,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* «Bare hjemme»: a quiet house when the wish is on the links, a pill with the words when not. */
-  .home {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    gap: var(--s1);
-    min-width: var(--control-h-sm);
-    height: var(--control-h-sm);
-    padding: 0 var(--s2);
-    border: var(--hairline) dashed var(--border-strong);
-    border-radius: var(--radius-full);
-    color: var(--text-3);
-    font-size: var(--t-xs);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .home:hover {
-    border-color: var(--primary);
-    color: var(--primary);
-  }
-
-  .home.on {
-    border-style: solid;
-    border-color: transparent;
-    background: var(--primary-subtle);
-    color: var(--primary);
-  }
-
-  .home :global(.lucide) {
-    width: 14px;
-    height: 14px;
-  }
-
   .toggle {
     padding: var(--s2) var(--card-pad) var(--s3);
     color: var(--primary);
@@ -334,22 +248,15 @@
     font-size: var(--t-sm);
   }
 
-  /* On the phone the pill is only the house, and the words go under the title instead, so
-     the title keeps its width. */
+  /* «Bare hjemme» under the title: kept off the shared links. */
   .home-note {
-    display: none;
     color: var(--primary);
     font-weight: 550;
   }
 
   @media (width <= 767px) {
-    .label,
-    .home.on span {
+    .label {
       display: none;
-    }
-
-    .home-note {
-      display: inline;
     }
   }
 </style>

@@ -1,0 +1,489 @@
+<!--
+  A wish in a panel (PeekPanel: at the right, a sheet from the bottom on a phone), opened by a
+  press on the wish on «Ønskelister», so everything about it is in one place (the owner's
+  note, 11 Dec). At the top the product: picture (large in the PhotoViewer), name, price,
+  «Endre» (ProductSheet), «Åpne siden», and ⋯ with «Bytt produkt» (only this wish gets
+  another product) and «Slå sammen med et annet produkt» (MergeProductSheet). Under it the
+  wish itself: its notes (saved when you leave the field or close the panel), «Del utenfor
+  husstanden» and «Oppfylt» (saved at once), and «Slett ønske». Last the product's shops and
+  who else wishes for it. The product's history is on its page: it would tell the one who
+  wishes what is bought. Mounted by the page; `at` is the wish shown (null: closed), and the
+  wish is read from the same query as the list, so it follows every change.
+-->
+<script lang="ts" module>
+  import type { WishlistItem } from '#contracts';
+
+  /** The wish in the panel: where it is, and how it looked when it was opened. */
+  export type WishAt = {
+    list: string;
+    /** The list was read with ?bought=1 (the caller's own, «Vis det som er kjøpt»). */
+    bought: boolean;
+    person: { uuid: string; first_name: string };
+    wish: WishlistItem;
+  };
+</script>
+
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import Merge from '@lucide/svelte/icons/merge';
+  import Package from '@lucide/svelte/icons/package';
+  import PenLine from '@lucide/svelte/icons/pen-line';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import { mediaUrl } from '#lib/api/media.ts';
+  import {
+    deleteWish,
+    productQuery,
+    saveWish,
+    wishlistQuery,
+    type WishValues
+  } from '#lib/api/queries/gifts.ts';
+  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import Button from '#lib/ui/Button.svelte';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import { formatKroner, formatList } from '#lib/ui/format.ts';
+  import FormError from '#lib/ui/FormError.svelte';
+  import IconButton from '#lib/ui/IconButton.svelte';
+  import List from '#lib/ui/List.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
+  import type { MenuItem } from '#lib/ui/menu.ts';
+  import PeekPanel from '#lib/ui/PeekPanel.svelte';
+  import PhotoViewer from '#lib/ui/PhotoViewer.svelte';
+  import Row from '#lib/ui/Row.svelte';
+  import Sheet from '#lib/ui/Sheet.svelte';
+  import Textarea from '#lib/ui/Textarea.svelte';
+  import Thumb from '#lib/ui/Thumb.svelte';
+  import Toggle from '#lib/ui/Toggle.svelte';
+  import { safeHref } from '#lib/safe-href.ts';
+  import { thingTitle, type PickedThing } from './gifts.ts';
+  import MergeProductSheet from './MergeProductSheet.svelte';
+  import { closePeek, peekState } from './peek.svelte.ts';
+  import ProductPicker from './ProductPicker.svelte';
+  import { closeProductPeek, productPeekState } from './product-peek.svelte.ts';
+  import ProductSheet from './ProductSheet.svelte';
+  import { errorText } from './error-text.ts';
+
+  let { at = $bindable(null) }: { at: WishAt | null } = $props();
+
+  const open = $derived(at !== null);
+  const key = $derived(at ? `${at.list}:${at.wish.id}` : '');
+  const listQuery = createQuery(() => ({
+    ...wishlistQuery(at?.list ?? '', at?.bought ?? false),
+    enabled: open
+  }));
+  /** The wish as the list has it now; as it was opened until then (or once it is gone). */
+  const wish = $derived(
+    at ? (listQuery.data?.items.find((i) => i.id === at?.wish.id) ?? at.wish) : null
+  );
+  const productUuid = $derived(wish?.product_uuid ?? '');
+  const detail = createQuery(() => ({
+    ...productQuery(productUuid),
+    enabled: open && productUuid !== ''
+  }));
+  const data = $derived(productUuid ? detail.data : undefined);
+  const product = $derived(data?.product ?? null);
+
+  const name = $derived(product?.name ?? wish?.title ?? '');
+  const price = $derived(product?.default_price ?? wish?.default_price ?? null);
+  const description = $derived(product?.description ?? wish?.product_description ?? null);
+  const picture = $derived(mediaUrl(product?.image_url ?? wish?.product_image_url ?? null));
+  const photos = $derived(picture ? [{ src: picture, alt: name }] : []);
+  const pageHref = $derived(
+    productUuid ? resolve('/gifts/products/[uuid=uuid]', { uuid: productUuid }) : ''
+  );
+
+  /** The product's own link first, then the other shops. */
+  const shops = $derived([
+    ...(product?.url || wish?.product_url
+      ? [{ key: 'own', url: product?.url ?? wish?.product_url ?? '', name: null, price: null }]
+      : []),
+    ...(data?.links ?? []).map((l) => ({
+      key: String(l.id),
+      url: l.url,
+      name: l.store_name,
+      price: l.price
+    }))
+  ]);
+  /** Others with the same product on their list. */
+  const others = $derived(
+    (data?.wishlist_items ?? [])
+      .filter((w) => w.contact_uuid !== at?.person.uuid)
+      .map((w) => [w.first_name, w.last_name].filter(Boolean).join(' '))
+  );
+
+  /** «xxl.no» from a shop link (the link itself if it is not one). */
+  function hostOf(url: string): string {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return url;
+    }
+  }
+
+  // The wish's own fields. The notes are what is being written, so they are read only when
+  // another wish opens; the switches follow the list.
+  const save = createMutation(() => saveWish);
+  const remove = createMutation(() => deleteWish);
+  let notes = $state('');
+  let savedNotes = '';
+  let notesSaved = $state(false);
+  let onLinks = $state(true);
+  let fulfilled = $state(false);
+  let failure = $state('');
+
+  $effect.pre(() => {
+    if (!key) return;
+    untrack(() => {
+      notes = at?.wish.notes ?? '';
+      savedNotes = notes;
+      notesSaved = false;
+      failure = '';
+    });
+  });
+  $effect.pre(() => {
+    onLinks = wish ? Boolean(wish.on_shared_links) : true;
+    fulfilled = Boolean(wish?.is_fulfilled);
+  });
+
+  function put(values: WishValues, done?: () => void) {
+    if (!at) return;
+    failure = '';
+    save.mutate(
+      { list: at.list, id: at.wish.id, values },
+      {
+        onSuccess: done,
+        onError: (error) => {
+          failure = t('ui.failed', { reason: errorText(error) });
+          onLinks = wish ? Boolean(wish.on_shared_links) : true;
+          fulfilled = Boolean(wish?.is_fulfilled);
+        }
+      }
+    );
+  }
+
+  function saveNotes() {
+    if (notes.trim() === savedNotes.trim()) return;
+    savedNotes = notes;
+    put({ notes: notes.trim() || null }, () => (notesSaved = true));
+  }
+
+  function close() {
+    saveNotes();
+    at = null;
+  }
+
+  async function drop() {
+    if (!at) return;
+    const { list, wish: shown } = at;
+    const ok = await confirmDialog({
+      title: t('gifts.sheet.deleteWish'),
+      text: t('gifts.sheet.deleteWishText', { title: wish?.title ?? shown.title }),
+      confirmLabel: t('gifts.sheet.delete'),
+      danger: true
+    });
+    if (ok) remove.mutate({ list, id: shown.id }, { onSuccess: () => (at = null) });
+  }
+
+  // «Bytt produkt»: only this wish, the product stays as it is for everything else.
+  let swapOpen = $state(false);
+  let swapTo = $state<PickedThing | null>(null);
+  let swapFailure = $state('');
+  $effect.pre(() => {
+    if (swapOpen) untrack(() => ((swapTo = null), (swapFailure = '')));
+  });
+
+  function swap(event: SubmitEvent) {
+    event.preventDefault();
+    const title = thingTitle(swapTo);
+    if (!swapTo || !title) {
+      swapFailure = t('gifts.swapNeedProduct');
+      return;
+    }
+    if ('product' in swapTo && swapTo.product.uuid === productUuid) {
+      swapFailure = t('gifts.swapSameProduct');
+      return;
+    }
+    if (!at) return;
+    swapFailure = '';
+    save.mutate(
+      {
+        list: at.list,
+        id: at.wish.id,
+        values: { title, product_uuid: 'product' in swapTo ? swapTo.product.uuid : null }
+      },
+      {
+        onSuccess: () => (swapOpen = false),
+        onError: (error) => (swapFailure = t('ui.failed', { reason: errorText(error) }))
+      }
+    );
+  }
+
+  let viewerOpen = $state(false);
+  let editOpen = $state(false);
+  let mergeOpen = $state(false);
+
+  const more = $derived<MenuItem[]>([
+    { label: t('gifts.swapProduct'), icon: Package, onselect: () => (swapOpen = true) },
+    ...(productUuid
+      ? [
+          {
+            label: t('gifts.planner.got.mergeProduct'),
+            icon: Merge,
+            onselect: () => (mergeOpen = true)
+          }
+        ]
+      : [])
+  ]);
+
+  // The right side holds one panel: a person's or a product's panel takes over.
+  $effect(() => {
+    if (peekState.stack.length || productPeekState.uuid) untrack(close);
+  });
+  $effect(() => {
+    if (key) untrack(() => (closePeek(), closeProductPeek()));
+  });
+  afterNavigate(() => {
+    if (untrack(() => at)) close();
+  });
+</script>
+
+<PeekPanel
+  {open}
+  label={t('gifts.wish.of', { title: name })}
+  kicker={at ? t('gifts.wish.panel', { name: at.person.first_name }) : ''}
+  current={key}
+  onclose={close}
+>
+  {#if wish}
+    <div class="hero">
+      {#if picture}
+        <button
+          type="button"
+          class="picture"
+          aria-label={t('gifts.productPage.openImage')}
+          onclick={() => (viewerOpen = true)}
+        >
+          <Thumb size="fill" src={picture} alt={name} />
+        </button>
+      {:else}
+        <div class="picture"><Thumb size="fill" /></div>
+      {/if}
+      <div class="who">
+        <h2>{name}</h2>
+        {#if price}<p class="price">{formatKroner(price)}</p>{/if}
+      </div>
+    </div>
+
+    <div class="actions">
+      {#if productUuid}
+        <Button icon={PenLine} onclick={() => (editOpen = true)}>
+          {t('gifts.productPage.edit')}
+        </Button>
+        <Button href={pageHref} iconEnd={ArrowRight}>{t('gifts.productPeek.open')}</Button>
+      {/if}
+      <Menu label={t('ui.moreActions')} items={more}>
+        {#snippet trigger(props)}
+          <IconButton icon={Ellipsis} label={t('ui.moreActions')} {...props} />
+        {/snippet}
+      </Menu>
+    </div>
+
+    {#if description}<p class="desc">{description}</p>{/if}
+
+    <section class="part wish">
+      <FormError message={failure} />
+      <Textarea
+        label={t('gifts.wishNotes')}
+        bind:value={notes}
+        placeholder={t('gifts.wishNotesPlaceholder')}
+        hint={notesSaved ? t('gifts.wish.saved') : undefined}
+        optional
+        rows={2}
+        oninput={() => (notesSaved = false)}
+        onblur={saveNotes}
+      />
+      <div class="toggles">
+        <Toggle
+          label={t('gifts.wish.onLinks')}
+          bind:checked={onLinks}
+          onchange={(e) => put({ on_shared_links: e.currentTarget.checked })}
+        />
+        {#if wish.bought_by_other}
+          <p class="note">{t('gifts.wish.boughtByOtherHint')}</p>
+        {:else}
+          <Toggle
+            label={t('gifts.sheet.fulfilled')}
+            bind:checked={fulfilled}
+            onchange={(e) => put({ is_fulfilled: e.currentTarget.checked })}
+          />
+        {/if}
+      </div>
+      <div class="drop">
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={Trash2}
+          loading={remove.isPending}
+          onclick={() => void drop()}
+        >
+          {t('gifts.sheet.deleteWish')}
+        </Button>
+      </div>
+    </section>
+
+    {#if shops.length}
+      <section class="part">
+        <h3>{t('gifts.storeLinks')}</h3>
+        <div class="rows">
+          <List label={t('gifts.storeLinks')}>
+            {#each shops as s (s.key)}
+              <Row
+                title={s.name ?? hostOf(s.url)}
+                href={safeHref(s.url) ?? undefined}
+                external
+                compact
+              >
+                {#snippet end()}
+                  {#if s.price}<span class="amount">{formatKroner(s.price)}</span>{/if}
+                  <ExternalLink />
+                {/snippet}
+              </Row>
+            {/each}
+          </List>
+        </div>
+      </section>
+    {/if}
+
+    {#if others.length}
+      <section class="part">
+        <h3>{t('gifts.wish.alsoWished')}</h3>
+        <p class="note">{formatList(others)}</p>
+      </section>
+    {/if}
+  {/if}
+</PeekPanel>
+
+{#if wish}
+  <PhotoViewer bind:open={viewerOpen} title={name} {photos} />
+  {#if productUuid}
+    <ProductSheet bind:open={editOpen} uuid={productUuid} ondeleted={() => (at = null)} />
+    <MergeProductSheet bind:open={mergeOpen} product={{ uuid: productUuid, name }} />
+  {/if}
+  <Sheet bind:open={swapOpen} title={t('gifts.swapProduct')} description={t('gifts.wish.swapHint')}>
+    <form id="wish-swap-form" class="form" onsubmit={swap} novalidate>
+      <FormError message={swapFailure} />
+      <ProductPicker
+        label={t('gifts.swapNewProduct')}
+        bind:value={swapTo}
+        exclude={productUuid || undefined}
+        autofocus
+      />
+    </form>
+    {#snippet footer()}
+      <Button variant="ghost" onclick={() => (swapOpen = false)}>{t('ui.cancel')}</Button>
+      <Button variant="primary" type="submit" form="wish-swap-form" loading={save.isPending}>
+        {t('gifts.swapProduct')}
+      </Button>
+    {/snippet}
+  </Sheet>
+{/if}
+
+<style>
+  .hero {
+    display: flex;
+    align-items: center;
+    gap: var(--s4);
+  }
+
+  .picture {
+    flex: none;
+    width: 96px;
+    padding: 0;
+    border-radius: var(--radius-md);
+  }
+
+  button.picture:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .who {
+    display: grid;
+    flex: 1;
+    gap: var(--s1);
+    min-width: 0;
+  }
+
+  .price {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .desc,
+  .note {
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .part {
+    display: grid;
+    gap: var(--s2);
+  }
+
+  /* The wish's own part: a box under the product, so it reads as one thing. */
+  .wish {
+    gap: var(--s3);
+    padding: var(--s4);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+  }
+
+  .toggles {
+    display: grid;
+  }
+
+  .drop {
+    margin-left: calc(-1 * var(--s2));
+  }
+
+  .drop :global(.btn.ghost) {
+    color: var(--bad);
+  }
+
+  h3 {
+    color: var(--text-3);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .rows {
+    --card-pad: var(--s3);
+
+    margin: 0 calc(-1 * var(--s3));
+  }
+
+  .amount {
+    color: var(--text-2);
+    font-size: var(--t-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .form {
+    display: grid;
+    gap: var(--s4);
+  }
+</style>
