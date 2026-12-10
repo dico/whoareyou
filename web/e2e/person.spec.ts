@@ -3,6 +3,7 @@
 // The timeline is the page; «Om», Familie and Gaver sit beside it on a computer, and under
 // the «Om» tab on a phone.
 import { test, expect } from './fixtures.ts';
+import { basicProfile } from './profiles.ts';
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-05T12:00:00+01:00'));
@@ -246,4 +247,78 @@ test('the list opens a person, and back returns to the list', async ({ page }) =
 test('someone who is not there', async ({ page }) => {
   await page.goto('/contacts/nobody');
   await expect(page.getByRole('heading', { level: 1, name: 'Fant ikke personen' })).toBeVisible();
+});
+
+test('«Bor» without an address: the parents’ address one click away, and the children offered on theirs', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const home = {
+    address_id: 7,
+    street: 'Hofstadbakken 50',
+    postal_code: '7194',
+    city: 'Brandsfjord'
+  };
+  const child = {
+    ...basicProfile({
+      uuid: 'p-amalie',
+      first_name: 'Amalie',
+      last_name: 'Viken',
+      birth_year: 2014
+    }),
+    family_homes: [
+      { uuid: 'p-siv', first_name: 'Siv-Anita', type: 'parent', address: home },
+      { uuid: 'p-kjetil', first_name: 'Kjetil', type: 'parent', address: home }
+    ]
+  };
+  const parent = {
+    ...basicProfile({
+      uuid: 'p-siv',
+      first_name: 'Siv-Anita',
+      last_name: 'Viken',
+      birth_year: 1980
+    }),
+    addresses: [
+      {
+        ...home,
+        street2: null,
+        country: null,
+        latitude: null,
+        longitude: null,
+        label: null,
+        is_primary: true,
+        moved_in_at: null,
+        moved_out_at: null
+      }
+    ],
+    family_homes: [
+      { uuid: 'p-amalie', first_name: 'Amalie', type: 'child', address: null },
+      { uuid: 'p-fredrik', first_name: 'Fredrik', type: 'child', address: null },
+      { uuid: 'p-kjetil', first_name: 'Kjetil', type: 'spouse', address: home }
+    ]
+  };
+  await page.route('**/api/contacts/p-amalie/profile', (route) => route.fulfill({ json: child }));
+  await page.route('**/api/contacts/p-siv/profile', (route) => route.fulfill({ json: parent }));
+  const linked: unknown[] = [];
+  await page.route('**/api/addresses/link', (route) => {
+    linked.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: { message: 'Linked' } });
+  });
+
+  await page.goto('/contacts/p-amalie');
+  const side = page.getByRole('complementary', { name: 'Om Amalie' });
+  await expect(side).toContainText('Ingen adresse');
+  await expect(side.getByRole('button', { name: 'Legg til adresse' })).toBeVisible();
+  await side.getByRole('button', { name: /Samme adresse som Siv-Anita og Kjetil/ }).click();
+  await expect(page.getByText('Amalie bor nå i Hofstadbakken 50, 7194 Brandsfjord')).toBeVisible();
+  expect(linked).toEqual([{ contact_uuid: 'p-amalie', address_id: 7 }]);
+
+  await page.goto('/contacts/p-siv');
+  const about = page.getByRole('complementary', { name: 'Om Siv-Anita' });
+  await expect(about).toContainText('Bor også her?');
+  // Kjetil lives there already: only the children are offered.
+  await expect(about.getByRole('button', { name: /bor også her/ })).toHaveCount(2);
+  await about.getByRole('button', { name: 'Fredrik bor også her' }).click();
+  await expect(page.getByText('Fredrik bor nå i Hofstadbakken 50, 7194 Brandsfjord')).toBeVisible();
+  expect(linked.at(-1)).toEqual({ contact_uuid: 'p-fredrik', address_id: 7 });
 });

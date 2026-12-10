@@ -3860,7 +3860,10 @@
       "less": "Vis mindre",
       "until": "Til {date}",
       "earlier": "Tidligere",
-      "none": "Ingen adresse"
+      "none": "Ingen adresse",
+      "same": "Samme adresse som {names}",
+      "alsoHere": "Bor også her?",
+      "addHere": "{name} bor også her"
     },
     "about": {
       "work": "Jobb",

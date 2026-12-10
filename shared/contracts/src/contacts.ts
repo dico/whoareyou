@@ -280,6 +280,22 @@ export const ProfileRelation = z.object({
 });
 export type ProfileRelation = z.infer<typeof ProfileRelation>;
 
+/** One of the closest family and their current address (null: none known). */
+export const FamilyHome = z.object({
+  uuid: z.string(),
+  first_name: z.string(),
+  type: z.string(),
+  address: z
+    .object({
+      address_id: z.number().int(),
+      street: z.string().nullable(),
+      postal_code: z.string().nullable(),
+      city: z.string().nullable()
+    })
+    .nullable()
+});
+export type FamilyHome = z.infer<typeof FamilyHome>;
+
 /** A post about or tagging the person, cut short (the full card comes with the timeline). */
 export const ProfilePost = z.object({
   uuid: z.string(),
@@ -401,6 +417,11 @@ export const ContactProfile = z.object({
   groups: z.array(ContactGroupLink),
   relations: z.array(ProfileRelation),
   household: z.array(PersonRef.extend({ avatar: z.string().nullable() })),
+  /**
+   * The closest family (partner, parents, children) and where they live now, or null: the
+   * «Bor» shortcuts (the same address as the parents, the children living here too).
+   */
+  family_homes: z.array(FamilyHome).default([]),
   recent_posts: z.array(ProfilePost),
   counts: z.object({ posts: z.number().int(), photos: z.number().int() }),
   sections: ProfileSections,

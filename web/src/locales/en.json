@@ -3860,7 +3860,10 @@
       "less": "Show less",
       "until": "Until {date}",
       "earlier": "Earlier",
-      "none": "No address"
+      "none": "No address",
+      "same": "Same address as {names}",
+      "alsoHere": "Live here too?",
+      "addHere": "{name} lives here too"
     },
     "about": {
       "work": "Work",

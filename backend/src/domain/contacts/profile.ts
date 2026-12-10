@@ -17,10 +17,22 @@ import {
   fieldsOf,
   findContact,
   groupLinksOf,
+  homesOf,
   householdOf,
   relationshipsOf
 } from './detail.ts';
 import { loadCircle, toIso } from './queries.ts';
+
+/** The family a person usually lives with: the «Bor» shortcuts look at these. */
+export const HOME_TYPES = [
+  'spouse',
+  'partner',
+  'cohabitant',
+  'parent',
+  'stepparent',
+  'child',
+  'stepchild'
+];
 
 /** How many posts the overview shows. */
 export const RECENT_POSTS = 3;
@@ -288,6 +300,28 @@ export async function contactProfile(anyCtx: Ctx, uuid: string): Promise<{ id: n
     };
   });
 
+  const near = relations.filter((r) => HOME_TYPES.includes(r.type) && !r.person.deceased);
+  const homes = await homesOf(
+    ctx,
+    near.map((r) => r.person.uuid)
+  );
+  const familyHomes = near.map((r) => {
+    const home = homes.get(r.person.uuid);
+    return {
+      uuid: r.person.uuid,
+      first_name: r.person.first_name,
+      type: r.type,
+      address: home
+        ? {
+            address_id: Number(home.address_id),
+            street: (home.street as string | null) ?? null,
+            postal_code: (home.postal_code as string | null) ?? null,
+            city: (home.city as string | null) ?? null
+          }
+        : null
+    };
+  });
+
   const isSelf = circle.selfId === contact.id;
   const family = circle.closeness.family.has(contact.id) && !isSelf;
   const sections = sectionsFor({
@@ -337,6 +371,7 @@ export async function contactProfile(anyCtx: Ctx, uuid: string): Promise<{ id: n
       last_name: (h.last_name as string | null) ?? null,
       avatar: (h.avatar as string | null) ?? null
     })),
+    family_homes: familyHomes,
     recent_posts: posts.recent,
     counts: { posts: posts.count, photos: photos.length },
     sections,

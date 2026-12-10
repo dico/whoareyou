@@ -174,6 +174,33 @@ export async function householdOf(
     .groupBy('contacts.id', 'addresses.id', 'addresses.street', 'contact_addresses.label');
 }
 
+/**
+ * Where the closest family live now (one current address each, the primary first), for the
+ * person page's «Samme adresse som …» and «Bor … her også?». Relations are visible already.
+ */
+export async function homesOf(ctx: MemberCtx, uuids: readonly string[]) {
+  if (!uuids.length) return new Map<string, Record<string, unknown>>();
+  const found = await db('contact_addresses')
+    .join('contacts', 'contact_addresses.contact_id', 'contacts.id')
+    .join('addresses', 'contact_addresses.address_id', 'addresses.id')
+    .where('contact_addresses.tenant_id', ctx.tenantId)
+    .whereIn('contacts.uuid', uuids as string[])
+    .whereNull('contact_addresses.moved_out_at')
+    .select(
+      'contacts.uuid',
+      'addresses.id as address_id',
+      'addresses.street',
+      'addresses.postal_code',
+      'addresses.city'
+    )
+    .orderBy('contact_addresses.is_primary', 'desc');
+  const homes = new Map<string, Record<string, unknown>>();
+  for (const row of found as Record<string, unknown>[]) {
+    if (!homes.has(String(row.uuid))) homes.set(String(row.uuid), row);
+  }
+  return homes;
+}
+
 /** Groups the person is or was in, current ones first. */
 export function groupLinksOf(ctx: MemberCtx, contactId: number) {
   return rows<ContactGroupLink>(

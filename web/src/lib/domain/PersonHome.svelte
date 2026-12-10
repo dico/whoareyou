@@ -3,35 +3,52 @@
   map that opens Kart, and the
   faces of those who live there too. The rest is behind «Vis mer»: everyone in the household
   by name, other addresses, earlier addresses, and adding one. Husstand and Adresser were two
-  cards before (8 December).
+  cards before (8 December). Without an address it says so, with «Legg til adresse» and the
+  closest family's address one click away («Samme adresse som Siv-Anita og Kjetil»); with one,
+  the partner and children who have none are offered («Bor også her? + Amalie»), as v1's
+  shortcut did (home-hints.ts).
 -->
 <script lang="ts">
+  import { createMutation } from '@tanstack/svelte-query';
   import { resolve } from '$app/paths';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import House from '@lucide/svelte/icons/house';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { ContactAddress, PersonRef } from '#contracts';
+  import type { ContactAddress, FamilyHome, PersonRef } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
+  import { shareAddress } from '#lib/api/queries/contacts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
+  import Button from '#lib/ui/Button.svelte';
   import Fact from '#lib/ui/Fact.svelte';
   import { formatMonthYear } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import List from '#lib/ui/List.svelte';
   import MapView from '#lib/ui/MapView.svelte';
   import Row from '#lib/ui/Row.svelte';
+  import { toast } from '#lib/ui/toast.svelte.ts';
+  import { errorText } from './error-text.ts';
+  import { homeHints } from './home-hints.ts';
   import { fullName } from './people.ts';
   import { addressPlaceId, pointOf } from './places.ts';
 
   let {
+    person,
     addresses,
     household,
+    family = [],
+    canEdit = true,
     onaddress
   }: {
+    person: { uuid: string; first_name: string };
     /** Current first, as the profile sends them. */
     addresses: readonly ContactAddress[];
     household: readonly (PersonRef & { avatar: string | null })[];
+    /** The closest family and where they live (the profile's family_homes). */
+    family?: readonly FamilyHome[];
+    /** False when the role may not change this person: no shortcuts. */
+    canEdit?: boolean;
     /** Opens AddressSheet: an address to change, or none for a new one. */
     onaddress: (address?: ContactAddress) => void;
   } = $props();
@@ -47,6 +64,25 @@
     home ? resolve('/map') + `?at=${addressPlaceId(home.address_id)}` : resolve('/map')
   );
   const toPerson = (uuid: string) => resolve('/contacts/[uuid=uuid]', { uuid });
+
+  const hints = $derived(canEdit ? homeHints(family, Boolean(home)) : { join: [], moveIn: [] });
+  const share = createMutation(() => shareAddress);
+  /** The shortcut being saved, so only its button spins. */
+  let busy = $state<string | null>(null);
+
+  function link(key: string, who: { uuid: string; first_name: string }, id: number, line: string) {
+    busy = key;
+    share.mutate(
+      { uuid: who.uuid, addressId: id },
+      {
+        onSuccess: () =>
+          toast(t('addresses.sameDone', { name: who.first_name, street: line }), { tone: 'ok' }),
+        onError: (error) =>
+          toast(t('people.edit.failed', { reason: errorText(error) }), { tone: 'bad' }),
+        onSettled: () => (busy = null)
+      }
+    );
+  }
 
   function addressText(a: ContactAddress): string {
     const place = [a.postal_code, a.city].filter(Boolean).join(' ');
@@ -95,6 +131,45 @@
     {/if}
   {:else}
     <div class="quiet">{t('people.home.none')}</div>
+    {#if canEdit}
+      <div class="hints">
+        {#each hints.join as hint (hint.address_id)}
+          <button
+            type="button"
+            class="join"
+            disabled={busy !== null}
+            onclick={() => link(`join-${hint.address_id}`, person, hint.address_id, hint.line)}
+          >
+            <Plus class="plus" />
+            <span class="text">
+              <span class="title">{t('people.home.same', { names: hint.names })}</span>
+              <span class="sub">{hint.line}</span>
+            </span>
+          </button>
+        {/each}
+        <Button size="sm" variant="ghost" icon={Plus} onclick={() => onaddress()}>
+          {t('people.edit.addAddress')}
+        </Button>
+      </div>
+    {/if}
+  {/if}
+  {#if home && hints.moveIn.length}
+    <div class="move-in">
+      <span class="quiet">{t('people.home.alsoHere')}</span>
+      {#each hints.moveIn as other (other.uuid)}
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={Plus}
+          loading={busy === other.uuid}
+          disabled={busy !== null && busy !== other.uuid}
+          aria-label={t('people.home.addHere', { name: other.first_name })}
+          onclick={() => link(other.uuid, other, home.address_id, addressText(home))}
+        >
+          {other.first_name}
+        </Button>
+      {/each}
+    </div>
   {/if}
   {#if household.length && !more}
     <ul class="faces" aria-label={t('people.profile.livesWith')}>
@@ -192,6 +267,67 @@
   .faces a:hover span {
     color: var(--text);
     text-decoration: underline;
+  }
+
+  .hints {
+    display: grid;
+    justify-items: start;
+    gap: var(--s1);
+    margin-top: var(--s2);
+  }
+
+  .join {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s2);
+    width: 100%;
+    padding: var(--s2) var(--s3);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--r-md);
+    background: none;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .join:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .join:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--surface-2);
+  }
+
+  .join .text {
+    display: grid;
+  }
+
+  .join .title {
+    font-weight: 500;
+  }
+
+  .join .sub {
+    color: var(--text-3);
+    font-size: var(--t-sm);
+  }
+
+  .join :global(.plus) {
+    flex: none;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    margin-top: var(--s1);
+    color: var(--primary);
+  }
+
+  .move-in {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    margin-top: var(--s2);
+    font-size: var(--t-sm);
   }
 
   .more {

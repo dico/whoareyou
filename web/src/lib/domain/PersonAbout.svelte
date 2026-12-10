@@ -1,6 +1,6 @@
 <!--
   «Om <navn>» (draft 02): the facts about a person in one card. Bursdag, «Bor» (address, map
-  and household), work and school named by what the group is («Skole: Lilleby skole · 4A»),
+  and household; always there, with shortcuts to add one), work and school named by what the group is («Skole: Lilleby skole · 4A»),
   the rest of their groups on one «Grupper» line (each with a pencil for the role and dates, and
   «+» to add one, MembershipSheet), what they like and their labels as small
   chips, other relationships, how you met, Kontaktinfo with its quick field, and the note.
@@ -106,7 +106,6 @@
   const interests = $derived(data.labels.filter((l) => l.category === 'interest'));
   const labels = $derived(data.labels.filter((l) => l.category !== 'interest'));
   const others = $derived(data.relations.filter((r) => r.category !== 'family'));
-  const showHome = $derived(data.addresses.length > 0 || data.household.length > 0);
 </script>
 
 {#snippet groupLines(groups: ContactGroupLink[])}
@@ -153,9 +152,14 @@
     {#if birthday}
       <Fact icon={Cake} label={t('people.profile.birthday')}>{birthday}</Fact>
     {/if}
-    {#if showHome}
-      <PersonHome addresses={data.addresses} household={data.household} {onaddress} />
-    {/if}
+    <PersonHome
+      {person}
+      addresses={data.addresses}
+      household={data.household}
+      family={data.family_homes}
+      {canEdit}
+      {onaddress}
+    />
     {#if work.length}
       <Fact icon={groupIcon('company')} label={t('people.about.work')}>
         {#snippet end()}{@render addGroup(t('groups.membership.addWork'), 'company')}{/snippet}

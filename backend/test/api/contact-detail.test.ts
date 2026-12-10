@@ -212,6 +212,7 @@ describe('GET /api/contacts/:uuid/profile', () => {
     groups: ContactGroupLink.strict().array(),
     relations: ProfileRelation.extend({ person: ProfileRelation.shape.person.strict() }).strict().array(),
     household: ContactProfile.shape.household.element.strict().array(),
+    family_homes: ContactProfile.shape.family_homes.unwrap().element.strict().array(),
     recent_posts: ProfilePost.strict().array(),
     counts: ContactProfile.shape.counts.strict(),
     sections: ContactProfile.shape.sections.strict(),
@@ -240,6 +241,10 @@ describe('GET /api/contacts/:uuid/profile', () => {
       ['Mia', 'sibling']
     ]);
     expect(profile.household.map((h) => h.first_name)).toEqual(['Mia']);
+    // The closest family and where they live: Ola has no address; a sibling is not offered.
+    expect(profile.family_homes).toEqual([
+      { uuid: ola.contactUuid, first_name: 'Ola', type: 'parent', address: null }
+    ]);
     expect(profile.recent_posts).toEqual([
       expect.objectContaining({ body: 'Jonas bygde snøhule hele ettermiddagen', author: 'Ola' })
     ]);
