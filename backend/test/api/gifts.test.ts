@@ -460,7 +460,8 @@ describe('gifts', () => {
 
     await as(ola).put(`/api/gifts/orders/${gift}`).send({ event_uuid: '', product_uuid: null }).expect(200);
     [order] = (await ordersFor(`contact_uuid=${aud}&limit=1000`)).filter((o) => o.uuid === gift);
-    expect(order).toMatchObject({ event_uuid: null, product_uuid: null, title: 'Genser' });
+    // No product: the product named by the title (everything is a product).
+    expect(order).toMatchObject({ event_uuid: null, product_uuid: expect.any(String), title: 'Genser' });
     await as(ola).put('/api/gifts/orders/nope').send({ price: 1 }).expect(404);
   });
 
@@ -501,7 +502,7 @@ describe('gifts', () => {
         visibility: 'private',
         created_by: ola.id,
         notes: null,
-        product_uuid: null,
+        product_uuid: expect.any(String),
         recipients: [expect.objectContaining({ uuid: jonas })],
         givers: []
       })
@@ -558,7 +559,7 @@ describe('wishlists', () => {
       notes: 'Langrenn',
       is_fulfilled: 0,
       on_shared_links: 1,
-      product_uuid: null,
+      product_uuid: expect.any(String),
       product_url: null,
       product_image_url: null,
       default_price: null,
