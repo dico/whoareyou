@@ -135,7 +135,14 @@ export async function pulseSettings(ctx: Ctx): Promise<PulseSettings> {
     last_report: report
       ? { at: report.at.toISOString(), sent: report.sent, stopped: report.stopped }
       : null,
-    checks: (await checksNow()).map(({ causedBy: _cause, ...check }) => check)
+    checks: (await checksNow()).map(({ key, name, ok, severity, title, message }) => ({
+      key,
+      name,
+      ok,
+      ...(severity ? { severity } : {}),
+      ...(title ? { title } : {}),
+      ...(message ? { message } : {})
+    }))
   };
 }
 
