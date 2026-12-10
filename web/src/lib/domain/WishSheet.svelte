@@ -1,7 +1,7 @@
 <!--
   Add or change a wish on someone's wishlist, in a Sheet: what it is (ProductPicker, so a
   shop link becomes a product with picture and price), why, whether it is on the shared links
-  («Med på delte lenker», off: only for the household) and whether it has come true.
+  («Del utenfor husstanden», off: only for the household) and whether it has come true.
   A person without a wishlist gets one with the first wish.
 -->
 <script lang="ts">
@@ -140,11 +140,7 @@
       optional
       rows={2}
     />
-    <Toggle
-      label={t('gifts.wish.onLinks')}
-      hint={t('gifts.wish.onLinksHint')}
-      bind:checked={onLinks}
-    />
+    <Toggle label={t('gifts.wish.onLinks')} bind:checked={onLinks} />
     {#if wish?.bought_by_other}
       <p class="bought">{t('gifts.wish.boughtByOtherHint')}</p>
     {:else if wish}
