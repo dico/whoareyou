@@ -1,11 +1,12 @@
-// The eye on an occasion's page (secret.svelte.ts): the level the first time, the one stored on
-// this device, and «Vis» giving way to «Uskarpt» when the tab is hidden or nobody touches it.
+// The eye on an occasion's page (secret.svelte.ts): «Vis» the first time (only the household
+// blurred), the level stored on this device until it is changed, the eye going round the three,
+// and what «Vis» showed one by one hidden again when the tab is hidden or nobody touches it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/gifts/events/e-1') } }));
 
 const USER = 'u-1';
-const KEY = `way2-gift-level:${USER}`;
+const KEY = `way2-gift-level-v2:${USER}`;
 
 let storage: Map<string, string>;
 let win: EventTarget;
@@ -38,29 +39,25 @@ afterEach(() => {
 });
 
 describe('readLevel', () => {
-  it('is «Uskarpt» without a stored level, or with one that is not ours', async () => {
+  it('is «Vis» without a stored level, or with one that is not ours', async () => {
     const { readLevel } = await load();
-    expect(readLevel(null)).toBe('blur');
-    expect(readLevel('not json')).toBe('blur');
-    expect(readLevel('{"level":"all"}')).toBe('blur');
+    expect(readLevel(null)).toBe('show');
+    expect(readLevel('not json')).toBe('show');
+    expect(readLevel('{"level":"all"}')).toBe('show');
   });
 
-  it('keeps «Skjul» and «Uskarpt» for good, and «Vis» only while it is fresh', async () => {
-    const { readLevel, IDLE } = await load();
-    const now = Date.now();
-    expect(readLevel('{"level":"hide"}', now)).toBe('hide');
-    expect(readLevel('{"level":"blur"}', now)).toBe('blur');
-    expect(readLevel(JSON.stringify({ level: 'show', at: now - 10_000 }), now)).toBe('show');
-    expect(readLevel(JSON.stringify({ level: 'show', at: now - IDLE }), now)).toBe('blur');
-    expect(readLevel('{"level":"show"}', now)).toBe('blur');
+  it('keeps «Uskarpt» and «Skjul» for good', async () => {
+    const { readLevel } = await load();
+    expect(readLevel('{"level":"hide"}')).toBe('hide');
+    expect(readLevel('{"level":"blur"}')).toBe('blur');
   });
 });
 
 describe('the level', () => {
-  it('is «Uskarpt» the first time', async () => {
+  it('is «Vis» the first time', async () => {
     const { giftLevel, useGiftLevel } = await load();
     useGiftLevel(USER);
-    expect(giftLevel()).toBe('blur');
+    expect(giftLevel()).toBe('show');
   });
 
   it('is stored per user on this device, and read back on the next visit', async () => {
@@ -72,51 +69,33 @@ describe('the level', () => {
     const next = await load();
     next.useGiftLevel(USER);
     expect(next.giftLevel()).toBe('hide');
-    // Someone else on the same device starts at «Uskarpt».
+    // Someone else on the same device starts at «Vis».
     next.useGiftLevel('u-2');
-    expect(next.giftLevel()).toBe('blur');
+    expect(next.giftLevel()).toBe('show');
   });
 
-  it('keeps «Vis» over a reload right away, not over one a while later', async () => {
-    const first = await load();
-    first.useGiftLevel(USER);
-    first.setGiftLevel('show');
-
-    vi.advanceTimersByTime(30_000);
-    const soon = await load();
-    soon.useGiftLevel(USER);
-    expect(soon.giftLevel()).toBe('show');
-
-    vi.advanceTimersByTime(first.IDLE);
-    const later = await load();
-    later.useGiftLevel(USER);
-    expect(later.giftLevel()).toBe('blur');
-  });
-
-  it('goes from «Vis» to «Uskarpt» after a while without use, and a touch puts that off', async () => {
-    const { giftLevel, setGiftLevel, useGiftLevel, IDLE } = await load();
+  it('does not leave a device that kept the old default («Uskarpt» for everyone) blurring', async () => {
+    storage.set(`way2-gift-level:${USER}`, '{"level":"blur"}');
+    const { giftLevel, useGiftLevel } = await load();
     useGiftLevel(USER);
-    setGiftLevel('show');
-    vi.advanceTimersByTime(IDLE - 1000);
-    win.dispatchEvent(new Event('pointerdown'));
-    vi.advanceTimersByTime(IDLE - 1000);
     expect(giftLevel()).toBe('show');
-    vi.advanceTimersByTime(1000);
-    expect(giftLevel()).toBe('blur');
   });
 
-  it('goes from «Vis» to «Uskarpt» when the tab is hidden, and «Skjul» stays', async () => {
-    const { giftLevel, setGiftLevel, useGiftLevel } = await load();
+  it('goes round with the eye: Vis → Uskarpt → Skjul → Vis', async () => {
+    const { nextLevel } = await load();
+    expect(nextLevel('show')).toBe('blur');
+    expect(nextLevel('blur')).toBe('hide');
+    expect(nextLevel('hide')).toBe('show');
+  });
+
+  it('stays as chosen when the tab is hidden or nobody touches it', async () => {
+    const { giftLevel, setGiftLevel, useGiftLevel, IDLE } = await load();
     useGiftLevel(USER);
     setGiftLevel('show');
     doc.hidden = true;
     doc.dispatchEvent(new Event('visibilitychange'));
-    expect(giftLevel()).toBe('blur');
-
-    setGiftLevel('hide');
-    doc.dispatchEvent(new Event('visibilitychange'));
-    vi.advanceTimersByTime(60 * 60_000);
-    expect(giftLevel()).toBe('hide');
+    vi.advanceTimersByTime(IDLE * 3);
+    expect(giftLevel()).toBe('show');
   });
 });
 
@@ -132,8 +111,9 @@ describe('giftVeil', () => {
   });
 
   it('at «Uskarpt» blurs everyone, and «Vis» shows one', async () => {
-    const { giftVeil, reveal, useGiftLevel } = await load();
+    const { giftVeil, reveal, setGiftLevel, useGiftLevel } = await load();
     useGiftLevel(USER);
+    setGiftLevel('blur');
     expect(giftVeil('teo', false)).toBe('blur');
     reveal('teo');
     expect(giftVeil('teo', false)).toBe('none');
@@ -153,12 +133,21 @@ describe('giftVeil', () => {
     expect(giftVeil('teo', false)).toBe('blur');
   });
 
-  it('hides what «Vis» showed when the tab is hidden', async () => {
-    const { giftVeil, reveal, useGiftLevel } = await load();
+  it('hides what «Vis» showed when the tab is hidden, or after a while without use', async () => {
+    const { giftVeil, reveal, useGiftLevel, IDLE } = await load();
     useGiftLevel(USER);
-    reveal('teo');
+    reveal('ailo');
+    expect(giftVeil('ailo', true)).toBe('none');
     doc.hidden = true;
     doc.dispatchEvent(new Event('visibilitychange'));
-    expect(giftVeil('teo', false)).toBe('blur');
+    expect(giftVeil('ailo', true)).toBe('blur');
+
+    reveal('ailo');
+    vi.advanceTimersByTime(IDLE - 1000);
+    win.dispatchEvent(new Event('pointerdown'));
+    vi.advanceTimersByTime(IDLE - 1000);
+    expect(giftVeil('ailo', true)).toBe('none');
+    vi.advanceTimersByTime(1000);
+    expect(giftVeil('ailo', true)).toBe('blur');
   });
 });

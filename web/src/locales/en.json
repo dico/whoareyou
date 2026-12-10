@@ -2415,7 +2415,7 @@
         "blur": "«Show» one recipient at a time",
         "hide": "No gifts or prices, and the household is off the list"
       },
-      "quick": { "hide": "Hide the gifts now", "blur": "Bring the gifts back (blurred)" },
+      "quick": { "show": "Show the gifts (only the household's blurred)", "blur": "Blur all the gifts", "hide": "Hide the gifts completely" },
       "hiddenHere": "Hidden. Press the eye at the top to bring it back.",
       "ideaAdded": "The idea for {name} is added",
       "addHint": "Pick several for a couple or a family. A name that is nobody yet is added as typed.",
@@ -2515,8 +2515,6 @@
       "recipient": "Recipient",
       "newRecipientTitle": "New recipient",
       "who": "Who",
-      "addGift": "Gift/idea",
-      "addGiftFor": "New gift or idea for {name}",
       "group": "Group",
       "got": {
         "summary": "{count} gifts from {givers} givers",

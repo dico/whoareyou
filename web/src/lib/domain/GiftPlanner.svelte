@@ -13,10 +13,9 @@
   ?person=<uuid> (the person page's gift card) opens that person's row and scrolls to it, or
   shows their history in a sheet when they are not on the list. ⋯ also has «Last ned CSV» and
   «Skriv ut» (gift-export.ts, GiftPrint). How much of the gifts shows, so the list can be gone
-  through with the family beside you, is chosen in ⋯: «Vis gavene», «Gjør uskarpt» (the first
-  time) or «Skjul gavene» (secret.svelte.ts). The eye beside ⋯ hides it all in one press when
-  someone comes into the room, and brings it back blurred. At «Skjul» the household's own rows
-  are gone too. The rows, the grid, the phone's sheet, the file and the paper all follow it.
+  through with the family beside you, is chosen in ⋯: «Vis gavene» (the first time: only the
+  household's gifts are blurred), «Gjør uskarpt» or «Skjul gavene» (secret.svelte.ts). The eye
+  beside ⋯ goes round the three. At «Skjul» the household's own rows are gone too. The rows, the grid, the phone's sheet, the file and the paper all follow it.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -68,6 +67,7 @@
     GIFT_LEVELS,
     giftLevel,
     giftVeil,
+    nextLevel,
     setGiftLevel,
     useGiftLevel
   } from '#lib/ui/secret.svelte.ts';
@@ -386,8 +386,8 @@
       level: t(`gifts.planner.levelIs.${level}`)
     })
   );
-  /** The eye: one press hides it all; another brings it back blurred. */
-  const quickLevel = $derived(level === 'hide' ? 'blur' : 'hide');
+  /** The eye goes round: Vis → Uskarpt → Skjul → Vis. */
+  const quickLevel = $derived(nextLevel(level));
   const levelItems: MenuItem[] = $derived([
     { separator: true } as const,
     { heading: t('gifts.planner.level') },
@@ -570,7 +570,6 @@
         icon={LEVEL_ICONS[level]}
         label={t(`gifts.planner.quick.${quickLevel}`)}
         title={levelLabel}
-        aria-pressed={level === 'hide'}
         onclick={() => setGiftLevel(quickLevel)}
       />
       <Menu label={t('ui.moreActions')} items={moreItems}>

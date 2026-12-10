@@ -1,19 +1,17 @@
 // What `Secret` has shown for now, and how much of the gifts an occasion's page shows.
 //
-// The level (the eye by ⋯ on an occasion, GiftPlanner), so the list can be gone through with
-// the family beside you:
-// - «Vis» ('show'): everything, except gifts for the household, which stay blurred.
+// The level (the eye by ⋯ on an occasion, GiftPlanner; the owner's spec, 10 Dec 2026):
+// - «Vis» ('show'): everything, except gifts for the household (Innstillinger → Husstand),
+//   which stay blurred with a «Vis» each. The level the first time.
 // - «Uskarpt» ('blur'): every recipient's gifts blurred, so you see that something is there;
-//   «Vis» on one shows that one. The level the first time.
+//   «Vis» on one shows that one.
 // - «Skjul» ('hide'): the gifts are not there at all, and nothing can be shown one by one.
-// It is kept on this device, per user (localStorage 'way2-gift-level:<user>'). «Vis» is kept only
-// while it is in use: a reload right away keeps it, but a page opened more than IDLE after the
-// last touch starts at «Uskarpt».
+// The eye goes round them: Vis → Uskarpt → Skjul → Vis. The level is kept on this device, per
+// user (localStorage 'way2-gift-level-v2:<user>'), until it is changed.
 //
-// What «Vis» on a Secret showed (one recipient's gifts) is only for this page visit, and never
-// stored. Both give way when the tab is hidden, or after IDLE without use: what was shown is
-// hidden again, and «Vis» goes back to «Uskarpt» (not to «Skjul»), so a gift for a child is
-// not left readable on the screen.
+// What «Vis» on a Secret showed (one recipient's gifts, a household member's at «Vis») is only
+// for this page visit, and never stored. It is hidden again when the tab is hidden, or after
+// IDLE without use, so a gift for a child is not left readable on the screen.
 
 import { page } from '$app/state';
 
@@ -25,37 +23,32 @@ export const GIFT_LEVELS: readonly GiftLevel[] = ['show', 'blur', 'hide'];
 export type Veil = 'none' | 'blur' | 'hide';
 
 const shown = $state<{ path: string; keys: string[] }>({ path: '', keys: [] });
-const level = $state<{ user: string | null; now: GiftLevel }>({ user: null, now: 'blur' });
+const level = $state<{ user: string | null; now: GiftLevel }>({ user: null, now: 'show' });
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let watching = false;
 /** Whose level was read from the device (undefined: nobody's yet). */
 let readFor: string | null | undefined;
-/** When «Vis» was last written, so a touch does not write on every click. */
-let savedAt = 0;
 
-const storageKey = (user: string | null) => (user ? `way2-gift-level:${user}` : 'way2-gift-level');
+// «-v2» since 10 Dec 2026: the earlier default was «Uskarpt» for everyone, and a device that
+// kept it would go on blurring every gift.
+const storageKey = (user: string | null) =>
+  user ? `way2-gift-level-v2:${user}` : 'way2-gift-level-v2';
 
-/** The level as stored on this device: «Uskarpt» when there is none, or «Vis» is too old. */
-export function readLevel(raw: string | null, now = Date.now()): GiftLevel {
+/** The level as stored on this device: «Vis» when there is none. */
+export function readLevel(raw: string | null): GiftLevel {
   try {
-    const saved = JSON.parse(raw ?? 'null') as { level?: unknown; at?: unknown } | null;
-    if (saved?.level === 'hide') return 'hide';
-    if (saved?.level === 'show' && typeof saved.at === 'number' && now - saved.at < IDLE)
-      return 'show';
+    const saved = JSON.parse(raw ?? 'null') as { level?: unknown } | null;
+    if (saved?.level === 'hide' || saved?.level === 'blur') return saved.level;
   } catch {
-    // Not ours, or broken: the safe level.
+    // Not ours, or broken: the first level.
   }
-  return 'blur';
+  return 'show';
 }
 
 function save() {
-  savedAt = Date.now();
   try {
-    localStorage.setItem(
-      storageKey(level.user),
-      JSON.stringify(level.now === 'show' ? { level: 'show', at: savedAt } : { level: level.now })
-    );
+    localStorage.setItem(storageKey(level.user), JSON.stringify({ level: level.now }));
   } catch {
     // Private mode or full: the level holds for this visit.
   }
@@ -67,8 +60,7 @@ function here(): string {
 
 function bump() {
   clearTimeout(timer);
-  if (level.now === 'show' || shown.keys.length) timer = setTimeout(hideAll, IDLE);
-  if (level.now === 'show' && Date.now() - savedAt > 15_000) save();
+  if (shown.keys.length) timer = setTimeout(hideAll, IDLE);
 }
 
 function watch() {
@@ -93,13 +85,14 @@ export function useGiftLevel(user: string | null) {
   level.user = user;
   level.now =
     typeof localStorage === 'undefined'
-      ? 'blur'
+      ? 'show'
       : readLevel(localStorage.getItem(storageKey(user)));
   shown.keys = [];
-  if (level.now === 'show') {
-    watch();
-    bump();
-  }
+}
+
+/** The level the eye goes to from `now`: Vis → Uskarpt → Skjul → Vis. */
+export function nextLevel(now: GiftLevel): GiftLevel {
+  return now === 'show' ? 'blur' : now === 'blur' ? 'hide' : 'show';
 }
 
 /** The eye: a new level, kept on this device. What was shown one by one is hidden again. */
@@ -134,9 +127,8 @@ export function reveal(key: string) {
   bump();
 }
 
-/** The tab is hidden, or nobody touched it for a while: everything shown is hidden again. */
+/** The tab is hidden, or nobody touched it for a while: what was shown one by one is hidden again. */
 export function hideAll() {
   shown.keys = [];
-  if (level.now === 'show') level.now = 'blur';
   clearTimeout(timer);
 }

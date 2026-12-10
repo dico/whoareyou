@@ -12,7 +12,6 @@
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
   import Lock from '@lucide/svelte/icons/lock';
   import PenLine from '@lucide/svelte/icons/pen-line';
-  import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { GiftCard, GiftFamilyPerson, PlanRecipient } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
@@ -87,16 +86,6 @@
    */
   const veil = $derived(giftVeil(r.key, Boolean(r.hidden_from)));
 
-  /** «+ Gave/idé»: open the row and go to its field for a new idea. */
-  function addGift(e: MouseEvent) {
-    e.stopPropagation();
-    if (!open) ontoggle();
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() =>
-        document.getElementById(`new-idea-${r.key}`)?.querySelector('input')?.focus()
-      )
-    );
-  }
   const sub = $derived(contextText(r.context));
   const summary = $derived(giftSummary(r));
   const steps = $derived(stepSummary(r));
@@ -210,15 +199,6 @@
       {:else}
         <span class="t quiet">{t('gifts.planner.noIdea')}</span>
       {/if}
-      <button
-        type="button"
-        class="add-gift"
-        title={t('gifts.planner.addGiftFor', { name: short })}
-        aria-label={t('gifts.planner.addGiftFor', { name: short })}
-        onclick={addGift}
-      >
-        <Plus /><span>{t('gifts.planner.addGift')}</span>
-      </button>
     </span>
     <span class="budget" class:veiled={homeVeiled} inert={homeVeiled} aria-hidden={homeVeiled}>
       <PlanBudget
@@ -371,29 +351,6 @@
     line-clamp: 2;
   }
 
-  .add-gift {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: var(--s1);
-    margin-left: auto;
-    padding: var(--s1) var(--s2);
-    border-radius: var(--radius-sm);
-    color: var(--primary);
-    font-size: var(--t-xs);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .add-gift:hover {
-    background: var(--primary-subtle);
-  }
-
-  .add-gift :global(.lucide) {
-    width: 14px;
-    height: 14px;
-  }
-
   .lock {
     display: inline-grid;
     color: var(--text-3);
@@ -486,10 +443,6 @@
   }
 
   @media (width <= 1100px) {
-    .add-gift span {
-      display: none;
-    }
-
     .line {
       grid-template-columns: 16px 40px minmax(110px, 1fr) minmax(0, 1fr) 110px auto 30px;
     }

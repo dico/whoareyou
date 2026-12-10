@@ -2415,7 +2415,7 @@
         "blur": "«Vis» på én mottaker om gangen",
         "hide": "Ingen gaver eller priser, og husstanden er borte fra lista"
       },
-      "quick": { "hide": "Skjul gavene nå", "blur": "Få fram gavene igjen (uskarpt)" },
+      "quick": { "show": "Vis gavene (bare husstandens er uskarpe)", "blur": "Gjør alle gavene uskarpe", "hide": "Skjul gavene helt" },
       "hiddenHere": "Skjult. Trykk på øyet øverst for å få det fram igjen.",
       "ideaAdded": "Idéen til {name} er lagt til",
       "addHint": "Velg flere for et par eller en familie. Et navn som ikke er noen ennå, legges til som det er.",
@@ -2515,8 +2515,6 @@
       "recipient": "Mottaker",
       "newRecipientTitle": "Ny mottaker",
       "who": "Hvem",
-      "addGift": "Gave/idé",
-      "addGiftFor": "Ny gave eller idé til {name}",
       "group": "Gruppe",
       "got": {
         "summary": "{count} gaver fra {givers} givere",
