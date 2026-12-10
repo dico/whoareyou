@@ -35,6 +35,12 @@ import { getClientIp } from './ip.js';
  *   system.settings.update / system.smtp.update / system.pulse.update / system.access.update — system settings,
  *                            SMTP, and the IP and country whitelists
  *
+ *   activity.write         — a signed-in person wrote something (http/activity-log.ts:
+ *                            method, path shape, status)
+ *   request.denied         — a signed-in person was refused (403), also on a read
+ *
+ * Systemadministrasjon → Logg shows them (domain/auth/audit-log.ts).
+ *
  * Pre-auth events (blocked IPs, failed logins) may have null tenant_id and
  * null user_id — migration 081 made both nullable for this reason.
  */

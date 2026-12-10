@@ -87,6 +87,7 @@ import { trustProxy } from './http/client-ip.ts';
 import { limitKey, limitStatus, refusedHandler } from './http/rate-watch.ts';
 import { startSubscribers } from './events/subscribers/index.ts';
 import { v1Bridge } from './events/v1-bridge.ts';
+import { activityLog } from './http/activity-log.ts';
 
 const app = express();
 startSubscribers();
@@ -224,6 +225,8 @@ app.use('/api/auth', authRoutes);
 
 // Successful writes through v1 routes → 'v1.changed' events (until v1 is gone)
 app.use('/api', v1Bridge);
+// What signed-in people write, and what they are refused (Systemadministrasjon → Logg).
+app.use('/api', activityLog);
 
 // Server-Sent Events for v2: tells open screens what changed
 app.get('/api/events', authenticate, tenantScope, eventsRoute);

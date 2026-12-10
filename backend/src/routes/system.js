@@ -22,10 +22,12 @@ import {
   testMail,
   testPulse,
 } from '../domain/auth/system-settings.ts';
+import { auditLog } from '../domain/auth/audit-log.ts';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import {
   AccessSettingsPatch,
+  AuditQuery,
   GeoTestInput,
   MailSettingsInput,
   PulseSettingsInput,
@@ -93,6 +95,14 @@ router.put('/smtp', async (req, res, next) => {
 router.post('/smtp/test', async (req, res, next) => {
   try {
     res.json(await testMail(ctxOf(req)));
+  } catch (err) { next(err); }
+});
+
+// ── Logg (who signed in, from where, what they did: domain/auth/audit-log.ts) ──
+
+router.get('/audit', async (req, res, next) => {
+  try {
+    res.json(await auditLog(ctxOf(req), parse(AuditQuery, req.query)));
   } catch (err) { next(err); }
 });
 

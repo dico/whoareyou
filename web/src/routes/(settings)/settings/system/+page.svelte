@@ -1,6 +1,7 @@
 <!--
   Systemadministrasjon (system admins only; the server says no to others): every household
-  (new, new password, delete), the sign-in options, e-mail (SMTP), who may reach the app
+  (new, new password, delete), the log (who signed in, from where, what they did), the
+  sign-in options, e-mail (SMTP), who may reach the app
   at all (IP and country), and what the app reports to Pulse (Overvåking). One tab each (?tab=), as Opprydding.
 -->
 <script lang="ts">
@@ -18,6 +19,7 @@
   } from '#lib/domain/system.ts';
   import SystemAccess from '#lib/domain/SystemAccess.svelte';
   import SystemHouseholds from '#lib/domain/SystemHouseholds.svelte';
+  import SystemLog from '#lib/domain/SystemLog.svelte';
   import SystemMail from '#lib/domain/SystemMail.svelte';
   import SystemPulse from '#lib/domain/SystemPulse.svelte';
   import SystemSignIn from '#lib/domain/SystemSignIn.svelte';
@@ -53,6 +55,8 @@
     {#if allowed}
       {#if tab === 'households'}
         <SystemHouseholds />
+      {:else if tab === 'log'}
+        <SystemLog />
       {:else if tab === 'signIn'}
         <SystemSignIn />
       {:else if tab === 'email'}

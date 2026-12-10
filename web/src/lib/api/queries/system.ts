@@ -1,6 +1,7 @@
-import { queryOptions } from '@tanstack/svelte-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/svelte-query';
 import {
   AccessSettings,
+  AuditLog,
   Done,
   GeoTestResult,
   MailSaved,
@@ -14,6 +15,7 @@ import {
   SystemPasswordResetDone,
   SystemSettings,
   type AccessSettingsPatch,
+  type AuditKind,
   type GeoTestInput,
   type MailSettingsInput,
   type PulseSettingsInput,
@@ -163,3 +165,24 @@ export const testPulse = mutation({
   invalidates: () => [],
   silent: true
 });
+
+/** Systemadministrasjon → Logg: filters as the page has them (empty: all). */
+export type AuditFilter = { kind: AuditKind | ''; user: string; ip: string; problems: boolean };
+
+/** Newest first, 50 at a time; the first page also has the last 7 days' summary. */
+export const auditLogQuery = (filter: AuditFilter) =>
+  infiniteQueryOptions({
+    queryKey: ['system', 'audit', filter.kind, filter.user, filter.ip, filter.problems] as const,
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams();
+      if (filter.kind) params.set('kind', filter.kind);
+      if (filter.user) params.set('user', filter.user);
+      if (filter.ip) params.set('ip', filter.ip);
+      if (filter.problems) params.set('problems', '1');
+      if (pageParam) params.set('before', String(pageParam));
+      return apiGet(`/system/audit?${params}`, AuditLog, { signal });
+    },
+    initialPageParam: null as number | null,
+    getNextPageParam: (last) => last.next,
+    staleTime: 15_000
+  });
