@@ -67,7 +67,7 @@ services:
       - DEV_PROXY_TARGET=http://app:80
       # Host names Vite accepts besides IPs (whoareyou.local goes through the app's nginx,
       # web is how the web-e2e service reaches it)
-      - DEV_ALLOWED_HOSTS=whoareyou.local,web
+      - DEV_ALLOWED_HOSTS=whoareyou.dev.krokenlab.no,whoareyou.local,web
       - TZ=Europe/Oslo
     networks:
       - whoareyou
