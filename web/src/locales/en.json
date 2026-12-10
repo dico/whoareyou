@@ -3960,6 +3960,7 @@
       "partner": "Add partner",
       "sibling": "Add sibling",
       "add": "Add relationship",
+      "actions": "Options for the relationship to {name}",
       "edit": "Change relationship",
       "kind": "What is this person to {name}?",
       "person": "Person",

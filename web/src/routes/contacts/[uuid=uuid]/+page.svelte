@@ -58,7 +58,7 @@
   import { overridesQuery } from '#lib/api/queries/notifications.ts';
   import { groupDirectoryQuery } from '#lib/api/queries/groups.ts';
   import { galleryQuery } from '#lib/api/queries/posts.ts';
-  import { graphQuery } from '#lib/api/queries/relationships.ts';
+  import { graphQuery, removeRelation } from '#lib/api/queries/relationships.ts';
   import AddressSheet from '#lib/domain/AddressSheet.svelte';
   import Composer from '#lib/domain/Composer.svelte';
   import ComposerPrompt from '#lib/domain/ComposerPrompt.svelte';
@@ -210,6 +210,27 @@
       : undefined;
     relationsWanted = true;
     relationOpen = true;
+  }
+
+  const mayChangeRelation = (r: ProfileRelation) =>
+    allowed(me.data?.permissions, 'contacts.edit', r.mine);
+  // ⋯ → «Fjern relasjonen» on the family card: both people stay.
+  const unlink = createMutation(() => removeRelation);
+  async function unlinkRelation(relation: ProfileRelation) {
+    const ok = await confirmDialog({
+      title: t('people.relation.removeConfirm', {
+        a: person?.first_name ?? '',
+        b: relation.person.first_name
+      }),
+      text: t('people.relation.removeText'),
+      confirmLabel: t('people.relation.remove'),
+      danger: true
+    });
+    if (!ok) return;
+    unlink.mutate(
+      { id: relation.relationship_id },
+      { onSuccess: () => toast(t('people.relation.removed'), { tone: 'ok' }) }
+    );
   }
 
   // A group or a job: «Legg til i gruppe» (⋯, or «+» on Jobb, Skole, Grupper) or the pencil.
@@ -368,7 +389,13 @@
             {t('people.tree')}
           </Button>
         {/snippet}
-        <FamilySummary relations={familyRelations} hrefFor={toPerson} />
+        <FamilySummary
+          relations={familyRelations}
+          hrefFor={toPerson}
+          onedit={openRelation}
+          onremove={unlinkRelation}
+          mayChange={mayChangeRelation}
+        />
       </Card>
     {/if}
     {#if d.sections.gifts}

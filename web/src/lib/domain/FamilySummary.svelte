@@ -1,28 +1,45 @@
 <!--
   The family card on a person page: the closest (partner, parents, children, siblings) as
   faces with what they are, the rest counted by kind («Besteforeldre: Aud, Leif og Tor»), so
-  a big family stays short. Design: _design/a-oversikt/02-person.html "Familie".
+  a big family stays short. Each person has ⋯ with «Endre relasjon» and «Fjern relasjonen»
+  (`onedit`, `onremove`; greyed out where the role does not allow it, `mayChange`).
+  Design: _design/a-oversikt/02-person.html "Familie".
 -->
 <script lang="ts">
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Unlink from '@lucide/svelte/icons/unlink';
   import { SvelteSet } from 'svelte/reactivity';
   import type { ProfileRelation } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import AvatarStack from '#lib/ui/AvatarStack.svelte';
+  import IconButton from '#lib/ui/IconButton.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
   import { formatList } from '#lib/ui/format.ts';
+  import type { MenuItem } from '#lib/ui/menu.ts';
   import List from '#lib/ui/List.svelte';
   import Row from '#lib/ui/Row.svelte';
   import { fullName, relationLabel } from './people.ts';
 
   let {
     relations,
-    hrefFor
+    hrefFor,
+    onedit,
+    onremove,
+    mayChange = () => true
   }: {
     /** Family relationships, `type` being what each person is to the one on the page. */
     relations: readonly ProfileRelation[];
     hrefFor: (uuid: string) => string;
+    /** «Endre relasjon»: the relation sheet. Without it, no ⋯. */
+    onedit?: (relation: ProfileRelation) => void;
+    /** «Fjern relasjonen» (the page asks first). */
+    onremove?: (relation: ProfileRelation) => void;
+    /** Whether the role allows changing this one («Bare egne»: only those you added). */
+    mayChange?: (relation: ProfileRelation) => boolean;
   } = $props();
 
   /** Shown one by one; every other kind is a counted group. */
@@ -65,16 +82,55 @@
     if (!open.delete(type)) open.add(type);
   }
 
+  function actions(r: ProfileRelation): MenuItem[] {
+    const may = mayChange(r);
+    return [
+      {
+        label: t('people.relation.edit'),
+        icon: Pencil,
+        disabled: !may,
+        onselect: () => onedit?.(r)
+      },
+      ...(onremove
+        ? [
+            {
+              label: t('people.relation.remove'),
+              icon: Unlink,
+              danger: true,
+              disabled: !may,
+              onselect: () => onremove(r)
+            }
+          ]
+        : [])
+    ];
+  }
+
   function sub(r: ProfileRelation): string {
     return r.person.deceased ? `${relationLabel(r.type)} · †` : relationLabel(r.type);
   }
 </script>
+
+{#snippet more(r: ProfileRelation)}
+  <Menu label={t('people.relation.actions', { name: fullName(r.person) })} items={actions(r)}>
+    {#snippet trigger(props)}
+      <IconButton
+        icon={Ellipsis}
+        size="sm"
+        label={t('people.relation.actions', { name: fullName(r.person) })}
+        {...props}
+      />
+    {/snippet}
+  </Menu>
+{/snippet}
 
 <List label={t('people.profile.family')}>
   {#each closest as r (r.relationship_id)}
     <Row title={fullName(r.person)} sub={sub(r)} href={hrefFor(r.person.uuid)} compact>
       {#snippet start()}
         <Avatar name={fullName(r.person)} src={mediaUrl(r.person.avatar)} size="sm" />
+      {/snippet}
+      {#snippet menu()}
+        {#if onedit}{@render more(r)}{/if}
       {/snippet}
     </Row>
   {/each}
@@ -98,6 +154,9 @@
       >
         {#snippet start()}{@render faces()}{/snippet}
         {#snippet end()}<span class="n">1</span>{/snippet}
+        {#snippet menu()}
+          {#if onedit}{@render more(group.list[0])}{/if}
+        {/snippet}
       </Row>
     {:else}
       <li class="group">
@@ -125,6 +184,7 @@
                   <span class="name">{fullName(r.person)}</span>
                   <span class="rel">{sub(r)}</span>
                 </a>
+                {#if onedit}<span class="member-menu">{@render more(r)}</span>{/if}
               </li>
             {/each}
           </ul>
@@ -193,11 +253,23 @@
     list-style: none;
   }
 
-  .members a {
+  .members li {
     display: flex;
     align-items: center;
+  }
+
+  .members a {
+    display: flex;
+    flex: 1;
+    align-items: center;
     gap: var(--s3);
+    min-width: 0;
     padding: var(--s1) var(--card-pad) var(--s1) calc(var(--card-pad) + var(--s6));
+  }
+
+  .member-menu {
+    flex-shrink: 0;
+    padding-right: var(--s2);
   }
 
   .members a:hover {

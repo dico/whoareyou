@@ -3960,6 +3960,7 @@
       "partner": "Legg til partner",
       "sibling": "Legg til søsken",
       "add": "Legg til relasjon",
+      "actions": "Valg for relasjonen til {name}",
       "edit": "Endre relasjon",
       "kind": "Hva er personen for {name}?",
       "person": "Person",

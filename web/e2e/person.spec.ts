@@ -57,6 +57,18 @@ test('family: the timeline with a milestone, and Om and Familie beside it', asyn
   await expect(family.getByRole('link', { name: /Kari Nordby/ })).toBeVisible();
   await expect(family).toContainText('Besteforeldre');
   await expect(family).toContainText('Leif, Aud og Marit');
+  // ⋯ on a relative: change the relationship in the sheet, or remove it (asked first).
+  await family.getByRole('button', { name: 'Valg for relasjonen til Kari Nordby' }).click();
+  await page.getByRole('menuitem', { name: 'Endre relasjon' }).click();
+  const relationSheet = page.getByRole('dialog', { name: /relasjon/i });
+  await expect(relationSheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(relationSheet).toBeHidden();
+  await family.getByRole('button', { name: 'Valg for relasjonen til Kari Nordby' }).click();
+  await page.getByRole('menuitem', { name: 'Fjern relasjonen' }).click();
+  const confirm = page.getByRole('alertdialog').or(page.getByRole('dialog', { name: /Fjerne/ }));
+  await expect(confirm).toContainText('Fjerne relasjonen mellom Ella og Kari?');
+  await confirm.getByRole('button', { name: 'Avbryt' }).click();
   // Who lives there, as faces under «Bor»; the rest behind «Vis husstand og adresser».
   const faces = side.getByRole('list', { name: 'Bor sammen med' });
   await expect(faces.getByRole('link')).toHaveCount(2);
