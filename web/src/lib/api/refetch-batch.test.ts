@@ -1,0 +1,33 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BATCH_MS, refetcher } from './refetch-batch.ts';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('realtime refetches', () => {
+  it('refetches each key once when many come close together (a save of many steps)', () => {
+    vi.useFakeTimers();
+    const invalidateQueries = vi.fn(async () => {});
+    const refetch = refetcher({ invalidateQueries });
+    for (let i = 0; i < 12; i++) refetch.keys([['contacts'], ['addresses']]);
+    refetch.keys([['contacts', 'upcoming']]);
+    expect(invalidateQueries).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(BATCH_MS);
+    expect(invalidateQueries.mock.calls).toEqual([
+      [{ queryKey: ['contacts'] }],
+      [{ queryKey: ['addresses'] }],
+      [{ queryKey: ['contacts', 'upcoming'] }]
+    ]);
+  });
+
+  it('refetches everything once when it was asked to, whatever keys came too', () => {
+    vi.useFakeTimers();
+    const invalidateQueries = vi.fn(async () => {});
+    const refetch = refetcher({ invalidateQueries });
+    refetch.keys([['contacts']]);
+    refetch.all();
+    vi.advanceTimersByTime(BATCH_MS);
+    expect(invalidateQueries.mock.calls).toEqual([[]]);
+  });
+});

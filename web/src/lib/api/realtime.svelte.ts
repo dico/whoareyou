@@ -7,10 +7,17 @@
 // - After an error (offline, server restart) we retry with backoff, and on
 //   the next hello refetch everything, since messages may have been missed.
 // - Signed out: wait until there is a login again (./session.svelte.ts).
+// - One stream for all tabs: the tab holding the Web Lock «way-realtime» listens and passes
+//   each message on (BroadcastChannel); the others only refetch. Over HTTP/1.1 Chrome allows
+//   six connections to a host across all tabs, and a stream per tab used them up: with a few
+//   tabs open (the Chrome extension opens one per import) nothing else got through
+//   (10 Dec 2026). When that tab closes, another takes the lock and listens.
+// - Keys that come close together are refetched once (a save of many steps sends many).
 import type { QueryClient } from '@tanstack/svelte-query';
 import { RealtimeMessage } from '#contracts';
 import { SignedOutError, freshToken, renewToken } from './auth.ts';
 import { markSignedOut, whenSignedIn } from './session.svelte.ts';
+import { refetcher } from './refetch-batch.ts';
 import { createSseParser } from './sse.ts';
 
 export type RealtimeStatus = 'connecting' | 'open' | 'retrying' | 'signed-out';
@@ -54,13 +61,43 @@ export function startRealtime(queryClient: QueryClient): () => void {
   const onOnline = () => wake?.();
   window.addEventListener('online', onOnline);
 
-  function handle(message: RealtimeMessage, missedSome: boolean) {
+  const refetch = refetcher(queryClient);
+  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null;
+
+  /** A message from the stream, here or in the tab that listens. */
+  function apply(message: RealtimeMessage, missedSome: boolean) {
     realtime.recent = [{ at: Date.now(), message }, ...realtime.recent].slice(0, MAX_RECENT);
     if (message.type === 'hello') {
-      if (missedSome) void queryClient.invalidateQueries();
+      if (missedSome) refetch.all();
       return;
     }
-    for (const key of message.keys) void queryClient.invalidateQueries({ queryKey: key });
+    refetch.keys(message.keys);
+  }
+
+  function handle(message: RealtimeMessage, missedSome: boolean) {
+    apply(message, missedSome);
+    channel?.postMessage({ kind: 'message', message, missedSome } satisfies Shared);
+  }
+
+  function setStatus(status: RealtimeStatus) {
+    realtime.status = status;
+    channel?.postMessage({ kind: 'status', status } satisfies Shared);
+  }
+
+  let listening = false;
+  if (channel) {
+    channel.onmessage = (event: MessageEvent<Shared>) => {
+      const data = event.data;
+      if (data.kind === 'ask') {
+        if (listening)
+          channel.postMessage({ kind: 'status', status: realtime.status } satisfies Shared);
+      } else if (data.kind === 'status') {
+        if (!listening) realtime.status = data.status;
+      } else if (!listening) {
+        const parsed = RealtimeMessage.safeParse(data.message);
+        if (parsed.success) apply(parsed.data, data.missedSome);
+      }
+    };
   }
 
   async function listen(missedSome: boolean): Promise<void> {
@@ -76,7 +113,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
 
     const push = createSseParser((data) => {
-      realtime.status = 'open';
+      if (realtime.status !== 'open') setStatus('open');
       handle(RealtimeMessage.parse(JSON.parse(data)), missedSome);
     });
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -87,11 +124,11 @@ export function startRealtime(queryClient: QueryClient): () => void {
     }
   }
 
-  void (async () => {
+  /** Listens until stopped. `missedSome`: refetch everything at the first hello. */
+  async function stream(missedSome: boolean): Promise<void> {
     let attempt = 0;
-    let missedSome = false;
     while (!stopped) {
-      realtime.status = attempt ? 'retrying' : 'connecting';
+      setStatus(attempt ? 'retrying' : 'connecting');
       const started = Date.now();
       try {
         await listen(missedSome);
@@ -107,22 +144,58 @@ export function startRealtime(queryClient: QueryClient): () => void {
         if (stopped) return;
         if (err instanceof SignedOutError) {
           markSignedOut();
-          realtime.status = 'signed-out';
+          setStatus('signed-out');
           await whenSignedIn();
           attempt = 0;
           continue;
         }
-        realtime.status = 'retrying';
+        setStatus('retrying');
         missedSome = true;
         await pause(backoffMs(attempt++));
       }
     }
-  })();
+  }
+
+  const lead = (missedSome: boolean) => {
+    listening = true;
+    return stream(missedSome);
+  };
+  const release = new AbortController();
+  if (channel && typeof navigator !== 'undefined' && navigator.locks) {
+    const locks = navigator.locks;
+    void (async () => {
+      // Free: this tab listens. Taken: ask the tab that listens how it goes, and wait for the
+      // lock until it closes. Messages may be missed in between, so the first hello after
+      // taking over refetches everything.
+      const got = await locks.request(LOCK, { ifAvailable: true }, async (lock) => {
+        if (!lock) return false;
+        await lead(false);
+        return true;
+      });
+      if (got || stopped) return;
+      channel.postMessage({ kind: 'ask' } satisfies Shared);
+      await locks.request(LOCK, { signal: release.signal }, () => lead(true));
+    })().catch(() => {});
+  } else {
+    void lead(false);
+  }
 
   return () => {
     stopped = true;
+    release.abort();
     abort?.abort();
     wake?.();
+    channel?.close();
+    refetch.stop();
     window.removeEventListener('online', onOnline);
   };
 }
+
+const LOCK = 'way-realtime';
+const CHANNEL = 'way-realtime';
+/** What the listening tab tells the others. */
+type Shared =
+  | { kind: 'message'; message: RealtimeMessage; missedSome: boolean }
+  | { kind: 'status'; status: RealtimeStatus }
+  /** A tab that does not listen asks for the status. */
+  | { kind: 'ask' };
