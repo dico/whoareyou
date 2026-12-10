@@ -110,8 +110,7 @@
   // something in it. The search does not find what is hidden.
   const veilOf = (r: PlanRecipient) => giftVeil(r.key, Boolean(r.hidden_from));
   /** The household's row while blurred: its cost and step are «Skjult» too (PlanRow blurs them). */
-  const homeMasked = (r: PlanRecipient) =>
-    Boolean(r.hidden_from) && veilOf(r) !== 'none' && r.gifts.length > 0;
+  const homeMasked = (r: PlanRecipient) => Boolean(r.hidden_from) && veilOf(r) !== 'none';
   const masked = (r: PlanRecipient, text: string) => {
     const veil = veilOf(r);
     return veil === 'hide' || (veil === 'blur' && text) ? t('gifts.planner.secretCell') : text;

@@ -91,11 +91,10 @@
   const steps = $derived(stepSummary(r));
   /**
    * The household's own row while its gifts are blurred: what it costs and how far it has come
-   * are blurred with them (the owner's note, 9 Dec), until «Vis» on the gift.
+   * are blurred with them (the owner's notes, 9 and 10 Dec), also before there is an idea, until
+   * «Vis» on the gift cell.
    */
-  const homeVeiled = $derived(
-    Boolean(r.hidden_from) && veil === 'blur' && Boolean(summary.first || summary.ideas.length)
-  );
+  const homeVeiled = $derived(Boolean(r.hidden_from) && veil === 'blur');
   const avatars = $derived(r.members.slice(0, 2));
   const idx = (s: string) => (STEPS as readonly string[]).indexOf(s);
 
@@ -195,6 +194,11 @@
               titles: summary.ideas.map(giftTitle).join(', ')
             })}
           </span>
+        </Secret>
+      {:else if homeVeiled}
+        <!-- The household's row: not even whether there is an idea, until «Vis». -->
+        <Secret key={r.key} label={t('gifts.planner.secret', { name: short })}>
+          <span class="t quiet">{t('gifts.planner.noIdea')}</span>
         </Secret>
       {:else}
         <span class="t quiet">{t('gifts.planner.noIdea')}</span>

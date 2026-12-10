@@ -191,3 +191,31 @@ test('the household: only its rows blurred at «Vis», all at «Uskarpt», gone 
   await expect(row.locator('.veil', { hasText: 'Ullsokker' })).toHaveCount(1);
   await expect(aud.locator('.veil')).toHaveCount(0);
 });
+
+test('the household: its budget and step are blurred also before there is an idea', async ({
+  page
+}) => {
+  // Leif is in the household, with nothing written down for him yet.
+  const plan = structuredClone(PLANNING);
+  const leif = plan.recipients.find((r) => r.key === 'v:c:p-leif') as
+    { hidden_from: string | null; gifts: unknown[] } | undefined;
+  if (leif) Object.assign(leif, { hidden_from: 'Leif', gifts: [] });
+  await page.route(
+    (url) => url.pathname === '/api/gifts/planning',
+    (route) => route.fulfill({ json: plan })
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/gifts/events/e-jul26');
+  await levelIs(page, 'vises', FIRST);
+
+  const row = page.locator('[id="plan-row-v:c:p-leif"]');
+  await expect(row.locator('.budget.veiled')).toHaveCount(1);
+  await expect(row.locator('.status.veiled')).toHaveCount(1);
+  await expect(row.locator('.veil', { hasText: 'Ingen idé ennå' })).toHaveCount(1);
+  await shot(page, 'level-household-empty-desktop', false);
+
+  // «Vis» on the gift cell shows the row.
+  await row.getByRole('button', { name: /Vis$/ }).click();
+  await expect(row.locator('.budget.veiled')).toHaveCount(0);
+  await expect(row.getByText('Ingen idé ennå')).toBeVisible();
+});
