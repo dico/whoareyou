@@ -319,6 +319,34 @@ describe('gifts', () => {
     expect(orders.find((o) => o.uuid === given)).toMatchObject({ status: 'given', visibility: 'shared' });
   });
 
+  it('a typed title becomes a product: the one of that name, or a new one (the owner, 11 Dec)', async () => {
+    const productOf = async (table: 'gift_orders' | 'gift_wishlist_items', where: object) => {
+      const row = (await db(table).where(where).first('product_id')) as { product_id: number | null };
+      return row.product_id;
+    };
+    const named = async (name: string) =>
+      (await db('gift_products').where({ tenant_id: tenantId, name }).select('id')) as { id: number }[];
+    const first = await newGift({ title: 'Brettspill Terraforming', recipient_uuids: [jonas] });
+    const again = await newGift({ title: 'brettspill terraforming', recipient_uuids: [aud] });
+    const made = await named('Brettspill Terraforming');
+    expect(made).toHaveLength(1);
+    expect(await productOf('gift_orders', { uuid: first })).toBe(made[0]!.id);
+    expect(await productOf('gift_orders', { uuid: again })).toBe(made[0]!.id);
+
+    // Changing the gift to another typed title links that one instead.
+    await as(ola).put(`/api/gifts/orders/${first}`).send({ title: 'Puslespill', product_uuid: null }).expect(200);
+    expect(await productOf('gift_orders', { uuid: first })).toBe((await named('Puslespill'))[0]!.id);
+
+    // A wish, added and changed, the same way.
+    const list = (await as(ola).post('/api/gifts/wishlists').send({ contact_uuid: jonas, name: 'Ønsker' }).expect(201))
+      .body.uuid as string;
+    const wish = (await as(ola).post(`/api/gifts/wishlists/${list}/items`).send({ title: 'World of Warcraft' }).expect(201))
+      .body.id as number;
+    expect(await productOf('gift_wishlist_items', { id: wish })).toBe((await named('World of Warcraft'))[0]!.id);
+    await as(ola).put(`/api/gifts/wishlists/${list}/items/${wish}`).send({ title: 'Lego', product_uuid: null }).expect(200);
+    expect(await productOf('gift_wishlist_items', { id: wish })).toBe((await named('Lego'))[0]!.id);
+  });
+
   it('the title comes from the product, and people and groups can give and get', async () => {
     const product = await newProduct({ name: 'Kaffekvern', image_url: 'https://img.example/k.jpg' });
     const e = await newEvent({ name: 'Jul 2024', event_type: 'christmas', event_date: '2024-12-24' });

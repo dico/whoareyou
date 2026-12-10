@@ -2685,7 +2685,7 @@
       "useTitle": "Bruk «{title}»",
       "typed": "Ny: «{title}»",
       "fromLink": "Hent produktet fra lenken",
-      "noProduct": "Uten produkt",
+      "noProduct": "Nytt produkt",
       "blockedForm": "Butikken stoppet hentingen, så bilde og pris mangler. Med WhoareYou-utvidelsen i Chrome hentes de av seg selv. Ellers: sjekk navnet og lagre.",
       "extensionFailedForm": "Fikk ikke lest produktsiden, heller ikke med utvidelsen. Åpne siden og trykk på WhoareYou-knappen i Chrome, eller sjekk navnet og lagre.",
       "viaExtension": "Henter med utvidelsen …",

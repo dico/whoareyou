@@ -6,6 +6,8 @@
 // given gift is shared; a birthday or a wedding is about gifts received; a
 // gift needs a title or a product. New: only gifts the caller can see can be
 // changed, and a wishlist item that an idea was chosen from points to it.
+// Everything is a product (the owner, 11 Dec 2026): a gift or a wish made from a
+// typed title gets the product of that name, a new one if there is none.
 import crypto from 'node:crypto';
 import path from 'node:path';
 import type { Knex } from 'knex';
@@ -32,7 +34,7 @@ import { hashShareToken } from '../../routes/public-wishlists.js';
 import { processImage } from '../../services/image.js';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
-import { secretWishIds, selfContactId, visibleOrders } from './access.ts';
+import { secretWishIds, selfContactId, visibleOrders, visibleProducts } from './access.ts';
 import { findEvent, findProduct, findWishlist } from './queries.ts';
 import { isPastIdea } from './recipients.ts';
 
@@ -130,6 +132,28 @@ export async function findVisibleOrder(ctx: MemberCtx, uuid: string): Promise<Or
 }
 
 // ── Products ────────────────────────────────────────────────────────────────
+
+/**
+ * The product named `title` that the caller can see (the same name, any case), or a new one.
+ * Inside the gift's or the wish's transaction; says whether it was made.
+ */
+export async function productForTitle(ctx: MemberCtx, tx: Tx, title: string) {
+  const found = (await tx('gift_products')
+    .modify(visibleProducts(ctx, await selfContactId(ctx)))
+    .whereRaw('LOWER(gift_products.name) = ?', [title.trim().toLowerCase()])
+    .orderBy('gift_products.id')
+    .first('gift_products.id', 'gift_products.uuid')) as { id: number; uuid: string } | undefined;
+  if (found) return { ...found, made: false };
+  const uuid = uuidv4();
+  const [id] = (await tx('gift_products').insert({
+    uuid,
+    tenant_id: ctx.tenantId,
+    name: title.trim(),
+    currency_code: 'NOK',
+    created_by: ctx.userId
+  })) as [number];
+  return { id, uuid, made: true };
+}
 
 /** POST /api/gifts/products */
 export async function createProduct(anyCtx: Ctx, input: GiftProductInput) {
@@ -346,11 +370,13 @@ export async function createOrder(anyCtx: Ctx, input: GiftOrderInput) {
   const status = input.status ?? 'idea';
   const uuid = uuidv4();
   return withTx(ctx, async (tx, emit) => {
+    const typed = product ? null : await productForTitle(ctx, tx, title);
+    if (typed?.made) emit('gift.product.changed', { uuid: typed.uuid });
     const [id] = (await tx('gift_orders').insert({
       uuid,
       tenant_id: ctx.tenantId,
       event_id: event?.id ?? null,
-      product_id: product?.id ?? null,
+      product_id: product?.id ?? typed?.id ?? null,
       title,
       status,
       order_type: input.order_type ?? 'outgoing',
@@ -394,7 +420,12 @@ export async function updateOrder(anyCtx: Ctx, uuid: string, patch: GiftOrderPat
   if (patch.status === 'given' && order.visibility === 'private') changes.visibility = 'shared';
   if (patch.visibility !== undefined) changes.visibility = patch.visibility;
   if (patch.event_uuid !== undefined) changes.event_id = (await idOf(ctx, 'gift_events', patch.event_uuid))?.id ?? null;
-  if (patch.product_uuid !== undefined) {
+  // No product (a typed title): the product of that name. The title is needed for it.
+  const typedTitle =
+    patch.product_uuid === null
+      ? (patch.title ?? ((await db('gift_orders').where({ id: order.id }).first('title')) as { title: string }).title)
+      : null;
+  if (patch.product_uuid) {
     changes.product_id = (await idOf(ctx, 'gift_products', patch.product_uuid))?.id ?? null;
   }
   const replacePeople =
@@ -403,9 +434,14 @@ export async function updateOrder(anyCtx: Ctx, uuid: string, patch: GiftOrderPat
     patch.giver_company_uuids !== undefined ||
     patch.recipient_company_uuids !== undefined;
   const people = replacePeople ? await participantRows(ctx, patch) : null;
-  if (!Object.keys(changes).length && !people) return;
+  if (!Object.keys(changes).length && !people && !typedTitle) return;
 
   await withTx(ctx, async (tx, emit) => {
+    if (typedTitle) {
+      const typed = await productForTitle(ctx, tx, typedTitle);
+      if (typed.made) emit('gift.product.changed', { uuid: typed.uuid });
+      changes.product_id = typed.id;
+    }
     const before = await peopleOn(tx, [order.id]);
     if (Object.keys(changes).length) await tx('gift_orders').where({ id: order.id }).update(changes);
     if (people) {
@@ -478,9 +514,11 @@ export async function addWish(anyCtx: Ctx, wishlistUuid: string, input: Wishlist
   const product = await idOf(ctx, 'gift_products', input.product_uuid);
   const contact = await contactUuidOf(list.contact_id);
   return withTx(ctx, async (tx, emit) => {
+    const typed = product || !input.title ? null : await productForTitle(ctx, tx, input.title);
+    if (typed?.made) emit('gift.product.changed', { uuid: typed.uuid });
     const [id] = (await tx('gift_wishlist_items').insert({
       wishlist_id: list.id,
-      product_id: product?.id ?? null,
+      product_id: product?.id ?? typed?.id ?? null,
       title: input.title,
       priority: input.priority ?? 0,
       notes: input.notes ?? null,
@@ -511,9 +549,27 @@ export async function updateWish(anyCtx: Ctx, wishlistUuid: string, id: number, 
     changes.is_fulfilled = patch.is_fulfilled;
     changes.fulfilled_by = patch.is_fulfilled ? ctx.userId : null;
   }
-  if (!Object.keys(changes).length) return;
+  if (patch.product_uuid) {
+    const product = await idOf(ctx, 'gift_products', patch.product_uuid);
+    if (product) changes.product_id = product.id;
+  }
+  // No product (a typed title): the product of that name.
+  const typedTitle =
+    patch.product_uuid === null
+      ? (patch.title ??
+        ((await db('gift_wishlist_items').where({ id, wishlist_id: list.id }).first('title')) as
+          | { title: string }
+          | undefined)?.title ??
+        null)
+      : null;
+  if (!Object.keys(changes).length && !typedTitle) return;
   const contact = await contactUuidOf(list.contact_id);
   await withTx(ctx, async (tx, emit) => {
+    if (typedTitle) {
+      const typed = await productForTitle(ctx, tx, typedTitle);
+      if (typed.made) emit('gift.product.changed', { uuid: typed.uuid });
+      changes.product_id = typed.id;
+    }
     await tx('gift_wishlist_items').where({ id, wishlist_id: list.id }).update(changes);
     emit('gift.wishlist.changed', { uuid: wishlistUuid, contact });
   });

@@ -1,7 +1,8 @@
 <!--
   Pick what a gift or a wish is (built on Combobox): a product you have from before (searched
   on the server), a shop link pasted in (its page is read and a product made from it), or
-  just what was typed, as a title without a product. Once picked it shows the thing with its
+  just what was typed, which the server makes a new product of when it is saved (or the
+  product of that name: everything is a product). Once picked it shows the thing with its
   picture and a way to undo.
   With `onpick` it is the quick gift field instead (Fått's «Gave», Gitt's «Ny idé eller
   lenke»): what was typed comes first («Ny: «ull»», so Enter keeps it as free text), the

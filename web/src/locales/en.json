@@ -2685,7 +2685,7 @@
       "useTitle": "Use “{title}”",
       "typed": "New: “{title}”",
       "fromLink": "Get the product from the link",
-      "noProduct": "No product",
+      "noProduct": "New product",
       "blockedForm": "The shop stopped the fetch, so the picture and price are missing. With the WhoareYou extension in Chrome they are fetched by themselves. Otherwise, check the name and save.",
       "extensionFailedForm": "Could not read the product page, not even with the extension. Open the page and press the WhoareYou button in Chrome, or check the name and save.",
       "viaExtension": "Fetching with the extension …",

@@ -253,6 +253,8 @@ export const WishlistItemPatch = z.object({
   priority: Priority,
   notes: OptionalText(65_000).optional(),
   on_shared_links: z.boolean().optional(),
+  /** Another product; null: the product named by the title (a new one if there is none). */
+  product_uuid: OptionalUuid.optional(),
   /** Truthy as v1 sends it (true, 1). */
   is_fulfilled: z.unknown().transform(Boolean).optional()
 });

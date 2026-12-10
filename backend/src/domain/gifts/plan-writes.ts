@@ -15,7 +15,7 @@ import { requireMember, visibleContacts, type MemberCtx } from '../contacts/acce
 import { secretRecipientRows, selfContactId, visibleOrders } from './access.ts';
 import { findEvent, findProduct, participantsOf } from './queries.ts';
 import { contactKey, groupKey, namesFor, normalName, rowFor, type ListRow } from './recipients.ts';
-import { contactIds, findVisibleOrder, groupIds, peopleOn } from './service.ts';
+import { contactIds, findVisibleOrder, groupIds, peopleOn, productForTitle } from './service.ts';
 
 type Tx = Knex.Transaction;
 
@@ -276,6 +276,9 @@ export async function addReceived(anyCtx: Ctx, eventUuid: string, input: Receive
     const uuids: string[] = [];
     const ids: number[] = [];
     for (const title of input.titles) {
+      // Everything is a product: a typed title gets the product of that name.
+      const typed = product ? null : await productForTitle(ctx, tx, title);
+      if (typed?.made) emit('gift.product.changed', { uuid: typed.uuid });
       const uuid = uuidv4();
       const [id] = (await tx('gift_orders').insert({
         uuid,
@@ -286,7 +289,7 @@ export async function addReceived(anyCtx: Ctx, eventUuid: string, input: Receive
         order_type: 'incoming',
         visibility: 'shared',
         giver_name: giverName,
-        product_id: product ? (product.id as number) : null,
+        product_id: product ? (product.id as number) : (typed?.id ?? null),
         created_by: ctx.userId
       })) as [number];
       const rows = [
