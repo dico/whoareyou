@@ -11,6 +11,8 @@ export type Job = {
   readonly name: string;
   readonly everyMs: number;
   readonly run: () => Promise<void>;
+  /** Not logged when it goes well (a job that runs every few minutes). */
+  readonly quiet?: boolean;
 };
 
 export type JobStatus = {
@@ -59,7 +61,7 @@ export function createScheduler(jobs: readonly Job[], log: Log = console): Sched
       await job.run();
       st.lastError = null;
       st.lastMs = Math.round(performance.now() - started);
-      log.info(`[jobs] ${name} done in ${st.lastMs} ms`);
+      if (!job.quiet) log.info(`[jobs] ${name} done in ${st.lastMs} ms`);
     } catch (err) {
       st.lastMs = Math.round(performance.now() - started);
       st.lastError = err instanceof Error ? err.message : String(err);

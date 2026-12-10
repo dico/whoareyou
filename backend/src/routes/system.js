@@ -12,12 +12,15 @@ import {
 import {
   accessSettings,
   mailSettings,
+  pulseSettings,
   saveAccessSettings,
   saveMailSettings,
+  savePulseSettings,
   saveSystemSettings,
   systemSettings,
   testGeo,
   testMail,
+  testPulse,
 } from '../domain/auth/system-settings.ts';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
@@ -25,6 +28,7 @@ import {
   AccessSettingsPatch,
   GeoTestInput,
   MailSettingsInput,
+  PulseSettingsInput,
   SystemHouseholdCreate,
   SystemHouseholdDelete,
   SystemPasswordReset,
@@ -89,6 +93,29 @@ router.put('/smtp', async (req, res, next) => {
 router.post('/smtp/test', async (req, res, next) => {
   try {
     res.json(await testMail(ctxOf(req)));
+  } catch (err) { next(err); }
+});
+
+// ── Pulse (what the app reports about itself: platform/pulse.ts) ──
+
+router.get('/pulse', async (req, res, next) => {
+  try {
+    res.json(await pulseSettings(ctxOf(req)));
+  } catch (err) { next(err); }
+});
+
+router.put('/pulse', async (req, res, next) => {
+  try {
+    const input = parse(PulseSettingsInput, req.body);
+    const result = await savePulseSettings(ctxOf(req), input);
+    audit(req, 'system.pulse.update', { configured: result.configured });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+router.post('/pulse/test', async (req, res, next) => {
+  try {
+    res.json(await testPulse(ctxOf(req)));
   } catch (err) { next(err); }
 });
 

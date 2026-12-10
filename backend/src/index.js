@@ -9,9 +9,12 @@ assertProdSecrets();
 
 import app from './app.js';
 import { jobs } from './jobs.ts';
+import { pulseJob } from './platform/health-checks.ts';
 import { createScheduler } from './platform/scheduler.ts';
 
-createScheduler(jobs).start();
+// Pulse is told how the other jobs went (platform/pulse.ts), so it runs beside them.
+const scheduler = createScheduler([...jobs, pulseJob(jobs, () => scheduler.status())]);
+scheduler.start();
 
 // Start server
 app.listen(config.port, '0.0.0.0', () => {

@@ -32,7 +32,7 @@ import { getClientIp } from './ip.js';
  *   circle.create / circle.update / circle.delete — visibility circle changes
  *   system.tenant.create / system.tenant.delete — a system admin made or deleted a household
  *   system.password.reset  — a system admin gave an account a new password
- *   system.settings.update / system.smtp.update / system.access.update — system settings,
+ *   system.settings.update / system.smtp.update / system.pulse.update / system.access.update — system settings,
  *                            SMTP, and the IP and country whitelists
  *
  * Pre-auth events (blocked IPs, failed logins) may have null tenant_id and

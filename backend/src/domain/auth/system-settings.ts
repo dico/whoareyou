@@ -13,6 +13,9 @@ import type {
   MailSettings,
   MailSettingsInput,
   MailTestResult,
+  PulseSettings,
+  PulseSettingsInput,
+  PulseTestResult,
   SystemSettings,
   SystemSettingsPatch
 } from '../../contracts.ts';
@@ -20,7 +23,16 @@ import { MAIL_PASSWORD_MASK } from '../../contracts.ts';
 import { db } from '../../db.js';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, ValidationError } from '../../platform/errors.ts';
-import { getSmtpConfig, sendEmail, verifySmtp } from '../../services/email.js';
+import { checksNow, lastPulseReport } from '../../platform/health-checks.ts';
+import {
+  PULSE_EVERY_MINUTES,
+  PULSE_KEY_SETTING,
+  PULSE_URL_SETTING,
+  pulseConfig,
+  retireChecks,
+  sendTest
+} from '../../platform/pulse.ts';
+import { getSmtpConfig, resetMailHealth, sendEmail, verifySmtp } from '../../services/email.js';
 import { isLocalIp, lookupIp } from '../../services/geolocation.js';
 import { decideAccess } from '../../utils/ip.js';
 import { getSetting, setSetting } from '../../utils/settings.js';
@@ -94,6 +106,7 @@ export async function saveMailSettings(ctx: Ctx, input: MailSettingsInput): Prom
     return { configured: false, message: 'SMTP configuration cleared' };
   }
   if (input.host !== undefined) {
+    resetMailHealth();
     await setSetting('smtp_host', input.host);
     await setSetting('smtp_port', String(input.port ?? 587));
     await setSetting('smtp_secure', input.secure ? 'true' : 'false');
@@ -104,6 +117,45 @@ export async function saveMailSettings(ctx: Ctx, input: MailSettingsInput): Prom
   if (input.login_notify !== undefined) await saveFlag('email_login_notify', input.login_notify);
   const configured = Boolean(await getSetting('smtp_host'));
   return { configured, message: configured ? 'SMTP configuration saved' : 'Settings updated' };
+}
+
+// ---- Pulse (platform/pulse.ts) ----
+
+/** GET /api/system/pulse: the key is never sent, only whether there is one. */
+export async function pulseSettings(ctx: Ctx): Promise<PulseSettings> {
+  await requireSystemAdmin(ctx);
+  const cfg = await pulseConfig();
+  const report = lastPulseReport();
+  return {
+    configured: cfg !== null,
+    from: cfg?.from ?? null,
+    url: cfg?.url ?? ((await getSetting(PULSE_URL_SETTING, '')) as string | null) ?? '',
+    key: (cfg?.key || (await getSetting(PULSE_KEY_SETTING, ''))) ? MAIL_PASSWORD_MASK : '',
+    every_minutes: PULSE_EVERY_MINUTES,
+    last_report: report
+      ? { at: report.at.toISOString(), sent: report.sent, stopped: report.stopped }
+      : null,
+    checks: (await checksNow()).map(({ causedBy: _cause, ...check }) => check)
+  };
+}
+
+/** PUT /api/system/pulse. Not while the server sets it (PULSE_EVENTS_URL / _KEY). */
+export async function savePulseSettings(ctx: Ctx, input: PulseSettingsInput): Promise<PulseSettings> {
+  await requireSystemAdmin(ctx);
+  const before = await pulseConfig();
+  if (before?.from === 'env') throw new AppError('Pulse is set up by the server', 409);
+  if (input.url === '' && before) await retireChecks(before, await checksNow());
+  await setSetting(PULSE_URL_SETTING, input.url);
+  if (input.url === '') await setSetting(PULSE_KEY_SETTING, '');
+  else if (input.key && input.key !== MAIL_PASSWORD_MASK) await setSetting(PULSE_KEY_SETTING, input.key);
+  return pulseSettings(ctx);
+}
+
+/** POST /api/system/pulse/test: one message marked «Test» through the app's rules in Pulse. */
+export async function testPulse(ctx: Ctx): Promise<PulseTestResult> {
+  await requireSystemAdmin(ctx);
+  const result = await sendTest(await pulseConfig());
+  return result.ok ? { ok: true, note: result.note } : { ok: false, reason: result.reason };
 }
 
 /** POST /api/system/smtp/test: connects, and sends a test e-mail to the system admin. */

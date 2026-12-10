@@ -53,16 +53,51 @@ export async function sendEmail({ to, subject, text, html, attachments }) {
   if (!t) return false;
 
   const cfg = await getSmtpConfig();
-  await t.sendMail({
-    from: cfg.from || `WhoareYou <noreply@${cfg.host}>`,
-    to,
-    subject,
-    text,
-    html,
-    attachments,
-  });
-
+  try {
+    await t.sendMail({
+      from: cfg.from || `WhoareYou <noreply@${cfg.host}>`,
+      to,
+      subject,
+      text,
+      html,
+      attachments,
+    });
+  } catch (err) {
+    noteMailFailure(err);
+    throw err;
+  }
+  mail.lastOkAt = new Date();
+  mail.failures = 0;
   return true;
+}
+
+// How sending has gone since the app started, for Pulse (platform/health-checks.ts). Only
+// failures of the mail server itself count: one address it refuses is that person's
+// problem, not the app's.
+const mail = { lastOkAt: null, lastFailAt: null, failures: 0, lastCode: null };
+
+function noteMailFailure(err) {
+  if (err?.code === 'EENVELOPE') return;
+  mail.lastFailAt = new Date();
+  mail.failures++;
+  mail.lastCode = err?.responseCode ? `${err.code ?? 'SMTP'} ${err.responseCode}` : (err?.code ?? null);
+}
+
+/**
+ * Whether the last e-mail could be sent: `failures` since the last one that went, when the
+ * last failed, and the error's code (EAUTH, ECONNECTION, «EMESSAGE 550»; never the text,
+ * which may name a recipient).
+ * @returns {{ lastOkAt: Date | null, lastFailAt: Date | null, failures: number, lastCode: string | null }}
+ */
+export function mailHealth() {
+  return { ...mail };
+}
+
+/** New SMTP settings: earlier failures no longer say anything. */
+export function resetMailHealth() {
+  mail.lastFailAt = null;
+  mail.failures = 0;
+  mail.lastCode = null;
 }
 
 /**

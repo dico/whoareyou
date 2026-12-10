@@ -149,6 +149,61 @@ export const MailTestResult = z.object({
 });
 export type MailTestResult = z.infer<typeof MailTestResult>;
 
+/** One thing the app checks about itself (backend platform/health-checks.ts). */
+export const HealthCheck = z.object({
+  /** Stable: database, mail, job.<name>, storage. */
+  key: z.string(),
+  name: z.string(),
+  ok: z.boolean(),
+  severity: z.enum(['info', 'warning', 'critical']).optional(),
+  title: z.string().optional(),
+  message: z.string().optional()
+});
+export type HealthCheck = z.infer<typeof HealthCheck>;
+
+/**
+ * GET /api/system/pulse: where the app reports its checks (Pulse's «App events»), how the
+ * last report went, and the checks as they are now. `from: 'env'` means the server sets it
+ * (PULSE_EVENTS_URL / PULSE_EVENTS_KEY) and the page cannot change it. The key is never
+ * sent, only MAIL_PASSWORD_MASK when there is one.
+ */
+export const PulseSettings = z.object({
+  configured: z.boolean(),
+  from: z.enum(['env', 'settings']).nullable(),
+  url: z.string(),
+  key: z.string(),
+  every_minutes: z.number().int(),
+  last_report: z
+    .object({
+      at: Timestamp,
+      sent: z.number().int(),
+      /** Why the last report stopped: the key refused, Pulse busy, or not reached. */
+      stopped: z.enum(['refused', 'busy', 'unreachable']).nullable()
+    })
+    .nullable(),
+  checks: z.array(HealthCheck)
+});
+export type PulseSettings = z.infer<typeof PulseSettings>;
+
+/** PUT /api/system/pulse. Empty url clears it; the key is kept when left out or the mask. */
+export const PulseSettingsInput = z.object({
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === '' || /^https?:\/\/\S+$/.test(v), 'Must be an http(s) address'),
+  key: z.string().trim().max(200).optional()
+});
+export type PulseSettingsInput = z.infer<typeof PulseSettingsInput>;
+
+/** POST /api/system/pulse/test. Always 200: `ok`, or `reason`; `note` is Pulse's (no rule covers the app). */
+export const PulseTestResult = z.object({
+  ok: z.boolean(),
+  reason: z.enum(['not_configured', 'refused', 'busy', 'unreachable']).optional(),
+  note: z.string().nullable().optional()
+});
+export type PulseTestResult = z.infer<typeof PulseTestResult>;
+
 /**
  * GET /api/system/ip-security: who may reach the app at all (every request, not only the
  * sign-in; docs/security.md, IP Security). Empty: nothing is restricted.

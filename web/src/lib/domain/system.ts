@@ -3,7 +3,7 @@
 // page only helps to write the lists, and shows what the server says.
 import type { MessageKey } from '#lib/i18n/i18n.svelte.ts';
 
-export const SYSTEM_TABS = ['households', 'signIn', 'email', 'access'] as const;
+export const SYSTEM_TABS = ['households', 'signIn', 'email', 'access', 'monitoring'] as const;
 export type SystemTab = (typeof SYSTEM_TABS)[number];
 
 /** ?tab= → a tab; anything else is the first. */
@@ -15,7 +15,8 @@ export const SYSTEM_TAB_LABEL: Record<SystemTab, MessageKey> = {
   households: 'system.tabs.households',
   signIn: 'system.tabs.signIn',
   email: 'system.tabs.email',
-  access: 'system.tabs.access'
+  access: 'system.tabs.access',
+  monitoring: 'system.tabs.monitoring'
 };
 
 /** Whether the user is a system admin (the server checks again). */

@@ -173,5 +173,15 @@ If a check fails, the image is not built.
 
 ### Environment
 - **Development**: `docker-compose.yml`. The `app` service mounts `backend/src` (Node runs with `--watch`), and the `web` service runs Vite with hot reload. nginx in `app` sends the app's paths to Vite (`nginx.v2-dev.conf`).
-- **Production**: `docker-compose.prod.yml` with the image from Docker Hub.
+- **Production**: `docker-compose.prod.yml` with the image from Docker Hub. `pulse.json` in the root describes the app and its settings for Pulse (the home server's dashboard); `.env.example` has a comment for each setting.
 - Migrations run on every container start.
+
+### Pulse (monitoring)
+The app reports what only it knows to Pulse's «App events» (`backend/src/platform/pulse.ts`, guide: https://pulse.krokenlab.no/api/docs/integrate.md). A timed job (`pulse`, every 5 minutes, started in `index.js`) sends every check, also those that are fine, with `expect_every_minutes`, so Pulse alerts when the app goes quiet. The checks (`platform/health-checks.ts`), with stable keys:
+
+- `database`: answers `SELECT 1` (critical). The others are marked `caused_by: database` while it is down.
+- `mail`: whether the last e-mail went out (critical: sign-in codes go by e-mail). Only when SMTP is set up; a refused recipient does not count.
+- `job.<name>`: whether the timed job's last run worked (warning).
+- `storage`: room left on the uploads disk (warning under 2 GB or 5 %, critical under 500 MB).
+
+The address and key (`pae_…`, made on the app's page in Pulse → ⋯ → App events) come from `PULSE_EVENTS_URL` / `PULSE_EVENTS_KEY`, or else from Systemadministrasjon → Overvåking, which also shows the checks and has «Send test». Texts are Norwegian and never name a person. The rate limits are watched by a Pulse monitor on `GET /api/health/limits` instead (http/rate-watch.ts).

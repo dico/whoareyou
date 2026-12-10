@@ -3112,7 +3112,8 @@
       "households": "Households",
       "signIn": "Sign-in",
       "email": "E-mail",
-      "access": "IP and country"
+      "access": "IP and country",
+      "monitoring": "Monitoring"
     },
     "households": {
       "title": "Households",
@@ -3197,6 +3198,38 @@
       "notifyTitle": "Notice by e-mail",
       "loginNotify": "E-mail on a new sign-in",
       "loginNotifyHint": "To the user when a new device or address signs in"
+    },
+    "pulse": {
+      "title": "Pulse",
+      "configured": "Set up",
+      "notConfigured": "Not set up",
+      "intro": "Every {minutes} minutes the app tells Pulse about the database, e-mail, the timed jobs and the room for pictures. Pulse alerts when something fails, or when the app stops reporting.",
+      "fromServer": "Set up on the server (PULSE_EVENTS_URL and PULSE_EVENTS_KEY), so it is changed there.",
+      "url": "Address",
+      "urlHint": "From Pulse: the app's page → ⋯ → App events → Add key",
+      "urlRequired": "Enter the address from Pulse (https://…)",
+      "key": "Key",
+      "keyKept": "Empty: keeps the saved one",
+      "keyRequired": "Paste the key from Pulse (pae_…)",
+      "save": "Save",
+      "saved": "Pulse is set up",
+      "clear": "Remove",
+      "clearConfirm": "Stop reporting to Pulse?",
+      "clearText": "Pulse then stops watching the app's checks.",
+      "cleared": "The app no longer reports to Pulse",
+      "test": "Send test",
+      "testSent": "Pulse took the test and sent it by its notification rules",
+      "testNoRule": "Pulse took the test, but no notification rule covers the app yet. Add one in Pulse.",
+      "reasonNotConfigured": "Pulse is not set up",
+      "reasonRefused": "Pulse does not accept the key. Make a new one in Pulse and paste it here.",
+      "reasonBusy": "Pulse asks for a pause. Try again in a while.",
+      "reasonUnreachable": "Could not reach Pulse. Check the address.",
+      "lastReport": "Last reported at {time} ({count} checks)",
+      "checksTitle": "What the app checks",
+      "ok": "OK",
+      "notOk": "Failing",
+      "failing": "Failing: {count}",
+      "allOk": "All OK ({count})"
     },
     "access": {
       "intro": "Applies to the whole app: sign-in, info screens, shared wish lists, the portal and photos. Others get “Access denied”.",

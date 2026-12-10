@@ -1,0 +1,27 @@
+{
+  "name": "WhoareYou",
+  "description": "Familiens kontakter, relasjoner, minner og ønskelister, med varsler om bursdager og merkedager.",
+  "logo": "web/static/logo.svg",
+  "color": "#6366f1",
+  "compose": "docker-compose.prod.yml",
+  "web": { "service": "app", "port": 80 },
+  "database": "mysql",
+  "proxy": { "maxBodySize": "1024m", "forceSsl": true, "http2": true },
+  "env": {
+    "CORS_ORIGIN": { "label": "Adresse", "help": "Der folk åpner appen (https://…). Flere med komma.", "address": true },
+    "VIRTUAL_HOST": { "label": "Vertsnavn", "help": "Vertsnavnet i lenker i e-post (innloggingsvarsler, nytt passord), uten https://" },
+    "JWT_SECRET": { "label": "Innloggingsnøkkel", "help": "Signerer innlogginger. Byttes den, må alle logge inn igjen.", "secret": true, "generate": "hex:32" },
+    "DB_HOST": { "label": "Server", "group": "Database", "help": "MySQL-serveren (db med profilen with-db)" },
+    "DB_PORT": { "label": "Port", "group": "Database", "advanced": true },
+    "DB_NAME": { "label": "Database", "group": "Database" },
+    "DB_USER": { "label": "Bruker", "group": "Database" },
+    "DB_PASSWORD": { "label": "Passord", "group": "Database", "secret": true },
+    "DB_ROOT_PASSWORD": { "label": "Root-passord", "group": "Database", "help": "Bare med profilen with-db (egen MySQL i stacken)", "secret": true, "advanced": true },
+    "TRUSTED_PROXIES": { "label": "Proxy", "group": "Nettverk", "help": "Proxyen foran appen, slik containeren ser den (adresser eller CIDR). Bare klientadressen den oppgir teller." },
+    "TRUSTED_IP_RANGES": { "label": "Nett uten tofaktor", "group": "Nettverk", "help": "/24-nett der innlogging ikke ber om kode (CIDR, komma mellom)", "advanced": true },
+    "PULSE_EVENTS_URL": { "label": "Adresse", "group": "Pulse", "help": "App events-adressen fra Pulse (appens side → ⋯ → App events). Kan også settes i appen." },
+    "PULSE_EVENTS_KEY": { "label": "Nøkkel", "group": "Pulse", "help": "pae_…-nøkkelen fra samme sted", "secret": true, "generate": false },
+    "APP_PORT": { "help": "Porten på serveren", "advanced": true },
+    "IMAGE_TAG": { "help": "Versjonen av fosenutvikling/whoareyou", "advanced": true }
+  }
+}

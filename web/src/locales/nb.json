@@ -3112,7 +3112,8 @@
       "households": "Husstander",
       "signIn": "Innlogging",
       "email": "E-post",
-      "access": "IP og land"
+      "access": "IP og land",
+      "monitoring": "Overvåking"
     },
     "households": {
       "title": "Husstander",
@@ -3197,6 +3198,38 @@
       "notifyTitle": "Varsel på e-post",
       "loginNotify": "E-post ved ny innlogging",
       "loginNotifyHint": "Til brukeren når en ny enhet eller adresse logger inn"
+    },
+    "pulse": {
+      "title": "Pulse",
+      "configured": "Satt opp",
+      "notConfigured": "Ikke satt opp",
+      "intro": "Appen forteller Pulse hvert {minutes}. minutt om databasen, e-post, de faste jobbene og plassen til bilder. Pulse varsler hvis noe feiler, eller hvis appen slutter å melde fra.",
+      "fromServer": "Satt opp på serveren (PULSE_EVENTS_URL og PULSE_EVENTS_KEY), så det endres der.",
+      "url": "Adresse",
+      "urlHint": "Fra Pulse: appens side → ⋯ → App events → Add key",
+      "urlRequired": "Skriv adressen fra Pulse (https://…)",
+      "key": "Nøkkel",
+      "keyKept": "Tomt: beholder den lagrede",
+      "keyRequired": "Lim inn nøkkelen fra Pulse (pae_…)",
+      "save": "Lagre",
+      "saved": "Pulse er satt opp",
+      "clear": "Fjern",
+      "clearConfirm": "Slutte å melde fra til Pulse?",
+      "clearText": "Pulse slutter da å følge med på appens sjekker.",
+      "cleared": "Appen melder ikke lenger fra til Pulse",
+      "test": "Send test",
+      "testSent": "Pulse tok imot testen og sendte den etter varslingsreglene",
+      "testNoRule": "Pulse tok imot testen, men ingen varslingsregel dekker appen ennå. Legg til en i Pulse.",
+      "reasonNotConfigured": "Pulse er ikke satt opp",
+      "reasonRefused": "Pulse godtar ikke nøkkelen. Lag en ny i Pulse og lim den inn her.",
+      "reasonBusy": "Pulse ber om en pause. Prøv igjen om litt.",
+      "reasonUnreachable": "Fikk ikke kontakt med Pulse. Sjekk adressen.",
+      "lastReport": "Sist meldt fra kl. {time} ({count} sjekker)",
+      "checksTitle": "Det appen sjekker",
+      "ok": "I orden",
+      "notOk": "Feiler",
+      "failing": "Feiler: {count}",
+      "allOk": "Alt i orden ({count})"
     },
     "access": {
       "intro": "Gjelder hele appen: innlogging, infoskjermer, delte ønskelister, portalen og bilder. Andre får «Ingen tilgang».",

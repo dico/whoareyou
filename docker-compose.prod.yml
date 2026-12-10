@@ -1,7 +1,9 @@
+# Production: the image from Docker Hub. pulse.json describes the settings for Pulse, and
+# .env.example has a comment for each. No container_name (a second copy on the same server
+# would clash), data in named volumes.
 services:
   app:
-    image: fosenutvikling/whoareyou:latest
-    container_name: whoareyou-app
+    image: fosenutvikling/whoareyou:${IMAGE_TAG:-latest}
     ports:
       - "${APP_PORT:-80}:80"
     volumes:
@@ -18,18 +20,21 @@ services:
       # origin(s) the frontend is served from (comma-separated, no '*').
       - CORS_ORIGIN=${CORS_ORIGIN}
       # Optional — hostname used for login emails + password-reset links.
-      - VIRTUAL_HOST=${VIRTUAL_HOST}
+      - VIRTUAL_HOST=${VIRTUAL_HOST:-}
       # Optional — /24 ranges that skip 2FA (not a whitelist; see security.md).
-      - TRUSTED_IP_RANGES=${TRUSTED_IP_RANGES}
+      - TRUSTED_IP_RANGES=${TRUSTED_IP_RANGES:-}
       # Recommended — the reverse proxy's address as the container sees it: only the client
       # address it reports counts (docs/security.md, «Client IP»).
-      - TRUSTED_PROXIES=${TRUSTED_PROXIES}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
+      # Optional — where the app reports its checks (Pulse's «App events»). Can also be set
+      # in the app: Systemadministrasjon → Overvåking.
+      - PULSE_EVENTS_URL=${PULSE_EVENTS_URL:-}
+      - PULSE_EVENTS_KEY=${PULSE_EVENTS_KEY:-}
     restart: unless-stopped
 
   # Optional — for users without their own MySQL server
   db:
     image: mysql:8
-    container_name: whoareyou-db
     volumes:
       - db-data:/var/lib/mysql
     environment:

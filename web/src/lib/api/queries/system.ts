@@ -6,6 +6,8 @@ import {
   MailSaved,
   MailSettings,
   MailTestResult,
+  PulseSettings,
+  PulseTestResult,
   SystemHouseholdCreated,
   SystemHouseholdMembers,
   SystemHouseholds,
@@ -14,6 +16,7 @@ import {
   type AccessSettingsPatch,
   type GeoTestInput,
   type MailSettingsInput,
+  type PulseSettingsInput,
   type SystemHouseholdCreate,
   type SystemSettingsPatch
 } from '#contracts';
@@ -136,6 +139,27 @@ export const saveAccessSettings = mutation({
 
 export const testGeo = mutation({
   fn: (v: GeoTestInput) => apiSend('POST', '/system/ip-security/test', v, GeoTestResult),
+  invalidates: () => [],
+  silent: true
+});
+
+/** What the app reports to Pulse, and its checks as they are now. */
+export const pulseSettingsQuery = () =>
+  queryOptions({
+    queryKey: ['system', 'pulse'] as const,
+    queryFn: ({ signal }) => apiGet('/system/pulse', PulseSettings, { signal })
+  });
+
+/** The form and «Fjern» (url ''): errors are shown on the page. */
+export const savePulseSettings = mutation({
+  fn: (v: PulseSettingsInput) => apiSend('PUT', '/system/pulse', v, PulseSettings),
+  invalidates: () => [['system', 'pulse']],
+  silent: true
+});
+
+/** Always answers; `ok` says whether Pulse took the test. */
+export const testPulse = mutation({
+  fn: () => apiSend('POST', '/system/pulse/test', {}, PulseTestResult),
   invalidates: () => [],
   silent: true
 });

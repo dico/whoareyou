@@ -1,7 +1,7 @@
 <!--
   Systemadministrasjon (system admins only; the server says no to others): every household
-  (new, new password, delete), the sign-in options, e-mail (SMTP) and who may reach the app
-  at all (IP and country). One tab each (?tab=), as Opprydding.
+  (new, new password, delete), the sign-in options, e-mail (SMTP), who may reach the app
+  at all (IP and country), and what the app reports to Pulse (Overvåking). One tab each (?tab=), as Opprydding.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -19,6 +19,7 @@
   import SystemAccess from '#lib/domain/SystemAccess.svelte';
   import SystemHouseholds from '#lib/domain/SystemHouseholds.svelte';
   import SystemMail from '#lib/domain/SystemMail.svelte';
+  import SystemPulse from '#lib/domain/SystemPulse.svelte';
   import SystemSignIn from '#lib/domain/SystemSignIn.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Card from '#lib/ui/Card.svelte';
@@ -56,6 +57,8 @@
         <SystemSignIn />
       {:else if tab === 'email'}
         <SystemMail />
+      {:else if tab === 'monitoring'}
+        <SystemPulse />
       {:else}
         <SystemAccess />
       {/if}
