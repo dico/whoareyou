@@ -1,14 +1,16 @@
 <!--
-  A wish in a panel (PeekPanel: at the right, a sheet from the bottom on a phone), opened by a
-  press on the wish on «Ønskelister», so everything about it is in one place (the owner's
-  note, 11 Dec). At the top the product: picture (large in the PhotoViewer), name, price,
-  «Endre» (ProductSheet), «Åpne siden», and ⋯ with «Bytt produkt» (only this wish gets
-  another product) and «Slå sammen med et annet produkt» (MergeProductSheet). Under it the
-  wish itself: its notes (saved when you leave the field or close the panel), «Del utenfor
-  husstanden» and «Oppfylt» (saved at once), and «Slett ønske». Last the product's shops and
-  who else wishes for it. The product's history is on its page: it would tell the one who
-  wishes what is bought. Mounted by the page; `at` is the wish shown (null: closed), and the
-  wish is read from the same query as the list, so it follows every change.
+  A wish in a panel (PeekPanel: at the right and as wide as you drag it, a sheet from the
+  bottom on a phone), opened by a press on the wish on «Ønskelister», so everything about it
+  is in one place (the owner's notes, 11 Dec). First the product: picture (large in the
+  PhotoViewer; none when it has none), name, price, description, «Endre» (ProductSheet),
+  «Åpne siden», ⋯ with «Bytt produkt» (only this wish gets another product) and «Slå sammen
+  med et annet produkt» (MergeProductSheet), its shops («Butikklenker (4)» folded when there
+  are several) and who else wishes for it. Then, under a line and «Ønsket», the wish itself:
+  its notes (saved when you leave the field or close the panel), «Del utenfor husstanden» and
+  «Oppfylt» (saved at once), and «Slett ønske». The product's history is on its page: it
+  would tell the one who wishes what is bought. Mounted by the page; `at` is the wish shown
+  (null: closed), and the wish is read from the same query as the list, so it follows every
+  change.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -16,6 +18,7 @@
   import { resolve } from '$app/paths';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import Merge from '@lucide/svelte/icons/merge';
@@ -122,6 +125,8 @@
   let onLinks = $state(true);
   let fulfilled = $state(false);
   let failure = $state('');
+  let shopsOpen = $state(false);
+  const uid = $props.id();
 
   $effect.pre(() => {
     if (!key) return;
@@ -130,6 +135,7 @@
       savedNotes = notes;
       notesSaved = false;
       failure = '';
+      shopsOpen = false;
     });
   });
   $effect.pre(() => {
@@ -247,6 +253,7 @@
   onclose={close}
 >
   {#if wish}
+    <!-- The product: what it is, where to buy it, who else wishes for it. -->
     <div class="hero">
       {#if picture}
         <button
@@ -257,14 +264,13 @@
         >
           <Thumb size="fill" src={picture} alt={name} />
         </button>
-      {:else}
-        <div class="picture"><Thumb size="fill" /></div>
       {/if}
       <div class="who">
         <h2>{name}</h2>
         {#if price}<p class="price">{formatKroner(price)}</p>{/if}
       </div>
     </div>
+    {#if description}<p class="desc">{description}</p>{/if}
 
     <div class="actions">
       {#if productUuid}
@@ -280,16 +286,60 @@
       </Menu>
     </div>
 
-    {#if description}<p class="desc">{description}</p>{/if}
+    {#if shops.length}
+      <section class="part">
+        {#if shops.length === 1}
+          <h3>{t('gifts.storeLinks')}</h3>
+        {:else}
+          <!-- Many shops fold away, so the wish below stays in sight. -->
+          <button
+            type="button"
+            class="fold"
+            aria-expanded={shopsOpen}
+            onclick={() => (shopsOpen = !shopsOpen)}
+          >
+            <span>{t('gifts.storeLinks')} ({shops.length})</span>
+            <ChevronDown />
+          </button>
+        {/if}
+        {#if shops.length === 1 || shopsOpen}
+          <div class="rows">
+            <List label={t('gifts.storeLinks')}>
+              {#each shops as s (s.key)}
+                <Row
+                  title={s.name ?? hostOf(s.url)}
+                  href={safeHref(s.url) ?? undefined}
+                  external
+                  compact
+                >
+                  {#snippet end()}
+                    {#if s.price}<span class="amount">{formatKroner(s.price)}</span>{/if}
+                    <ExternalLink />
+                  {/snippet}
+                </Row>
+              {/each}
+            </List>
+          </div>
+        {/if}
+      </section>
+    {/if}
 
-    <section class="part wish">
+    {#if others.length}
+      <section class="part">
+        <h3>{t('gifts.wish.alsoWished')}</h3>
+        <p class="note">{formatList(others)}</p>
+      </section>
+    {/if}
+
+    <!-- The wish itself: its notes and switches, saved as they change. -->
+    <section class="part wish" aria-labelledby="{uid}-wish">
+      <h3 id="{uid}-wish">{t('gifts.wish.heading')}</h3>
       <FormError message={failure} />
       <Textarea
-        label={t('gifts.wishNotes')}
+        label={t('gifts.notes')}
         bind:value={notes}
         placeholder={t('gifts.wishNotesPlaceholder')}
         hint={notesSaved ? t('gifts.wish.saved') : undefined}
-        optional
         rows={2}
         oninput={() => (notesSaved = false)}
         onblur={saveNotes}
@@ -324,36 +374,6 @@
         </Button>
       </div>
     </section>
-
-    {#if shops.length}
-      <section class="part">
-        <h3>{t('gifts.storeLinks')}</h3>
-        <div class="rows">
-          <List label={t('gifts.storeLinks')}>
-            {#each shops as s (s.key)}
-              <Row
-                title={s.name ?? hostOf(s.url)}
-                href={safeHref(s.url) ?? undefined}
-                external
-                compact
-              >
-                {#snippet end()}
-                  {#if s.price}<span class="amount">{formatKroner(s.price)}</span>{/if}
-                  <ExternalLink />
-                {/snippet}
-              </Row>
-            {/each}
-          </List>
-        </div>
-      </section>
-    {/if}
-
-    {#if others.length}
-      <section class="part">
-        <h3>{t('gifts.wish.alsoWished')}</h3>
-        <p class="note">{formatList(others)}</p>
-      </section>
-    {/if}
   {/if}
 </PeekPanel>
 
@@ -431,12 +451,21 @@
     gap: var(--s2);
   }
 
-  /* The wish's own part: a box under the product, so it reads as one thing. */
+  /* The wish under the product, apart from it by a line and its own heading. */
   .wish {
     gap: var(--s3);
-    padding: var(--s4);
-    border-radius: var(--radius-lg);
-    background: var(--surface-2);
+    padding-top: var(--s4);
+    border-top: var(--hairline) solid var(--border);
+  }
+
+  /* Its switches quiet and close together, as the rest of the panel. */
+  .wish :global(.toggle) {
+    min-height: var(--control-h);
+  }
+
+  .wish :global(.toggle .label) {
+    font-size: var(--t-sm);
+    font-weight: 400;
   }
 
   .toggles {
@@ -457,6 +486,34 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+  }
+
+  /* «Butikklenker (4)»: the heading as a button, the chevron turns when open. */
+  .fold {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    min-height: var(--control-h-sm);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+    font-weight: 550;
+    text-align: left;
+  }
+
+  .fold:hover {
+    color: var(--text);
+  }
+
+  .fold :global(.lucide) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    color: var(--text-3);
+    transition: rotate var(--fast);
+  }
+
+  .fold[aria-expanded='true'] :global(.lucide) {
+    rotate: 180deg;
   }
 
   .rows {

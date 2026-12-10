@@ -4,7 +4,9 @@
   the bottom over the dimmed page. It lies in the top layer (a manual popover), so it is above
   the app's bars, while a Sheet opened from it (the photo viewer) comes above it. A bar on top
   has a way back (when there is one), what it is and ×. Escape closes it, unless a sheet or
-  menu above it takes the key first; so does a press on the dimmed page (phone).
+  menu above it takes the key first; so does a press on the dimmed page (phone). Its left edge
+  can be dragged wider or narrower (ResizeHandle, from tablet width), and the width is kept
+  for every quick look alike.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -12,6 +14,7 @@
   import X from '@lucide/svelte/icons/x';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import IconButton from './IconButton.svelte';
+  import ResizeHandle from './ResizeHandle.svelte';
 
   let {
     open,
@@ -36,6 +39,9 @@
     onclose: () => void;
     children: Snippet;
   } = $props();
+
+  const WIDTH = 400;
+  let width = $state(WIDTH);
 
   let root: HTMLDivElement;
   let panel: HTMLElement;
@@ -73,7 +79,17 @@
 
 <!-- The press outside is a touch shortcut; × and Escape do the same for everyone. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div bind:this={root} class="peek" popover="manual" {onclick}>
+<div bind:this={root} class="peek" popover="manual" style:--peek-w="{width}px" {onclick}>
+  <ResizeHandle
+    bind:width
+    initial={WIDTH}
+    min={320}
+    max={720}
+    edge="left"
+    from="tablet"
+    label={t('ui.resize')}
+    storageKey="peek"
+  />
   <section bind:this={panel} class="panel" tabindex="-1" aria-label={label}>
     <header class="bar">
       {#if onback}
@@ -89,7 +105,7 @@
 <style>
   .peek {
     inset: 0 0 0 auto;
-    width: min(400px, 100vw);
+    width: min(var(--peek-w), 100vw);
     height: 100dvh;
     max-height: none;
     margin: 0;

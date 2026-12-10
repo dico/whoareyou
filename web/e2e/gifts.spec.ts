@@ -448,15 +448,29 @@ test('a wish opens in its own panel: the product, the notes, the switches, ⋯ a
     'href',
     `/gifts/products/${uuid}`
   );
+  // Two shops: folded under «Butikklenker (2)» until it is opened.
+  await expect(panel.getByRole('link', { name: /Boozt/ })).toBeHidden();
+  await panel.getByRole('button', { name: 'Butikklenker (2)' }).click();
   await expect(panel.getByRole('link', { name: /Boozt/ })).toBeVisible();
+  await expect(panel.getByRole('link', { name: /zalando\.no/ })).toBeVisible();
   await expect(panel.getByText('Ola Nordby')).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Ønsket', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name })).toHaveAttribute('aria-current', 'true');
   await expect(page).toHaveURL(/\/gifts\/wishlists$/);
   await page.screenshot({ path: 'test-results/wish-panel-desktop.png' });
 
+  // Its left edge makes it wider, and the width is kept (for every quick look).
+  const handle = page
+    .locator('.peek:popover-open')
+    .getByRole('separator', { name: 'Dra for å endre bredden' });
+  await handle.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(handle).toHaveAttribute('aria-valuenow', '416');
+  expect(await page.evaluate(() => localStorage.getItem('way2-width:peek'))).toBe('416');
+
   // The wish's own fields save as they change: the notes when the field is left.
   const put = () => sentTo('PUT', '/api/gifts/wishlists/w-kari/items/10');
-  await panel.getByRole('textbox', { name: 'Ønskenotater' }).fill('Str. M');
+  await panel.getByRole('textbox', { name: 'Notater' }).fill('Str. M');
   await panel.getByRole('switch', { name: 'Del utenfor husstanden' }).uncheck();
   await expect.poll(put).toEqual([{ notes: 'Str. M' }, { on_shared_links: false }]);
   await expect(panel.getByText('Lagret')).toBeVisible();
@@ -483,9 +497,7 @@ test('a wish opens in its own panel: the product, the notes, the switches, ⋯ a
   await expect(panel).toBeHidden();
   await page.getByRole('button', { name: /^Ullpledd/ }).click();
   const other = page.getByRole('region', { name: 'Ønsket Ullpledd' });
-  await expect(other.getByRole('textbox', { name: 'Ønskenotater' })).toHaveValue(
-    'Grått eller blått'
-  );
+  await expect(other.getByRole('textbox', { name: 'Notater' })).toHaveValue('Grått eller blått');
   await other.getByRole('button', { name: 'Slett ønske' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Slett' }).click();
   await expect(other).toBeHidden();
