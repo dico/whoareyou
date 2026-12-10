@@ -2750,7 +2750,10 @@
       "change": "Endre",
       "links": "Delte lenker",
       "listOf": "Ønskelisten til {names}",
-      "newLink": "Ny lenke"
+      "newLink": "Ny lenke",
+      "note": "Notat",
+      "notePlaceholder": "F.eks. delt med bestemor",
+      "noteSaved": "Notatet er lagret"
     },
     "public": {
       "titleOne": "Ønskelisten til {name}",

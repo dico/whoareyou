@@ -557,6 +557,10 @@ test('«Del» makes a link to a wishlist, copies it with one tap, and stops it',
     .getByRole('listitem')
     .filter({ hasText: 'Delt siden 20. november 2026' });
   await expect(karis).toContainText('Kari');
+  // A link with a note is named by it; whose lists and since when come under it
+  await expect(all.getByRole('listitem').filter({ hasText: 'Delt med bestemor' })).toContainText(
+    'Jonas og Kari · Delt siden 1. desember 2026'
+  );
   await karis.getByRole('button', { name: 'Kopier lenken' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Lenken er kopiert' })).toBeVisible();
   await all.getByRole('button', { name: 'Avbryt' }).click();
@@ -567,10 +571,13 @@ test('«Del» makes a link to a wishlist, copies it with one tap, and stops it',
   const sheet = page.getByRole('dialog', { name: 'Del ønskelister med lenke' });
   await expect(sheet.getByRole('switch', { name: 'Ola Nordby' })).toBeChecked();
   await expect(sheet.getByRole('switch', { name: 'Kari Nordby' })).not.toBeChecked();
+  await sheet.getByRole('textbox', { name: /^Notat/ }).fill(' Delt med farmor ');
   await sheet.getByRole('button', { name: 'Lag lenke' }).click();
   const made = page.getByRole('dialog', { name: 'Delt med lenke' });
   await expect(made.getByText(/\/w\/tok-new$/)).toBeVisible();
-  expect(sentTo('POST', '/api/gifts/wishlist-shares')).toEqual([{ contact_uuids: ['p-ola'] }]);
+  expect(sentTo('POST', '/api/gifts/wishlist-shares')).toEqual([
+    { contact_uuids: ['p-ola'], note: 'Delt med farmor' }
+  ]);
   await made.getByRole('button', { name: 'Kopier lenken' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Lenken er kopiert' })).toHaveCount(2);
 
@@ -595,9 +602,19 @@ test('a link can show more lists, at the same address', async ({ page }) => {
   await sheet.getByRole('switch', { name: 'Ola Nordby' }).check();
   await sheet.getByRole('button', { name: 'Lagre' }).click();
   expect(sentTo('PUT', '/api/gifts/wishlist-shares/s-kari')).toEqual([
-    { contact_uuids: ['p-kari', 'p-ola'] }
+    { contact_uuids: ['p-kari', 'p-ola'], note: null }
   ]);
   await expect(page.getByText('Lenken viser nå listene du valgte')).toBeVisible();
+
+  // A note alone can be saved too («Endre» on a link to say who got it)
+  await sheet.getByRole('textbox', { name: /^Notat/ }).fill('Delt med Ola');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  expect(sentTo('PUT', '/api/gifts/wishlist-shares/s-kari')).toHaveLength(2);
+  expect(sentTo('PUT', '/api/gifts/wishlist-shares/s-kari')[1]).toEqual({
+    contact_uuids: ['p-kari', 'p-ola'],
+    note: 'Delt med Ola'
+  });
+  await expect(page.getByText('Notatet er lagret')).toBeVisible();
 });
 
 test('the share sheet at phone width', async ({ page }) => {

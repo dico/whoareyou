@@ -2750,7 +2750,10 @@
       "change": "Change",
       "links": "Shared links",
       "listOf": "{names}’s wishlist",
-      "newLink": "New link"
+      "newLink": "New link",
+      "note": "Note",
+      "notePlaceholder": "E.g. shared with grandma",
+      "noteSaved": "Note saved"
     },
     "public": {
       "titleOne": "{name}’s wishlist",

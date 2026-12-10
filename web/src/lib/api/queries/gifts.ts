@@ -406,16 +406,16 @@ export const deleteWish = mutation({
 
 /** A new link for these people's wishlists; answers with its uuid and token. */
 export const createShare = mutation({
-  fn: (v: { contact_uuids: string[] }) =>
+  fn: (v: { contact_uuids: string[]; note: string | null }) =>
     apiSend('POST', '/gifts/wishlist-shares', v, WishlistShareCreated),
   invalidates: () => [['gifts', 'shares']],
   silent: true
 });
 
-/** Whose lists a link shows; the link stays the same. */
+/** Whose lists a link shows, and its note; the link stays the same. */
 export const updateShare = mutation({
-  fn: (v: { uuid: string; contact_uuids: string[] }) =>
-    apiSend('PUT', `/gifts/wishlist-shares/${v.uuid}`, { contact_uuids: v.contact_uuids }),
+  fn: ({ uuid, ...body }: { uuid: string; contact_uuids: string[]; note: string | null }) =>
+    apiSend('PUT', `/gifts/wishlist-shares/${uuid}`, body),
   invalidates: () => [['gifts', 'shares']]
 });
 

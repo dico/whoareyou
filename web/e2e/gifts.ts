@@ -379,12 +379,14 @@ export const SHARES = [
   {
     uuid: 's-kari',
     token: 'tok-kari',
+    note: null as string | null,
     created_at: '2026-11-20T10:00:00.000Z',
     contacts: [ref('p-kari', 'Kari', 'Nordby')]
   },
   {
     uuid: 's-family',
     token: 'tok-family',
+    note: 'Delt med bestemor' as string | null,
     created_at: '2026-12-01T18:30:00.000Z',
     contacts: [ref('p-jonas', 'Jonas', 'Berg'), ref('p-kari', 'Kari', 'Nordby')]
   }
@@ -507,7 +509,10 @@ export async function fakeGifts(page: Page, sent: Sent = []) {
       }
       const link = /^\/api\/gifts\/wishlist-shares(?:\/([^/]+))?$/.exec(path);
       if (link && method !== 'GET') {
-        const body = route.request().postDataJSON() as { contact_uuids?: string[] } | null;
+        const body = route.request().postDataJSON() as {
+          contact_uuids?: string[];
+          note?: string | null;
+        } | null;
         sent.push({ method, path, body });
         const people = (body?.contact_uuids ?? []).map((uuid) => {
           const w = WISHLISTS.wishlists.find((x) => x.contact_uuid === uuid);
@@ -523,6 +528,7 @@ export async function fakeGifts(page: Page, sent: Sent = []) {
           shares.push({
             uuid: 's-new',
             token: 'tok-new',
+            note: body?.note ?? null,
             created_at: '2026-12-05T11:00:00.000Z',
             contacts: people
           });
@@ -530,8 +536,10 @@ export async function fakeGifts(page: Page, sent: Sent = []) {
         }
         const target = shares.find((s) => s.uuid === link[1]);
         if (!target) return route.fulfill({ status: 404, json: { error: 'Not found' } });
-        if (method === 'PUT') target.contacts = people;
-        else shares.splice(shares.indexOf(target), 1);
+        if (method === 'PUT') {
+          target.contacts = people;
+          target.note = body?.note ?? null;
+        } else shares.splice(shares.indexOf(target), 1);
         return route.fulfill({ json: { message: 'ok' } });
       }
       if (link) return route.fulfill({ json: { shares } });

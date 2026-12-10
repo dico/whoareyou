@@ -3,7 +3,9 @@
   the page lists the links there are first (copy, «Endre»), so they are not on the page all
   the time (the owner's notes, 8 Dec). A new link: pick whose lists it shows, then «Lag lenke». Then, or for a link that exists: copy it
   with one tap, send it with the phone's share sheet, change whose lists it shows (the link
-  stays the same), or stop sharing so the link no longer works. Writes go through
+  stays the same), or stop sharing so the link no longer works. A note on each link («Delt med
+  bestemor», set when made and under «Endre») is what the list shows first, so the right one is
+  easy to find; only the household sees it. Writes go through
   domain/gifts/service.ts (/api/gifts/wishlist-shares).
 -->
 <script lang="ts">
@@ -23,6 +25,7 @@
   import { formatList, formatLongDate } from '#lib/ui/format.ts';
   import FormError from '#lib/ui/FormError.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
+  import Input from '#lib/ui/Input.svelte';
   import List from '#lib/ui/List.svelte';
   import Row from '#lib/ui/Row.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
@@ -60,6 +63,8 @@
   /** The link the sheet is about (one from the list, once «Endre» is pressed). */
   let share = $state<ShareLink | null>(null);
   let chosen = $state<string[]>([]);
+  /** Who got the link, for the household («Delt med bestemor»). */
+  let note = $state('');
   /** The link made in this sheet. */
   let made = $state<{ uuid: string; token: string } | null>(null);
   let failure = $state('');
@@ -72,6 +77,7 @@
   function edit(link: ShareLink | null) {
     share = link;
     chosen = link ? link.contacts.map((c) => c.uuid) : [...preselect];
+    note = link?.note ?? '';
     made = null;
     failure = '';
   }
@@ -89,11 +95,13 @@
   const picked = $derived(people.filter((p) => chosen.includes(p.uuid)));
   const token = $derived(share?.token ?? made?.token ?? null);
   const url = $derived(token ? shareUrl(token) : '');
-  const changed = $derived.by(() => {
-    if (!share) return false;
-    const before = share.contacts.map((c) => c.uuid).sort();
-    return before.join() !== [...chosen].sort().join();
-  });
+  /** Whether a link shows the lists of the people chosen now. */
+  const sameLists = (link: ShareLink) =>
+    link.contacts
+      .map((c) => c.uuid)
+      .sort()
+      .join() === [...chosen].sort().join();
+  const changed = $derived(!!share && (!sameLists(share) || (share.note ?? '') !== note.trim()));
 
   function make() {
     failure = '';
@@ -102,7 +110,7 @@
       return;
     }
     create.mutate(
-      { contact_uuids: picked.map((p) => p.uuid) },
+      { contact_uuids: picked.map((p) => p.uuid), note: note.trim() || null },
       {
         onSuccess: (result) => (made = result),
         onError: (error) => (failure = t('ui.failed', { reason: errorText(error) }))
@@ -117,9 +125,19 @@
       failure = t('gifts.sharing.needPeople');
       return;
     }
+    const before = share;
+    const saved = { ...before, contacts: picked, note: note.trim() || null };
     update.mutate(
-      { uuid: share.uuid, contact_uuids: picked.map((p) => p.uuid) },
-      { onSuccess: () => toast(t('gifts.sharing.saved'), { tone: 'ok' }) }
+      { uuid: before.uuid, contact_uuids: picked.map((p) => p.uuid), note: saved.note },
+      {
+        onSuccess: () => {
+          // What is saved is what the sheet compares with now, so «Lagre» goes away
+          if (share?.uuid === before.uuid) share = saved;
+          toast(sameLists(before) ? t('gifts.sharing.noteSaved') : t('gifts.sharing.saved'), {
+            tone: 'ok'
+          });
+        }
+      }
     );
   }
 
@@ -170,10 +188,12 @@
         <h3>{t('gifts.sharing.links')}</h3>
         <List>
           {#each links as link (link.uuid)}
-            <Row
-              title={formatList(link.contacts.map((c) => c.first_name))}
-              sub={t('gifts.sharing.since', { date: formatLongDate(new Date(link.created_at)) })}
-            >
+            {@const names = formatList(link.contacts.map((c) => c.first_name))}
+            {@const since = t('gifts.sharing.since', {
+              date: formatLongDate(new Date(link.created_at))
+            })}
+            <!-- With a note, the note is what tells the links apart; whose lists come under it -->
+            <Row title={link.note ?? names} sub={link.note ? `${names} · ${since}` : since}>
               {#snippet end()}
                 <IconButton
                   icon={Copy}
@@ -229,6 +249,14 @@
           />
         {/each}
       </fieldset>
+      <Input
+        label={t('gifts.sharing.note')}
+        bind:value={note}
+        placeholder={t('gifts.sharing.notePlaceholder')}
+        maxlength={200}
+        optional
+        autocomplete="off"
+      />
     {/if}
   </div>
   {#snippet footer()}

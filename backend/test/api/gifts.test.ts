@@ -580,24 +580,50 @@ describe('wishlists', () => {
     await as(ola).post('/api/gifts/wishlist-shares').send({ contact_uuids: [] }).expect(400);
     await as(ola).post('/api/gifts/wishlist-shares').send({ contact_uuids: ['nope'] }).expect(404);
     const created = (
-      await as(ola).post('/api/gifts/wishlist-shares').send({ contact_uuids: [kari.contactUuid] }).expect(201)
+      await as(ola)
+        .post('/api/gifts/wishlist-shares')
+        .send({ contact_uuids: [kari.contactUuid], note: '  Delt med bestemor  ' })
+        .expect(201)
     ).body;
     expect(created).toEqual({ uuid: expect.any(String), token: expect.any(String) });
+    const notes = async () =>
+      ((await as(ola).get('/api/gifts/wishlist-shares').expect(200)).body.shares as { note: string | null }[]).map(
+        (s) => s.note
+      );
+    expect(await notes()).toEqual(['Delt med bestemor']);
 
+    // The note is for the household: the public page does not have it.
     const pub = (await request(app).get(`/api/public/wishlists/${created.token}`).expect(200)).body;
+    expect(JSON.stringify(pub)).not.toContain('bestemor');
     expect(pub.people).toHaveLength(1);
     expect(pub.people[0]).toMatchObject({ first_name: 'Kari' });
     expect(pub.people[0].items.map((i: { title: string }) => i.title)).toEqual(['Bok']);
 
+    // A PUT without a note keeps it; with one it changes, and empty takes it away.
     await as(ola)
       .put(`/api/gifts/wishlist-shares/${created.uuid}`)
       .send({ contact_uuids: [kari.contactUuid, aud] })
+      .expect(200);
+    expect(await notes()).toEqual(['Delt med bestemor']);
+    await as(ola)
+      .put(`/api/gifts/wishlist-shares/${created.uuid}`)
+      .send({ contact_uuids: [kari.contactUuid, aud], note: 'x'.repeat(201) })
+      .expect(400);
+    await as(ola)
+      .put(`/api/gifts/wishlist-shares/${created.uuid}`)
+      .send({ contact_uuids: [kari.contactUuid, aud], note: '   ' })
+      .expect(200);
+    expect(await notes()).toEqual([null]);
+    await as(ola)
+      .put(`/api/gifts/wishlist-shares/${created.uuid}`)
+      .send({ contact_uuids: [kari.contactUuid, aud], note: 'Delt med Aud' })
       .expect(200);
     const { shares } = (await as(ola).get('/api/gifts/wishlist-shares').expect(200)).body;
     expect(shares).toEqual([
       {
         uuid: created.uuid,
         token: created.token,
+        note: 'Delt med Aud',
         created_at: expect.any(String),
         contacts: [
           { uuid: aud, first_name: 'Aud', last_name: 'Nordby' },

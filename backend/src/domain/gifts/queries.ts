@@ -581,8 +581,14 @@ export async function listShares(anyCtx: Ctx): Promise<WishlistShareList> {
   const ctx = requireMember(anyCtx);
   const shares = (await db('wishlist_shares')
     .where({ tenant_id: ctx.tenantId })
-    .select('id', 'uuid', 'token', 'created_at')
-    .orderBy('created_at')) as { id: number; uuid: string; token: string; created_at: string }[];
+    .select('id', 'uuid', 'token', 'note', 'created_at')
+    .orderBy('created_at')) as {
+    id: number;
+    uuid: string;
+    token: string;
+    note: string | null;
+    created_at: string;
+  }[];
   const people = shares.length
     ? ((await db('wishlist_share_contacts')
         .join('contacts', 'wishlist_share_contacts.contact_id', 'contacts.id')
@@ -603,6 +609,7 @@ export async function listShares(anyCtx: Ctx): Promise<WishlistShareList> {
     shares: shares.map((s) => ({
       uuid: s.uuid,
       token: s.token,
+      note: s.note,
       created_at: s.created_at,
       contacts: people
         .filter((p) => p.share_id === s.id)

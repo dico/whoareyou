@@ -271,9 +271,13 @@ export const GiftNoteInput = z.object({
 });
 export type GiftNoteInput = z.infer<typeof GiftNoteInput>;
 
-/** POST and PUT /api/gifts/wishlist-shares: who the link covers. */
+/**
+ * POST and PUT /api/gifts/wishlist-shares: who the link covers, and a note for the household
+ * («Delt med bestemor»). A PUT without `note` keeps the one there is.
+ */
 export const WishlistShareInput = z.object({
-  contact_uuids: z.array(z.string().min(1).max(36)).min(1).max(200)
+  contact_uuids: z.array(z.string().min(1).max(36)).min(1).max(200),
+  note: OptionalText(200).optional()
 });
 export type WishlistShareInput = z.infer<typeof WishlistShareInput>;
 
@@ -505,7 +509,14 @@ export type WishlistDetail = z.infer<typeof WishlistDetail>;
 /** GET /api/gifts/wishlist-shares */
 export const WishlistShareList = z.object({
   shares: z.array(
-    z.object({ uuid: z.string(), token: z.string(), created_at: Timestamp, contacts: z.array(PersonRef) })
+    z.object({
+      uuid: z.string(),
+      token: z.string(),
+      /** Who got the link, for the household only (never on the public page). */
+      note: z.string().nullable(),
+      created_at: Timestamp,
+      contacts: z.array(PersonRef)
+    })
   )
 });
 export type WishlistShareList = z.infer<typeof WishlistShareList>;

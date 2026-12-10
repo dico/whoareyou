@@ -619,6 +619,7 @@ export async function createShare(anyCtx: Ctx, input: WishlistShareInput) {
       tenant_id: ctx.tenantId,
       token,
       token_hash: hashShareToken(token),
+      note: input.note ?? null,
       created_by: ctx.userId
     })) as [number];
     await tx('wishlist_share_contacts').insert(ids.map((contact_id) => ({ share_id: shareId, contact_id })));
@@ -635,7 +636,7 @@ async function findShare(ctx: MemberCtx, uuid: string) {
   return share;
 }
 
-/** PUT /api/gifts/wishlist-shares/:uuid: who the link covers; the URL stays. */
+/** PUT /api/gifts/wishlist-shares/:uuid: who the link covers and its note; the URL stays. */
 export async function updateShare(anyCtx: Ctx, uuid: string, input: WishlistShareInput): Promise<void> {
   const ctx = requireMember(anyCtx);
   const share = await findShare(ctx, uuid);
@@ -643,7 +644,9 @@ export async function updateShare(anyCtx: Ctx, uuid: string, input: WishlistShar
   await withTx(ctx, async (tx, emit) => {
     await tx('wishlist_share_contacts').where({ share_id: share.id }).del();
     await tx('wishlist_share_contacts').insert(ids.map((contact_id) => ({ share_id: share.id, contact_id })));
-    await tx('wishlist_shares').where({ id: share.id }).update({ updated_at: tx.fn.now() });
+    await tx('wishlist_shares')
+      .where({ id: share.id })
+      .update({ updated_at: tx.fn.now(), ...(input.note !== undefined && { note: input.note }) });
     emit('gift.share.changed', { uuid });
   });
 }
