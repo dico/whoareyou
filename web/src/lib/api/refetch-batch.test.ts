@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BATCH_MS, refetcher } from './refetch-batch.ts';
+import { BATCH_MS, OWN_ECHO_MS, isOwnEcho, markOwnWrites, refetcher } from './refetch-batch.ts';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -29,5 +29,34 @@ describe('realtime refetches', () => {
     refetch.all();
     vi.advanceTimersByTime(BATCH_MS);
     expect(invalidateQueries.mock.calls).toEqual([[]]);
+  });
+  it('a tab that is not shown only marks the queries stale (refetched when shown again)', () => {
+    vi.useFakeTimers();
+    const invalidateQueries = vi.fn(async () => {});
+    const refetch = refetcher({ invalidateQueries }, () => true);
+    refetch.keys([['relationships']]);
+    vi.advanceTimersByTime(BATCH_MS);
+    refetch.all();
+    vi.advanceTimersByTime(BATCH_MS);
+    expect(invalidateQueries.mock.calls).toEqual([
+      [{ queryKey: ['relationships'], refetchType: 'none' }],
+      [{ refetchType: 'none' }]
+    ]);
+  });
+
+  it('leaves alone the echo of its own write, and only for a while', () => {
+    vi.useFakeTimers();
+    const invalidateQueries = vi.fn(async () => {});
+    const refetch = refetcher({ invalidateQueries }, () => false);
+    markOwnWrites([['contacts'], ['relationships']]);
+    expect(isOwnEcho(['contacts', 'abc', 'profile'])).toBe(true);
+    expect(isOwnEcho(['addresses'])).toBe(false);
+    refetch.keys([['contacts', 'abc'], ['relationships']]);
+    vi.advanceTimersByTime(BATCH_MS);
+    expect(invalidateQueries).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(OWN_ECHO_MS);
+    refetch.keys([['relationships']]);
+    vi.advanceTimersByTime(BATCH_MS);
+    expect(invalidateQueries.mock.calls).toEqual([[{ queryKey: ['relationships'] }]]);
   });
 });

@@ -11,6 +11,7 @@
 //   const save = createMutation(() => toggleDone);
 import { mutationOptions, type QueryClient, type QueryKey } from '@tanstack/svelte-query';
 import { queryClient as defaultClient } from './query-client.ts';
+import { markOwnWrites } from './refetch-batch.ts';
 
 type Optimistic<TVars, TData> = {
   /** The one query whose cached data is changed before the server answers. */
@@ -50,9 +51,10 @@ export function mutation<TVars, TResult = void, TData = unknown>(
       if (snapshot) client.setQueryData(snapshot.key, snapshot.data);
     },
     onSettled: async (result, _error, vars) => {
-      await Promise.all(
-        spec.invalidates(vars, result).map((queryKey) => client.invalidateQueries({ queryKey }))
-      );
+      const keys = spec.invalidates(vars, result);
+      // The stream echoes this write back to this tab too: refetched once is enough.
+      markOwnWrites(keys);
+      await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
     }
   });
 }
