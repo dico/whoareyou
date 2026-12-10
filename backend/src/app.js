@@ -136,7 +136,9 @@ const loginLimiter = rateLimit({
 const apiKey = limitKey(config.jwt.secret);
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 1000,
+  // 5000, not 1000: turning 25 relationships around in Opprydding used the 1000 up (11 Dec
+  // 2026). A client in a loop (150 req/s) still stops itself within about half a minute.
+  max: 5000,
   message: { error: 'Too many requests, try again later' },
   validate: { xForwardedForHeader: false },
   keyGenerator: apiKey,
