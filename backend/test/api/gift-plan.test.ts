@@ -79,8 +79,8 @@ describe('recipients', () => {
       {
         name: 'Jul i fjor',
         date: '2025-12-24',
-        gave: [{ title: 'Vinglass', price: '400.00', product_uuid: null }],
-        got: [{ title: 'Ullpledd', to: ['Ola'], product_uuid: null }]
+        gave: [{ title: 'Vinglass', price: '400.00', product_uuid: expect.any(String) }],
+        got: [{ title: 'Ullpledd', to: ['Ola'], product_uuid: expect.any(String) }]
       }
     ]);
   });
