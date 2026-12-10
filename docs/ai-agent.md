@@ -20,7 +20,7 @@ Authorization: Bearer way_…
 Content-Type: application/json
 ```
 
-Base URL: `https://<host>/api` (e.g. `http://whoareyou.local/api`).
+Base URL: `https://<host>/api` (e.g. `https://whoareyou.krokenlab.no/api`).
 
 ## Rules for the agent
 
@@ -63,7 +63,7 @@ fields are always hidden. Policy: [api-token-policy.js](../backend/src/utils/api
 ## Recipe: workplaces from a LinkedIn screenshot
 
 ```bash
-H='Authorization: Bearer way_…'; API=http://whoareyou.local/api
+H='Authorization: Bearer way_…'; API=https://whoareyou.krokenlab.no/api
 
 # 1. Find the person
 curl -s -H "$H" "$API/contacts?search=Ola%20Nordmann&limit=5"

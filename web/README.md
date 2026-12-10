@@ -4,7 +4,7 @@ SvelteKit 3 (Svelte 5, TypeScript) as a single-page app at `/`, in the same cont
 
 ## Run it
 
-**On the dev server (easiest):** the `web` service in `docker-compose.yml` (container `whoareyou-web`) runs Vite with hot reload. The app's nginx sends everything that is not `/api` or `/uploads` to it, so the app is at **http://whoareyou.local/**; it is also at **http://192.168.1.210:7650/**, where Vite proxies `/api` and `/uploads` to the `app` service. It also works from a phone on the home network. Start or restart it with `docker compose up -d web` in `/var/www/whoareyou`. `node_modules` live in named volumes, so the Linux binaries don't mix with the Windows ones in the shared folder.
+**On the dev server (easiest):** the `web` service in `docker-compose.yml` (container `whoareyou-web`) runs Vite with hot reload. The app's nginx sends everything that is not `/api` or `/uploads` to it, so the app is at **https://whoareyou.dev.krokenlab.no/** (home network only, through Nginx Proxy Manager on KrokenProd); it is also at **http://192.168.1.210:7650/**, where Vite proxies `/api` and `/uploads` to the `app` service. It also works from a phone on the home network. Start or restart it with `docker compose up -d web` in `/var/www/whoareyou`. `node_modules` live in named volumes, so the Linux binaries don't mix with the Windows ones in the shared folder.
 
 **Locally:**
 
