@@ -270,6 +270,8 @@ describe('family links and relationships', () => {
       (s) => s.suggested_type === 'sibling' && [s.contact1.uuid, s.contact2.uuid].sort().join() === [sonja, stian].sort().join()
     );
     expect(siblings).toMatchObject({ reason: 'siblings' });
+    // Through whom: the mother they share
+    expect(siblings?.via.map((p) => p.uuid)).toEqual([mor]);
     expect(siblings?.type_id).toEqual(expect.any(Number));
 
     const dismissal = { contact1_uuid: sonja, contact2_uuid: stian, suggested_type: 'sibling' };

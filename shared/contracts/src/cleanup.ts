@@ -229,7 +229,9 @@ export const FamilySuggestion = z.object({
   contact2: CleanupPerson,
   suggested_type: z.string(),
   reason: SuggestionReason,
-  type_id: z.number().int().nullable()
+  type_id: z.number().int().nullable(),
+  /** Who it goes through, in order: «Søskens barn …» via the sibling whose child it is. */
+  via: z.array(CleanupPerson).default([])
 });
 export type FamilySuggestion = z.infer<typeof FamilySuggestion>;
 

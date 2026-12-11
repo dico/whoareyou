@@ -94,7 +94,7 @@
   import Card from '#lib/ui/Card.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
-  import { formatDateTime } from '#lib/ui/format.ts';
+  import { formatDateTime, listSeparators } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import IconTile from '#lib/ui/IconTile.svelte';
   import Menu from '#lib/ui/Menu.svelte';
@@ -616,7 +616,15 @@
                     </span>
                     {@render who(s.contact2)}
                   </span>
-                  <span class="sub">{suggestionReason(s.reason)}</span>
+                  <span class="sub">
+                    <span>
+                      {suggestionReason(s.reason)}{#if s.via.length}
+                        · {t('cleanup.family.via')}
+                        {#each s.via as p, i (p.uuid)}{listSeparators(s.via.length)[
+                            i
+                          ]}{@render nameLink(p)}{/each}{/if}
+                    </span>
+                  </span>
                 </span>
                 <span class="actions">
                   <Button

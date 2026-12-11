@@ -4292,6 +4292,7 @@
       "add": "Legg til",
       "yes": "Ja",
       "yesLabel": "Ja, legg til: {sentence}",
+      "via": "via",
       "no": "Nei",
       "noLabel": "Nei, ikke riktig: {sentence}",
       "addAs": "Legg til som …",

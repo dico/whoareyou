@@ -121,7 +121,8 @@ async function fakeCleanup(page: Page) {
         contact2: plain(SONJA),
         suggested_type: 'grandparent',
         reason: 'grandparent',
-        type_id: 5
+        type_id: 5,
+        via: [plain(BARN)]
       }
     ],
     issues: [
@@ -425,6 +426,9 @@ test('a missing family link is added the right way round, at once and with «Ang
 }) => {
   const api = await fakeCleanup(page);
   await page.goto('/settings/cleanup?tab=family');
+  // The reason names who it goes through, with a link (whose child, whose sibling …)
+  await expect(page.getByText('Forelders forelder er besteforelder · via Barn Lie')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Barn Lie' }).first()).toBeVisible();
 
   // «Ja» adds it straight away (cb066d5): no question, «Angre» in the toast instead.
   await page

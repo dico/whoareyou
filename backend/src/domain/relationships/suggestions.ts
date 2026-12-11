@@ -21,8 +21,11 @@ import { avatarColumn, toIso } from '../contacts/queries.ts';
 /** A relationship as rules read it: `type` is what `otherId` is to the person. */
 type Edge = { otherId: number; type: string };
 
-/** A suggestion: `a` is `b`'s `type`. */
-export type Inferred = { a: number; b: number; type: string; reason: SuggestionReason };
+/**
+ * A suggestion: `a` is `b`'s `type`. `via`: the people it goes through, in order (the sibling
+ * whose child it is, the parent and their sibling for a cousin …), so the page can say whose.
+ */
+export type Inferred = { a: number; b: number; type: string; reason: SuggestionReason; via: number[] };
 
 const PARTNERS = ['spouse', 'partner', 'boyfriend_girlfriend', 'cohabitant'];
 const GRANDPARENT_PARTNERS = ['spouse', 'partner', 'cohabitant'];
@@ -49,12 +52,12 @@ export function inferFamily(rows: readonly { contact_id: number; related_contact
 
   const out: Inferred[] = [];
   const seen = new Set<string>();
-  const suggest = (a: number, b: number, type: string, reason: SuggestionReason) => {
+  const suggest = (a: number, b: number, type: string, reason: SuggestionReason, via: number[]) => {
     if (a === b) return;
     const k = key(a, b);
     if (related.has(k) || seen.has(k)) return;
     seen.add(k);
-    out.push({ a, b, type, reason });
+    out.push({ a, b, type, reason, via });
   };
 
   for (const person of adj.keys()) {
@@ -65,43 +68,43 @@ export function inferFamily(rows: readonly { contact_id: number; related_contact
 
     // Children of the same parent are siblings
     for (let i = 0; i < children.length; i++) {
-      for (let j = i + 1; j < children.length; j++) suggest(children[i]!, children[j]!, 'sibling', 'siblings');
+      for (let j = i + 1; j < children.length; j++) suggest(children[i]!, children[j]!, 'sibling', 'siblings', [person]);
     }
     // A partner's child is theirs too, unless the child has two parents already
     for (const partner of partners) {
       for (const child of children) {
         if (edges(partner).some((e) => e.otherId === child && (e.type === 'child' || e.type === 'parent'))) continue;
         if (of(child, 'parent').length >= 2) continue;
-        suggest(partner, child, 'parent', 'partner_children');
+        suggest(partner, child, 'parent', 'partner_children', [person]);
       }
     }
     // A parent's parent is a grandparent
     for (const parent of parents) {
-      for (const gp of of(parent, 'parent')) suggest(gp, person, 'grandparent', 'grandparent');
+      for (const gp of of(parent, 'parent')) suggest(gp, person, 'grandparent', 'grandparent', [parent]);
     }
     // A parent's sibling is an uncle or aunt
     for (const parent of parents) {
-      for (const uncle of of(parent, 'sibling')) suggest(uncle, person, 'uncle_aunt', 'uncle_aunt');
+      for (const uncle of of(parent, 'sibling')) suggest(uncle, person, 'uncle_aunt', 'uncle_aunt', [parent]);
     }
     // A sibling's children: the person is their uncle or aunt
     for (const sibling of siblings) {
-      for (const nibling of of(sibling, 'child')) suggest(person, nibling, 'uncle_aunt', 'nephew_niece');
+      for (const nibling of of(sibling, 'child')) suggest(person, nibling, 'uncle_aunt', 'nephew_niece', [sibling]);
     }
     // A parent's sibling's children are cousins
     for (const parent of parents) {
       for (const uncle of of(parent, 'sibling')) {
-        for (const cousin of of(uncle, 'child')) suggest(person, cousin, 'cousin', 'cousin');
+        for (const cousin of of(uncle, 'child')) suggest(person, cousin, 'cousin', 'cousin', [parent, uncle]);
       }
     }
     // A partner's parents are in-laws
     for (const partner of partners) {
-      for (const inLaw of of(partner, 'parent')) suggest(inLaw, person, 'in-law', 'in_law');
+      for (const inLaw of of(partner, 'parent')) suggest(inLaw, person, 'in-law', 'in_law', [partner]);
     }
     // A grandparent's partner is a grandparent too
     for (const parent of parents) {
       for (const gp of of(parent, 'parent')) {
         for (const gpPartner of of(gp, ...GRANDPARENT_PARTNERS)) {
-          suggest(gpPartner, person, 'grandparent', 'grandparent_partner');
+          suggest(gpPartner, person, 'grandparent', 'grandparent_partner', [parent, gp]);
         }
       }
     }
@@ -159,7 +162,11 @@ export async function familySuggestions(anyCtx: Ctx): Promise<{ suggestions: Fam
       contact2: person(b),
       suggested_type: s.type,
       reason: s.reason,
-      type_id: typeId.get(s.type) ?? null
+      type_id: typeId.get(s.type) ?? null,
+      via: s.via.flatMap((id) => {
+        const p = byId.get(id);
+        return p ? [person(p)] : [];
+      })
     });
   }
   return { suggestions };

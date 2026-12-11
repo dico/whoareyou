@@ -4292,6 +4292,7 @@
       "add": "Add",
       "yes": "Yes",
       "yesLabel": "Yes, add: {sentence}",
+      "via": "via",
       "no": "No",
       "noLabel": "No, not right: {sentence}",
       "addAs": "Add as …",
