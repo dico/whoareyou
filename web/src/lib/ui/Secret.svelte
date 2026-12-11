@@ -4,7 +4,8 @@
   «Vis» shows together (one recipient's gifts); secret.svelte.ts keeps it for this page visit
   only, and hides it again when the tab is hidden or the screen is left alone. `label` says
   what is hidden («Skjult gave til Ailo»). `hidden={false}` shows it as usual. `compact` is
-  an eye without the word, for the grid's cells.
+  an eye without the word, for the grid's cells. `start`: «Vis» at the start instead of the
+  middle, so it lines up from row to row in a list (11 Dec 2026).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -18,6 +19,7 @@
     hidden = true,
     block = false,
     compact = false,
+    start = false,
     children
   }: {
     key: string;
@@ -26,6 +28,7 @@
     /** A block (a list) instead of a line of text. */
     block?: boolean;
     compact?: boolean;
+    start?: boolean;
     children: Snippet;
   } = $props();
 
@@ -33,7 +36,7 @@
 </script>
 
 {#if veiled}
-  <span class="secret" class:block>
+  <span class="secret" class:block class:start>
     <span class="veil" aria-hidden="true" inert>{@render children()}</span>
     <button
       type="button"
@@ -115,6 +118,10 @@
   .show:hover {
     border-color: var(--border-strong);
     color: var(--text);
+  }
+
+  .start .show {
+    justify-self: start;
   }
 
   .show.compact {

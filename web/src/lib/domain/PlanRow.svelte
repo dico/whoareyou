@@ -172,6 +172,7 @@
         <Secret
           key={r.key}
           hidden={veil === 'blur'}
+          start
           label={t('gifts.planner.secret', { name: short })}
         >
           <Thumb size="xs" src={mediaUrl(summary.first.image)} />
@@ -182,12 +183,14 @@
           <span class="more">{t('gifts.planner.moreIdeas', { count: summary.ideas.length })}</span>
         {/if}
       {:else if summary.ideas.length}
-        <span class="idea-icon"><Lightbulb /></span>
+        <!-- The bulb under the veil too: «Vis» starts where it does on the other rows. -->
         <Secret
           key={r.key}
           hidden={veil === 'blur'}
+          start
           label={t('gifts.planner.secret', { name: short })}
         >
+          <span class="idea-icon"><Lightbulb /></span>
           <span class="t quiet">
             {t(summary.ideas.length === 1 ? 'gifts.planner.ideaOne' : 'gifts.planner.ideaCount', {
               count: summary.ideas.length,
@@ -197,7 +200,7 @@
         </Secret>
       {:else if homeVeiled}
         <!-- The household's row: not even whether there is an idea, until «Vis». -->
-        <Secret key={r.key} label={t('gifts.planner.secret', { name: short })}>
+        <Secret key={r.key} start label={t('gifts.planner.secret', { name: short })}>
           <span class="t quiet">{t('gifts.planner.noIdea')}</span>
         </Secret>
       {:else}
