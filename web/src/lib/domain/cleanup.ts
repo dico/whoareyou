@@ -51,9 +51,42 @@ export function listText(parts: readonly string[]): string {
 const fieldsText = (fields: readonly MergeField[]) =>
   listText(fields.map((f) => t(`cleanup.field.${f}`)));
 
+/**
+ * The two names as the merge sheet says them. Two people with the same name are told apart by
+ * birth year, else by the picture, else by which is kept: «Kari Nordby (1990)».
+ */
+export type MergeNames = { keep: string; merge: string };
+export function mergeNames(
+  keep: {
+    first_name: string;
+    last_name: string | null;
+    avatar: string | null;
+    birth_year?: number | null;
+  },
+  merge: {
+    first_name: string;
+    last_name: string | null;
+    avatar: string | null;
+    birth_year?: number | null;
+  }
+): MergeNames {
+  const names = { keep: fullName(keep), merge: fullName(merge) };
+  if (names.keep !== names.merge) return names;
+  const [k, m] =
+    keep.birth_year && merge.birth_year && keep.birth_year !== merge.birth_year
+      ? [String(keep.birth_year), String(merge.birth_year)]
+      : Boolean(keep.avatar) !== Boolean(merge.avatar)
+        ? [
+            t(keep.avatar ? 'cleanup.merge.withPicture' : 'cleanup.merge.noPicture'),
+            t(merge.avatar ? 'cleanup.merge.withPicture' : 'cleanup.merge.noPicture')
+          ]
+        : [t('cleanup.merge.kept'), t('cleanup.merge.other')];
+  return { keep: `${names.keep} (${k})`, merge: `${names.merge} (${m})` };
+}
+
 /** The question: «Slå sammen Kari Nordby (2 felt, 3 relasjoner) inn i Kari N. Nordby?» */
-export function mergeQuestion(report: MergeReport): string {
-  const names = { merge: fullName(report.merge), keep: fullName(report.keep) };
+export function mergeQuestion(report: MergeReport, given?: MergeNames): string {
+  const names = given ?? { merge: fullName(report.merge), keep: fullName(report.keep) };
   const has = report.counts
     .filter((c) => c.moved + c.dropped > 0)
     .map((c) => areaText(c.area, c.moved + c.dropped));
@@ -63,9 +96,9 @@ export function mergeQuestion(report: MergeReport): string {
 }
 
 /** Each thing the merge does, one sentence each, in the order it matters. */
-export function mergeDetails(report: MergeReport): string[] {
-  const keep = fullName(report.keep);
-  const merge = fullName(report.merge);
+export function mergeDetails(report: MergeReport, given?: MergeNames): string[] {
+  const keep = given?.keep ?? fullName(report.keep);
+  const merge = given?.merge ?? fullName(report.merge);
   const moved = report.counts.filter((c) => c.moved).map((c) => areaText(c.area, c.moved));
   const dropped = report.counts.filter((c) => c.dropped).map((c) => areaText(c.area, c.dropped));
   const lines: string[] = [];

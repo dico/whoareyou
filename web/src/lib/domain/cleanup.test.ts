@@ -7,6 +7,7 @@ import {
   groupMergeDetails,
   groupMergeQuestion,
   mergeDetails,
+  mergeNames,
   mergeQuestion,
   relationSentence,
   suggestionReason,
@@ -167,5 +168,32 @@ describe('merging two groups', () => {
       'Fylles inn der det er tomt: logo.',
       'Den andre «Lilleby Kor» slettes.'
     ]);
+  });
+});
+
+describe('mergeNames', () => {
+  const p = (avatar: string | null, birth_year: number | null = null) => ({
+    first_name: 'Caitlin',
+    last_name: 'Letnes',
+    avatar,
+    birth_year
+  });
+  it('tells two with the same name apart by birth year, picture, or which is kept', () => {
+    expect(mergeNames(p(null, 1990), p(null, 1992))).toEqual({
+      keep: 'Caitlin Letnes (1990)',
+      merge: 'Caitlin Letnes (1992)'
+    });
+    expect(mergeNames(p('/a.jpg'), p(null))).toEqual({
+      keep: 'Caitlin Letnes (med bilde)',
+      merge: 'Caitlin Letnes (uten bilde)'
+    });
+    expect(mergeNames(p(null), p(null))).toEqual({
+      keep: 'Caitlin Letnes (beholdes)',
+      merge: 'Caitlin Letnes (den andre)'
+    });
+    expect(mergeNames({ ...p(null), first_name: 'Kari' }, p(null))).toEqual({
+      keep: 'Kari Letnes',
+      merge: 'Caitlin Letnes'
+    });
   });
 });

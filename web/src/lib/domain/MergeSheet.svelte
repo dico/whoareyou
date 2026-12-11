@@ -1,5 +1,7 @@
 <!--
-  Merging two people who are the same (Opprydding, admins). Choose who is kept; the server
+  Merging two people who are the same (Opprydding, admins). Choose who is kept (two cards,
+  one under the other, so long names fit; two with the same name are told apart by birth
+  year or picture, mergeNames); the server
   then runs the very merge in a transaction it rolls back, and the sheet says what it will
   do, as a question («Slå sammen Kari Nordby (2 felt, 3 relasjoner) inn i Kari N. Nordby?»)
   and one line per change. Nothing changes until «Slå sammen».
@@ -14,11 +16,10 @@
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
   import FormError from '#lib/ui/FormError.svelte';
-  import Segmented from '#lib/ui/Segmented.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
-  import { mergeDetails, mergeQuestion } from './cleanup.ts';
+  import { mergeDetails, mergeNames, mergeQuestion } from './cleanup.ts';
   import { fullName } from './people.ts';
   import { errorText } from './error-text.ts';
 
@@ -44,6 +45,10 @@
 
   const keep = $derived(pair ? (keepFirst === 'first' ? pair[0] : pair[1]) : null);
   const gone = $derived(pair ? (keepFirst === 'first' ? pair[1] : pair[0]) : null);
+  const names = $derived(keep && gone ? mergeNames(keep, gone) : null);
+  /** Each of the two as the cards name them. */
+  const labelOf = (which: 'first' | 'second') =>
+    names ? (which === keepFirst ? names.keep : names.merge) : '';
   const preview = createQuery(() => ({
     ...mergePreviewQuery(keep?.uuid ?? '', gone?.uuid ?? ''),
     enabled: open && Boolean(keep && gone)
@@ -75,31 +80,34 @@
   {#if pair}
     <div class="body">
       <FormError message={failure} />
-      <Segmented
-        label={t('cleanup.merge.keep')}
-        bind:value={keepFirst}
-        options={[
-          { value: 'first', label: t('cleanup.merge.keepOption', { name: fullName(pair[0]) }) },
-          { value: 'second', label: t('cleanup.merge.keepOption', { name: fullName(pair[1]) }) }
-        ]}
-      />
-      <div class="who" aria-hidden="true">
-        {#each [gone, keep] as person, i (person?.uuid ?? i)}
-          {#if person}
-            <span class="person" class:kept={i === 1}>
-              <Avatar name={fullName(person)} src={mediaUrl(person.avatar)} size="sm" />
-              <span>{fullName(person)}</span>
+      <div class="choices" role="radiogroup" aria-label={t('cleanup.merge.keep')}>
+        {#each [['first', pair[0]], ['second', pair[1]]] as const as [which, person] (which)}
+          <button
+            type="button"
+            role="radio"
+            class="choice"
+            class:kept={keepFirst === which}
+            aria-checked={keepFirst === which}
+            aria-label={t('cleanup.merge.keepOption', { name: labelOf(which) })}
+            onclick={() => (keepFirst = which)}
+          >
+            <Avatar name={fullName(person)} src={mediaUrl(person.avatar)} size="sm" />
+            <span class="text">
+              <span class="name">{labelOf(which)}</span>
+              <span class="sub">
+                {keepFirst === which ? t('cleanup.merge.keeps') : t('cleanup.merge.goes')}
+              </span>
             </span>
-            {#if i === 0}<span class="arrow">→</span>{/if}
-          {/if}
+            <span class="dot" aria-hidden="true"></span>
+          </button>
         {/each}
       </div>
 
       {#if preview.data}
         <div class="preview" data-testid="merge-preview">
-          <p class="question">{mergeQuestion(preview.data)}</p>
+          <p class="question">{mergeQuestion(preview.data, names ?? undefined)}</p>
           <ul>
-            {#each mergeDetails(preview.data) as line (line)}
+            {#each mergeDetails(preview.data, names ?? undefined) as line (line)}
               <li>{line}</li>
             {/each}
           </ul>
@@ -130,30 +138,65 @@
 <style>
   .body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
   }
 
-  .who {
+  .choices {
+    display: grid;
+    gap: var(--s2);
+  }
+
+  .choice {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s2);
-  }
-
-  .person {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s2);
+    gap: var(--s3);
+    min-width: 0;
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: none;
     color: var(--text-2);
+    text-align: start;
+    cursor: pointer;
   }
 
-  .person.kept {
+  .choice:hover {
+    border-color: var(--border-strong);
+  }
+
+  .choice.kept {
+    border-color: var(--primary);
+    background: var(--surface-2);
     color: var(--text);
+  }
+
+  .choice .text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .choice .name {
+    overflow-wrap: anywhere;
     font-weight: 600;
   }
 
-  .arrow {
+  .choice .sub {
     color: var(--text-3);
+    font-size: var(--t-sm);
+  }
+
+  .dot {
+    flex: none;
+    width: var(--s4);
+    height: var(--s4);
+    border: 2px solid var(--border-strong);
+    border-radius: 50%;
+  }
+
+  .choice.kept .dot {
+    border: 5px solid var(--primary);
   }
 
   .preview {

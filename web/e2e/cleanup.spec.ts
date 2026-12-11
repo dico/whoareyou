@@ -344,8 +344,12 @@ test('two people are merged after the sheet has said exactly what happens', asyn
   await expect(sheet.getByText('Kari Nordby legges i papirkurven.')).toBeVisible();
   await expect(sheet).toHaveScreenshot('settings-cleanup-merge-desktop-light.png');
 
-  // The other way round asks the server again
-  await sheet.getByRole('button', { name: 'Behold Kari Nordby' }).click();
+  // The two stay where they are; the one kept is marked. The other way round asks again.
+  const keepKari = sheet.getByRole('radio', { name: 'Behold Kari Nordby' });
+  const keepKariN = sheet.getByRole('radio', { name: 'Behold Kari N. Nordby' });
+  await expect(keepKariN).toHaveAttribute('aria-checked', 'true');
+  await keepKari.click();
+  await expect(keepKari).toHaveAttribute('aria-checked', 'true');
   await expect(
     sheet.getByText('Slå sammen Kari N. Nordby (1 innlegg) inn i Kari Nordby?')
   ).toBeVisible();
@@ -353,7 +357,7 @@ test('two people are merged after the sheet has said exactly what happens', asyn
     '?keep_uuid=p-kari-n&merge_uuid=p-kari',
     '?keep_uuid=p-kari&merge_uuid=p-kari-n'
   ]);
-  await sheet.getByRole('button', { name: 'Behold Kari N. Nordby' }).click();
+  await keepKariN.click();
   expect(api.writes()).toEqual([]);
 
   await sheet.getByRole('button', { name: 'Slå sammen', exact: true }).click();
