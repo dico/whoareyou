@@ -380,6 +380,8 @@ describe('«Snart»', () => {
     expect(whenFrom('2026-12-04', now)).toBe('i morgen');
     expect(whenFrom('2026-12-05', now)).toBe('på lørdag');
     expect(whenFrom('2026-12-12', now)).toBe('om 9 dager');
+    expect(whenFrom('2026-12-02', now)).toBe('i går');
+    expect(whenFrom('2026-11-28', now)).toBe('for 5 dager siden');
     expect(dayParts('2026-12-05')).toEqual({ day: 5, month: 'des' });
   });
 
@@ -393,8 +395,12 @@ describe('«Snart»', () => {
       context: null,
       gift: 'bought'
     };
-    expect(soonTitle(birthday)).toBe('Ingrid fyller 7');
-    expect(soonTitle({ ...birthday, age: null })).toBe('Ingrid har bursdag');
+    const before = new Date(2026, 11, 3);
+    const after = new Date(2026, 11, 8);
+    expect(soonTitle(birthday, before)).toBe('Ingrid fyller 7');
+    expect(soonTitle({ ...birthday, age: null }, before)).toBe('Ingrid har bursdag');
+    expect(soonTitle(birthday, after)).toBe('Ingrid fylte 7');
+    expect(soonTitle({ ...birthday, age: null }, after)).toBe('Ingrid hadde bursdag');
     expect(
       soonTitle({
         kind: 'anniversary',

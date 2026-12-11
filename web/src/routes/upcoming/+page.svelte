@@ -1,7 +1,9 @@
 <!--
   Kommer: everything coming up as a timeline, by month and then by day. Same items and links as
-  «Snart» on Hjem (lib/domain/soon.ts). «3 uker | 3 måneder | 12 måneder» and «Nære | Alle»
-  (whose birthdays) live in the URL: ?period=3m|12m, ?scope=all. A birthday or yearly day has
+  «Snart» on Hjem (lib/domain/soon.ts). «Nylig» turns it round: what has been in the period,
+  latest first («Teo fylte 8 · for 3 dager siden»). «Kommer | Nylig», «3 uker | 3 måneder |
+  12 måneder» and «Nære | Alle» (whose birthdays) live in the URL: ?when=past, ?period=3m|12m,
+  ?scope=all. A birthday or yearly day has
   a ⋯ to hide it: «Aldri» notifications for that person and type, which Kommer and Snart follow.
 -->
 <script lang="ts">
@@ -50,11 +52,17 @@
       : '3w'
   );
   const scope = $derived<TimelineScope>(params.get('scope') === 'all' ? 'all' : 'close');
+  type When = 'next' | 'past';
+  const when = $derived<When>(params.get('when') === 'past' ? 'past' : 'next');
+  const past = $derived(when === 'past');
 
-  function change(next: { period?: Period; scope?: TimelineScope }) {
+  function change(next: { when?: When; period?: Period; scope?: TimelineScope }) {
     const q = new SvelteURLSearchParams(page.url.search);
+    const w = next.when ?? when;
     const p = next.period ?? period;
     const s = next.scope ?? scope;
+    if (w === 'next') q.delete('when');
+    else q.set('when', w);
     if (p === '3w') q.delete('period');
     else q.set('period', p);
     if (s === 'close') q.delete('scope');
@@ -64,7 +72,13 @@
     void goto(text ? `?${text}` : page.url.pathname, { replace: true, reset: false });
   }
 
-  const upcoming = createQuery(() => upcomingRangeQuery(today, DAYS[period], scope));
+  /** «Nylig» is the same period back from yesterday; today is under «Kommer». */
+  const from = $derived.by(() => {
+    if (!past) return today;
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - DAYS[period]);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  });
+  const upcoming = createQuery(() => upcomingRangeQuery(from, DAYS[period], scope));
 
   // «Skjul» on a birthday or yearly day: «Aldri» for that person and type (no notification,
   // and the server leaves it out from then on). Gone at once here; «Angre» puts it back.
@@ -76,11 +90,15 @@
   const isYearly = (item: UpcomingItem): item is Yearly =>
     item.kind === 'birthday' || item.kind === 'anniversary';
 
-  const items: UpcomingItem[] = $derived(
-    (upcoming.data?.items ?? []).filter(
+  const items: UpcomingItem[] = $derived.by(() => {
+    const shown = (upcoming.data?.items ?? []).filter(
       (item) => !isYearly(item) || !hidden.has(hiddenKey(item.kind, item.person.uuid))
-    )
-  );
+    );
+    // Latest first under «Nylig»; the order within a day stays
+    if (!past) return shown;
+    const days = [...new Set(shown.map((item) => item.date))].reverse();
+    return days.flatMap((day) => shown.filter((item) => item.date === day));
+  });
 
   function hideItem(item: Yearly) {
     const type = item.kind;
@@ -149,6 +167,15 @@
 
 <div class="bar">
   <Segmented
+    label={t('home.soon.page.when')}
+    options={[
+      { value: 'next', label: t('home.soon.page.next') },
+      { value: 'past', label: t('home.soon.page.past') }
+    ]}
+    value={when}
+    onchange={(value: When) => change({ when: value })}
+  />
+  <Segmented
     label={t('home.soon.page.period')}
     options={[
       { value: '3w', label: t('home.soon.page.weeks3') },
@@ -168,7 +195,9 @@
     onchange={(value: TimelineScope) => change({ scope: value })}
   />
   {#if upcoming.isSuccess && items.length}
-    <span class="what">{t('home.soon.page.count', { count: items.length })}</span>
+    <span class="what">
+      {t(past ? 'home.soon.page.countPast' : 'home.soon.page.count', { count: items.length })}
+    </span>
   {/if}
 </div>
 
@@ -193,9 +222,12 @@
             <List inset label={formatToday(dayDate(day.date))}>
               {#each day.items as item (soonKey(item))}
                 {@const Icon = soonIcon(item)}
-                {@const title = soonTitle(item)}
+                {@const title = soonTitle(item, now)}
+                <!-- Afterwards only «Gave kjøpt» says something -->
                 {@const gift =
-                  item.kind === 'birthday' && item.gift ? GIFT_STATUS[item.gift] : null}
+                  item.kind === 'birthday' && item.gift && (!past || item.gift === 'bought')
+                    ? GIFT_STATUS[item.gift]
+                    : null}
                 {#snippet more()}
                   {#if isYearly(item)}
                     <Menu label={t('home.soon.page.more', { title })} items={menuOf(item)}>

@@ -517,7 +517,9 @@ export function dayDate(day: string): Date {
 export function whenFrom(day: string, now = new Date()): string {
   const date = dayDate(day);
   const days = daysBetween(now, date);
-  if (days <= 0) return t('home.soon.today');
+  if (days === -1) return t('home.soon.yesterday');
+  if (days < 0) return t('home.soon.daysAgo', { days: -days });
+  if (days === 0) return t('home.soon.today');
   if (days === 1) return t('home.soon.tomorrow');
   if (days < 7) return t('home.soon.onDay', { day: formatWeekday(date) });
   return t('home.soon.inDays', { days });
@@ -529,13 +531,20 @@ export function dayParts(day: string): { day: number; month: string } {
   return { day: date.getDate(), month: formatMonthShort(date) };
 }
 
-/** The big line on a «Snart» card. */
-export function soonTitle(item: UpcomingItem): string {
+/** The big line on a «Snart» card; a day that has been says «fylte» (Kommer's «Nylig»). */
+export function soonTitle(item: UpcomingItem, now = new Date()): string {
   switch (item.kind) {
-    case 'birthday':
-      return item.age === null
-        ? t('home.soon.birthday', { name: item.person.first_name })
-        : t('home.soon.turns', { name: item.person.first_name, age: item.age });
+    case 'birthday': {
+      const past = daysBetween(now, dayDate(item.date)) < 0;
+      if (item.age === null)
+        return t(past ? 'home.soon.hadBirthday' : 'home.soon.birthday', {
+          name: item.person.first_name
+        });
+      return t(past ? 'home.soon.turned' : 'home.soon.turns', {
+        name: item.person.first_name,
+        age: item.age
+      });
+    }
     case 'anniversary':
       return t('home.soon.anniversary', {
         names: formatList(
