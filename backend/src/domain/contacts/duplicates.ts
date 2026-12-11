@@ -57,6 +57,21 @@ function nearly(a: string, b: string): boolean {
 
 type Field = { type: 'email' | 'phone'; value: string };
 
+/**
+ * Whether two first names are one the short form of the other, by whole words: every word of
+ * the shorter is a word of the longer, or starts the longer's first word («Jon» and «Jonathan»,
+ * «Kari» and «Kari N.», «Torine» and «Idunn Torine»). Not letters inside a word: «Kenneth» is
+ * not «Idunn Torine Kennethsdatter» (11 Dec 2026, a father and daughter came out as 100 %).
+ */
+export function similarFirstNames(a: string, b: string): boolean {
+  const words = (s: string) => s.split(/[\s-]+/).filter(Boolean);
+  // The shorter: fewer words, or as many but fewer letters («Jon» before «Jonathan»).
+  const aFirst = words(a).length < words(b).length || (words(a).length === words(b).length && a.length <= b.length);
+  const [short, long] = aFirst ? [words(a), words(b)] : [words(b), words(a)];
+  if (!short.length || !long.length) return false;
+  return short.every((w) => long.includes(w) || (w.length > 1 && long[0]!.startsWith(w)));
+}
+
 /** How alike two people are (0–100), and why; v1's rules and weights. */
 export function compare(
   a: Pick<Candidate, 'first_name' | 'last_name' | 'birth_year' | 'birth_month' | 'birth_day'>,
@@ -85,7 +100,7 @@ export function compare(
     }
   } else if (aLast && aLast === bLast && aLast.length > 2) {
     // "Jon" and "Jonathan"
-    if (aFirst && bFirst && (aFirst.includes(bFirst) || bFirst.includes(aFirst))) {
+    if (aFirst && bFirst && similarFirstNames(aFirst, bFirst)) {
       score += 50;
       reasons.push('similar_first_name');
     }
