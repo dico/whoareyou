@@ -1080,8 +1080,9 @@
     height: 18px;
   }
 
+  /* Clear of the plan: its own part of the page, not one more row */
   .bank {
-    margin-top: var(--s6);
+    margin-top: var(--s12);
   }
 
   .lead {
