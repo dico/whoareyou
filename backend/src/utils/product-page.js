@@ -94,10 +94,16 @@ function visibleText(html) {
 }
 
 /**
+ * @typedef {{ title: string, image_url: string, price: number | null, description?: string, blocked?: boolean }} ProductPage
+ */
+
+/**
  * @param {string} html
  * @param {{ url: string, status?: number }} page the address asked for, and the answer's status
+ * @returns {ProductPage}
  */
 export function readProductPage(html, { url, status = 200 }) {
+  /** @type {ProductPage} */
   const result = { title: '', image_url: '', price: null };
   // 403, 404, 429 (Shopify's «Too many requests»), 5xx: not the product
   if (status >= 400) return { ...result, blocked: true };
