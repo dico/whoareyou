@@ -1,17 +1,18 @@
 <!--
   Gaver (draft 03c, C): the plan for one occasion. On top the occasion (a menu to switch it),
-  when it is, and ⋯ for the rare things. Then «Gitt | Fått» and one line: what is spent of the
-  budget, or what the family got. «Gitt» is the recipients, a row each: the picked gift, the
-  budget (changed right in the row) and the status in five steps; a row opens in place, on a
-  phone in a sheet. Under them «Legg til mottaker», «Idéer uten mottaker» (SharedIdeas: found
-  in a shop, kept from year to year, given to someone later; also in ⋯), and the grid for
-  everyone at once.
+  when it is, and ⋯ for the rare things. Then «Gitt | Fått | Idéer» and one line: what is spent
+  of the budget, what the family got, or how many ideas and what they cost. «Gitt» is the
+  recipients, a row each: the picked gift, the budget (changed right in the row) and the status
+  in five steps; a row opens in place, on a phone in a sheet. Under them «Legg til mottaker»
+  and the grid for everyone at once.
   «Fått» has the same shape: a card per family member with a row per gift (ReceivedNotes),
   and the bar says how many gifts from how many givers, with «Per mottaker | Per giver».
+  «Idéer» (?modus=ideer) is the ideas without a recipient (SharedIdeas: found in a shop, kept
+  from year to year, given to someone later), as a table to sort and search.
   The occasion's page under Gaver › Anledninger (/gifts/events/<uuid>; /gifts leads here for
   the next one). The occasion is the heading, and its ⌄ switches to another, with «Ny anledning»
   at the bottom; when it is over and nothing is coming, «Planlegg Jul 2026» stands by ⋯. ?modus=fatt opens
-  «Fått» (the default from the occasion's day on), ?add=gift (the + sheet) the gift sheet, and
+  «Fått» (the default from the occasion's day on), ?modus=ideer «Idéer», ?add=gift (the + sheet) the gift sheet, and
   ?person=<uuid> (the person page's gift card) opens that person's row and scrolls to it, or
   shows their history in a sheet when they are not on the list. ⋯ also has «Last ned CSV» and
   «Skriv ut» (gift-export.ts, GiftPrint). How much of the gifts shows, so the list can be gone
@@ -34,7 +35,6 @@
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Gift from '@lucide/svelte/icons/gift';
   import Info from '@lucide/svelte/icons/info';
-  import Lightbulb from '@lucide/svelte/icons/lightbulb';
   import List from '@lucide/svelte/icons/list';
   import ListPlus from '@lucide/svelte/icons/list-plus';
   import Plus from '@lucide/svelte/icons/plus';
@@ -58,6 +58,7 @@
   import Card from '#lib/ui/Card.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
+  import { formatKroner } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import IconTile from '#lib/ui/IconTile.svelte';
   import Input from '#lib/ui/Input.svelte';
@@ -94,7 +95,6 @@
   import ReceivedNotes from './ReceivedNotes.svelte';
   import RecipientSheet from './RecipientSheet.svelte';
   import SharedIdeas from './SharedIdeas.svelte';
-  import SharedIdeasSheet from './SharedIdeasSheet.svelte';
   import SwapProductSheet from './SwapProductSheet.svelte';
   import TakeOverSheet from './TakeOverSheet.svelte';
   import {
@@ -137,7 +137,8 @@
   const phone = new MediaQuery('(width <= 767px)');
 
   // ── Links ─────────────────────────────────────────────────────────────────
-  type Change = { event?: string | null; modus?: 'gitt' | 'fatt' | null };
+  type Modus = 'gitt' | 'fatt' | 'ideer';
+  type Change = { event?: string | null; modus?: Modus | null };
   function hrefWith(change: Change): string {
     // A one-off copy to build a link from, not state.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -162,7 +163,7 @@
     return goto(hrefWith(change), { replace, reset: false });
   }
 
-  // ── Gitt | Fått ─────────────────────────────────────────────────────────
+  // ── Gitt | Fått | Idéer ─────────────────────────────────────────────────────
   /** Today as YYYY-MM-DD, the way the plan has its dates. */
   function todayKey(): string {
     const now = new Date();
@@ -177,18 +178,40 @@
   const nothingComing = $derived(
     isPast && !(data?.occasions ?? []).some((o) => o.date && o.date.slice(0, 10) >= todayKey())
   );
-  const modus = $derived.by((): 'gitt' | 'fatt' => {
+  const modus = $derived.by((): Modus => {
     const param = page.url.searchParams.get('modus');
-    if (param === 'fatt' || param === 'gitt') return param;
+    if (param === 'fatt' || param === 'gitt' || param === 'ideer') return param;
     return isPast ? 'fatt' : 'gitt';
   });
+  const ideas = $derived(data?.shared_ideas ?? []);
   const modes = $derived([
     { value: 'gitt' as const, label: `${t('gifts.planner.given')} ${recipients.length}` },
     {
       value: 'fatt' as const,
       label: `${t('gifts.planner.received')} ${data?.received.length ?? 0}`
+    },
+    {
+      value: 'ideer' as const,
+      // At «Skjul gavene» the ideas are gone, and so is how many there are.
+      label:
+        level === 'hide'
+          ? t('gifts.planner.ideaTab.tab')
+          : `${t('gifts.planner.ideaTab.tab')} ${ideas.length}`
     }
   ]);
+  /**
+   * «Idéer»: what the ideas cost together, of those that show now (a blurred one's price is
+   * hidden with it).
+   */
+  const ideaTotal = $derived(
+    ideas.reduce(
+      (sum, i) =>
+        giftVeil(`idea:${i.uuid}`, i.visibility === 'private') === 'none'
+          ? sum + Number(i.price ?? 0)
+          : sum,
+      0
+    )
+  );
 
   /** «Fått»: per family member, or per giver. */
   let gotView = $state<'to' | 'from'>('to');
@@ -368,7 +391,7 @@
       const r = recipients.find((x) => x.members.some((m) => m.uuid === asked));
       if (r) showRow(r);
       else historyFor = asked;
-      void go(r && modus === 'fatt' ? { modus: 'gitt' } : {}, true);
+      void go(r && modus !== 'gitt' ? { modus: 'gitt' } : {}, true);
     });
   });
 
@@ -438,7 +461,6 @@
   let eventEdit = $state<GiftOccasion | null>(null);
   let takeOpen = $state(false);
   let addOpen = $state(false);
-  let sharedOpen = $state(false);
 
   function addGift() {
     giftEdit = null;
@@ -507,12 +529,6 @@
       label: t('gifts.planner.takeOverEarlier'),
       icon: ListPlus,
       onselect: () => (takeOpen = true)
-    },
-    {
-      label: t('gifts.planner.shared'),
-      icon: Lightbulb,
-      hint: data?.shared_ideas.length ? String(data.shared_ideas.length) : undefined,
-      onselect: () => (sharedOpen = true)
     },
     {
       label: cap === null ? t('gifts.planner.capSet') : t('gifts.planner.capEdit'),
@@ -609,8 +625,7 @@
       label={t('gifts.title')}
       options={modes}
       value={modus}
-      onchange={(v: 'gitt' | 'fatt') =>
-        void go({ modus: v === (isPast ? 'fatt' : 'gitt') ? null : v }, true)}
+      onchange={(v: Modus) => void go({ modus: v === (isPast ? 'fatt' : 'gitt') ? null : v }, true)}
     />
     {#if modus === 'gitt'}
       <div class="sum" class:over={hasBudget && left < 0}>
@@ -671,6 +686,29 @@
       <Button variant="primary" icon={Plus} onclick={() => (addOpen = true)}>
         {t('gifts.planner.recipient')}
       </Button>
+    {:else if modus === 'ideer'}
+      <div class="sum">
+        {#if level !== 'hide'}
+          <span class="b" class:muted={!ideas.length}>
+            {ideas.length === 0
+              ? t('gifts.planner.ideaTab.none')
+              : ideas.length === 1
+                ? t('gifts.planner.ideaTab.countOne')
+                : t('gifts.planner.ideaTab.count', { count: ideas.length })}
+          </span>
+          {#if ideaTotal > 0}
+            <span class="b muted">
+              · {t('gifts.planner.ideaTab.total', { amount: formatKroner(ideaTotal) })}
+            </span>
+          {/if}
+        {/if}
+        <Popover label={t('gifts.planner.shared')} align="start" width="20rem">
+          {#snippet trigger(props)}
+            <IconButton icon={Info} label={t('gifts.planner.shared')} size="sm" {...props} />
+          {/snippet}
+          <p class="tip">{t('gifts.planner.sharedLead')}</p>
+        </Popover>
+      </div>
     {:else}
       <div class="sum">
         <span class="b" class:muted={!data.received.length}>
@@ -695,7 +733,9 @@
     {/if}
   </div>
 
-  {#if modus === 'fatt'}
+  {#if modus === 'ideer'}
+    <SharedIdeas event={occasion.uuid} {ideas} {recipients} family={data.family} />
+  {:else if modus === 'fatt'}
     <ReceivedNotes
       event={occasion.uuid}
       received={data.received}
@@ -723,7 +763,6 @@
         </div>
       </div>
     </Card>
-    {#if data.shared_ideas.length}{@render ideaBank()}{/if}
   {:else}
     <div class="head" aria-hidden="true">
       <span></span><span></span>
@@ -755,32 +794,9 @@
     <button type="button" class="add-row" onclick={() => (addOpen = true)}>
       <Plus />{t('gifts.planner.addRecipient')}
     </button>
-    {@render ideaBank()}
     <PlanGrid {recipients} onbudget={setBudget} oncomment={setComment} />
   {/if}
 {/if}
-
-<!-- «Idéer uten mottaker» under the rows: found in a shop, given to someone later. -->
-{#snippet ideaBank()}
-  {#if occasion && data}
-    <div class="bank">
-      <Card
-        title={t('gifts.planner.shared')}
-        icon={Lightbulb}
-        count={level !== 'hide' && data.shared_ideas.length ? data.shared_ideas.length : undefined}
-        pad
-      >
-        <p class="lead">{t('gifts.planner.sharedLead')}</p>
-        <SharedIdeas
-          event={occasion.uuid}
-          ideas={data.shared_ideas}
-          {recipients}
-          family={data.family}
-        />
-      </Card>
-    </div>
-  {/if}
-{/snippet}
 
 {#if occasion}
   <RecipientSheet bind:open={addOpen} onadd={add} />
@@ -878,13 +894,6 @@
   <TakeOverSheet bind:open={takeOpen} event={occasion.uuid} {recipients} />
 {/if}
 {#if occasion}
-  <SharedIdeasSheet
-    bind:open={sharedOpen}
-    event={occasion.uuid}
-    ideas={data?.shared_ideas ?? []}
-    {recipients}
-    family={data?.family ?? []}
-  />
   <LinkGiverSheet bind:open={linkOpen} event={occasion.uuid} name={linkName} />
 {/if}
 <MergeProductSheet bind:open={mergeOpen} gift={mergeGift} />
@@ -1078,17 +1087,6 @@
   .add-row :global(.lucide) {
     width: 18px;
     height: 18px;
-  }
-
-  /* Clear of the plan: its own part of the page, not one more row */
-  .bank {
-    margin-top: var(--s16);
-  }
-
-  .lead {
-    margin: 0 0 var(--s3);
-    color: var(--text-2);
-    font-size: var(--t-sm);
   }
 
   .sheet-top {
