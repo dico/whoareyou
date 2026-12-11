@@ -75,7 +75,6 @@ type OrderRow = {
   event_id: number | null;
   product_uuid: string | null;
   image: string | null;
-  is_chosen: number | boolean;
   recipient_id: number | null;
   giver_name: string | null;
   photo: string | null;
@@ -98,7 +97,6 @@ const ORDER_COLUMNS = [
   'gift_orders.visibility',
   'gift_orders.created_at',
   'gift_orders.event_id',
-  'gift_orders.is_chosen',
   'gift_orders.recipient_id',
   'gift_orders.giver_name',
   'gift_orders.image_url as photo',
@@ -166,9 +164,6 @@ async function loadGifts(
   });
 }
 
-/** Picked for the recipient: marked so, or ordered and further on. */
-const isChosen = (g: Gift) => Boolean(g.is_chosen) || isPastIdea(g.status);
-
 /** «xxl.no» from a shop's link. */
 function shopOf(url: string | null): string | null {
   if (!url) return null;
@@ -193,7 +188,6 @@ function toCard(g: Gift, family: ReadonlySet<number>): GiftCard {
     ours: g.order_type === 'outgoing' || g.people.giverIds.some((id) => family.has(id)),
     notes: g.notes,
     visibility: g.visibility,
-    chosen: isChosen(g),
     giver_name: g.giver_name,
     shop: shopOf(g.product_url),
     givers: g.people.givers,
@@ -402,7 +396,7 @@ async function ideaBank(ctx: MemberCtx, byId: ReadonlyMap<number, EventRow>): Pr
 
 // ── The list (draft 03c) ────────────────────────────────────────────────────
 
-/** The steps of a picked gift, in order. «Brukt» counts from «Bestilt» (reserved). */
+/** The steps of a gift on the plan, in order. «Brukt» counts from «Bestilt» (reserved). */
 const STEPS = ['idea', 'reserved', 'purchased', 'wrapped', 'given'] as const satisfies readonly GiftStatus[];
 const stepOf = (status: GiftStatus) => Math.max(0, (STEPS as readonly string[]).indexOf(status));
 
@@ -611,13 +605,13 @@ async function planRecipients(
     // Someone only on gifts that the caller cannot see is not shown.
     if (!d.row && !members.length) continue;
     const keys = new Set(d.refs.map((m) => (m.type === 'contact' ? contactKey(m.uuid) : groupKey(m.uuid))));
-    const gifts = [...d.gifts].sort((a, b) => Number(isChosen(b)) - Number(isChosen(a)));
-    const chosen = gifts.filter(isChosen);
-    const status: PlanStep = chosen.length
-      ? (STEPS[Math.min(...chosen.map((g) => stepOf(g.status)))] ?? 'idea')
-      : gifts.length
-        ? 'pick'
-        : 'none';
+    // Every gift on a row is planned for them (the owner's decision, 12 Dec): there is no
+    // picking among ideas any more, so an old unpicked one counts like the rest. Oldest
+    // first, so a new one lands at the bottom, by the field.
+    const gifts = [...d.gifts].sort((a, b) => a.id - b.id);
+    const status: PlanStep = gifts.length
+      ? (STEPS[Math.min(...gifts.map((g) => stepOf(g.status)))] ?? 'idea')
+      : 'none';
     const ids = members.flatMap((m) => (m.type === 'contact' ? [contactBy.get(m.uuid)?.id ?? 0] : []));
     const only = members.length === 1 && members[0]?.type === 'contact' ? contactBy.get(members[0].uuid) : undefined;
     const familyMember = members.find((m) => m.type === 'contact' && household.has(m.uuid));
@@ -631,8 +625,8 @@ async function planRecipients(
       comment: d.row?.comment ?? null,
       gifts: gifts.map((g) => toCard(g, family)),
       status,
-      spent: chosen.filter((g) => isPastIdea(g.status) && g.event_id === event.id).reduce((s, g) => s + priceOf(g), 0),
-      planned: chosen.filter((g) => g.status === 'idea').reduce((s, g) => s + priceOf(g), 0),
+      spent: gifts.filter((g) => isPastIdea(g.status) && g.event_id === event.id).reduce((s, g) => s + priceOf(g), 0),
+      planned: gifts.filter((g) => g.status === 'idea').reduce((s, g) => s + priceOf(g), 0),
       wishes: ids.reduce((s, id) => s + (wishes.get(id) ?? 0), 0),
       hidden_from: familyMember?.type === 'contact' ? familyMember.first_name : null,
       past: past(keys)

@@ -101,7 +101,7 @@
   function whoOf(o: Order): string {
     const people = given(o) ? o.recipients : o.givers;
     if (people.length) return formatList(people.map(nameOf));
-    // «Idéer uten mottaker» on the plan
+    // «Forslag» on the plan: no recipient yet
     return given(o) && o.status === 'idea'
       ? t('gifts.productPage.noRecipient')
       : t('gifts.productPage.unknown');
@@ -165,7 +165,6 @@
       ours: given(o),
       notes: o.notes,
       visibility: o.visibility,
-      chosen: o.status !== 'idea',
       giver_name: o.giver_name,
       shop: null,
       givers: o.givers,

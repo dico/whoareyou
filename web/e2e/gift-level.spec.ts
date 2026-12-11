@@ -75,22 +75,24 @@ test('desktop: «Vis» the first time, the eye goes round the three, kept on rel
   await levelIs(page, 'uskarpt', FIRST);
   await expect(page.locator('.veil', { hasText: 'Kokebok: Norsk jul' })).toHaveCount(1);
 
-  // The eye again: «Skjul», no gift, idea, count or price in the page at all, only «Skjult».
+  // The eye again: «Skjul», no gift, count or price in the page at all, only «Skjult».
   await eye(page).click();
   await levelIs(page, 'skjult');
   await page.getByRole('button', { name: 'Åpne Jonas Berg' }).click();
   for (const name of GIFTS) await expect(page.getByText(name)).toHaveCount(0);
   const main = page.locator('main');
-  for (const text of ['1 idé:', 'idéer:', 'Ingen idé ennå', '399', '249'])
+  for (const text of ['gaver:', 'Ingen gave ennå', '399', '249'])
     await expect(main).not.toContainText(text);
   await expect(page.getByRole('button', { name: /Vis$/ })).toHaveCount(0);
   await shot(page, 'level-hide-desktop');
 
-  // A new idea can still be written, and a toast says it is there without its name.
-  const idea = page.getByRole('combobox', { name: 'Ny idé eller lenke' }).first();
+  // A new gift can still be added, and a toast says it is there without its name.
+  const idea = page
+    .getByRole('combobox', { name: 'Legg til produkt (søk eller lim inn lenke)' })
+    .first();
   await idea.fill('Bok om fugler');
   await idea.press('Enter');
-  await expect(page.getByText('Idéen til Jonas er lagt til')).toBeVisible();
+  await expect(page.getByText('Gaven til Jonas er lagt til')).toBeVisible();
   await expect(page.locator('main').getByText('Bok om fugler')).toHaveCount(0);
 
   // Kept over a reload.
@@ -192,7 +194,7 @@ test('the household: only its rows blurred at «Vis», all at «Uskarpt», gone 
   await expect(aud.locator('.veil')).toHaveCount(0);
 });
 
-test('the household: its budget and step are blurred also before there is an idea', async ({
+test('the household: its budget and step are blurred also before there is a gift', async ({
   page
 }) => {
   // Leif is in the household, with nothing written down for him yet.
@@ -211,11 +213,11 @@ test('the household: its budget and step are blurred also before there is an ide
   const row = page.locator('[id="plan-row-v:c:p-leif"]');
   await expect(row.locator('.budget.veiled')).toHaveCount(1);
   await expect(row.locator('.status.veiled')).toHaveCount(1);
-  await expect(row.locator('.veil', { hasText: 'Ingen idé ennå' })).toHaveCount(1);
+  await expect(row.locator('.veil', { hasText: 'Ingen gave ennå' })).toHaveCount(1);
   await shot(page, 'level-household-empty-desktop', false);
 
   // «Vis» on the gift cell shows the row.
   await row.getByRole('button', { name: /Vis$/ }).click();
   await expect(row.locator('.budget.veiled')).toHaveCount(0);
-  await expect(row.getByText('Ingen idé ennå')).toBeVisible();
+  await expect(row.getByText('Ingen gave ennå')).toBeVisible();
 });

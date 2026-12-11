@@ -15,7 +15,10 @@ import { formatList } from '#lib/ui/format.ts';
 import { isUrl, nameFromUrl } from './gifts.ts';
 import { fold, fullName } from './people.ts';
 
-/** The steps of a picked gift: Idé → Bestilt → Kjøpt → Pakket → Levert. */
+/**
+ * The steps of a gift on the plan: Idé → Bestilt → Kjøpt → Pakket → Gitt. «Idé» is only the
+ * first step: every gift on a recipient's row is planned for them (the owner's decision, 12 Dec).
+ */
 export const STEPS = ['idea', 'reserved', 'purchased', 'wrapped', 'given'] as const;
 export type Step = (typeof STEPS)[number];
 
@@ -25,12 +28,12 @@ export function stepLabel(step: PlanStep): string {
 
 /** Where the step is: not started, under way (ordered), or done. */
 export function stepTone(step: PlanStep): 'none' | 'idea' | 'warn' | 'ok' {
-  if (step === 'none' || step === 'pick') return 'none';
+  if (step === 'none') return 'none';
   if (step === 'idea') return 'idea';
   return step === 'reserved' ? 'warn' : 'ok';
 }
 
-/** The step one click moves to, or null at the end (or before a gift is picked). */
+/** The step one click moves to, or null at the end (or when there is no gift yet). */
 export function nextStep(step: PlanStep): Step | null {
   const i = (STEPS as readonly string[]).indexOf(step);
   return i >= 0 && i < STEPS.length - 1 ? (STEPS[i + 1] ?? null) : null;
@@ -71,15 +74,28 @@ export function firstNames(r: Pick<PlanRecipient, 'label' | 'members'>): string 
   return r.members.length ? formatList(r.members.map(memberFirst)) : (r.label ?? '');
 }
 
-/** What a recipient's line shows: the first picked gift, how many more, and the ideas. */
-export function giftSummary(r: Pick<PlanRecipient, 'gifts'>) {
-  const chosen = r.gifts.filter((g) => g.chosen);
-  const ideas = r.gifts.filter((g) => !g.chosen);
-  return { first: chosen[0] ?? null, more: Math.max(0, chosen.length - 1), ideas };
+/**
+ * What a recipient's line shows: the gift's name, or «2 gaver: Bok, Sokker». `first` is the
+ * gift whose picture is shown.
+ */
+export function giftSummary(r: Pick<PlanRecipient, 'gifts'>): {
+  first: GiftCard | null;
+  text: string;
+} {
+  const first = r.gifts[0] ?? null;
+  if (!first) return { first: null, text: '' };
+  if (r.gifts.length === 1) return { first, text: giftTitle(first) };
+  return {
+    first,
+    text: t('gifts.planner.giftCount', {
+      count: r.gifts.length,
+      titles: r.gifts.map(giftTitle).join(', ')
+    })
+  };
 }
 
 /**
- * The row's steps when more than one gift is picked: each gift has its own status, so the
+ * The row's steps when it has more than one gift: each gift has its own status, so the
  * row shows the lowest and does not change them all at once (`several`). When they differ,
  * `label` says how far they are: «1 av 2 bestilt» (how many have reached the step after
  * the lowest).
@@ -88,7 +104,7 @@ export function stepSummary(r: Pick<PlanRecipient, 'gifts' | 'status'>): {
   several: boolean;
   label: string | null;
 } {
-  const chosen = r.gifts.filter((g) => g.chosen && g.status !== 'cancelled');
+  const chosen = r.gifts.filter((g) => g.status !== 'cancelled');
   if (chosen.length < 2) return { several: false, label: null };
   const at = (s: string) => (STEPS as readonly string[]).indexOf(s);
   if (new Set(chosen.map((g) => g.status)).size === 1) return { several: true, label: null };
@@ -160,12 +176,55 @@ export function noGiver(g: Pick<GiftCard, 'givers' | 'giver_name'>): boolean {
   return !g.givers.length && !g.giver_name;
 }
 
-/** A recipient's picked gifts at the occasion that say nobody gave them. */
+/** A recipient's gifts at the occasion that say nobody gave them. */
 export function giverless(r: Pick<PlanRecipient, 'gifts'>, event: string): GiftCard[] {
-  return r.gifts.filter((g) => g.chosen && g.event_uuid === event && noGiver(g));
+  return r.gifts.filter((g) => g.event_uuid === event && noGiver(g));
 }
 
-/** Ready: the picked gift is wrapped or given. */
+/**
+ * Moving a recipient's gifts to a step: with `onlyBehind` (the word, one step on) only those
+ * behind it move up; a dot sets every gift. What to save for each. A loose gift (no occasion
+ * yet, shown on every coming occasion) joins this occasion and row, so it stays on the plan
+ * once it is ordered.
+ */
+export function stepSaves(
+  r: Pick<PlanRecipient, 'gifts' | 'uuid'>,
+  event: string,
+  step: Step,
+  onlyBehind = false
+): { uuid: string; values: { status: Step; event_uuid?: string; plan_recipient_uuid?: string } }[] {
+  const at = (s: string) => (STEPS as readonly string[]).indexOf(s);
+  return r.gifts
+    .filter((g) => g.status !== step && !(onlyBehind && at(g.status) >= at(step)))
+    .map((g) => ({ uuid: g.uuid, values: stepValues(g, r, event, step) }));
+}
+
+/** What moving one gift on the plan to a step saves (stepSaves). */
+export function stepValues(
+  g: Pick<GiftCard, 'event_uuid'>,
+  r: Pick<PlanRecipient, 'uuid'>,
+  event: string,
+  step: Step
+): { status: Step; event_uuid?: string; plan_recipient_uuid?: string } {
+  if (g.event_uuid === event) return { status: step };
+  return { status: step, event_uuid: event, ...(r.uuid ? { plan_recipient_uuid: r.uuid } : {}) };
+}
+
+/**
+ * «+ Legg til produkt»: the cursor in the open row's field (PlanDetail), once it is drawn, in
+ * the row or in the phone's sheet.
+ */
+export function focusAddField(key: string): void {
+  let tries = 0;
+  const go = () => {
+    const field = document.querySelector<HTMLInputElement>(`[id="add-gift-${key}"] input`);
+    if (field) field.focus();
+    else if (++tries < 30) requestAnimationFrame(go);
+  };
+  requestAnimationFrame(go);
+}
+
+/** Ready: the gifts are wrapped or given. */
 export const isReady = (r: Pick<PlanRecipient, 'status'>) =>
   r.status === 'wrapped' || r.status === 'given';
 

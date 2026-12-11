@@ -1,15 +1,15 @@
 <!--
-  An open recipient on the gift plan (draft 03c, C): the ideas with the picked ones marked
-  (more than one may be picked), a field for a new idea or a shop link, «Fra idéer uten mottaker…»
-  (a hidden one only once «Vis» has shown it on the list),
-  the note about them («Gjelder alle anledninger»: the person's own note), and «Tidligere år»
-  folded to one line. In the row on a large screen, in a sheet on a phone. Each idea's ⋯ has
-  «Endre gaven», «Dupliser» (the page opens GiftSheet: onedit, oncopy) and, with a product,
-  «Slå sammen med et annet produkt» (onmerge). An idea's name opens its product in the panel
-  (ProductPeek; ⌘/Ctrl-click the page), or «Endre gaven» when it is only text; so do the
-  products under «Tidligere år».
-  A new idea is from the whole household (`family`, but not the one it is for); a picked gift
-  that says nobody gave it has «fra?», which opens «Endre gaven».
+  An open recipient on the gift plan (draft 03c, C): «Gaver», every gift for them with its price
+  and its own status (Idé → Bestilt → Kjøpt → Pakket → Gitt; every gift on the row counts, the
+  owner's decision 12 Dec: there is no picking among ideas), a field that adds a product (search
+  or a shop's link), the note about them («Gjelder alle anledninger»: the person's own note), and
+  «Tidligere år» folded to one line. In the row on a large screen, in a sheet on a phone. Each
+  gift's ⋯ has «Endre gaven», «Dupliser» (the page opens GiftSheet: onedit, oncopy), with a
+  product «Slå sammen med et annet produkt» (onmerge), and «Slett gaven». A gift's name opens its
+  product in the panel (ProductPeek; ⌘/Ctrl-click the page), or «Endre gaven» when it is only
+  text; so do the products under «Tidligere år».
+  A new gift is from the whole household (`family`, but not the one it is for); a gift that
+  says nobody gave it has «fra?», which opens «Endre gaven».
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -17,25 +17,15 @@
   import { createMutation } from '@tanstack/svelte-query';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import Circle from '@lucide/svelte/icons/circle';
-  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import Copy from '@lucide/svelte/icons/copy';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Info from '@lucide/svelte/icons/info';
-  import Lightbulb from '@lucide/svelte/icons/lightbulb';
   import Merge from '@lucide/svelte/icons/merge';
   import PenLine from '@lucide/svelte/icons/pen-line';
-  import Plus from '@lucide/svelte/icons/plus';
-  import X from '@lucide/svelte/icons/x';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { GiftCard, GiftFamilyPerson, PlanRecipient, RecipientMember } from '#contracts';
-  import {
-    deleteGift,
-    saveGift,
-    saveGiftNote,
-    setGiftStatus,
-    type GiftValues
-  } from '#lib/api/queries/gifts.ts';
+  import { deleteGift, saveGift, saveGiftNote, type GiftValues } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import { formatList } from '#lib/ui/format.ts';
@@ -53,7 +43,8 @@
     noGiver,
     shortName,
     stepLabel,
-    stepTone
+    stepTone,
+    stepValues
   } from './gift-plan.ts';
   import ProductPicker from './ProductPicker.svelte';
   import { productPeekLink } from './product-peek.svelte.ts';
@@ -65,7 +56,6 @@
   let {
     r,
     event,
-    shared,
     family = [],
     inSheet = false,
     onedit,
@@ -75,13 +65,11 @@
     r: PlanRecipient;
     /** The occasion's uuid. */
     event: string;
-    /** The occasion's shared ideas. */
-    shared: readonly GiftCard[];
-    /** The household: who a new idea is from. */
+    /** The household: who a new gift is from. */
     family?: readonly GiftFamilyPerson[];
     /** In a sheet: menus open as popovers. */
     inSheet?: boolean;
-    /** «Endre gaven» and «Dupliser» in an idea's ⋯ (the page has the sheet). */
+    /** «Endre gaven» and «Dupliser» in a gift's ⋯ (the page has the sheet). */
     onedit?: (gift: GiftCard) => void;
     oncopy?: (gift: GiftCard) => void;
     /** «Slå sammen med et annet produkt» (the page has MergeProductSheet). */
@@ -89,44 +77,31 @@
   } = $props();
 
   const save = createMutation(() => saveGift);
-  const status = createMutation(() => setGiftStatus);
   const remove = createMutation(() => deleteGift);
   const note = createMutation(() => saveGiftNote);
 
-  const ideas = $derived([...r.gifts].sort((a, b) => Number(b.chosen) - Number(a.chosen)));
+  const gifts = $derived(r.gifts);
   const who = $derived(firstNames(r));
   /**
-   * The eye by ⋯ (secret.svelte.ts): the ideas, the gift note and earlier years blurred until
-   * «Vis», or not there at all. A new idea can still be written.
+   * The eye by ⋯ (secret.svelte.ts): the gifts, the gift note and earlier years blurred until
+   * «Vis», or not there at all. A new gift can still be added.
    */
   const veil = $derived(giftVeil(r.key, Boolean(r.hidden_from)));
   const secretLabel = $derived(t('gifts.planner.secret', { name: shortName(r) }));
 
   /**
-   * Who a new idea is for: the row, and its people and groups (so v1 and history see it); and
+   * Who a new gift is for: the row, and its people and groups (so v1 and history see it); and
    * who it is from: the household.
    */
   const forThem = (): GiftValues => giftValuesFor(r, event, family);
 
-  function choose(g: GiftCard, on: boolean) {
-    save.mutate({
-      uuid: g.uuid,
-      values: on
-        ? { is_chosen: true, event_uuid: event, ...(r.uuid ? { plan_recipient_uuid: r.uuid } : {}) }
-        : { is_chosen: false, status: 'idea' }
-    });
-  }
-
-  /** Each picked gift has its own step: the TV ordered, the watch still an idea. */
+  /** Each gift has its own step: the TV ordered, the watch still at «Idé». */
   function stepItems(g: GiftCard): MenuItem[] {
     return STEPS.map((s) => ({
       label: stepLabel(s),
       selected: g.status === s || (s === 'idea' && g.status === 'cancelled'),
       onselect: () => {
-        if (g.status === s) return;
-        if (s === 'idea')
-          save.mutate({ uuid: g.uuid, values: { status: 'idea', is_chosen: true } });
-        else status.mutate({ uuid: g.uuid, status: s });
+        if (g.status !== s) save.mutate({ uuid: g.uuid, values: stepValues(g, r, event, s) });
       }
     }));
   }
@@ -140,24 +115,34 @@
       // The same thing from two shops is two products: one of them can take the other in.
       ...(onmerge && g.product_uuid
         ? [{ label: t('gifts.planner.got.mergeProduct'), icon: Merge, onselect: () => onmerge(g) }]
-        : [])
+        : []),
+      { separator: true } as const,
+      {
+        label: t('gifts.planner.removeGiftShort'),
+        icon: Trash2,
+        danger: true,
+        onselect: () => void removeGift(g)
+      }
     ];
   }
 
-  async function removeIdea(g: GiftCard) {
+  async function removeGift(g: GiftCard) {
     const ok = await confirmDialog({
-      title: t('gifts.planner.removeIdea', { title: g.title }),
+      title: t('gifts.planner.removeGift', { title: giftTitle(g) }),
       confirmLabel: t('common.delete'),
       danger: true
     });
     if (!ok) return;
     remove.mutate(
       { uuid: g.uuid },
-      { onSuccess: () => toast(t('gifts.planner.ideaRemoved', { title: g.title }), { tone: 'ok' }) }
+      {
+        onSuccess: () =>
+          toast(t('gifts.planner.giftRemoved', { title: giftTitle(g) }), { tone: 'ok' })
+      }
     );
   }
 
-  // ── A new idea (ProductPicker's quick field): what was typed, a product, or a shop's link
+  // ── A new gift (ProductPicker's quick field): a product, a shop's link, or what was typed
   // (the picker reads its page and makes the product) ──
   let text = $state('');
   let adding = $state(false);
@@ -179,46 +164,14 @@
         await save.mutateAsync({ values: { ...forThem(), title: thing.title } });
       }
       text = '';
-      // Blurred or hidden, the new idea does not show: say it is there, without its name.
-      if (veil !== 'none') toast(t('gifts.planner.ideaAdded', { name: who }), { tone: 'ok' });
+      // Blurred or hidden, the new gift does not show: say it is there, without its name.
+      if (veil !== 'none') toast(t('gifts.planner.giftAdded', { name: who }), { tone: 'ok' });
     } catch (err) {
       toast(t('ui.failed', { reason: errorText(err) }), { tone: 'bad' });
     } finally {
       adding = false;
     }
   }
-
-  /**
-   * Ideas without a recipient they do not have yet (the same product, or the same title). A
-   * hidden one (SharedIdeas) only when «Vis» has shown it there: the family may be watching.
-   */
-  const free = $derived(
-    shared.filter(
-      (s) =>
-        (s.visibility !== 'private' || giftVeil(`idea:${s.uuid}`, true) === 'none') &&
-        !r.gifts.some(
-          (g) => (s.product_uuid && g.product_uuid === s.product_uuid) || g.title === s.title
-        )
-    )
-  );
-  const sharedItems: MenuItem[] = $derived(
-    free.map((s) => ({
-      label: giftTitle(s),
-      hint: s.price
-        ? t('gifts.planner.about', { amount: formatNumber(Number(s.price)) })
-        : undefined,
-      icon: Plus,
-      onselect: () =>
-        save.mutate({
-          values: {
-            ...forThem(),
-            title: s.title,
-            product_uuid: s.product_uuid,
-            price: kroner(s.price)
-          }
-        })
-    }))
-  );
 
   // ── Price, right in the line ──
   let pricing = $state<string | null>(null);
@@ -272,29 +225,16 @@
 {/snippet}
 
 <div class="detail" class:sheet={inSheet}>
-  <section class="ideas">
-    <h4>{t('gifts.planner.ideas')}</h4>
+  <section class="gifts">
+    <h4>{t('gifts.planner.gifts')}</h4>
     {#if veil === 'hide'}
       <p class="none hidden-note"><EyeOff />{t('gifts.planner.hiddenHere')}</p>
-    {:else if ideas.length}
+    {:else if gifts.length}
       <Secret key={r.key} hidden={veil === 'blur'} label={secretLabel} block>
         <ul class="list">
-          {#each ideas as g (g.uuid)}
-            <li class:chosen={g.chosen}>
-              <button
-                type="button"
-                class="pick"
-                aria-pressed={g.chosen}
-                aria-label={g.chosen
-                  ? t('gifts.planner.unchoose', { title: g.title })
-                  : t('gifts.planner.choose', { title: g.title })}
-                title={g.chosen
-                  ? t('gifts.planner.unchoose', { title: g.title })
-                  : t('gifts.planner.choose', { title: g.title })}
-                onclick={() => choose(g, !g.chosen)}
-              >
-                {#if g.chosen}<CircleCheck />{:else}<Circle />{/if}
-              </button>
+          {#each gifts as g (g.uuid)}
+            {@const at = g.status === 'cancelled' ? 'idea' : g.status}
+            <li>
               {#if g.product_uuid}
                 <a
                   class="title"
@@ -318,7 +258,7 @@
                   {giftTitle(g)}{#if g.shop}<span class="shop">&nbsp;· {g.shop}</span>{/if}
                 </span>
               {/if}
-              {#if g.chosen && noGiver(g)}
+              {#if noGiver(g)}
                 {@const hint = t('gifts.planner.noGiverFor', { title: giftTitle(g) })}
                 {#if onedit}
                   <button
@@ -356,89 +296,65 @@
                   onclick={() => editPrice(g)}
                 >
                   {g.price
-                    ? g.chosen && g.status !== 'idea'
+                    ? g.status !== 'idea'
                       ? formatNumber(Number(g.price))
                       : t('gifts.planner.about', { amount: formatNumber(Number(g.price)) })
                     : t('gifts.planner.priceUnknown')}
                 </button>
               {/if}
-              {#if g.chosen}
-                {@const at = g.status === 'cancelled' ? 'idea' : g.status}
-                <Menu
-                  label={t('gifts.planner.stepFor', { title: giftTitle(g) })}
-                  items={stepItems(g)}
-                  align="end"
-                  {inSheet}
-                >
-                  {#snippet trigger(props)}
-                    <Status
-                      button
-                      tone={stepTone(at)}
-                      title={t('gifts.planner.stepFor', { title: giftTitle(g) })}
-                      {...props}
-                    >
-                      {stepLabel(at)}
-                    </Status>
-                  {/snippet}
-                </Menu>
-              {:else}
-                <button
-                  type="button"
-                  class="remove"
-                  aria-label={t('gifts.planner.removeIdea', { title: g.title })}
-                  title={t('gifts.planner.removeIdea', { title: g.title })}
-                  onclick={() => removeIdea(g)}
-                >
-                  <X />
-                </button>
-              {/if}
-              {#if onedit || oncopy || (onmerge && g.product_uuid)}
-                <Menu
-                  label={t('gifts.planner.got.more', { title: giftTitle(g) })}
-                  items={giftItems(g)}
-                  align="end"
-                  {inSheet}
-                >
-                  {#snippet trigger(props)}
-                    <button
-                      type="button"
-                      class="remove more"
-                      aria-label={t('gifts.planner.got.more', { title: giftTitle(g) })}
-                      title={t('gifts.planner.got.more', { title: giftTitle(g) })}
-                      {...props}
-                    >
-                      <Ellipsis />
-                    </button>
-                  {/snippet}
-                </Menu>
-              {/if}
+              <Menu
+                label={t('gifts.planner.stepFor', { title: giftTitle(g) })}
+                items={stepItems(g)}
+                align="end"
+                {inSheet}
+              >
+                {#snippet trigger(props)}
+                  <Status
+                    button
+                    tone={stepTone(at)}
+                    title={t('gifts.planner.stepFor', { title: giftTitle(g) })}
+                    {...props}
+                  >
+                    {stepLabel(at)}
+                  </Status>
+                {/snippet}
+              </Menu>
+              <Menu
+                label={t('gifts.planner.got.more', { title: giftTitle(g) })}
+                items={giftItems(g)}
+                align="end"
+                {inSheet}
+              >
+                {#snippet trigger(props)}
+                  <button
+                    type="button"
+                    class="more"
+                    aria-label={t('gifts.planner.got.more', { title: giftTitle(g) })}
+                    title={t('gifts.planner.got.more', { title: giftTitle(g) })}
+                    {...props}
+                  >
+                    <Ellipsis />
+                  </button>
+                {/snippet}
+              </Menu>
             </li>
           {/each}
         </ul>
       </Secret>
     {:else}
-      <p class="none">{t('gifts.planner.noIdeas')}</p>
+      <p class="none">{t('gifts.planner.noGifts')}</p>
     {/if}
-    <div class="add" id="new-idea-{r.key}">
+    <div class="add" id="add-gift-{r.key}">
       <ProductPicker
-        label={t('gifts.planner.newIdea')}
+        label={t('gifts.planner.addProductField')}
         hideLabel
-        placeholder={t('gifts.planner.newIdea')}
+        placeholder={t('gifts.planner.addProductField')}
         newText={(title: string) => t('gifts.pick.typed', { title })}
         bind:query={text}
         disabled={adding}
         onpick={(thing: PickedThing) => void add(thing)}
       />
     </div>
-    {#if sharedItems.length && veil !== 'hide'}
-      <Menu label={t('gifts.planner.fromShared')} items={sharedItems} align="start" {inSheet}>
-        {#snippet trigger(props)}
-          <button type="button" class="from-shared" {...props}>
-            <Lightbulb />{t('gifts.planner.fromShared')}
-          </button>
-        {/snippet}
-      </Menu>
-    {/if}
   </section>
 
   <section class="side">
@@ -462,7 +378,7 @@
   </h4>
 {/snippet}
 
-<!-- The gift note and earlier years: blurred together with the ideas, or not there. -->
+<!-- The gift note and earlier years: blurred together with the gifts, or not there. -->
 {#snippet side()}
   <div>
     {#if r.members.length}
@@ -590,32 +506,7 @@
     border-top: var(--hairline) solid var(--border);
   }
 
-  .pick {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    width: 30px;
-    height: 30px;
-    margin-left: calc(var(--s2) * -1);
-    border-radius: 50%;
-    color: var(--text-3);
-  }
-
-  .pick:hover {
-    background: var(--ok-subtle);
-    color: var(--ok);
-  }
-
-  .chosen .pick {
-    color: var(--ok);
-  }
-
-  .pick :global(.lucide) {
-    width: 19px;
-    height: 19px;
-  }
-
-  /* The name opens the product's panel (links, price, pictures, who got it and when); an idea
+  /* The name opens the product's panel (links, price, pictures, who got it and when); a gift
      without a product opens «Endre gaven». Only the text is the link, the rest of the line not. */
   .title {
     min-width: 0;
@@ -632,10 +523,6 @@
     color: var(--primary);
     text-decoration: underline;
     text-underline-offset: 2px;
-  }
-
-  .chosen .title {
-    font-weight: 600;
   }
 
   .shop {
@@ -661,7 +548,7 @@
     color: var(--text-3);
   }
 
-  /* A picked gift nobody is written down as giving: visible, without alarm (like over budget). */
+  /* A gift nobody is written down as giving: visible, without alarm (like over budget). */
   .no-giver {
     color: var(--warn);
   }
@@ -678,7 +565,8 @@
     font-size: var(--t-xs);
   }
 
-  .remove {
+  /* ⋯ on a gift: quiet until the line is hovered (always there on a touch screen). */
+  .more {
     display: grid;
     place-items: center;
     flex-shrink: 0;
@@ -686,32 +574,28 @@
     height: 26px;
     border-radius: var(--radius-sm);
     color: var(--text-3);
-    opacity: 0;
+    opacity: 0.35;
   }
 
-  .remove:hover {
+  .more:hover,
+  .more[aria-expanded='true'] {
     background: var(--surface-2);
-    color: var(--bad);
-  }
-
-  .remove:focus-visible,
-  li:hover .remove {
-    opacity: 1;
-  }
-
-  .remove.more:hover,
-  .remove.more[aria-expanded='true'] {
     color: var(--text);
     opacity: 1;
   }
 
-  .remove :global(.lucide) {
+  .more:focus-visible,
+  li:hover .more {
+    opacity: 1;
+  }
+
+  .more :global(.lucide) {
     width: 14px;
     height: 14px;
   }
 
   @media (hover: none) {
-    .remove {
+    .more {
       opacity: 0.6;
     }
   }
@@ -736,27 +620,6 @@
 
   .add {
     margin-top: var(--s2);
-  }
-
-  .from-shared {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s1);
-    margin: var(--s2) 0 0 calc(var(--s2) * -1);
-    padding: var(--s1) var(--s2);
-    border-radius: var(--radius-sm);
-    color: var(--primary);
-    font-size: var(--t-xs);
-    font-weight: 600;
-  }
-
-  .from-shared:hover {
-    background: var(--primary-subtle);
-  }
-
-  .from-shared :global(.lucide) {
-    width: 14px;
-    height: 14px;
   }
 
   .note {

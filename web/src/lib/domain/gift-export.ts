@@ -1,7 +1,8 @@
 // An occasion's gifts as rows, for «Last ned CSV» and «Skriv ut» in the occasion's ⋯
-// (GiftPlanner, GiftPrint). One row per gift: what the family gives (Gitt), with a row for a
-// recipient who has nothing yet, and what it got (Fått). The date is the occasion's: a gift
-// that came early or late still belongs to it. What the server leaves out for the caller (the
+// (GiftPlanner, GiftPrint). One row per gift: what the family gives (Gitt: every gift on a
+// recipient's row, also one with no occasion yet), with a row for a recipient who has nothing
+// yet, and what it got (Fått). The date is the occasion's: a gift that came early or late
+// still belongs to it. What the server leaves out for the caller (the
 // surprises for them) is not here either; gifts that are blurred or hidden on the screen (the
 // eye by ⋯, secret.svelte.ts) stay hidden as «Skjult gave», without a price.
 import type { GiftPlanning, PlanRecipient } from '#contracts';
@@ -27,12 +28,11 @@ export type ExportRow = {
  * The rows. `veiled(r)`: the recipient's gifts are blurred or hidden on the screen now.
  */
 export function exportRows(plan: GiftPlanning, veiled: (r: PlanRecipient) => boolean): ExportRow[] {
-  const occasion = plan.occasion?.uuid;
   const rows: ExportRow[] = [];
   for (const r of plan.recipients) {
     const to = recipientName(r);
     const secret = veiled(r);
-    const gifts = r.gifts.filter((g) => g.event_uuid === occasion);
+    const { gifts } = r;
     if (!gifts.length) {
       rows.push({
         direction: 'given',

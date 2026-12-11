@@ -216,8 +216,8 @@ const IDEAS_ONLY = {
   ...PLANNING,
   recipients: PLANNING.recipients.map((r, i) => ({
     ...r,
-    gifts: r.gifts.map((g) => ({ ...g, status: 'idea', chosen: false, price: null })),
-    status: r.gifts.length ? 'pick' : 'none',
+    gifts: r.gifts.map((g) => ({ ...g, status: 'idea', price: null })),
+    status: r.gifts.length ? 'idea' : 'none',
     spent: 0,
     // A child in the household: its gifts are blurred, and «Skriv ut» says so in a toast.
     hidden_from: i === 4 ? 'p-kari' : null
@@ -273,7 +273,7 @@ for (const [how, width] of [
 }
 
 // «Fra» was left empty in «Vi gir», so who gave what was wrong (the owner's note, 9 Dec): a new
-// idea is from the household, a gift nobody gave is marked and can be filtered to, and «Fra»
+// gift is from the household, a gift nobody gave is marked and can be filtered to, and «Fra»
 // has the household and each of them in one tap.
 test('«Fra»: the household by default, a marker and a filter for gifts without a giver', async ({
   page
@@ -321,11 +321,13 @@ test('«Fra»: the household by default, a marker and a filter for gifts without
     expect.objectContaining({ giver_uuids: ['p-kari'] })
   ]);
 
-  // A new idea in the quick field is from Kari and Ola.
+  // A new gift in the row's field is from Kari and Ola.
   await filter.click();
   await page.getByRole('button', { name: 'Åpne Jonas Berg' }).click();
   // Aud's row is still open from the filter; Jonas comes first.
-  const idea = page.getByRole('combobox', { name: 'Ny idé eller lenke' }).first();
+  const idea = page
+    .getByRole('combobox', { name: 'Legg til produkt (søk eller lim inn lenke)' })
+    .first();
   await idea.fill('Bok om fugler');
   await idea.press('Enter');
   await expect

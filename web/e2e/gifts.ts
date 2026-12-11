@@ -60,7 +60,6 @@ function gift(uuid: string, title: string, extra: object = {}) {
     visibility: 'shared',
     givers: [KARI, OLA],
     recipients: [],
-    chosen: false,
     giver_name: null,
     shop: null,
     ...extra
@@ -75,16 +74,14 @@ function recipientOf(e: {
   gifts: ReturnType<typeof gift>[];
   wishes: number;
 }) {
-  const gifts = e.gifts.map((g) => ({ ...g, chosen: g.status !== 'idea' || g.chosen }));
-  const chosen = gifts.filter((g) => g.chosen);
-  const spent = chosen
+  // Every gift on a row counts (12 Dec): the step is the one furthest behind.
+  const gifts = e.gifts;
+  const spent = gifts
     .filter((g) => g.status !== 'idea')
     .reduce((sum, g) => sum + Number(g.price ?? 0), 0);
-  const step = chosen.length
-    ? (STEP_ORDER[Math.min(...chosen.map((g) => STEP_ORDER.indexOf(g.status)))] ?? 'idea')
-    : gifts.length
-      ? 'pick'
-      : 'none';
+  const step = gifts.length
+    ? (STEP_ORDER[Math.min(...gifts.map((g) => STEP_ORDER.indexOf(g.status)))] ?? 'idea')
+    : 'none';
   return {
     key: `v:c:${e.person.uuid}`,
     uuid: null,

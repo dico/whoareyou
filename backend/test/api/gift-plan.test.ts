@@ -1,5 +1,5 @@
 // v2's gift plan (draft 03c): the recipients on an occasion's list with a budget each,
-// ideas that are picked, «Brukt» from «Bestilt», shared ideas, the surprise for a family
+// every gift on a row counting, «Brukt» from «Bestilt», shared ideas, the surprise for a family
 // member on the list, «Fått» written fast (a giver typed, matched or linked later, and a
 // photo), and merging two products. v1's routes keep answering for the same rows.
 import sharp from 'sharp';
@@ -93,29 +93,41 @@ describe('recipients', () => {
     await as(ola).put('/api/gifts/recipients/nope').send({ budget: 1 }).expect(404);
   });
 
-  it('ideas are picked; «Brukt» counts from «Bestilt», a picked idea is planned', async () => {
+  it('every gift on a row counts; «Brukt» counts from «Bestilt», the rest is planned', async () => {
     const aud = await recipient('Aud');
     const base = { event_uuid: event, plan_recipient_uuid: aud?.uuid, recipient_uuids: [people.Aud, people.Leif], visibility: 'shared' };
     const book = await gift({ ...base, title: 'Kokebok', price: 399 });
     const tickets = await gift({ ...base, title: 'Teaterbilletter', price: 900 });
-    expect(await recipient('Aud')).toMatchObject({ status: 'pick', spent: 0, planned: 0 });
+    expect(await recipient('Aud')).toMatchObject({ status: 'idea', spent: 0, planned: 1299 });
 
-    await as(ola).put(`/api/gifts/orders/${tickets}`).send({ is_chosen: true }).expect(200);
-    expect(await recipient('Aud')).toMatchObject({ status: 'idea', planned: 900, spent: 0 });
-
+    // Two gifts: the status is the one furthest behind. Oldest first.
     await as(ola).patch(`/api/gifts/orders/${tickets}/status`).send({ status: 'reserved' }).expect(200);
     const now = await recipient('Aud');
-    expect(now).toMatchObject({ status: 'reserved', spent: 900, planned: 0 });
-    expect(now?.gifts.map((g) => [g.title, g.chosen])).toEqual([
-      ['Teaterbilletter', true],
-      ['Kokebok', false]
-    ]);
-    // Two picked: the status is the one furthest behind.
-    await as(ola).put(`/api/gifts/orders/${book}`).send({ is_chosen: true }).expect(200);
-    expect(await recipient('Aud')).toMatchObject({ status: 'idea', spent: 900, planned: 399 });
-    // Unpicking makes it an idea again.
-    await as(ola).put(`/api/gifts/orders/${book}`).send({ is_chosen: false, status: 'idea' }).expect(200);
-    expect((await plan()).money).toEqual({ budget: 1050, spent: 900, planned: 0 });
+    expect(now).toMatchObject({ status: 'idea', spent: 900, planned: 399 });
+    expect(now?.gifts.map((g) => g.title)).toEqual(['Kokebok', 'Teaterbilletter']);
+    await as(ola).patch(`/api/gifts/orders/${book}/status`).send({ status: 'reserved' }).expect(200);
+    expect(await recipient('Aud')).toMatchObject({ status: 'reserved', spent: 1299, planned: 0 });
+    // Back to «Idé»: planned again.
+    await as(ola).put(`/api/gifts/orders/${book}`).send({ status: 'idea' }).expect(200);
+    expect((await plan()).money).toEqual({ budget: 1050, spent: 900, planned: 399 });
+  });
+
+  it('an unpicked idea from before (is_chosen false) counts as a gift on its row', async () => {
+    const aud = await recipient('Aud');
+    const old = await gift({
+      event_uuid: event,
+      plan_recipient_uuid: aud?.uuid,
+      recipient_uuids: [people.Aud, people.Leif],
+      visibility: 'shared',
+      title: 'Skrujern',
+      price: 150,
+      is_chosen: false
+    });
+    const row = await recipient('Aud');
+    expect(row?.gifts.map((g) => g.uuid)).toContain(old);
+    expect(row).toMatchObject({ status: 'idea', planned: 549 });
+    expect((await plan()).shared_ideas.map((g) => g.uuid)).not.toContain(old);
+    await as(ola).delete(`/api/gifts/orders/${old}`).expect(200);
   });
 
   it('a gift from v1 finds its recipient by its people, or stands for one of its own', async () => {
@@ -123,7 +135,7 @@ describe('recipients', () => {
     expect((await recipient('Aud'))?.gifts.map((g) => g.uuid)).toContain(v1);
     const jonas = await gift({ title: 'Lego', event_uuid: event, recipient_uuids: [people.Jonas], visibility: 'shared' });
     const them = (await plan()).recipients.find((r) => r.uuid === null);
-    expect(them).toMatchObject({ key: expect.stringMatching(/^v:c:/), status: 'pick', gifts: [expect.objectContaining({ uuid: jonas })] });
+    expect(them).toMatchObject({ key: expect.stringMatching(/^v:c:/), status: 'idea', gifts: [expect.objectContaining({ uuid: jonas })] });
   });
 
   it('an idea with no recipient is shared, for anyone', async () => {
@@ -303,7 +315,7 @@ describe('what was there before the list', () => {
     const veronica = await contact('Veronica', 'Berg');
     await gift({ title: 'Sokker', recipient_uuids: [veronica] });
     const now = (await plan()).recipients.find((r) => r.members.some((m) => m.uuid === veronica));
-    expect(now).toMatchObject({ uuid: null, status: 'pick' });
+    expect(now).toMatchObject({ uuid: null, status: 'idea' });
     expect(now?.gifts.map((g) => g.title)).toEqual(['Sokker']);
     const then = (await plan(ola, `?event=${lastYear}`)).recipients;
     expect(then.some((r) => r.members.some((m) => m.uuid === veronica))).toBe(false);

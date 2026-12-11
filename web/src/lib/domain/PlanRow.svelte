@@ -1,5 +1,5 @@
 <!--
-  One recipient on the gift plan (draft 03c, C): who, the picked gift (or the ideas), the
+  One recipient on the gift plan (draft 03c, C): who, their gift («2 gaver: Bok, Sokker»), the
   budget bar (the budget is changed right here) and the status in five steps. A click opens
   the row in place (PlanDetail); on a phone the page shows it in a sheet instead. Rare
   actions are in ⋯: a name for the recipient, and taking them off the list.
@@ -9,13 +9,12 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import EyeOff from '@lucide/svelte/icons/eye-off';
-  import Lightbulb from '@lucide/svelte/icons/lightbulb';
   import Lock from '@lucide/svelte/icons/lock';
   import PenLine from '@lucide/svelte/icons/pen-line';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { GiftCard, GiftFamilyPerson, PlanRecipient } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
-  import { saveGift, setGiftStatus } from '#lib/api/queries/gifts.ts';
+  import { saveGift } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
@@ -28,12 +27,12 @@
   import PlanDetail from './PlanDetail.svelte';
   import PlanSteps from './PlanSteps.svelte';
   import {
-    STEPS,
+    focusAddField,
     giftSummary,
-    giftTitle,
     kroner,
     recipientName,
     shortName,
+    stepSaves,
     stepSummary,
     type Step
   } from './gift-plan.ts';
@@ -42,7 +41,6 @@
   let {
     r,
     event,
-    shared,
     family = [],
     open,
     inline,
@@ -57,8 +55,7 @@
   }: {
     r: PlanRecipient;
     event: string;
-    shared: readonly GiftCard[];
-    /** The household: who a new idea is from (PlanDetail). */
+    /** The household: who a new gift is from (PlanDetail). */
     family?: readonly GiftFamilyPerson[];
     open: boolean;
     /** Opens in place (large screens); otherwise the page shows a sheet. */
@@ -69,13 +66,12 @@
     onbudget: (r: PlanRecipient, budget: number | null) => Promise<unknown> | void;
     onrename: (r: PlanRecipient) => void;
     onremove: (r: PlanRecipient) => void;
-    /** An idea's «Endre gaven», «Dupliser» and «Slå sammen …» (PlanDetail). */
+    /** A gift's «Endre gaven», «Dupliser» and «Slå sammen …» (PlanDetail). */
     onedit?: (gift: GiftCard) => void;
     oncopy?: (gift: GiftCard) => void;
     onmerge?: (gift: GiftCard) => void;
   } = $props();
 
-  const status = createMutation(() => setGiftStatus);
   const save = createMutation(() => saveGift);
 
   const name = $derived(recipientName(r));
@@ -91,21 +87,21 @@
   const steps = $derived(stepSummary(r));
   /**
    * The household's own row while its gifts are blurred: what it costs and how far it has come
-   * are blurred with them (the owner's notes, 9 and 10 Dec), also before there is an idea, until
+   * are blurred with them (the owner's notes, 9 and 10 Dec), also before there is a gift, until
    * «Vis» on the gift cell.
    */
   const homeVeiled = $derived(Boolean(r.hidden_from) && veil === 'blur');
   const avatars = $derived(r.members.slice(0, 2));
-  const idx = (s: string) => (STEPS as readonly string[]).indexOf(s);
 
-  /** A dot: every picked gift at this step. The word: those behind it move up to it. */
+  /** A dot: every gift at this step. The word: those behind it move up to it. */
   function setStep(step: Step, onlyBehind: boolean) {
-    for (const g of r.gifts.filter((x) => x.chosen)) {
-      if (g.status === step || (onlyBehind && idx(g.status) >= idx(step))) continue;
-      if (step === 'idea')
-        save.mutate({ uuid: g.uuid, values: { status: 'idea', is_chosen: true } });
-      else status.mutate({ uuid: g.uuid, status: step });
-    }
+    for (const change of stepSaves(r, event, step, onlyBehind)) save.mutate(change);
+  }
+
+  /** «+ Legg til produkt», or a row with several gifts: open it (the field gets the cursor). */
+  function openRow(focus: boolean) {
+    if (!open) ontoggle();
+    if (focus) focusAddField(r.key);
   }
 
   const menu: MenuItem[] = $derived([
@@ -176,35 +172,15 @@
           label={t('gifts.planner.secret', { name: short })}
         >
           <Thumb size="xs" src={mediaUrl(summary.first.image)} />
-          <span class="t">{giftTitle(summary.first)}</span>
-        </Secret>
-        {#if summary.more}<span class="tag">+{summary.more}</span>{/if}
-        {#if summary.ideas.length}
-          <span class="more">{t('gifts.planner.moreIdeas', { count: summary.ideas.length })}</span>
-        {/if}
-      {:else if summary.ideas.length}
-        <!-- The bulb under the veil too: «Vis» starts where it does on the other rows. -->
-        <Secret
-          key={r.key}
-          hidden={veil === 'blur'}
-          start
-          label={t('gifts.planner.secret', { name: short })}
-        >
-          <span class="idea-icon"><Lightbulb /></span>
-          <span class="t quiet">
-            {t(summary.ideas.length === 1 ? 'gifts.planner.ideaOne' : 'gifts.planner.ideaCount', {
-              count: summary.ideas.length,
-              titles: summary.ideas.map(giftTitle).join(', ')
-            })}
-          </span>
+          <span class="t" title={summary.text}>{summary.text}</span>
         </Secret>
       {:else if homeVeiled}
-        <!-- The household's row: not even whether there is an idea, until «Vis». -->
+        <!-- The household's row: not even whether there is a gift, until «Vis». -->
         <Secret key={r.key} start label={t('gifts.planner.secret', { name: short })}>
-          <span class="t quiet">{t('gifts.planner.noIdea')}</span>
+          <span class="t quiet">{t('gifts.planner.noGift')}</span>
         </Secret>
       {:else}
-        <span class="t quiet">{t('gifts.planner.noIdea')}</span>
+        <span class="t quiet">{t('gifts.planner.noGift')}</span>
       {/if}
     </span>
     <span class="budget" class:veiled={homeVeiled} inert={homeVeiled} aria-hidden={homeVeiled}>
@@ -225,9 +201,7 @@
         label={steps.label}
         onset={(s: Step) => setStep(s, false)}
         onadvance={(s: Step) => setStep(s, true)}
-        onpick={() => {
-          if (!open) ontoggle();
-        }}
+        onopen={() => openRow(r.status === 'none')}
       />
     </span>
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -245,7 +219,7 @@
     </span>
   </div>
   {#if open && inline}
-    <PlanDetail {r} {event} {shared} {family} {onedit} {oncopy} {onmerge} />
+    <PlanDetail {r} {event} {family} {onedit} {oncopy} {onmerge} />
   {/if}
 </article>
 
@@ -408,33 +382,6 @@
 
   .hidden-gifts :global(.lucide) {
     flex-shrink: 0;
-    width: 14px;
-    height: 14px;
-  }
-
-  .tag {
-    flex-shrink: 0;
-    padding: 0 var(--s1);
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    font-size: var(--t-xs);
-    font-weight: 600;
-  }
-
-  .more {
-    flex-shrink: 0;
-    color: var(--primary);
-    font-size: var(--t-xs);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .idea-icon {
-    display: grid;
-    color: var(--primary);
-  }
-
-  .idea-icon :global(.lucide) {
     width: 14px;
     height: 14px;
   }

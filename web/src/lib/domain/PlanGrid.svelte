@@ -87,9 +87,9 @@
   let sort = $state<TableSort>(null);
   let visible = $state(['who', 'budget', 'gift', 'cost', 'status', 'last', 'comment']);
 
-  const ORDER: readonly PlanStep[] = ['none', 'pick', ...STEPS];
+  const ORDER: readonly PlanStep[] = ['none', ...STEPS];
   const inChip = (r: PlanRecipient, c: typeof chip) =>
-    c === 'all' || (c === 'unset' ? r.status === 'none' || r.status === 'pick' : r.status === c);
+    c === 'all' || (c === 'unset' ? r.status === 'none' : r.status === c);
   const CHIPS = $derived(
     (['all', 'unset', ...STEPS] as const)
       .map((c) => ({
@@ -131,11 +131,7 @@
     );
   });
 
-  const chosenTitles = (r: PlanRecipient) =>
-    r.gifts
-      .filter((g) => g.chosen)
-      .map(giftTitle)
-      .join(', ');
+  const giftTitles = (r: PlanRecipient) => r.gifts.map(giftTitle).join(', ');
   const lastGot = (r: PlanRecipient) =>
     r.past
       .find((o) => o.got.length)
@@ -174,7 +170,7 @@
     {
       key: 'gift',
       label: t('gifts.planner.colGift'),
-      text: (r) => masked(r, chosenTitles(r)),
+      text: (r) => masked(r, giftTitles(r)),
       width: 240
     },
     {

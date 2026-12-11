@@ -1,10 +1,11 @@
 <!--
-  «Idéer»: the plan's third tab (GiftPlanner, ?modus=ideer), the ideas for no one yet, found
+  «Forslag» (once «Idéer»): the plan's third tab (GiftPlanner, ?modus=forslag), the products for
+  no one yet, found
   while looking at shops, kept from year to year until someone deletes them
   (domain/gifts/planning.ts, ideaBank; newest first). The field on top is ProductPicker's
-  quick field, like a recipient's «Ny idé eller lenke»: a product from before, a shop's link
+  quick field («Nytt forslag eller lenke»), as on a recipient's row: a product from before, a shop's link
   (its page is read: name, picture, price) or just words. A new idea has no occasion and no
-  recipient. «Gi til …» puts a copy on a recipient's row, as one of their ideas, from the
+  recipient. «Gi til …» puts a copy on a recipient's row on «Gitt», as one of their gifts, from the
   household (`family`), with the gift's usual visibility; the idea stays for the next.
   A table (the owner's note, 11 Dec: 13 ideas, mostly from one shop, were hard to scan): the
   idea with its picture (opens the product's panel), the shop, who has it already, the price,
@@ -12,7 +13,7 @@
   up, down, back to newest first); a search over the ideas. In a narrow window the shop and
   who has it go under the name; on a phone each idea is a compact row with the price on the
   right, and the order is a select.
-  «Skjul idéen» (in ⋯, and the lock by the field for a new one): only you see it (private),
+  «Skjul forslaget» (in ⋯, and the lock by the field for a new one): only you see it (private),
   and on your screen it is blurred with «Vis» (Secret), its shop and price too, for a small
   gift to someone in the household while the family plans beside you. The eye by ⋯
   (secret.svelte.ts) blurs every idea at «Gjør uskarpt», and at «Skjul gavene» the list is
@@ -141,7 +142,7 @@
               },
               {
                 onSuccess: () =>
-                  toast(t('gifts.planner.ideaAdded', { name: recipientName(r) }), { tone: 'ok' }),
+                  toast(t('gifts.planner.giftAdded', { name: recipientName(r) }), { tone: 'ok' }),
                 onError: failed
               }
             )

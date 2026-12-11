@@ -92,7 +92,7 @@ const FIRST = { timeout: 20_000 };
 const sentTo = (method: string, path: string) =>
   sent.filter((s) => s.method === method && s.path === path).map((s) => s.body);
 
-test('«Ny idé eller lenke»: a blocked shop is read by the extension, and the idea is made', async ({
+test('«Legg til produkt»: a blocked shop is read by the extension, and the gift is made', async ({
   page
 }) => {
   await blockedShop(page);
@@ -100,7 +100,9 @@ test('«Ny idé eller lenke»: a blocked shop is read by the extension, and the 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/gifts/events/e-jul26');
   await page.getByRole('button', { name: 'Åpne Jonas Berg' }).click(FIRST);
-  const idea = page.getByRole('combobox', { name: 'Ny idé eller lenke' }).first();
+  const idea = page
+    .getByRole('combobox', { name: 'Legg til produkt (søk eller lim inn lenke)' })
+    .first();
   await idea.fill(LINK);
   await page.getByRole('option', { name: 'Hent produktet fra lenken' }).click();
 
@@ -185,7 +187,9 @@ test('when the extension cannot read it either, the form opens with the name fro
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/gifts/events/e-jul26');
   await page.getByRole('button', { name: 'Åpne Jonas Berg' }).click(FIRST);
-  const idea = page.getByRole('combobox', { name: 'Ny idé eller lenke' }).first();
+  const idea = page
+    .getByRole('combobox', { name: 'Legg til produkt (søk eller lim inn lenke)' })
+    .first();
   await idea.fill(LINK);
   await page.getByRole('option', { name: 'Hent produktet fra lenken' }).click();
 

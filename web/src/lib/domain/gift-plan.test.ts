@@ -7,11 +7,13 @@ import {
   giftShop,
   giftTitle,
   giftValuesFor,
+  giftSummary,
   giverless,
   householdGivers,
   noGiver,
   normalName,
-  parseLine
+  parseLine,
+  stepSaves
 } from './gift-plan.ts';
 
 const kari: GiftFamilyPerson = {
@@ -47,7 +49,6 @@ function got(uuid: string, title: string, extra: Partial<GiftCard> = {}): GiftCa
     ours: false,
     notes: null,
     visibility: 'shared',
-    chosen: true,
     giver_name: null,
     shop: null,
     givers: [],
@@ -127,17 +128,52 @@ describe('«Fra»: the whole household', () => {
     expect(householdGivers(family, ['k', 'o', 'e'])).toEqual([]);
   });
 
-  it('finds the picked gifts that say nobody gave them', () => {
+  it('finds the gifts that say nobody gave them', () => {
     const mine = { ...got('a', 'Bok'), order_type: 'outgoing' as const };
     const gifts = [
       mine,
       { ...mine, uuid: 'b', givers: [to(kari)] },
       { ...mine, uuid: 'c', giver_name: 'Mormor' },
-      { ...mine, uuid: 'd', chosen: false },
       { ...mine, uuid: 'f', event_uuid: 'e2' }
     ];
     expect(giverless({ gifts }, 'e1').map((g) => g.uuid)).toEqual(['a']);
     expect(noGiver(mine)).toBe(true);
+  });
+});
+
+describe('a recipient’s gifts on «Gitt»', () => {
+  const mine = (uuid: string, title: string, extra: Partial<GiftCard> = {}) => ({
+    ...got(uuid, title),
+    order_type: 'outgoing' as const,
+    status: 'idea' as const,
+    ...extra
+  });
+
+  it('says the gift, or how many and which', () => {
+    expect(giftSummary({ gifts: [] }).text).toBe('');
+    expect(giftSummary({ gifts: [mine('a', 'Bok')] }).text).toBe('Bok');
+    const two = giftSummary({ gifts: [mine('a', 'Bok'), mine('b', 'Sokker')] });
+    expect(two.first?.uuid).toBe('a');
+    expect(two.text).toContain('Bok, Sokker');
+  });
+
+  it('moves every gift, or only those behind; a loose one joins the occasion and row', () => {
+    const r = {
+      uuid: 'row',
+      gifts: [
+        mine('a', 'Bok'),
+        mine('b', 'Sokker', { status: 'purchased' }),
+        mine('c', 'Lue', { event_uuid: null })
+      ]
+    };
+    expect(stepSaves(r, 'e1', 'reserved', true)).toEqual([
+      { uuid: 'a', values: { status: 'reserved' } },
+      {
+        uuid: 'c',
+        values: { status: 'reserved', event_uuid: 'e1', plan_recipient_uuid: 'row' }
+      }
+    ]);
+    expect(stepSaves(r, 'e1', 'idea').map((s) => s.uuid)).toEqual(['b']);
   });
 });
 

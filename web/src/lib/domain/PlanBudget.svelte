@@ -1,6 +1,6 @@
 <!--
   Brukt av budsjett for one recipient (draft 03c): «449 av 500» over a bar. The bar is the
-  budget; filled is ordered or bought («Brukt»), striped is picked but not ordered yet. Over
+  budget; filled is ordered or bought («Brukt»), striped is the gifts not ordered yet. Over
   the budget the number and the bar turn amber: visible, not an alarm. Click «av 500» to
   change the budget right there (Enter saves, Escape leaves it). «+ budsjett» is a small
   dashed pill, so it reads as something to click.

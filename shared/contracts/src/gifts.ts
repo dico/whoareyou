@@ -46,9 +46,12 @@ const participants = {
   recipient_company_uuids: Uuids.optional()
 };
 
-/** v2's plan (draft 03c): which idea is picked, whose it is on the list, and an unlinked giver. */
+/** v2's plan (draft 03c): whose it is on the list, and an unlinked giver. */
 const planFields = {
-  /** Picked for the recipient. A gift that is ordered or further on is always picked. */
+  /**
+   * Old: picked among a recipient's ideas. Kept in the table, but the plan no longer reads it:
+   * every gift on a row counts (12 Dec).
+   */
   is_chosen: z.boolean().optional(),
   /** The recipient on the occasion's list (gift_event_recipients); '' and null clear it. */
   plan_recipient_uuid: OptionalUuid.optional(),
@@ -633,8 +636,6 @@ export const GiftCard = z.object({
   ours: z.boolean(),
   notes: z.string().nullable(),
   visibility: Visibility,
-  /** Picked for the recipient: marked so, or ordered and further on. */
-  chosen: z.boolean(),
   /** A giver typed in «Fått» that is not linked to a person or group yet. */
   giver_name: z.string().nullable(),
   /** The shop, from the product's link («xxl.no»). */
@@ -643,8 +644,8 @@ export const GiftCard = z.object({
 });
 export type GiftCard = z.infer<typeof GiftCard>;
 
-/** Where a recipient's gift is: nothing yet, ideas to pick from, or a step of the picked gift. */
-export const PlanStep = z.enum(['none', 'pick', 'idea', 'reserved', 'purchased', 'wrapped', 'given']);
+/** Where a recipient's gifts are: nothing yet, or the step of the one furthest behind. */
+export const PlanStep = z.enum(['none', 'idea', 'reserved', 'purchased', 'wrapped', 'given']);
 export type PlanStep = z.infer<typeof PlanStep>;
 
 /**
@@ -698,10 +699,10 @@ export const PlanRecipient = z.object({
   context: ContextLine.nullable(),
   budget: Money.nullable(),
   comment: z.string().nullable(),
-  /** Ideas and gifts for them at the occasion, picked first, and loose ideas (no occasion). */
+  /** Their gifts at the occasion and loose ones (no occasion yet), oldest first. All count. */
   gifts: z.array(GiftCard),
   status: PlanStep,
-  /** Kroner: picked gifts ordered or further on (Brukt), and picked ideas (planned). */
+  /** Kroner: gifts ordered or further on (Brukt), and gifts still at «Idé» (planned). */
   spent: z.number(),
   planned: z.number(),
   /** Open wishes on their wishlists. */
@@ -782,7 +783,7 @@ export const GiftPlanning = z.object({
   family: z.array(GiftFamilyPerson),
   /** The same kind of occasion before this one, for «Ta med fra …». */
   previous: GiftOccasion.nullable(),
-  /** Kroner, over the recipients: their budgets, Brukt, and picked ideas not ordered yet. */
+  /** Kroner, over the recipients: their budgets, Brukt, and gifts not ordered yet. */
   money: z.object({ budget: z.number(), spent: z.number(), planned: z.number() })
 });
 export type GiftPlanning = z.infer<typeof GiftPlanning>;

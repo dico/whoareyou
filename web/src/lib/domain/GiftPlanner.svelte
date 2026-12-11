@@ -1,18 +1,20 @@
 <!--
   Gaver (draft 03c, C): the plan for one occasion. On top the occasion (a menu to switch it),
-  when it is, and ⋯ for the rare things. Then «Gitt | Fått | Idéer» and one line: what is spent
-  of the budget, what the family got, or how many ideas and what they cost. «Gitt» is the
-  recipients, a row each: the picked gift, the budget (changed right in the row) and the status
+  when it is, and ⋯ for the rare things. Then «Gitt | Fått | Forslag» and one line: what is spent
+  of the budget, what the family got, or how many suggestions and what they cost. «Gitt» is the
+  plan of what is bought and given: the recipients, a row each, with their gifts (every gift on a
+  row counts; «Idé» is only its first step), the budget (changed right in the row) and the status
   in five steps; a row opens in place, on a phone in a sheet. Under them «Legg til mottaker»
   and the grid for everyone at once.
   «Fått» has the same shape: a card per family member with a row per gift (ReceivedNotes),
   and the bar says how many gifts from how many givers, with «Per mottaker | Per giver».
-  «Idéer» (?modus=ideer) is the ideas without a recipient (SharedIdeas: found in a shop, kept
-  from year to year, given to someone later), as a table to sort and search.
+  «Forslag» (?modus=forslag; the old ?modus=ideer still works) is the products found for no one
+  yet (SharedIdeas: found in a shop, kept from year to year, given to someone later with «Gi til
+  …»), as a table to sort and search. «Gitt» does not mention them: its field finds any product.
   The occasion's page under Gaver › Anledninger (/gifts/events/<uuid>; /gifts leads here for
   the next one). The occasion is the heading, and its ⌄ switches to another, with «Ny anledning»
   at the bottom; when it is over and nothing is coming, «Planlegg Jul 2026» stands by ⋯. ?modus=fatt opens
-  «Fått» (the default from the occasion's day on), ?modus=ideer «Idéer», ?add=gift (the + sheet) the gift sheet, and
+  «Fått» (the default from the occasion's day on), ?modus=forslag «Forslag», ?add=gift (the + sheet) the gift sheet, and
   ?person=<uuid> (the person page's gift card) opens that person's row and scrolls to it, or
   shows their history in a sheet when they are not on the list. ⋯ also has «Last ned CSV» and
   «Skriv ut» (gift-export.ts, GiftPrint). How much of the gifts shows, so the list can be gone
@@ -50,7 +52,6 @@
     planningQuery,
     saveGift,
     saveRecipient,
-    setGiftStatus,
     type RecipientValues
   } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -98,7 +99,7 @@
   import SwapProductSheet from './SwapProductSheet.svelte';
   import TakeOverSheet from './TakeOverSheet.svelte';
   import {
-    STEPS,
+    focusAddField,
     formatNumber,
     giverKey,
     giverless,
@@ -106,6 +107,7 @@
     kroner,
     membersOf,
     recipientName,
+    stepSaves,
     stepSummary,
     type Step
   } from './gift-plan.ts';
@@ -137,7 +139,7 @@
   const phone = new MediaQuery('(width <= 767px)');
 
   // ── Links ─────────────────────────────────────────────────────────────────
-  type Modus = 'gitt' | 'fatt' | 'ideer';
+  type Modus = 'gitt' | 'fatt' | 'forslag';
   type Change = { event?: string | null; modus?: Modus | null };
   function hrefWith(change: Change): string {
     // A one-off copy to build a link from, not state.
@@ -163,7 +165,7 @@
     return goto(hrefWith(change), { replace, reset: false });
   }
 
-  // ── Gitt | Fått | Idéer ─────────────────────────────────────────────────────
+  // ── Gitt | Fått | Forslag ───────────────────────────────────────────────────
   /** Today as YYYY-MM-DD, the way the plan has its dates. */
   function todayKey(): string {
     const now = new Date();
@@ -180,7 +182,9 @@
   );
   const modus = $derived.by((): Modus => {
     const param = page.url.searchParams.get('modus');
-    if (param === 'fatt' || param === 'gitt' || param === 'ideer') return param;
+    if (param === 'fatt' || param === 'gitt' || param === 'forslag') return param;
+    // Links from before the tab was «Forslag».
+    if (param === 'ideer') return 'forslag';
     return isPast ? 'fatt' : 'gitt';
   });
   const ideas = $derived(data?.shared_ideas ?? []);
@@ -191,8 +195,8 @@
       label: `${t('gifts.planner.received')} ${data?.received.length ?? 0}`
     },
     {
-      value: 'ideer' as const,
-      // At «Skjul gavene» the ideas are gone, and so is how many there are.
+      value: 'forslag' as const,
+      // At «Skjul gavene» the suggestions are gone, and so is how many there are.
       label:
         level === 'hide'
           ? t('gifts.planner.ideaTab.tab')
@@ -200,7 +204,7 @@
     }
   ]);
   /**
-   * «Idéer»: what the ideas cost together, of those that show now (a blurred one's price is
+   * «Forslag»: what they cost together, of those that show now (a blurred one's price is
    * hidden with it).
    */
   const ideaTotal = $derived(
@@ -252,7 +256,7 @@
     else open.add(r.key);
   }
 
-  // Picked gifts nobody is written down as giving (the owner's note, 9 Dec): «2 uten giver» in
+  // Gifts nobody is written down as giving (the owner's note, 9 Dec): «2 uten giver» in
   // the summary shows only their rows, opened, each with «fra?» on the gift.
   const giverlessCount = $derived(
     occasion ? recipients.reduce((n, r) => n + giverless(r, occasion.uuid).length, 0) : 0
@@ -286,7 +290,6 @@
   const addRecs = createMutation(() => addRecipients);
   const saveRec = createMutation(() => saveRecipient);
   const removeRec = createMutation(() => deleteRecipient);
-  const status = createMutation(() => setGiftStatus);
   const save = createMutation(() => saveGift);
 
   /** A change to a recipient: their row, or a row made for one who has none yet. */
@@ -307,14 +310,9 @@
   }
 
   /** The steps in the phone's sheet (PlanRow has the same on its line). */
-  const idx = (s: string) => (STEPS as readonly string[]).indexOf(s);
   function setStep(r: PlanRecipient, step: Step, onlyBehind: boolean) {
-    for (const g of r.gifts.filter((x) => x.chosen)) {
-      if (g.status === step || (onlyBehind && idx(g.status) >= idx(step))) continue;
-      if (step === 'idea')
-        save.mutate({ uuid: g.uuid, values: { status: 'idea', is_chosen: true } });
-      else status.mutate({ uuid: g.uuid, status: step });
-    }
+    if (!occasion) return;
+    for (const change of stepSaves(r, occasion.uuid, step, onlyBehind)) save.mutate(change);
   }
 
   // ── Rename ───────────────────────────────────────────────────────────────
@@ -334,7 +332,7 @@
     renameOpen = false;
   }
 
-  /** Off the list, with their gifts and ideas at the occasion (it says how many first). */
+  /** Off the list, with their gifts at the occasion (it says how many first). */
   async function remove(r: PlanRecipient) {
     if (!r.uuid) return;
     const name = recipientName(r);
@@ -686,7 +684,7 @@
       <Button variant="primary" icon={Plus} onclick={() => (addOpen = true)}>
         {t('gifts.planner.recipient')}
       </Button>
-    {:else if modus === 'ideer'}
+    {:else if modus === 'forslag'}
       <div class="sum">
         {#if level !== 'hide'}
           <span class="b" class:muted={!ideas.length}>
@@ -733,7 +731,7 @@
     {/if}
   </div>
 
-  {#if modus === 'ideer'}
+  {#if modus === 'forslag'}
     <SharedIdeas event={occasion.uuid} {ideas} {recipients} family={data.family} />
   {:else if modus === 'fatt'}
     <ReceivedNotes
@@ -777,7 +775,6 @@
           {r}
           highlight={flash === r.key}
           event={occasion.uuid}
-          shared={data.shared_ideas}
           family={data.family}
           open={open.has(r.key) || sheetKey === r.key}
           inline={!phone.current}
@@ -854,14 +851,13 @@
             name={recipientName(sheetRow)}
             onset={(s: Step) => setStep(sheetRow, s, false)}
             onadvance={(s: Step) => setStep(sheetRow, s, true)}
-            onpick={() => {}}
+            onopen={() => focusAddField(sheetRow.key)}
           />
         {/if}
       </div>
       <PlanDetail
         r={sheetRow}
         event={occasion.uuid}
-        shared={data?.shared_ideas ?? []}
         family={data?.family ?? []}
         inSheet
         onedit={editGift}

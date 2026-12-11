@@ -76,7 +76,7 @@
           {#each given as r, i (i)}
             <tr>
               <td>{i === 0 || given[i - 1]?.to !== r.to ? r.to : ''}</td>
-              <td class:muted={!r.gift || r.secret}>{r.gift || t('gifts.planner.noIdea')}</td>
+              <td class:muted={!r.gift || r.secret}>{r.gift || t('gifts.planner.noGift')}</td>
               <td>{r.from}</td>
               <td>{r.status}</td>
               <td class="num">{r.price === null ? '' : formatKroner(r.price)}</td>
