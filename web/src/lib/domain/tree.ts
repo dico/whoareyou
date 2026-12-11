@@ -156,9 +156,15 @@ export function selectPeople(
 
   // Down: from the middle (descendants and family), and in the family view also from
   // parents and grandparents, so siblings, aunts, uncles and cousins come along.
-  const descend = (from: string, up: number) => {
+  // `from` is `up` generations above the middle and `fromDown` below the shared ancestor
+  // (a sibling: 1 up, 1 down, so its children are 1 up, 2 down: nephews and nieces).
+  const descend = (from: string, up: number, fromDown = 0) => {
     let frontier = [from];
-    for (let down = 1; up === 0 ? down <= generations : down - up <= generations; down++) {
+    for (
+      let down = fromDown + 1;
+      up === 0 ? down <= generations : down - up <= generations;
+      down++
+    ) {
       const next: string[] = [];
       for (const parent of frontier) {
         for (const child of index.children.get(parent) ?? []) {
@@ -178,12 +184,16 @@ export function selectPeople(
   };
   if (view !== 'ancestors') descend(center, 0);
   if (view === 'family') {
-    // Siblings with a sibling relationship but no parents in common in the data.
-    for (const sibling of index.siblings.get(center) ?? []) {
-      place({ uuid: sibling, generation: 0, kin: { kind: 'line', up: 1, down: 1 }, via: center });
-    }
     for (let up = 1; up <= Math.min(2, generations); up++) {
       for (const ancestor of ancestorsAt[up] ?? []) descend(ancestor, up);
+    }
+    // Siblings with a sibling relationship but no parent in common in the data, and their
+    // children. After the parents' children: placed first, a sibling who also has a parent
+    // in the data stopped the way down there, and their children were left out (11 Dec 2026).
+    for (const sibling of index.siblings.get(center) ?? []) {
+      if (placed.has(sibling)) continue;
+      place({ uuid: sibling, generation: 0, kin: { kind: 'line', up: 1, down: 1 }, via: center });
+      descend(sibling, 1, 1);
     }
   }
 
