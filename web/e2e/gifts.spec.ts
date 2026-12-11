@@ -499,7 +499,10 @@ test('a wish opens in its own panel: the product, the notes, the switches, ⋯ a
   const other = page.getByRole('region', { name: 'Ønsket Ullpledd' });
   await expect(other.getByRole('textbox', { name: 'Notater' })).toHaveValue('Grått eller blått');
   await other.getByRole('button', { name: 'Slett ønske' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Slett' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Slett ønske' })
+    .getByRole('button', { name: 'Slett', exact: true })
+    .click();
   await expect(other).toBeHidden();
   expect(sentTo('DELETE', '/api/gifts/wishlists/w-kari/items/11')).toHaveLength(1);
 });
