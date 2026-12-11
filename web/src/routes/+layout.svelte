@@ -44,6 +44,7 @@
   import QuickAdd from '#lib/domain/QuickAdd.svelte';
   import ExtensionNotice from '#lib/domain/ExtensionNotice.svelte';
   import SignIn from '#lib/domain/SignIn.svelte';
+  import WishPeek from '#lib/domain/WishPeek.svelte';
   import { onMutationError, queryClient } from '#lib/api/query-client.ts';
   import { startRealtime } from '#lib/api/realtime.svelte.ts';
   import { session, watchSession } from '#lib/api/session.svelte.ts';
@@ -231,6 +232,7 @@
     <GlobalSearch bind:open={searching} />
     <PersonPeek />
     <ProductPeek />
+    <WishPeek />
     <PostSheets />
     <QuickAdd bind:sheet={quickAdd} />
     <ExtensionNotice {path} />

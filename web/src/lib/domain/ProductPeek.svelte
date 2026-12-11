@@ -2,10 +2,12 @@
   Hurtigvisning of a product: a panel at the right (a sheet from the bottom on a phone), so a
   product's name in the gift plan, «Fått», «Tidligere år» or the product list can be looked at
   without leaving the page (the owner's note, 9 Dec; like PersonPeek). The picture (large in
-  the PhotoViewer), the price, the shops with their price, who got it or wishes for it and
-  when, products with a similar name (the product search on the name's first word, so a
-  second copy from another shop shows up), «Endre» (ProductSheet), «Slå sammen med et annet
-  produkt» (MergeProductSheet) and «Åpne siden». Opened with peekProduct(uuid)
+  the PhotoViewer), the price, «Endre» (ProductSheet), «Åpne siden» and ⋯ with «Slå sammen
+  med et annet produkt» (MergeProductSheet), as in a wish's panel; the shops (ProductShops,
+  folded when there are several), who got it and when (a press opens that gift's sheet; one
+  still blurred opens once shown), who wishes for it (a press opens the wish, WishPeek), and
+  products with a similar name (the product search on the name's first word, so a second
+  copy from another shop shows up). Opened with peekProduct(uuid)
   (product-peek.svelte.ts) and mounted once in the app layout; it uses the product page's
   query. The frame is PeekPanel: Escape, ×, a press outside (phone) or going to another page
   closes it, and so does a person's panel opening.
@@ -17,19 +19,27 @@
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Merge from '@lucide/svelte/icons/merge';
   import PenLine from '@lucide/svelte/icons/pen-line';
-  import type { GiftParticipant, GiftProductDetail } from '#contracts';
+  import type { GiftCard, GiftParticipant, GiftProductDetail } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
-  import { familyQuery, productQuery, productsQuery } from '#lib/api/queries/gifts.ts';
+  import {
+    familyQuery,
+    planningQuery,
+    productQuery,
+    productsQuery
+  } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { formatKroner, formatList } from '#lib/ui/format.ts';
+  import IconButton from '#lib/ui/IconButton.svelte';
   import IconTile from '#lib/ui/IconTile.svelte';
   import List from '#lib/ui/List.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
+  import type { MenuItem } from '#lib/ui/menu.ts';
   import PeekPanel from '#lib/ui/PeekPanel.svelte';
   import PhotoViewer from '#lib/ui/PhotoViewer.svelte';
   import Row from '#lib/ui/Row.svelte';
@@ -37,8 +47,9 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Status from '#lib/ui/Status.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
-  import { safeHref } from '#lib/safe-href.ts';
+  import { isShown } from '#lib/ui/secret.svelte.ts';
   import { stepLabel, stepTone } from './gift-plan.ts';
+  import GiftSheet from './GiftSheet.svelte';
   import MergeProductSheet from './MergeProductSheet.svelte';
   import { peekState } from './peek.svelte.ts';
   import {
@@ -48,6 +59,8 @@
     productPeekState
   } from './product-peek.svelte.ts';
   import ProductSheet from './ProductSheet.svelte';
+  import ProductShops from './ProductShops.svelte';
+  import WishedBy from './WishedBy.svelte';
   import { errorText } from './error-text.ts';
 
   type Order = GiftProductDetail['orders'][number];
@@ -64,33 +77,11 @@
   const photos = $derived(picture ? [{ src: picture, alt: product?.name ?? '' }] : []);
   const orders = $derived(data?.orders ?? []);
   const wishes = $derived(data?.wishlist_items ?? []);
-  /** The product's own link first, then the other shops. */
-  const shops = $derived([
-    ...(product?.url
-      ? [{ key: 'own', url: product.url, name: hostOf(product.url), price: null }]
-      : []),
-    ...(data?.links ?? []).map((l) => ({
-      key: String(l.id),
-      url: l.url,
-      name: l.store_name ?? hostOf(l.url),
-      price: l.price
-    }))
-  ]);
-
   /** Without a price of its own: what the newest gift with a price cost. */
   const lastPaid = $derived.by(() => {
     const o = orders.find((x) => x.price && Number(x.price) > 0);
     return o?.price ? { price: o.price, name: o.event_name ?? o.title } : null;
   });
-
-  /** «xxl.no» from a shop link (the link itself if it is not one). */
-  function hostOf(url: string): string {
-    try {
-      return new URL(url).hostname.replace(/^www\./, '');
-    } catch {
-      return url;
-    }
-  }
 
   const nameOf = (p: GiftParticipant) =>
     p.type === 'contact' ? [p.first_name, p.last_name].filter(Boolean).join(' ') : p.name;
@@ -140,6 +131,37 @@
   let viewerOpen = $state(false);
   let editOpen = $state(false);
   let mergeOpen = $state(false);
+  const more: MenuItem[] = [
+    { label: t('gifts.planner.got.mergeProduct'), icon: Merge, onselect: () => (mergeOpen = true) }
+  ];
+
+  // A gift in the history opens in its sheet, to see where it comes from or put it right.
+  let gift = $state<GiftCard | null>(null);
+  let giftOpen = $state(false);
+  const plan = createQuery(() => ({ ...planningQuery(null), enabled: giftOpen }));
+  function openGift(o: Order) {
+    if (!product) return;
+    gift = {
+      uuid: o.uuid,
+      title: o.title,
+      status: o.status,
+      order_type: o.order_type,
+      price: o.price,
+      image: product.image_url,
+      product_uuid: product.uuid,
+      event_uuid: o.event_uuid,
+      from_wishlist: false,
+      ours: given(o),
+      notes: o.notes,
+      visibility: o.visibility,
+      chosen: o.status !== 'idea',
+      giver_name: o.giver_name,
+      shop: null,
+      givers: o.givers,
+      recipients: o.recipients
+    };
+    giftOpen = true;
+  }
 
   // A person's panel and this one share the right side: the newest wins.
   $effect(() => {
@@ -184,37 +206,23 @@
       </div>
     </div>
 
+    {#if product.description}<p class="desc">{product.description}</p>{/if}
+
     <div class="actions">
       <Button icon={PenLine} onclick={() => (editOpen = true)}>
         {t('gifts.productPage.edit')}
       </Button>
-      <Button icon={Merge} onclick={() => (mergeOpen = true)}>
-        {t('gifts.planner.got.mergeProduct')}
-      </Button>
+      <Button href={pageHref} iconEnd={ArrowRight}>{t('gifts.productPeek.open')}</Button>
+      <Menu label={t('ui.moreActions')} items={more}>
+        {#snippet trigger(props)}
+          <IconButton icon={Ellipsis} label={t('ui.moreActions')} {...props} />
+        {/snippet}
+      </Menu>
     </div>
-    <Button variant="tinted" full href={pageHref} iconEnd={ArrowRight}>
-      {t('gifts.productPeek.open')}
-    </Button>
 
-    {#if product.description}<p class="desc">{product.description}</p>{/if}
-
-    {#if shops.length}
-      <section class="part">
-        <h3>{t('gifts.storeLinks')}</h3>
-        <div class="rows">
-          <List label={t('gifts.storeLinks')}>
-            {#each shops as s (s.key)}
-              <Row title={s.name} href={safeHref(s.url) ?? undefined} external compact>
-                {#snippet end()}
-                  {#if s.price}<span class="amount">{formatKroner(s.price)}</span>{/if}
-                  <ExternalLink />
-                {/snippet}
-              </Row>
-            {/each}
-          </List>
-        </div>
-      </section>
-    {/if}
+    {#key uuid}
+      <ProductShops url={product.url} links={data?.links ?? []} />
+    {/key}
 
     <section class="part">
       <h3>{t('gifts.productPage.history')}</h3>
@@ -223,7 +231,12 @@
           <List label={t('gifts.productPage.history')}>
             {#each orders as o (o.uuid)}
               {@const secret = secretFor(o)}
-              <Row sub={whenOf(o)} compact>
+              <!-- Blurred, the row is not a button: «Vis» comes first. -->
+              <Row
+                sub={whenOf(o)}
+                onclick={secret && !isShown(o.uuid) ? undefined : () => openGift(o)}
+                compact
+              >
                 {#snippet start()}
                   <IconTile
                     icon={given(o) ? ArrowUpRight : ArrowDownLeft}
@@ -255,14 +268,7 @@
       {/if}
     </section>
 
-    {#if wishes.length}
-      <section class="part">
-        <h3>{t('gifts.productPage.wishedBy')}</h3>
-        <p class="wished">
-          {formatList(wishes.map((w) => [w.first_name, w.last_name].filter(Boolean).join(' ')))}
-        </p>
-      </section>
-    {/if}
+    <WishedBy items={wishes} title={t('gifts.productPage.wishedBy')} />
 
     {#if similar.length}
       <section class="part">
@@ -301,6 +307,7 @@
 {#if product}
   <PhotoViewer bind:open={viewerOpen} title={product.name} {photos} />
   <ProductSheet bind:open={editOpen} uuid={product.uuid} ondeleted={closeProductPeek} />
+  <GiftSheet bind:open={giftOpen} {gift} occasions={plan.data?.occasions ?? []} />
   <MergeProductSheet
     bind:open={mergeOpen}
     product={{ uuid: product.uuid, name: product.name }}
@@ -342,8 +349,7 @@
 
   .line,
   .desc,
-  .none,
-  .wished {
+  .none {
     color: var(--text-2);
     font-size: var(--t-sm);
   }

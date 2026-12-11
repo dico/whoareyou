@@ -8,9 +8,9 @@
   are several) and who else wishes for it. Then, under a line and «Ønsket», the wish itself:
   its notes (saved when you leave the field or close the panel), «Del utenfor husstanden» and
   «Oppfylt» (saved at once), and «Slett ønske». The product's history is on its page: it
-  would tell the one who wishes what is bought. Mounted by the page; `at` is the wish shown
-  (null: closed), and the wish is read from the same query as the list, so it follows every
-  change.
+  would tell the one who wishes what is bought. Opened with peekWish() (wish-peek.svelte.ts)
+  and mounted once in the app layout; the wish is read from the same query as the list, so it
+  follows every change.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -18,9 +18,7 @@
   import { resolve } from '$app/paths';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
-  import ExternalLink from '@lucide/svelte/icons/external-link';
   import Merge from '@lucide/svelte/icons/merge';
   import Package from '@lucide/svelte/icons/package';
   import PenLine from '@lucide/svelte/icons/pen-line';
@@ -36,29 +34,29 @@
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
-  import { formatKroner, formatList } from '#lib/ui/format.ts';
+  import { formatKroner } from '#lib/ui/format.ts';
   import FormError from '#lib/ui/FormError.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
-  import List from '#lib/ui/List.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
   import PeekPanel from '#lib/ui/PeekPanel.svelte';
   import PhotoViewer from '#lib/ui/PhotoViewer.svelte';
-  import Row from '#lib/ui/Row.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Textarea from '#lib/ui/Textarea.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import Toggle from '#lib/ui/Toggle.svelte';
-  import { safeHref } from '#lib/safe-href.ts';
-  import { thingTitle, type PickedThing, type WishAt } from './gifts.ts';
+  import { thingTitle, type PickedThing } from './gifts.ts';
   import MergeProductSheet from './MergeProductSheet.svelte';
   import { closePeek, peekState } from './peek.svelte.ts';
   import ProductPicker from './ProductPicker.svelte';
   import { closeProductPeek, productPeekState } from './product-peek.svelte.ts';
+  import { closeWishPeek, wishPeekState } from './wish-peek.svelte.ts';
   import ProductSheet from './ProductSheet.svelte';
+  import ProductShops from './ProductShops.svelte';
+  import WishedBy from './WishedBy.svelte';
   import { errorText } from './error-text.ts';
 
-  let { at = $bindable(null) }: { at: WishAt | null } = $props();
+  const at = $derived(wishPeekState.at);
 
   const open = $derived(at !== null);
   const key = $derived(at ? `${at.list}:${at.wish.id}` : '');
@@ -87,34 +85,6 @@
     productUuid ? resolve('/gifts/products/[uuid=uuid]', { uuid: productUuid }) : ''
   );
 
-  /** The product's own link first, then the other shops. */
-  const shops = $derived([
-    ...(product?.url || wish?.product_url
-      ? [{ key: 'own', url: product?.url ?? wish?.product_url ?? '', name: null, price: null }]
-      : []),
-    ...(data?.links ?? []).map((l) => ({
-      key: String(l.id),
-      url: l.url,
-      name: l.store_name,
-      price: l.price
-    }))
-  ]);
-  /** Others with the same product on their list. */
-  const others = $derived(
-    (data?.wishlist_items ?? [])
-      .filter((w) => w.contact_uuid !== at?.person.uuid)
-      .map((w) => [w.first_name, w.last_name].filter(Boolean).join(' '))
-  );
-
-  /** «xxl.no» from a shop link (the link itself if it is not one). */
-  function hostOf(url: string): string {
-    try {
-      return new URL(url).hostname.replace(/^www\./, '');
-    } catch {
-      return url;
-    }
-  }
-
   // The wish's own fields. The notes are what is being written, so they are read only when
   // another wish opens; the switches follow the list.
   const save = createMutation(() => saveWish);
@@ -125,7 +95,6 @@
   let onLinks = $state(true);
   let fulfilled = $state(false);
   let failure = $state('');
-  let shopsOpen = $state(false);
   const uid = $props.id();
 
   $effect.pre(() => {
@@ -135,7 +104,6 @@
       savedNotes = notes;
       notesSaved = false;
       failure = '';
-      shopsOpen = false;
     });
   });
   $effect.pre(() => {
@@ -169,7 +137,7 @@
 
   function close() {
     saveNotes();
-    at = null;
+    closeWishPeek();
   }
 
   async function drop() {
@@ -181,7 +149,7 @@
       confirmLabel: t('gifts.sheet.delete'),
       danger: true
     });
-    if (ok) remove.mutate({ list, id: shown.id }, { onSuccess: () => (at = null) });
+    if (ok) remove.mutate({ list, id: shown.id }, { onSuccess: closeWishPeek });
   }
 
   // «Bytt produkt»: only this wish, the product stays as it is for everything else.
@@ -288,50 +256,14 @@
       {/if}
     </div>
 
-    {#if shops.length}
-      <section class="part">
-        {#if shops.length === 1}
-          <h3>{t('gifts.storeLinks')}</h3>
-        {:else}
-          <!-- Many shops fold away, so the wish below stays in sight. -->
-          <button
-            type="button"
-            class="fold"
-            aria-expanded={shopsOpen}
-            onclick={() => (shopsOpen = !shopsOpen)}
-          >
-            <span>{t('gifts.storeLinks')} ({shops.length})</span>
-            <ChevronDown />
-          </button>
-        {/if}
-        {#if shops.length === 1 || shopsOpen}
-          <div class="rows">
-            <List label={t('gifts.storeLinks')}>
-              {#each shops as s (s.key)}
-                <Row
-                  title={s.name ?? hostOf(s.url)}
-                  href={safeHref(s.url) ?? undefined}
-                  external
-                  compact
-                >
-                  {#snippet end()}
-                    {#if s.price}<span class="amount">{formatKroner(s.price)}</span>{/if}
-                    <ExternalLink />
-                  {/snippet}
-                </Row>
-              {/each}
-            </List>
-          </div>
-        {/if}
-      </section>
-    {/if}
-
-    {#if others.length}
-      <section class="part">
-        <h3>{t('gifts.wish.alsoWished')}</h3>
-        <p class="note">{formatList(others)}</p>
-      </section>
-    {/if}
+    {#key productUuid}
+      <ProductShops url={product?.url ?? wish.product_url} links={data?.links ?? []} />
+    {/key}
+    <WishedBy
+      items={data?.wishlist_items ?? []}
+      title={t('gifts.wish.alsoWished')}
+      exclude={at?.person.uuid}
+    />
 
     <!-- The wish itself: its notes and switches, saved as they change. -->
     <section class="part wish" aria-labelledby="{uid}-wish">
@@ -382,7 +314,7 @@
 {#if wish}
   <PhotoViewer bind:open={viewerOpen} title={name} {photos} />
   {#if productUuid}
-    <ProductSheet bind:open={editOpen} uuid={productUuid} ondeleted={() => (at = null)} />
+    <ProductSheet bind:open={editOpen} uuid={productUuid} ondeleted={closeWishPeek} />
     <MergeProductSheet bind:open={mergeOpen} product={{ uuid: productUuid, name }} />
   {/if}
   <Sheet
@@ -492,46 +424,6 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-  }
-
-  /* «Butikklenker (4)»: the heading as a button, the chevron turns when open. */
-  .fold {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s2);
-    min-height: var(--control-h-sm);
-    color: var(--text-2);
-    font-size: var(--t-sm);
-    font-weight: 550;
-    text-align: left;
-  }
-
-  .fold:hover {
-    color: var(--text);
-  }
-
-  .fold :global(.lucide) {
-    width: var(--icon-sm);
-    height: var(--icon-sm);
-    color: var(--text-3);
-    transition: rotate var(--fast);
-  }
-
-  .fold[aria-expanded='true'] :global(.lucide) {
-    rotate: 180deg;
-  }
-
-  .rows {
-    --card-pad: var(--s3);
-
-    margin: 0 calc(-1 * var(--s3));
-  }
-
-  .amount {
-    color: var(--text-2);
-    font-size: var(--t-sm);
-    font-variant-numeric: tabular-nums;
   }
 
   .form {

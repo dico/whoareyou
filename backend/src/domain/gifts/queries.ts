@@ -256,6 +256,8 @@ export async function productDetail(anyCtx: Ctx, uuid: string): Promise<GiftProd
       'gift_orders.order_type',
       'gift_orders.price',
       'gift_orders.notes',
+      'gift_orders.visibility',
+      'gift_orders.giver_name',
       'gift_orders.created_at',
       'gift_events.uuid as event_uuid',
       'gift_events.name as event_name',
@@ -275,6 +277,7 @@ export async function productDetail(anyCtx: Ctx, uuid: string): Promise<GiftProd
       .where({ 'gift_wishlist_items.product_id': product.id, 'gift_wishlists.tenant_id': ctx.tenantId })
       .select(
         'gift_wishlist_items.id',
+        'gift_wishlists.uuid as wishlist_uuid',
         'gift_wishlist_items.title',
         'gift_wishlist_items.notes',
         'gift_wishlist_items.is_fulfilled',
@@ -301,8 +304,9 @@ export async function productDetail(anyCtx: Ctx, uuid: string): Promise<GiftProd
       const { givers, recipients } = peopleOf(people, id);
       return { ...o, givers, recipients };
     }),
-    // Your own wish shows as open while the gift for it is a surprise.
-    wishlist_items: wishlistItems.map(({ id, ...w }) => (secret.has(id) ? { ...w, is_fulfilled: false } : w))
+    // Your own wish shows as open while the gift for it is a surprise. The list and the id
+    // open the wish from the product's panel.
+    wishlist_items: wishlistItems.map((w) => (secret.has(w.id) ? { ...w, is_fulfilled: false } : w))
   } as GiftProductDetail;
 }
 

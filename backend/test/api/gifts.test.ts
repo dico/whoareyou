@@ -191,12 +191,24 @@ describe('products', () => {
         uuid: gift,
         title: 'Hodelykt',
         status: 'given',
+        visibility: expect.any(String),
+        giver_name: null,
         givers: [],
         recipients: [expect.objectContaining({ type: 'contact', uuid: jonas, first_name: 'Jonas' })]
       })
     ]);
     expect(body.wishlist_items).toEqual([
-      { title: 'Hodelykt', notes: null, is_fulfilled: 0, contact_uuid: jonas, first_name: 'Jonas', last_name: 'Nordby', avatar: null }
+      {
+        id: expect.any(Number),
+        wishlist_uuid: list,
+        title: 'Hodelykt',
+        notes: null,
+        is_fulfilled: 0,
+        contact_uuid: jonas,
+        first_name: 'Jonas',
+        last_name: 'Nordby',
+        avatar: null
+      }
     ]);
   });
 

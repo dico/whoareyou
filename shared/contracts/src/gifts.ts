@@ -430,6 +430,9 @@ export const GiftProductDetail = z.object({
       order_type: GiftDirection,
       price: Money.nullable(),
       notes: z.string().nullable(),
+      /** With giver_name: what the gift's sheet needs to open the gift from the product. */
+      visibility: Visibility,
+      giver_name: z.string().nullable(),
       created_at: Timestamp,
       event_uuid: z.string().nullable(),
       event_name: z.string().nullable(),
@@ -439,6 +442,9 @@ export const GiftProductDetail = z.object({
   ),
   wishlist_items: z.array(
     z.object({
+      /** The wish and its list, to open it (WishPeek). */
+      id: z.number().int(),
+      wishlist_uuid: z.string(),
       title: z.string(),
       notes: z.string().nullable(),
       is_fulfilled: Flag,

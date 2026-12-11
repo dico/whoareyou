@@ -13,13 +13,13 @@
   import type { WishlistItem, WishlistShareList } from '#contracts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { familyQuery, sharesQuery, wishlistsQuery } from '#lib/api/queries/gifts.ts';
-  import { shareFor, type WishAt } from '#lib/domain/gifts.ts';
+  import { shareFor } from '#lib/domain/gifts.ts';
   import GiftsNav from '#lib/domain/GiftsNav.svelte';
   import PersonPicker from '#lib/domain/PersonPicker.svelte';
   import type { Picked } from '#lib/domain/people.ts';
   import WishlistCard from '#lib/domain/WishlistCard.svelte';
   import WishlistShareSheet from '#lib/domain/WishlistShareSheet.svelte';
-  import WishPeek from '#lib/domain/WishPeek.svelte';
+  import { peekWish, wishPeekState } from '#lib/domain/wish-peek.svelte.ts';
   import WishSheet from '#lib/domain/WishSheet.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
@@ -86,7 +86,7 @@
   // The sheets: a new wish, or picking whose new list it is; and the panel with a wish.
   let wishOpen = $state(false);
   let wishPerson = $state<Person>({ uuid: '', first_name: '', last_name: null, avatar: null });
-  let peeked = $state<WishAt | null>(null);
+  const peeked = $derived(wishPeekState.at);
   let pickOpen = $state(false);
   let picked = $state<Picked | null>(null);
 
@@ -98,7 +98,7 @@
   }
   function openWish(person: Person, wish: WishlistItem, bought: boolean) {
     const list = listOf.get(person.uuid);
-    if (list) peeked = { list, bought, person, wish };
+    if (list) peekWish({ list, bought, person, wish });
   }
 
   // Sharing: a link that exists, or a new one for these people.
@@ -159,8 +159,6 @@
 {/snippet}
 
 <WishSheet bind:open={wishOpen} person={wishPerson} list={listOf.get(wishPerson.uuid) ?? null} />
-
-<WishPeek bind:at={peeked} />
 
 <WishlistShareSheet
   bind:open={shareOpen}

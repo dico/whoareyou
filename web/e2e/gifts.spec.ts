@@ -416,6 +416,8 @@ test('a wish opens in its own panel: the product, the notes, the switches, ⋯ a
         orders: [],
         wishlist_items: [
           {
+            id: 10,
+            wishlist_uuid: 'w-kari',
             title: name,
             notes: null,
             is_fulfilled: false,
@@ -424,6 +426,8 @@ test('a wish opens in its own panel: the product, the notes, the switches, ⋯ a
             last_name: 'Nordby'
           },
           {
+            id: 20,
+            wishlist_uuid: 'w-ola',
             title: name,
             notes: null,
             is_fulfilled: false,
@@ -519,6 +523,105 @@ test('at phone width the wish opens as a sheet from the bottom', async ({ page }
   await panel.getByRole('button', { name: 'Koble til produkt' }).click();
   await expect(page.getByRole('dialog', { name: 'Koble til produkt' })).toBeVisible();
   await page.screenshot({ path: 'test-results/wish-panel-phone-link.png' });
+});
+
+test('a product’s panel: ⋯ for merging, shops folded, a gift and a wish open from it', async ({
+  page
+}) => {
+  const person = (uuid: string, first_name: string, last_name: string) => ({
+    type: 'contact',
+    uuid,
+    first_name,
+    last_name,
+    avatar: null
+  });
+  await page.route('**/api/gifts/products/pr-kvern', (route) =>
+    route.fulfill({
+      json: {
+        product: {
+          uuid: 'pr-kvern',
+          name: 'Kaffekvern',
+          description: null,
+          url: 'https://www.kaffekvern.no/k1',
+          image_url: null,
+          default_price: '1290.00',
+          currency_code: 'NOK'
+        },
+        links: [
+          { id: 1, url: 'https://www.elkjop.no/k1', store_name: 'Elkjøp', price: '1190.00' },
+          { id: 2, url: 'https://www.power.no/k1', store_name: 'Power', price: '1249.00' }
+        ],
+        orders: [
+          {
+            uuid: 'g-kvern',
+            title: 'Kaffekvern',
+            status: 'given',
+            order_type: 'outgoing',
+            price: '1190.00',
+            notes: null,
+            visibility: 'shared',
+            giver_name: null,
+            created_at: '2025-12-24T10:00:00.000Z',
+            event_uuid: 'e-jul25',
+            event_name: 'Jul 2025',
+            event_date: '2025-12-24',
+            givers: [person('p-kari', 'Kari', 'Nordby')],
+            recipients: [person('p-jonas', 'Jonas', 'Berg')]
+          }
+        ],
+        wishlist_items: [
+          {
+            id: 10,
+            wishlist_uuid: 'w-kari',
+            title: 'Kaffekopper fra Figgjo',
+            notes: 'Hvite',
+            is_fulfilled: false,
+            contact_uuid: 'p-kari',
+            first_name: 'Kari',
+            last_name: 'Nordby',
+            avatar: null
+          }
+        ]
+      }
+    })
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/gifts/products');
+  await page.getByRole('link', { name: /Kaffekvern/ }).click(FIRST);
+  const panel = page.getByRole('region', { name: 'Produktet Kaffekvern' });
+  await expect(panel.getByRole('button', { name: 'Endre' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Åpne siden' })).toBeVisible();
+  // Merging is in ⋯, not a button of its own.
+  await expect(panel.getByRole('button', { name: /Slå sammen/ })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Flere valg' }).click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Slå sammen med et annet produkt' })
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Three shops fold under «Butikklenker (3)».
+  await expect(panel.getByRole('link', { name: /Elkjøp/ })).toBeHidden();
+  await panel.getByRole('button', { name: 'Butikklenker (3)' }).click();
+  await expect(panel.getByRole('link', { name: /Elkjøp/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/product-panel-desktop.png' });
+
+  // A gift in the history opens in its sheet.
+  await panel.getByRole('button', { name: /Jonas Berg/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Rediger gave' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Avbryt' }).click();
+  await expect(sheet).toBeHidden();
+
+  // A wish opens in the wish's panel, in place of the product's.
+  await panel.getByRole('button', { name: /Kari Nordby/ }).click();
+  const wish = page.getByRole('region', { name: 'Ønsket Kaffekopper fra Figgjo' });
+  await expect(wish.getByRole('switch', { name: 'Del utenfor husstanden' })).toBeVisible();
+  await expect(panel).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: /Kaffekvern/ }).click();
+  await expect(panel.getByRole('button', { name: 'Endre' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/product-panel-phone.png' });
 });
 
 test('a sheet that starts with a search has the cursor in it', async ({ page }) => {
