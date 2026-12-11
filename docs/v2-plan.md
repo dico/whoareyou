@@ -376,6 +376,10 @@ Brukeren vil ha disse, men ikke nå (5. desember). De kommer etter byttet i fase
   - Import: last opp en .ged-fil (f.eks. fra TNG-sider som fam-bo.no, der filen sendes på e-post), se hvem som er i den og hvem du alt har, og kryss av for hvem og hva som tas med (navn, fødsel, død, relasjoner). Ingen dubletter; usikre treff blir forslag. Levende personer er ofte skjult i slik eksport («living – details excluded»).
   - Eksport: lag en .ged-fil av slektstreet i WhoareYou, for andre slektsprogrammer eller familie.
   - Senere, om det trengs: utvidelsen leser én TNG-personside (foreldre, ektefelle, barn), som «Hent fra profil».
+- [ ] Skriv ut slektstreet (11. desember; detaljene drøftes med eieren før det lages):
+  - Skriver ut det som vises på skjermen (visning, generasjoner, filter).
+  - Valg for hva som står på hver node (navn, år, bilde, relasjon …), og hvilke relasjoner som tas med.
+  - Alt på ett ark (som illustrasjon, selv om boksene blir små) eller fordelt på flere ark som kan tapes sammen.
 
 ## 8. Slik jobber en økt
 
