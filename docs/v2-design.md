@@ -61,6 +61,8 @@ Reglene for hvordan appen (`web/`) ser ut og oppfører seg. Komponentene står i
 - **«Dupliser»** står i tingens ⋯ og i redigeringsarket. Det åpner det samme arket som en kopi («Kopi av gaven», med en linje om at originalen blir som den er). «Til» er tom med markøren der, for en kopi er den samme gaven til noen andre; produkt, pris og anledning blir med. Det som hører til originalen (notatet, at den er kjøpt), blir ikke med.
 - **En lenke til en ting på en side** (`/gifts?person=<uuid>`) åpner tingen der den står, ruller fram til den og markerer den et øyeblikk. Står den ikke der, åpnes det som finnes om den (historikken), med «Legg til på listen».
 
+- **Et felt og en knapp på samme linje er like høye** (`--control-h`): `Input`, `Combobox`, `Select` og `Button` i standardstørrelse. `size="sm"` på en knapp brukes bare der ingen felt står ved siden av (i en rad, i en liste, ved en overskrift). Det gjelder overalt, ikke bare i `Toolbar`: «Legg til» ved et lenkefelt, «Hent» ved en adresse, «Send» ved en kommentar. En `IconButton` ved et felt har samme høyde som feltet.
+
 ## 6. Lister, rader og kort
 
 - Bruk `List`/`Row`. **Personer vises alltid med avatar**, og grupper med logo eller `IconTile`.
@@ -123,7 +125,7 @@ Reglene for hvordan appen (`web/`) ser ut og oppfører seg. Komponentene står i
 
 ## 11. Før noe er ferdig
 
-1. **Se på siden selv.** Ta skjermbilder (headless Chrome eller e2e) av hver tilstand du har endret, på desktop og telefon, i lys og mørk.
+1. **Se på siden selv.** Ta skjermbilder (headless Chrome eller e2e) av hver tilstand du har endret, på desktop og telefon, i lys og mørk. Sjekk særlig at felt og knapper på samme linje er like høye (§5).
 2. **Sammenlign** med utkastet i `_design/` og med lignende sider i appen. Rett avvik i bredde, høyde, avstand, knappetyper og avatarer.
 3. **Gå gjennom flyten** som en bruker: kommer man inn, legger til, retter og kommer seg ut uten å lete?
 4. Er komponenten ny, vises den på `/_ui` og står i katalogen (v2-plan §4.5).

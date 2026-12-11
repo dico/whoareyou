@@ -121,7 +121,7 @@
           hint={viaExtension ? t('gifts.pick.viaExtension') : undefined}
           autofocus
         />
-        <Button type="submit" size="sm" disabled={!isUrl(link)} loading={reading || add.isPending}>
+        <Button type="submit" disabled={!isUrl(link)} loading={reading || add.isPending}>
           {t('common.add')}
         </Button>
       </form>

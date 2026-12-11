@@ -363,7 +363,7 @@
           bind:value={query}
         />
       </div>
-      <Button size="sm" icon={ListFilter} onclick={() => openFilter(null)}>
+      <Button icon={ListFilter} onclick={() => openFilter(null)}>
         {t('people.table.addFilter')}
       </Button>
     {/snippet}
