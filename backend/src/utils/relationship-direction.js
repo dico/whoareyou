@@ -24,6 +24,9 @@
  *   - that puts the two exactly the reverse way of the row, and
  *   - the answer is the same whichever end the vote is anchored at, so it does
  *     not hinge on the order people were reached in.
+ * Parts of the family that hang off by a single relationship and hold neither
+ * end (a child with no other rows, a branch behind one link) do not vote: they
+ * can only be placed from where the rest already is, so they would echo it.
  * So a row whose end has no other relationships (a plain fan of children
  * under one parent) is never flagged. When the rest only just outweighs the
  * row — one relationship against this one, a tie if the row itself counted —
@@ -80,7 +83,7 @@ export function findReversedRelationships(rels) {
   // Where edge e puts n, given the generation of its other end
   const placeOf = (e, n, gOther) => (e.r.c1_id === n ? gOther - e.d : gOther + e.d);
 
-  /** n's votes from its edges except `skip`: generation → { w, edges }. */
+  /** n's votes from its edges except `skip`, from people who have a generation: generation → { w, edges }. */
   function votesAt(n, gen, skip) {
     const votes = new Map();
     for (const e of adj.get(n)) {
@@ -131,8 +134,11 @@ export function findReversedRelationships(rels) {
     return gen;
   }
 
-  /** Generations of everyone reachable from `root` (at 0) without `skip`: spread out, then settle. */
-  function label(root, skip) {
+  /**
+   * Generations of everyone reachable from `root` (at 0) without `skip`, only among `keep`
+   * (everyone when null): spread out, then settle.
+   */
+  function label(root, skip, keep = null) {
     const gen = new Map([[root, 0]]);
     const order = [root];
     for (let i = 0; i < order.length; i++) {
@@ -140,7 +146,7 @@ export function findReversedRelationships(rels) {
       for (const e of adj.get(n)) {
         if (e === skip) continue;
         const o = other(e, n);
-        if (gen.has(o)) continue;
+        if (gen.has(o) || (keep && !keep.has(o))) continue;
         gen.set(o, placeOf(e, o, gen.get(n)));
         order.push(o);
       }
@@ -152,9 +158,9 @@ export function findReversedRelationships(rels) {
    * The rest of the family's verdict on edge e, the vote anchored at `root`:
    * null unless both ends are decided by a strict majority and that is the reverse.
    */
-  function verdict(e, root) {
+  function verdict(e, root, keep) {
     const a = e.r.c1_id, b = e.r.c2_id;
-    const gen = label(root, e);
+    const gen = label(root, e, keep);
     const ga = gen.get(a), gb = gen.get(b);
     if (ga === undefined || gb === undefined || gb - ga !== -e.d) return null;
     const ends = [];
@@ -167,6 +173,56 @@ export function findReversedRelationships(rels) {
       ends.push({ n, top: top[1], clear: top[1].w > (own?.w ?? 0) + e.w });
     }
     return { gen, ends };
+  }
+
+  /**
+   * The people that can say anything about where e's ends are relative to each other,
+   * without e: everyone but the parts that hang off by a single relationship (a bridge)
+   * and hold neither end. Null when the ends are not connected without e.
+   */
+  function relevant(e) {
+    const a = e.r.c1_id, b = e.r.c2_id;
+    const tin = new Map(), low = new Map(), tout = new Map();
+    const byTime = [];
+    const cut = []; // subtrees below a bridge, as their top person
+    let t = 0;
+    const enter = n => { tin.set(n, t); low.set(n, t); byTime.push(n); t++; };
+    enter(a);
+    const stack = [{ n: a, via: null, i: 0 }];
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      const list = adj.get(top.n);
+      if (top.i < list.length) {
+        const x = list[top.i++];
+        if (x === e || x === top.via) continue;
+        const o = other(x, top.n);
+        if (tin.has(o)) { low.set(top.n, Math.min(low.get(top.n), tin.get(o))); continue; }
+        enter(o);
+        stack.push({ n: o, via: x, i: 0 });
+        continue;
+      }
+      stack.pop();
+      tout.set(top.n, t);
+      if (!stack.length) continue;
+      const up = stack[stack.length - 1].n;
+      low.set(up, Math.min(low.get(up), low.get(top.n)));
+      if (low.get(top.n) > tin.get(up)) cut.push(top.n);
+    }
+    if (!tin.has(b)) return null;
+    // Cut every subtree below a bridge that does not hold b (a is the root, so never inside)
+    const tb = tin.get(b);
+    const dropped = new Array(t + 1).fill(0);
+    for (const c of cut) {
+      if (tin.get(c) <= tb && tb < tout.get(c)) continue;
+      dropped[tin.get(c)]++;
+      dropped[tout.get(c)]--;
+    }
+    const keep = new Set();
+    for (let i = 0, depth = 0; i < t; i++) {
+      depth += dropped[i];
+      if (!depth) keep.add(byTime[i]);
+    }
+    return keep;
   }
 
   /** The shortest chain of rows that fit `gen` from e's c1 to its c2, without e itself. */
@@ -219,9 +275,11 @@ export function findReversedRelationships(rels) {
       if (!(e.r.type in DIRECTIONAL) || e.ev !== 0) continue;
       // An end with no other relationships leaves nothing to judge by
       if (adj.get(e.r.c1_id).length < 2 || adj.get(e.r.c2_id).length < 2) continue;
-      const fromA = verdict(e, e.r.c1_id);
+      const keep = relevant(e);
+      if (!keep) continue;
+      const fromA = verdict(e, e.r.c1_id, keep);
       if (!fromA) continue;
-      const fromB = verdict(e, e.r.c2_id);
+      const fromB = verdict(e, e.r.c2_id, keep);
       if (!fromB) continue;
       const clear = fromA.ends.every(x => x.clear) && fromB.ends.every(x => x.clear);
 

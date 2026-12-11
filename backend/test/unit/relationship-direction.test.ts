@@ -39,7 +39,8 @@ describe('findReversedRelationships', () => {
         [MICA, R, 'parent'], // 2
         [SVAL, X, 'sibling'], // 3
         [MICA, X, 'sibling'], // 4
-        [R, X, 'parent'] // 5: «X is R's parent», but X is Sval's and Mica's sibling
+        [R, X, 'parent'], // 5: «X is R's parent», but X is Sval's and Mica's sibling
+        [MYRTEL, R, 'parent'] // 6: Myrtel has no other rows, so she only echoes R and does not vote
       )
     );
     expect([...found.keys()]).toEqual([5]);
@@ -49,10 +50,10 @@ describe('findReversedRelationships', () => {
   });
 
   // Rune has three children; Myrtel and Mica are also stored as parents of Hege, Rune's
-  // spouse. Left out, the row «Rune is Myrtel's parent» is outvoted 1–0 by «Myrtel is Hege's
-  // parent»: flagged, but only 'low' (with the row counted it is one against one, so either
-  // may be the wrong one), with the contradicting row as evidence. Sval is not flagged.
-  it('flags one against one as low, and says which row pulls the other way', () => {
+  // spouse. Left out, «Rune is Myrtel's parent» leaves Rune himself split: Mica is as much
+  // below him (her parent row) as above (Hege's parent), and Sval, with no other rows, does
+  // not vote. A tie, so nothing is flagged.
+  it('does not flag a parent with three children when two of them also say the opposite', () => {
     const found = find(
       rows(
         [SVAL, R, 'parent'], // 1
@@ -63,13 +64,24 @@ describe('findReversedRelationships', () => {
         [HEGE, MICA, 'parent'] // 6: «Mica is Hege's parent»
       )
     );
+    expect(found.size).toBe(0);
+  });
+
+  // With only Myrtel saying the opposite, it is one row against one: «Rune is Myrtel's parent»
+  // against «Myrtel is Hege's parent» (and Hege is Rune's spouse). Either may be the wrong one,
+  // so both are flagged 'low', each with the other as evidence.
+  it('flags one against one as low, both ways, and says which row pulls the other way', () => {
+    const found = find(
+      rows(
+        [SVAL, R, 'parent'], // 1
+        [MYRTEL, R, 'parent'], // 2
+        [R, HEGE, 'spouse'], // 3
+        [HEGE, MYRTEL, 'parent'] // 4: «Myrtel is Hege's parent»
+      )
+    );
     expect(found.has(1)).toBe(false);
-    expect(found.get(2)).toMatchObject({ reason: 'generation', severity: 'low' });
-    // Myrtel is Hege's parent, Hege is Rune's spouse
-    expect(found.get(2)?.evidence?.slice(0, 2)).toEqual([5, 4]);
-    expect(found.get(3)).toMatchObject({ reason: 'generation', severity: 'low' });
-    expect(found.get(3)?.evidence?.slice(0, 2)).toEqual([6, 4]);
-    for (const f of found.values()) expect(f.severity).not.toBe('medium');
+    expect(found.get(2)).toEqual({ reason: 'generation', severity: 'low', evidence: [4, 3] });
+    expect(found.get(4)).toEqual({ reason: 'generation', severity: 'low', evidence: [3, 2] });
   });
 
   it('does not flag a row when the rest of the family is split on it', () => {
