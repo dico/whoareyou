@@ -471,6 +471,12 @@
     stroke-width: 2.6;
   }
 
+  /* Whose children are whose: one person's lines up and down, over the shared row line */
+  .links .family {
+    stroke: var(--text);
+    stroke-width: 2.2;
+  }
+
   .links .proposed {
     stroke: var(--accent);
     stroke-width: 2.6;

@@ -56,8 +56,18 @@ test('views and generations are kept in the URL', async ({ page }) => {
   await expect(page).toHaveURL(/view=ancestors/);
   await expect(node(page, 'Hanne Lie')).toHaveCount(0);
   await page.getByRole('button', { name: 'Færre generasjoner' }).click();
-  await expect(page).toHaveURL(/gen=2/);
+  await expect(page).toHaveURL(/up=2/);
   await expect(node(page, 'Johan Nordby')).toHaveCount(0);
+});
+
+test('up and down are set on their own in the box between − and +', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(JONAS);
+  await page.getByRole('button', { name: '3 opp og ned' }).click();
+  await page.getByRole('button', { name: 'Færre generasjoner ned' }).click();
+  await page.getByRole('button', { name: 'Færre generasjoner ned' }).click();
+  await expect(page).toHaveURL(/up=3&down=1/);
+  await expect(page.getByRole('button', { name: '3 opp · 1 ned' })).toBeVisible();
 });
 
 for (const [device, width] of [

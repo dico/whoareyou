@@ -56,6 +56,7 @@
     NODE_W,
     NO_FILTER,
     TREE_VIEWS,
+    familyLinks,
     filterCount,
     filterGraph,
     indexGraph,
@@ -79,6 +80,7 @@
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Menu from '#lib/ui/Menu.svelte';
+  import Popover from '#lib/ui/Popover.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
   import { pageMeta } from '#lib/ui/page-meta.svelte.ts';
   import Segmented from '#lib/ui/Segmented.svelte';
@@ -107,10 +109,12 @@
     };
   });
 
-  // Who is in the middle, the view and the depth live in the URL (?person=&view=&gen=).
+  // Who is in the middle, the view and how far up and down live in the URL
+  // (?person=&view=&up=&down=).
   const params = $derived(treeParams(page.url.searchParams));
   const view = $derived(params.view);
-  const generations = $derived(params.generations);
+  const up = $derived(params.up);
+  const down = $derived(params.down);
   const data = $derived(graph.data);
   const self = $derived(data?.self_uuid ?? null);
   const center = $derived(page.url.searchParams.get('person') ?? self);
@@ -123,22 +127,82 @@
   const centerPerson = $derived(center ? index?.people.get(center) : undefined);
   const layout = $derived(
     data && center
-      ? layoutTree(filterGraph(data, filter, center), center, view, generations, {
-          placeholders: editing
-        })
+      ? layoutTree(
+          filterGraph(data, filter, center),
+          center,
+          view,
+          { up, down },
+          {
+            placeholders: editing
+          }
+        )
       : null
   );
 
-  type Change = { person?: string; view?: TreeView; gen?: number };
+  type Change = { person?: string; view?: TreeView; up?: number; down?: number };
   function hrefWith(change: Change): string {
     // A one-off copy to build a link from, not state.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const next = new URLSearchParams(page.url.search);
     if (change.person) next.set('person', change.person);
     if (change.view) next.set('view', change.view);
-    if (change.gen) next.set('gen', String(change.gen));
+    // Both, so the one not changed keeps what it was (and not the default).
+    if (change.up || change.down) {
+      next.delete('gen');
+      next.set('up', String(change.up ?? up));
+      next.set('down', String(change.down ?? down));
+    }
     return `${resolve('/tree')}?${next}`;
   }
+  // How far the tree goes. − and + on the toolbar move what the view shows (up in Aner, down
+  // in Etterkommere, both in Familie and Nettverk); the box between them sets each on its own.
+  type Which = { up: boolean; down: boolean };
+  const moves: Which = $derived({ up: view !== 'descendants', down: view !== 'ancestors' });
+  const clampReach = (n: number) => Math.min(MAX_GENERATIONS, Math.max(MIN_GENERATIONS, n));
+  const canStep = (by: number, which: Which) =>
+    (which.up && clampReach(up + by) !== up) || (which.down && clampReach(down + by) !== down);
+  function stepReach(by: number, which: Which) {
+    void go({
+      up: which.up ? clampReach(up + by) : up,
+      down: which.down ? clampReach(down + by) : down
+    });
+  }
+  const reachRows = $derived.by(() => {
+    const upRow = {
+      key: 'up',
+      label: t('tree.reachUp'),
+      hint: t('tree.reachUpHint'),
+      value: up,
+      which: { up: true, down: false },
+      fewer: t('tree.fewerUp'),
+      more: t('tree.moreUp')
+    };
+    const downRow = {
+      key: 'down',
+      label: t('tree.reachDown'),
+      hint: t(view === 'family' ? 'tree.reachDownHint' : 'tree.reachDownLine'),
+      value: down,
+      which: { up: false, down: true },
+      fewer: t('tree.fewerDown'),
+      more: t('tree.moreDown')
+    };
+    if (view === 'ancestors') return [upRow];
+    if (view === 'descendants') return [downRow];
+    if (view === 'network')
+      return [
+        {
+          key: 'out',
+          label: t('tree.reachOut'),
+          hint: t('tree.reachOutHint'),
+          value: Math.max(up, down),
+          which: { up: true, down: true },
+          fewer: t('tree.fewerOut'),
+          more: t('tree.moreOut')
+        }
+      ];
+    return [upRow, downRow];
+  });
+
   function go(change: Change) {
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- hrefWith resolves the path
     return goto(hrefWith(change), { replace: !change.person, reset: false });
@@ -165,10 +229,18 @@
     panelOpen = true;
   }
 
-  // The selected person's line to the middle is drawn in the primary colour.
-  const links = $derived(
-    layout && selected && center ? [...layout.links, ...lineageLinks(layout, selected, center)] : []
-  );
+  // The person pointed at (or else the selected one) has their lines to parents and
+  // children drawn out, and the selected person's line to the middle is in the primary colour.
+  let hovered = $state<string | null>(null);
+  const links = $derived.by(() => {
+    if (!layout || !selected || !center) return [];
+    const own = hovered ?? selected;
+    return [
+      ...layout.links,
+      ...familyLinks(layout, own),
+      ...lineageLinks(layout, selected, center)
+    ];
+  });
 
   // What someone is to the person in the middle, in a word, and with a name: «Forelder»,
   // «Forelder til Jonas», «Partner til Per».
@@ -443,6 +515,10 @@
       dead={n.person.deceased}
       onclick={() => select(n.key)}
       ondblclick={() => recenter(n.key)}
+      onhover={(on) => {
+        if (on) hovered = n.key;
+        else if (hovered === n.key) hovered = null;
+      }}
       above={editing
         ? { label: t('people.relation.parent'), onclick: () => addFor(n.key, 'parent') }
         : undefined}
@@ -493,24 +569,63 @@
         href: hrefWith({ view: v })
       }))}
     />
-    <div class="stepper" title={t('tree.generations', { count: generations })}>
+    <div
+      class="stepper"
+      title={t(`tree.reachTitle.${view}`, { up, down, count: Math.max(up, down) })}
+    >
       <IconButton
         icon={Minus}
         size="sm"
         label={t('tree.fewer')}
-        disabled={generations <= MIN_GENERATIONS}
-        onclick={() => go({ gen: generations - 1 })}
+        disabled={!canStep(-1, moves)}
+        onclick={() => stepReach(-1, moves)}
       />
-      <span>
-        <b>{generations}</b>
-        {generations === 1 ? t('tree.generationOne') : t('tree.generationMany')}
-      </span>
+      <!-- «2 opp og ned», «3 opp · 1 ned»: «2 generasjoner» read as two rows in all, and up
+           and down can differ (11 Dec 2026). The box sets each on its own. -->
+      <Popover label={t('tree.reachLabel')} align="start" width="18rem">
+        {#snippet trigger(props)}
+          <button type="button" class="reach" {...props}>
+            {#if view === 'family' && up !== down}
+              <b>{up}</b>
+              {t('tree.reach.up')} · <b>{down}</b>
+              {t('tree.reach.down')}
+            {:else}
+              <b>
+                {view === 'ancestors' ? up : view === 'descendants' ? down : Math.max(up, down)}
+              </b>
+              {t(`tree.reach.${view}`)}
+            {/if}
+          </button>
+        {/snippet}
+        <div class="reach-rows">
+          {#each reachRows as row (row.key)}
+            <div class="reach-row">
+              <span class="reach-text"><b>{row.label}</b><small>{row.hint}</small></span>
+              <IconButton
+                icon={Minus}
+                size="sm"
+                label={row.fewer}
+                disabled={!canStep(-1, row.which)}
+                onclick={() => stepReach(-1, row.which)}
+              />
+              <b class="reach-n">{row.value}</b>
+              <IconButton
+                icon={Plus}
+                size="sm"
+                label={row.more}
+                disabled={!canStep(1, row.which)}
+                onclick={() => stepReach(1, row.which)}
+              />
+            </div>
+          {/each}
+        </div>
+      </Popover>
       <IconButton
         icon={Plus}
         size="sm"
         label={t('tree.more')}
-        disabled={generations >= MAX_GENERATIONS}
-        onclick={() => go({ gen: generations + 1 })}
+        disabled={!canStep(1, moves)}
+        onclick={() => stepReach(1, moves)}
       />
     </div>
     <Menu label={t('tree.filter')} items={filterItems} align="start">
@@ -567,7 +682,7 @@
         nodeWidth={NODE_W}
         nodeHeight={NODE_H}
         label={t('tree.title')}
-        resetKey="{center}|{view}|{generations}"
+        resetKey="{center}|{view}|{up}|{down}"
         focusKey={center}
         accentKey={center}
         {hints}
@@ -822,13 +937,49 @@
     white-space: nowrap;
   }
 
-  .stepper span {
-    padding: 0 var(--s1);
+  .reach {
+    padding: var(--s1);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
   }
 
-  .stepper b {
+  .reach:hover {
+    background: var(--surface-2);
+  }
+
+  .stepper b,
+  .reach-n {
     color: var(--text);
     font-variant-numeric: tabular-nums;
+  }
+
+  .reach-rows {
+    display: grid;
+    gap: var(--s2);
+  }
+
+  .reach-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 1.5em auto;
+    gap: var(--s1);
+    align-items: center;
+  }
+
+  .reach-text {
+    display: grid;
+  }
+
+  .reach-text small {
+    color: var(--text-2);
+    font-size: var(--t-xs);
+  }
+
+  .reach-n {
+    text-align: center;
   }
 
   /* Canvas and panel */

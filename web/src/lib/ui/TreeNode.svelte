@@ -22,6 +22,7 @@
     ghost = false,
     onclick,
     ondblclick,
+    onhover,
     above,
     below
   }: {
@@ -37,12 +38,21 @@
     ghost?: boolean;
     onclick?: () => void;
     ondblclick?: () => void;
+    /** Pointed at or focused (true), and left again (false). */
+    onhover?: (on: boolean) => void;
     above?: Add;
     below?: Add;
   } = $props();
 </script>
 
-<div class="wrap">
+<div
+  class="wrap"
+  role="presentation"
+  onpointerenter={() => onhover?.(true)}
+  onpointerleave={() => onhover?.(false)}
+  onfocusin={() => onhover?.(true)}
+  onfocusout={() => onhover?.(false)}
+>
   {#if ghost}
     <button type="button" class="node ghost" {onclick}><Plus />{name}</button>
   {:else}

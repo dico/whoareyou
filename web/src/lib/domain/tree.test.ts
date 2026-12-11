@@ -255,11 +255,16 @@ describe('treeParams', () => {
   it('reads the view and the number of generations, and falls back to the defaults', () => {
     expect(treeParams(new URLSearchParams('view=ancestors&gen=5'))).toEqual({
       view: 'ancestors',
-      generations: 5
+      up: 5,
+      down: 5
     });
     expect(treeParams(new URLSearchParams('view=odd&gen=99'))).toEqual({
       view: 'family',
-      generations: 3
+      up: 3,
+      down: 3
     });
+    // Up and down on their own; gen is the fallback for the one not given
+    expect(treeParams(new URLSearchParams('up=4&down=1'))).toMatchObject({ up: 4, down: 1 });
+    expect(treeParams(new URLSearchParams('gen=2&up=5'))).toMatchObject({ up: 5, down: 2 });
   });
 });

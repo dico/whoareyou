@@ -64,11 +64,12 @@ export type TreeNode = {
 
 /**
  * `sibling`: a bracket over two siblings with no parent drawn in common (layoutAround);
- * `proposed`: a link that is not stored yet (proposedLink).
+ * `proposed`: a link that is not stored yet (proposedLink); `family`: the lines to one
+ * person's parents and children (familyLinks).
  */
 export type TreeLink = {
   d: string;
-  kind: 'child' | 'partner' | 'ghost' | 'lineage' | 'sibling' | 'proposed';
+  kind: 'child' | 'partner' | 'ghost' | 'lineage' | 'sibling' | 'proposed' | 'family';
 };
 
 /** A parent–child line as drawn: from the parent (or between two parents) down to the child. */
@@ -119,13 +120,22 @@ export type GraphIndex = ReturnType<typeof indexGraph>;
 
 type Placed = { uuid: string; generation: number; kin: Kin | null; via: string | null };
 
+/**
+ * How far a view reaches from the middle: generations up (parents, grandparents …) and down
+ * (children, grandchildren …; the side branches go as far down). A number is both.
+ */
+export type Reach = { up: number; down: number };
+const reachOf = (reach: number | Reach): Reach =>
+  typeof reach === 'number' ? { up: reach, down: reach } : reach;
+
 /** The people a view shows, with their generation and what they are to the middle. */
 export function selectPeople(
   index: GraphIndex,
   center: string,
   view: TreeView,
-  generations: number
+  reach: number | Reach
 ): Placed[] {
+  const { up: upTo, down: downTo } = reachOf(reach);
   const placed = new Map<string, Placed>();
   const place = (p: Placed) => {
     if (!placed.has(p.uuid) && index.people.has(p.uuid)) placed.set(p.uuid, p);
@@ -134,7 +144,7 @@ export function selectPeople(
 
   if (view === 'network') {
     let frontier = [center];
-    for (let depth = 1; depth <= generations && frontier.length; depth++) {
+    for (let depth = 1; depth <= Math.max(upTo, downTo) && frontier.length; depth++) {
       const next: string[] = [];
       for (const from of frontier) {
         for (const link of index.any.get(from) ?? []) {
@@ -156,7 +166,7 @@ export function selectPeople(
   // Up the direct line.
   const ancestorsAt: string[][] = [[center]];
   if (view !== 'descendants') {
-    for (let up = 1; up <= generations; up++) {
+    for (let up = 1; up <= upTo; up++) {
       const level: string[] = [];
       for (const child of ancestorsAt[up - 1] ?? []) {
         for (const parent of index.parents.get(child) ?? []) {
@@ -175,11 +185,7 @@ export function selectPeople(
   // (a sibling: 1 up, 1 down, so its children are 1 up, 2 down: nephews and nieces).
   const descend = (from: string, up: number, fromDown = 0) => {
     let frontier = [from];
-    for (
-      let down = fromDown + 1;
-      up === 0 ? down <= generations : down - up <= generations;
-      down++
-    ) {
+    for (let down = fromDown + 1; up === 0 ? down <= downTo : down - up <= downTo; down++) {
       const next: string[] = [];
       for (const parent of frontier) {
         for (const child of index.children.get(parent) ?? []) {
@@ -199,7 +205,7 @@ export function selectPeople(
   };
   if (view !== 'ancestors') descend(center, 0);
   if (view === 'family') {
-    for (let up = 1; up <= Math.min(2, generations); up++) {
+    for (let up = 1; up <= Math.min(2, upTo); up++) {
       for (const ancestor of ancestorsAt[up] ?? []) descend(ancestor, up);
     }
     // Siblings with a sibling relationship but no parent in common in the data, and their
@@ -236,12 +242,12 @@ function missingParents(
   index: GraphIndex,
   placed: readonly Placed[],
   view: TreeView,
-  generations: number
+  upTo: number
 ): Placed[] {
   if (view === 'network' || view === 'descendants') return [];
   const shown = new Set(placed.map((p) => p.uuid));
   return placed.filter((p) => {
-    if (p.generation <= -generations) return false;
+    if (p.generation <= -upTo) return false;
     const kin = p.kin;
     const onLine = kin?.kind === 'self' || (kin?.kind === 'line' && kin.down === 0);
     if (!onLine) return false;
@@ -260,15 +266,15 @@ export function layoutTree(
   graph: Graph,
   center: string,
   view: TreeView,
-  generations: number,
+  reach: number | Reach,
   { placeholders = true }: { placeholders?: boolean } = {}
 ): TreeLayout {
   const index = indexGraph(graph);
   if (!index.people.has(center)) return EMPTY;
-  const placed = selectPeople(index, center, view, generations);
+  const placed = selectPeople(index, center, view, reach);
 
   // Placeholders for missing parents, one per person (only while editing).
-  const missing = placeholders ? missingParents(index, placed, view, generations) : [];
+  const missing = placeholders ? missingParents(index, placed, view, reachOf(reach).up) : [];
   const ghosts = missing.map((child) => ({
     key: `missing:${child.uuid}`,
     child: child.uuid,
@@ -740,11 +746,39 @@ export function lineageLinks(
   const at = new Map(layout.nodes.map((n) => [n.key, n]));
   const links: TreeLink[] = [];
   for (let key = from, e = via.get(key); e; e = via.get(key)) {
-    const child = at.get(e.child)!;
-    const cx = child.x + NODE_W / 2;
-    const barY = child.y - ROW_GAP / 2;
-    links.push({ d: `M${e.from.x},${e.from.y} V${barY} H${cx} V${child.y}`, kind: 'lineage' });
+    const d = edgePath(e, at);
+    if (d) links.push({ d, kind: 'lineage' });
     key = e.parent === key ? e.child : e.parent;
+  }
+  return links;
+}
+
+/** One parent–child line on its own: down from the parents, along the row, down to the child. */
+function edgePath(e: TreeEdge, at: ReadonlyMap<string, TreeNode>): string | null {
+  const child = at.get(e.child);
+  if (!child) return null;
+  const cx = child.x + NODE_W / 2;
+  const barY = child.y - ROW_GAP / 2;
+  return `M${e.from.x},${e.from.y} V${barY} H${cx} V${child.y}`;
+}
+
+/**
+ * The lines from one person up to their parents and down to each of their children, on
+ * their own, so whose children are whose shows where the shared row line runs on (the
+ * person pointed at or selected, 11 Dec 2026).
+ */
+export function familyLinks(layout: Pick<TreeLayout, 'nodes' | 'edges'>, uuid: string): TreeLink[] {
+  const at = new Map(layout.nodes.map((n) => [n.key, n]));
+  const seen = new Set<string>();
+  const links: TreeLink[] = [];
+  for (const e of layout.edges) {
+    if (e.parent !== uuid && e.child !== uuid) continue;
+    if (e.parent.startsWith('missing:')) continue;
+    const d = edgePath(e, at);
+    // Two parents drawn together share one line down to each child.
+    if (!d || seen.has(d)) continue;
+    seen.add(d);
+    links.push({ d, kind: 'family' });
   }
   return links;
 }
@@ -828,18 +862,21 @@ export function partnersOf(index: GraphIndex, uuid: string): GraphPerson[] {
     .filter((p): p is GraphPerson => p !== undefined);
 }
 
-/** Reads ?view= and ?gen= leniently: anything odd falls back to the defaults. */
-export function treeParams(params: Pick<URLSearchParams, 'get'>): {
-  view: TreeView;
-  generations: number;
-} {
+/**
+ * Reads ?view=, ?up= and ?down= leniently: anything odd falls back to the defaults. ?gen=
+ * (before up and down could differ, 11 Dec 2026) still counts for both.
+ */
+export function treeParams(params: Pick<URLSearchParams, 'get'>): { view: TreeView } & Reach {
   const view = params.get('view');
-  const gen = Number(params.get('gen'));
+  const count = (key: string) => {
+    const raw = params.get(key);
+    const n = raw === null ? NaN : Number(raw);
+    return Number.isInteger(n) && n >= MIN_GENERATIONS && n <= MAX_GENERATIONS ? n : null;
+  };
+  const both = count('gen') ?? DEFAULT_GENERATIONS;
   return {
     view: TREE_VIEWS.includes(view as TreeView) ? (view as TreeView) : 'family',
-    generations:
-      Number.isInteger(gen) && gen >= MIN_GENERATIONS && gen <= MAX_GENERATIONS
-        ? gen
-        : DEFAULT_GENERATIONS
+    up: count('up') ?? both,
+    down: count('down') ?? both
   };
 }

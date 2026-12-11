@@ -3,7 +3,7 @@
 // Thomas' children were missing, while cousins' children showed).
 import { describe, expect, it } from 'vitest';
 import type { GraphPerson, GraphRelationship } from '#contracts';
-import { indexGraph, selectPeople } from './tree.ts';
+import { familyLinks, indexGraph, layoutTree, selectPeople } from './tree.ts';
 
 const person = (uuid: string): GraphPerson => ({
   uuid,
@@ -49,5 +49,27 @@ describe('family view: siblings and their children', () => {
     expect(at('thomas')).toMatchObject({ generation: 0, kin: { kind: 'line', up: 1, down: 1 } });
     expect(at('maja')).toMatchObject({ generation: 1, kin: { kind: 'line', up: 1, down: 2 } });
     expect(at('mia')).toMatchObject({ generation: 1, kin: { kind: 'line', up: 1, down: 2 } });
+  });
+});
+
+describe('up and down on their own', () => {
+  it('goes up as far as asked and down as far as asked', () => {
+    const shown = (up: number, down: number) =>
+      selectPeople(indexGraph(graph), 'me', 'family', { up, down }).map((p) => p.uuid);
+    expect(shown(1, 0)).toEqual(expect.arrayContaining(['dad', 'roger', 'thomas']));
+    expect(shown(1, 0)).not.toContain('maja');
+    expect(shown(1, 1)).toContain('maja');
+    expect(shown(0, 1)).not.toContain('dad');
+  });
+});
+
+describe('family lines for one person', () => {
+  it('draws the lines up to their parents and down to their children, and no others', () => {
+    const layout = layoutTree(graph, 'me', 'family', 5);
+    const roger = familyLinks(layout, 'roger');
+    expect(roger).toHaveLength(2); // to dad, and to Maja
+    expect(roger.every((l) => l.kind === 'family')).toBe(true);
+    expect(familyLinks(layout, 'maja')).toHaveLength(1);
+    expect(familyLinks(layout, 'nobody')).toEqual([]);
   });
 });
