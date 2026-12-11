@@ -2621,6 +2621,7 @@
       "noHistory": "Ingen har gitt eller fått dette ennå",
       "noLinks": "Ingen butikklenker ennå.",
       "addLink": "Legg til lenke",
+      "linkPlaceholder": "Lim inn lenken til butikken",
       "wishedBy": "Ønsket av",
       "noWishes": "Ingen har dette på ønskelisten.",
       "used": "Brukt i {count} gaver",

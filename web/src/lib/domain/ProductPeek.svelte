@@ -230,7 +230,7 @@
     </div>
 
     {#key uuid}
-      <ProductShops url={product.url} links={data?.links ?? []} />
+      <ProductShops url={product.url} links={data?.links ?? []} product={product.uuid} />
     {/key}
 
     <section class="part">
@@ -365,15 +365,18 @@
     font-weight: 650;
   }
 
+  /* Air between the buttons and the parts below (the owner's notes, 11 Dec) */
   .actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
+    margin-bottom: var(--s3);
   }
 
   .part {
     display: grid;
     gap: var(--s2);
+    margin-top: var(--s3);
   }
 
   h3 {

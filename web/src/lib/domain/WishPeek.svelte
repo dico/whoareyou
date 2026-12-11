@@ -257,7 +257,11 @@
     </div>
 
     {#key productUuid}
-      <ProductShops url={product?.url ?? wish.product_url} links={data?.links ?? []} />
+      <ProductShops
+        url={product?.url ?? wish.product_url}
+        links={data?.links ?? []}
+        product={productUuid || undefined}
+      />
     {/key}
     <WishedBy
       items={data?.wishlist_items ?? []}

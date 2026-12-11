@@ -2621,6 +2621,7 @@
       "noHistory": "Nobody has given or received this yet",
       "noLinks": "No shop links yet.",
       "addLink": "Add link",
+      "linkPlaceholder": "Paste the shop's link",
       "wishedBy": "Wished for by",
       "noWishes": "Nobody has this on a wishlist.",
       "used": "Used in {count} gifts",
