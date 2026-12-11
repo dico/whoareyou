@@ -2433,6 +2433,7 @@
       "ideas": "Ideas",
       "noIdeas": "No ideas yet.",
       "newIdea": "New idea or link",
+      "newBankIdea": "New idea without a recipient",
       "fromShared": "From ideas without a recipient…",
       "choose": "Pick {title}",
       "unchoose": "Undo picking {title}",

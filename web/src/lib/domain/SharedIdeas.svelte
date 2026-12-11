@@ -196,7 +196,7 @@
   <div class="add">
     <div class="field">
       <ProductPicker
-        label={t('gifts.planner.newIdea')}
+        label={t('gifts.planner.newBankIdea')}
         hideLabel
         placeholder={t('gifts.planner.newIdea')}
         newText={(title: string) => t('gifts.pick.typed', { title })}

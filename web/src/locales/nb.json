@@ -2433,6 +2433,7 @@
       "ideas": "Idéer",
       "noIdeas": "Ingen idéer ennå.",
       "newIdea": "Ny idé eller lenke",
+      "newBankIdea": "Ny idé uten mottaker",
       "fromShared": "Fra idéer uten mottaker…",
       "choose": "Velg {title}",
       "unchoose": "Angre valget av {title}",
