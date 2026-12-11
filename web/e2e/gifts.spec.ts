@@ -590,7 +590,7 @@ test('a product’s panel: ⋯ for merging, shops folded, a gift and a wish open
   await page.getByRole('link', { name: /Kaffekvern/ }).click(FIRST);
   const panel = page.getByRole('region', { name: 'Produktet Kaffekvern' });
   await expect(panel.getByRole('button', { name: 'Endre' })).toBeVisible();
-  await expect(panel.getByRole('link', { name: 'Åpne siden' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Åpne produkt' })).toBeVisible();
   // Merging is in ⋯, not a button of its own.
   await expect(panel.getByRole('button', { name: /Slå sammen/ })).toHaveCount(0);
   await panel.getByRole('button', { name: 'Flere valg' }).click();
