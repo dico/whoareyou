@@ -123,6 +123,19 @@ describe('products', () => {
     ]);
   });
 
+  it('GET gives a product without a price what its newest gift cost (last_price)', async () => {
+    const uuid = await newProduct({ name: 'Smellkyss' });
+    await as(ola)
+      .post('/api/gifts/orders')
+      .send({ product_uuid: uuid, title: 'Smellkyss', price: 119, order_type: 'outgoing', status: 'given' })
+      .expect(201);
+    const [found] = (await as(ola).get('/api/gifts/products?search=Smellkyss').expect(200)).body.products;
+    expect(found).toMatchObject({ default_price: null, last_price: '119.00' });
+    const priced = await newProduct({ name: 'Smellkyss lakris', default_price: 99 });
+    const list = (await as(ola).get('/api/gifts/products?search=lakris').expect(200)).body.products;
+    expect(list.find((p: { uuid: string }) => p.uuid === priced)).not.toHaveProperty('last_price');
+  });
+
   it('PUT changes what is sent, and 404 for a product that is not there', async () => {
     const uuid = await newProduct({ name: 'Bok', description: 'Om dinosaurer' });
     await as(ola).put(`/api/gifts/products/${uuid}`).send({ name: ' Dinobok ', default_price: 249 }).expect(200);

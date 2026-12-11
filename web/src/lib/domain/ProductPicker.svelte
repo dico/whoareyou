@@ -116,11 +116,13 @@
         ? t('gifts.pick.fromLink')
         : newText(o.title);
 
-  const refOf = (p: ProductRef): ProductRef => ({
+  // Without a price of its own, what it cost last time (the list's last_price), so a new
+  // gift or idea of it has a price
+  const refOf = (p: ProductRef & { last_price?: string }): ProductRef => ({
     uuid: p.uuid,
     name: p.name,
     image_url: p.image_url,
-    default_price: p.default_price
+    default_price: p.default_price ?? p.last_price ?? null
   });
 
   /** The product is there: the quick field hands it on, the form keeps it. */

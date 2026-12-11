@@ -219,7 +219,27 @@ export async function listProducts(
     .select('gift_orders.product_id')
     .count({ n: 'gift_orders.id' })) as { product_id: number; n: number | string }[];
   const byId = new Map(counts.map((c) => [c.product_id, Number(c.n)]));
-  return { products: rows.map(({ id, ...p }) => ({ ...p, gift_count: byId.get(id) ?? 0 })) };
+  // Without a price of its own: what the newest gift (that you may see) with a price cost, so a
+  // new idea of it is not «pris?» (ProductSheet says the same: «Sist betalt 119 kr»)
+  const unpriced = rows.filter((r) => r.default_price === null).map((r) => r.id);
+  const paid = unpriced.length
+    ? ((await db('gift_orders')
+        .modify(visibleOrders(ctx, selfId))
+        .leftJoin('gift_events', 'gift_orders.event_id', 'gift_events.id')
+        .whereIn('gift_orders.product_id', unpriced)
+        .where('gift_orders.price', '>', 0)
+        .orderByRaw(BY_OCCASION_DATE)
+        .select('gift_orders.product_id', 'gift_orders.price')) as { product_id: number; price: string }[])
+    : [];
+  const lastPrice = new Map<number, string>();
+  for (const o of paid) if (!lastPrice.has(o.product_id)) lastPrice.set(o.product_id, String(o.price));
+  return {
+    products: rows.map(({ id, ...p }) => ({
+      ...p,
+      gift_count: byId.get(id) ?? 0,
+      ...(lastPrice.has(id) ? { last_price: lastPrice.get(id) } : {})
+    }))
+  };
 }
 
 function linksOf(productId: number): Promise<GiftProductLink[]> {

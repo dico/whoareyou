@@ -396,7 +396,9 @@ export const GiftProduct = z.object({
   currency_code: z.string(),
   created_at: Timestamp,
   /** In the list: how many gifts (that you may see) are this product. */
-  gift_count: z.number().int().optional()
+  gift_count: z.number().int().optional(),
+  /** In the list, without a default_price: what the newest gift with a price cost. */
+  last_price: Money.optional()
 });
 export type GiftProduct = z.infer<typeof GiftProduct>;
 
