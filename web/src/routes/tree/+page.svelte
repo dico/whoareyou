@@ -1,6 +1,6 @@
 <!--
   The family tree as a work surface (draft _design/a-oversikt/05-slektstre.html): a person in
-  the middle, the views Familie, Aner, Etterkommere and Nettverk, how many generations, a
+  the middle, the views Familie, Aner and Etterkommere, how many generations, a
   filter, find, «Rediger» (placeholders and + handles), zoom, and a panel for the selected
   person with their relationships, quick «Legg til» and what is missing. Right-click or long
   press on someone for the same actions; a dashed placeholder adds a missing parent.
@@ -457,9 +457,11 @@
       checked: filter.deceased,
       onselect: () => (filter = { ...filter, deceased: !filter.deceased })
     },
-    { separator: true },
-    { heading: t('tree.filterKinds') },
-    ...categories.map((c) => {
+    // Kinds of relationship only mattered in Nettverk, which is out for now (tree.ts).
+    ...(view === 'network'
+      ? [{ separator: true as const }, { heading: t('tree.filterKinds') }]
+      : []),
+    ...(view === 'network' ? categories : []).map((c) => {
       const hidden = filter.hiddenCategories.includes(c);
       return {
         label: categoryLabel(c),
