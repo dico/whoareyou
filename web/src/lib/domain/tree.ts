@@ -779,9 +779,22 @@ export function familyLinks(layout: Pick<TreeLayout, 'nodes' | 'edges'>, uuid: s
     if (e.parent.startsWith('missing:')) continue;
     const d = edgePath(e, at);
     // Two parents drawn together share one line down to each child.
-    if (!d || seen.has(d)) continue;
-    seen.add(d);
-    links.push({ d, kind: 'family' });
+    if (d && !seen.has(d)) {
+      seen.add(d);
+      links.push({ d, kind: 'family' });
+    }
+    // Partners side by side: the children's line starts between them, so the short line
+    // from card to card is part of it (11 Dec 2026: it stayed grey).
+    const parent = at.get(e.parent);
+    if (parent && e.from.x !== parent.x + NODE_W / 2) {
+      const edge = e.from.x > parent.x ? parent.x + NODE_W : parent.x;
+      const [x1, x2] = [edge, 2 * e.from.x - edge].sort((a, b) => a - b);
+      const gap = `M${x1},${e.from.y} H${x2}`;
+      if (!seen.has(gap)) {
+        seen.add(gap);
+        links.push({ d: gap, kind: 'family' });
+      }
+    }
   }
   return links;
 }

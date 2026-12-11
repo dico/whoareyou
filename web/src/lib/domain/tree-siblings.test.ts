@@ -72,4 +72,21 @@ describe('family lines for one person', () => {
     expect(familyLinks(layout, 'maja')).toHaveLength(1);
     expect(familyLinks(layout, 'nobody')).toEqual([]);
   });
+
+  it('takes the line between two partners along when the children hang from it', () => {
+    const couple = {
+      people: ['me', 'wife', 'kid'].map(person),
+      relationships: [
+        rel('me', 'spouse', 'wife'),
+        rel('kid', 'parent', 'me'),
+        rel('kid', 'parent', 'wife')
+      ]
+    };
+    const layout = layoutTree(couple, 'me', 'family', 2);
+    const mine = familyLinks(layout, 'me');
+    // down to the child, and the short line between the two cards
+    expect(mine).toHaveLength(2);
+    expect(mine.some((l) => /^M[\d.]+,[\d.]+ H[\d.]+$/.test(l.d))).toBe(true);
+    expect(familyLinks(layout, 'kid')).toHaveLength(2);
+  });
 });
