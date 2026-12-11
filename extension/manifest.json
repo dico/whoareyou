@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WhoareYou – legg til",
   "short_name": "WhoareYou",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Legg produktet på siden du ser på til som gave eller idé i WhoareYou, hent jobb, utdanning, bilde og familie fra en profil på LinkedIn eller Facebook, eller adresse og telefon fra et søk på 1881 eller Gule Sider, inn på personen i WhoareYou.",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["https://*/*", "http://*/*"],
@@ -10,6 +10,7 @@
     {
       "matches": [
         "https://whoareyou.krokenlab.no/*",
+        "https://whoareyou.dev.krokenlab.no/*",
         "http://192.168.1.210:7600/*",
         "http://192.168.1.210:7650/*",
         "http://localhost/*"
