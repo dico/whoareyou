@@ -1082,7 +1082,7 @@
 
   /* Clear of the plan: its own part of the page, not one more row */
   .bank {
-    margin-top: var(--s12);
+    margin-top: var(--s16);
   }
 
   .lead {
