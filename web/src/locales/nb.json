@@ -2597,7 +2597,7 @@
     "productPeek": {
       "title": "Produkt",
       "of": "Produktet {name}",
-      "open": "Åpne siden",
+      "open": "Åpne produkt",
       "similar": "Lignende produkter",
       "notFound": "Fant ikke produktet"
     },

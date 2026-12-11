@@ -2597,7 +2597,7 @@
     "productPeek": {
       "title": "Product",
       "of": "The product {name}",
-      "open": "Open the page",
+      "open": "Open product",
       "similar": "Similar products",
       "notFound": "Product not found"
     },

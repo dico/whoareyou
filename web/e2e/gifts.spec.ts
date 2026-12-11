@@ -444,7 +444,7 @@ test('a wish opens in its own panel: the product, the notes, the switches, ⋯ a
   await expect(panel.getByRole('heading', { name })).toBeVisible();
   await expect(panel.getByText('Kari ønsker seg')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Endre' })).toBeVisible();
-  await expect(panel.getByRole('link', { name: 'Åpne siden' })).toHaveAttribute(
+  await expect(panel.getByRole('link', { name: 'Åpne produkt' })).toHaveAttribute(
     'href',
     `/gifts/products/${uuid}`
   );
