@@ -12,6 +12,7 @@ import type {
 } from '#contracts';
 import { intlLocale, t } from '#lib/i18n/i18n.svelte.ts';
 import { formatList } from '#lib/ui/format.ts';
+import { isUrl, nameFromUrl } from './gifts.ts';
 import { fold, fullName } from './people.ts';
 
 /** The steps of a picked gift: Idé → Bestilt → Kjøpt → Pakket → Levert. */
@@ -398,7 +399,21 @@ export function byGiver(
 const participantName = (p: GiftParticipant) => (p.type === 'contact' ? fullName(p) : p.name);
 const participantFirst = (p: GiftParticipant) => (p.type === 'contact' ? p.first_name : p.name);
 
-/** A gift in a line: its title, or «Bilde» when it is only a photo. */
+/**
+ * A gift in a line: its title, or «Bilde» when it is only a photo. A shop's link saved as the
+ * title (pasted before the field read links) is shown as the name in its address.
+ */
 export function giftTitle(g: Pick<GiftCard, 'title' | 'image'>): string {
+  if (isUrl(g.title)) return nameFromUrl(g.title);
   return g.title || (g.image ? t('gifts.planner.got.photoOnly') : t('gifts.planner.untitled'));
+}
+
+/** The shop a gift is from («europris.no»): its product's link, or a link saved as the title. */
+export function giftShop(g: Pick<GiftCard, 'title' | 'shop'>): string | null {
+  if (g.shop || !isUrl(g.title)) return g.shop;
+  try {
+    return new URL(g.title.trim()).hostname.replace(/^www./, '');
+  } catch {
+    return null;
+  }
 }

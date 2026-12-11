@@ -251,6 +251,8 @@ export function nameFromUrl(link: string): string {
       .filter(Boolean);
     // A product number at the end of the name («…-tastatur-p1109235») goes too.
     while (words.length > 1 && PRODUCT_ID.test(words.at(-1) ?? '')) words.pop();
+    // A shop's mark for a product page at the start («/p-ledlykt-3-stk-…», Europris) too.
+    if (words.length > 2 && /^[bcdfghj-np-tv-z]$/i.test(words[0] ?? '')) words.shift();
     const name = capitals(words).join(' ');
     // A part with a number left in it («1234567_1_style») is the shop's, not a name.
     const id =

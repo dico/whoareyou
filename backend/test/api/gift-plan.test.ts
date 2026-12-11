@@ -131,6 +131,36 @@ describe('recipients', () => {
     expect((await plan()).shared_ideas.map((g) => g.uuid)).toEqual([shared]);
   });
 
+  it('ideas for no one are kept from year to year, on every plan, and on no one’s row', async () => {
+    const birthday = (
+      await as(ola).post('/api/gifts/events').send({ name: 'Bursdag', event_type: 'birthday', event_date: '2020-05-01' }).expect(201)
+    ).body.uuid as string;
+    const bank = await gift({ title: 'Brettspill', price: 499, visibility: 'shared' });
+    const old = await gift({ title: 'Lommelykt', event_uuid: birthday, visibility: 'shared' });
+    // An old gift whose recipient is gone is not an idea.
+    const given = await gift({ title: 'Gitt for lenge siden', event_uuid: birthday, status: 'given', visibility: 'shared' });
+    for (const query of [`?event=${event}`, `?event=${lastYear}`, `?event=${birthday}`]) {
+      const ids = (await plan(ola, query)).shared_ideas.map((g) => g.uuid);
+      expect(ids).toEqual(expect.arrayContaining([bank, old]));
+      expect(ids).not.toContain(given);
+    }
+    const now = await plan();
+    expect(now.recipients.flatMap((r) => r.gifts).some((g) => g.uuid === bank)).toBe(false);
+    expect(now.people.flatMap((p) => p.gifts).some((g) => g.uuid === bank)).toBe(false);
+    await as(ola).delete(`/api/gifts/orders/${bank}`).expect(200);
+    await as(ola).delete(`/api/gifts/orders/${old}`).expect(200);
+    expect((await plan()).shared_ideas.map((g) => g.uuid)).not.toContain(bank);
+  });
+
+  it('a private idea for no one is its maker’s alone, until it is shared', async () => {
+    const mine = await gift({ title: 'Bare for Ola', visibility: 'private' });
+    expect((await plan()).shared_ideas.map((g) => g.uuid)).toContain(mine);
+    expect((await plan(kari)).shared_ideas.map((g) => g.uuid)).not.toContain(mine);
+    await as(ola).put(`/api/gifts/orders/${mine}`).send({ visibility: 'shared' }).expect(200);
+    expect((await plan(kari)).shared_ideas.map((g) => g.uuid)).toContain(mine);
+    await as(ola).delete(`/api/gifts/orders/${mine}`).expect(200);
+  });
+
   it('a family member on the list does not see it, the others do', async () => {
     await as(kari)
       .post(`/api/gifts/events/${event}/recipients`)

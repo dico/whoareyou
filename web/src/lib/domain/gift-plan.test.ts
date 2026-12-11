@@ -4,6 +4,8 @@ import {
   byGiver,
   byRecipient,
   familyFromText,
+  giftShop,
+  giftTitle,
   giftValuesFor,
   giverless,
   householdGivers,
@@ -136,5 +138,15 @@ describe('«Fra»: the whole household', () => {
     ];
     expect(giverless({ gifts }, 'e1').map((g) => g.uuid)).toEqual(['a']);
     expect(noGiver(mine)).toBe(true);
+  });
+});
+
+describe('a shop link saved as the title', () => {
+  const url = 'https://www.europris.no/p-ledlykt-3-stk-m-sotet-glass-wood-base-212170';
+  it('shows the name in the address, and the shop', () => {
+    expect(giftTitle({ title: url, image: null })).toBe('Ledlykt 3 stk m sotet glass wood base');
+    expect(giftShop({ title: url, shop: null })).toBe('europris.no');
+    expect(giftTitle({ title: 'Lego', image: null })).toBe('Lego');
+    expect(giftShop({ title: 'Lego', shop: 'xxl.no' })).toBe('xxl.no');
   });
 });

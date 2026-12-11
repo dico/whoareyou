@@ -3,7 +3,9 @@
   when it is, and ⋯ for the rare things. Then «Gitt | Fått» and one line: what is spent of the
   budget, or what the family got. «Gitt» is the recipients, a row each: the picked gift, the
   budget (changed right in the row) and the status in five steps; a row opens in place, on a
-  phone in a sheet. Under them «Legg til mottaker», and the grid for everyone at once.
+  phone in a sheet. Under them «Legg til mottaker», «Idéer uten mottaker» (SharedIdeas: found
+  in a shop, kept from year to year, given to someone later; also in ⋯), and the grid for
+  everyone at once.
   «Fått» has the same shape: a card per family member with a row per gift (ReceivedNotes),
   and the bar says how many gifts from how many givers, with «Per mottaker | Per giver».
   The occasion's page under Gaver › Anledninger (/gifts/events/<uuid>; /gifts leads here for
@@ -91,6 +93,7 @@
   import { productPeekState } from './product-peek.svelte.ts';
   import ReceivedNotes from './ReceivedNotes.svelte';
   import RecipientSheet from './RecipientSheet.svelte';
+  import SharedIdeas from './SharedIdeas.svelte';
   import SharedIdeasSheet from './SharedIdeasSheet.svelte';
   import SwapProductSheet from './SwapProductSheet.svelte';
   import TakeOverSheet from './TakeOverSheet.svelte';
@@ -720,6 +723,7 @@
         </div>
       </div>
     </Card>
+    {#if data.shared_ideas.length}{@render ideaBank()}{/if}
   {:else}
     <div class="head" aria-hidden="true">
       <span></span><span></span>
@@ -751,9 +755,32 @@
     <button type="button" class="add-row" onclick={() => (addOpen = true)}>
       <Plus />{t('gifts.planner.addRecipient')}
     </button>
+    {@render ideaBank()}
     <PlanGrid {recipients} onbudget={setBudget} oncomment={setComment} />
   {/if}
 {/if}
+
+<!-- «Idéer uten mottaker» under the rows: found in a shop, given to someone later. -->
+{#snippet ideaBank()}
+  {#if occasion && data}
+    <div class="bank">
+      <Card
+        title={t('gifts.planner.shared')}
+        icon={Lightbulb}
+        count={level !== 'hide' && data.shared_ideas.length ? data.shared_ideas.length : undefined}
+        pad
+      >
+        <p class="lead">{t('gifts.planner.sharedLead')}</p>
+        <SharedIdeas
+          event={occasion.uuid}
+          ideas={data.shared_ideas}
+          {recipients}
+          family={data.family}
+        />
+      </Card>
+    </div>
+  {/if}
+{/snippet}
 
 {#if occasion}
   <RecipientSheet bind:open={addOpen} onadd={add} />
@@ -1051,6 +1078,16 @@
   .add-row :global(.lucide) {
     width: 18px;
     height: 18px;
+  }
+
+  .bank {
+    margin-top: var(--s6);
+  }
+
+  .lead {
+    margin: 0 0 var(--s3);
+    color: var(--text-2);
+    font-size: var(--t-sm);
   }
 
   .sheet-top {

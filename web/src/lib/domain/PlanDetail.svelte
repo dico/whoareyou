@@ -1,6 +1,7 @@
 <!--
   An open recipient on the gift plan (draft 03c, C): the ideas with the picked ones marked
-  (more than one may be picked), a field for a new idea or a shop link, «Fra felles idéer…»,
+  (more than one may be picked), a field for a new idea or a shop link, «Fra idéer uten mottaker…»
+  (a hidden one only once «Vis» has shown it on the list),
   the note about them («Gjelder alle anledninger»: the person's own note), and «Tidligere år»
   folded to one line. In the row on a large screen, in a sheet on a phone. Each idea's ⋯ has
   «Endre gaven», «Dupliser» (the page opens GiftSheet: onedit, oncopy) and, with a product,
@@ -187,10 +188,14 @@
     }
   }
 
-  /** Shared ideas they do not have yet (the same product, or the same title). */
+  /**
+   * Ideas without a recipient they do not have yet (the same product, or the same title). A
+   * hidden one (SharedIdeas) only when «Vis» has shown it there: the family may be watching.
+   */
   const free = $derived(
     shared.filter(
       (s) =>
+        (s.visibility !== 'private' || giftVeil(`idea:${s.uuid}`, true) === 'none') &&
         !r.gifts.some(
           (g) => (s.product_uuid && g.product_uuid === s.product_uuid) || g.title === s.title
         )
@@ -198,7 +203,7 @@
   );
   const sharedItems: MenuItem[] = $derived(
     free.map((s) => ({
-      label: s.title,
+      label: giftTitle(s),
       hint: s.price
         ? t('gifts.planner.about', { amount: formatNumber(Number(s.price)) })
         : undefined,

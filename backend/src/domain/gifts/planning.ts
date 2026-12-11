@@ -348,10 +348,13 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
   const count = (state: PlanPerson['state']) => people.filter((p) => p.state === state).length;
   const loose = gifts.filter((g) => g.event_id === null && g.order_type === 'outgoing');
   const familyList = await familyPeople(ctx);
-  const list = await planRecipients(ctx, event, date, byId, outgoingHere, loose, family, familyList, {
-    honorees: (honorees.get(event.id) ?? []).map((h) => ({ id: h.id, uuid: h.uuid })),
-    upcoming: date >= now
-  });
+  const [list, bank] = await Promise.all([
+    planRecipients(ctx, event, date, byId, outgoingHere, loose, family, familyList, {
+      honorees: (honorees.get(event.id) ?? []).map((h) => ({ id: h.id, uuid: h.uuid })),
+      upcoming: date >= now
+    }),
+    ideaBank(ctx, byId)
+  ]);
   return {
     occasion,
     occasions,
@@ -365,7 +368,7 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
       spent: outgoingHere.filter((g) => isReady(g.status)).reduce((sum, g) => sum + Number(g.price ?? 0), 0)
     },
     recipients: list.recipients,
-    shared_ideas: list.shared.map((g) => toCard(g, family)),
+    shared_ideas: bank.map((g) => toCard(g, family)),
     family: familyList,
     previous: before ? (occasions[events.indexOf(before)] ?? null) : null,
     money: {
@@ -374,6 +377,27 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
       planned: list.recipients.reduce((sum, r) => sum + r.planned, 0)
     }
   };
+}
+
+/**
+ * «Idéer uten mottaker»: ideas for no one yet (found in a shop), kept from year to year until
+ * someone deletes them. Every occasion's plan shows them all, with an occasion or without one
+ * (new ones have none), newest first. «Gi til …» copies one to a recipient, so it stays. Only
+ * ideas: an old gift whose recipient is gone is not one. A private idea is its maker's alone
+ * (visibleOrders).
+ */
+async function ideaBank(ctx: MemberCtx, byId: ReadonlyMap<number, EventRow>): Promise<Gift[]> {
+  return loadGifts(ctx, byId, (q) =>
+    q
+      .where('gift_orders.order_type', 'outgoing')
+      .where('gift_orders.status', 'idea')
+      .whereNull('gift_orders.recipient_id')
+      .whereNotExists(
+        db('gift_order_participants as for_whom')
+          .whereRaw('for_whom.order_id = gift_orders.id')
+          .whereNot('for_whom.role', 'giver')
+      )
+  );
 }
 
 // ── The list (draft 03c) ────────────────────────────────────────────────────
@@ -420,7 +444,7 @@ type Draft = {
  * Who is on the occasion's list, with their gifts and ideas: the rows of
  * gift_event_recipients in their order, then anyone who has a gift here without a row (from
  * v1, say). A row with the caller in it is left out, so the surprise holds. Gifts with no
- * recipient are the occasion's shared ideas.
+ * recipient are not on it: the ideas among them are in the bank (ideaBank).
  */
 async function planRecipients(
   ctx: MemberCtx,
@@ -433,7 +457,7 @@ async function planRecipients(
   familyList: readonly GiftFamilyPerson[],
   /** The occasion's honorees (on the list without a row), and whether it is still to come. */
   extra: { honorees: readonly { id: number; uuid: string }[]; upcoming: boolean }
-): Promise<{ recipients: PlanRecipient[]; shared: Gift[] }> {
+): Promise<{ recipients: PlanRecipient[] }> {
   const { selfId, groups: myGroups } = await surpriseSubject(ctx);
   // Until the occasion is over, a row with the caller in it is left out (the surprise rule).
   const secret = selfId !== null && !isRevealed(event.event_date);
@@ -489,7 +513,6 @@ async function planRecipients(
     listRows.push({ id: r.id, members: refs.map((m) => (m.type === 'contact' ? contactKey(m.uuid) : groupKey(m.uuid))) });
   }
 
-  const shared: Gift[] = [];
   const virtual = new Map<string, Draft>();
   for (const g of here) {
     if (g.recipient_id !== null && hidden.has(g.recipient_id)) continue;
@@ -498,7 +521,8 @@ async function planRecipients(
     if (id !== null) {
       drafts.get(String(id))?.gifts.push(g);
     } else if (!keys.length) {
-      shared.push(g);
+      // For no one: an idea in the bank (ideaBank), or an old gift whose recipient is gone.
+      continue;
     } else {
       const key = virtualKey(keys);
       let draft = virtual.get(key);
@@ -614,7 +638,7 @@ async function planRecipients(
       past: past(keys)
     });
   }
-  return { recipients, shared };
+  return { recipients };
 }
 
 /**
