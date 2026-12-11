@@ -152,6 +152,7 @@
 <style>
   .list {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     margin: 0 0 var(--s3);
     padding: 0;
     list-style: none;
@@ -164,6 +165,10 @@
     min-height: var(--tap);
     padding: var(--s1) var(--s2);
     border-radius: var(--radius-md);
+  }
+
+  li > :global(:not(.who)) {
+    flex-shrink: 0;
   }
 
   li:hover {
