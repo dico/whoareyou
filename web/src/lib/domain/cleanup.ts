@@ -411,5 +411,7 @@ export function issueReason(issue: ConsistencyIssue): string {
       b: fullName(issue.contact2) + years(issue.contact2)
     });
   }
+  if ((issue.reason ?? 'generation') === 'generation' && issue.severity === 'low')
+    return t('cleanup.relations.oneAgainstOne');
   return t(`consistency.reasons.${issue.reason ?? 'generation'}`);
 }

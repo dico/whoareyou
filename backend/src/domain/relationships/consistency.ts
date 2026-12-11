@@ -26,7 +26,10 @@ type Row = {
   type: string;
 };
 
-type Reversed = Map<number, { reason: 'birth_year' | 'generation' | 'pet'; severity: 'high' | 'medium' }>;
+type Reversed = Map<
+  number,
+  { reason: 'birth_year' | 'generation' | 'pet'; severity: 'high' | 'medium' | 'low'; evidence?: number[] }
+>;
 
 const SEVERITY = { high: 0, medium: 1, low: 2 } as const;
 
@@ -67,16 +70,25 @@ export function issuesIn(rows: readonly Row[]): ConsistencyIssue[] {
     }
   }
 
-  // Rows that only fit the family (or the birth years) the other way round
+  // Rows that only fit the family (or the birth years) the other way round, with the rows
+  // that say so
   const reversed = findReversedRelationships(rows) as Reversed;
   const byRel = new Map(issues.map((i) => [i.rel_id, i]));
+  const rowById = new Map(rows.map((r) => [r.rel_id, r]));
+  const evidenceOf = (ids: number[] | undefined) =>
+    ids
+      ?.map((id) => rowById.get(id))
+      .filter((r): r is Row => !!r)
+      .map((r) => ({ rel_id: r.rel_id, contact1: person(r, 1), contact2: person(r, 2), rel_type: r.type }));
   for (const r of rows) {
     const hit = reversed.get(r.rel_id);
     if (!hit) continue;
+    const evidence = evidenceOf(hit.evidence);
     const existing = byRel.get(r.rel_id);
     if (existing) {
       existing.suggest_swap = true;
       existing.reason = existing.reason ?? hit.reason;
+      if (evidence && !existing.evidence) existing.evidence = evidence;
       continue;
     }
     issues.push({
@@ -88,7 +100,8 @@ export function issuesIn(rows: readonly Row[]): ConsistencyIssue[] {
       contact1: person(r, 1),
       contact2: person(r, 2),
       rel_type: r.type,
-      message: `${r.c2_first} is stored as ${r.type} of ${r.c1_first}; the family suggests the reverse`
+      message: `${r.c2_first} is stored as ${r.type} of ${r.c1_first}; the family suggests the reverse`,
+      ...(evidence ? { evidence } : {})
     });
   }
   return issues.sort((a, b) => SEVERITY[a.severity] - SEVERITY[b.severity]);

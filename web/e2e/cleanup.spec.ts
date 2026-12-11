@@ -459,6 +459,53 @@ test('a relationship stored the wrong way round is turned around, at once and wi
   ]);
 });
 
+test('a guess from the rest of the family lists the rows it builds on, with links to the people', async ({
+  page
+}) => {
+  await fakeCleanup(page);
+  const rune = person('p-rune', 'Rune', 'Haugen', 1979);
+  const myrtel = person('p-myrtel', 'Myrtel', 'Haugen');
+  const hege = person('p-hege', 'Hege', 'Stavnesli');
+  // Registered last, so it answers before fakeCleanup's route
+  await page.route('**/api/relationships/consistency', (route) =>
+    route.fulfill({
+      json: {
+        issues: [
+          {
+            type: 'direction',
+            severity: 'low',
+            rel_id: 8,
+            contact1: myrtel,
+            contact2: rune,
+            rel_type: 'parent',
+            message: 'Rune is stored as parent of Myrtel; the family suggests the reverse',
+            reason: 'generation',
+            suggest_swap: true,
+            evidence: [
+              { rel_id: 9, contact1: hege, contact2: myrtel, rel_type: 'parent' },
+              { rel_id: 10, contact1: rune, contact2: hege, rel_type: 'spouse' }
+            ]
+          }
+        ]
+      }
+    })
+  );
+  await page.goto('/settings/cleanup?tab=relations');
+
+  await expect(
+    page.getByText('Én annen relasjon tilsier motsatt retning. En av dem er feil.')
+  ).toBeVisible();
+  const builtOn = page.getByRole('list', { name: 'Bygger på' });
+  await expect(builtOn.getByRole('listitem')).toHaveText([
+    'Myrtel Haugen er registrert som forelder til Hege Stavnesli',
+    'Hege Stavnesli er registrert som ektefelle til Rune Haugen'
+  ]);
+  await expect(builtOn.getByRole('link', { name: 'Hege Stavnesli' }).first()).toHaveAttribute(
+    'href',
+    '/contacts/p-hege'
+  );
+});
+
 for (const [device, width] of WIDTHS) {
   test(`the same post twice, side by side at ${device} width`, async ({ page }) => {
     await fakePostDuplicates(page);

@@ -4301,6 +4301,8 @@
       "title": "Relationships that don't add up",
       "stored": "{sentence} (as stored)",
       "age": "The birth years don't fit: {b} and {a}.",
+      "oneAgainstOne": "One other relationship says it's the other way round. One of them is wrong.",
+      "evidence": "Based on",
       "swap": "Turn around",
       "remove": "Delete the relationship",
       "removeQuestion": "Delete the relationship: {sentence}?",

@@ -290,4 +290,36 @@ describe('family links and relationships', () => {
     expect(wrong).toMatchObject({ type: 'age', severity: 'high', rel_type: 'parent', suggest_swap: true });
     expect(wrong?.contact2.birth_year).toBe(1990);
   });
+
+  it('says which rows a guess from the rest of the family builds on, and leaves a plain fan alone', async () => {
+    const rune = await person({ first_name: 'Rune', last_name: 'Berg' });
+    const sval = await person({ first_name: 'Sval', last_name: 'Berg' });
+    const mica = await person({ first_name: 'Mica', last_name: 'Berg' });
+    const myrtel = await person({ first_name: 'Myrtel', last_name: 'Berg' });
+    const ella = await person({ first_name: 'Ella', last_name: 'Berg' });
+    await relate(sval, 'parent', rune);
+    await relate(mica, 'parent', rune);
+    await relate(ella, 'parent', rune); // Ella has no other rows: never judged
+    await relate(sval, 'sibling', myrtel);
+    await relate(mica, 'sibling', myrtel);
+    // Stored the wrong way round: «Myrtel is Rune's parent», but Myrtel is Sval's and Mica's sibling
+    await relate(rune, 'parent', myrtel);
+
+    const { issues } = strictly(ConsistencyIssues, (await as(ola).get('/api/relationships/consistency').expect(200)).body);
+    const berg = new Set([rune, sval, mica, myrtel, ella]);
+    const flagged = issues.filter((i) => berg.has(i.contact1.uuid));
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0]).toMatchObject({
+      type: 'direction',
+      reason: 'generation',
+      severity: 'medium',
+      suggest_swap: true,
+      contact1: { uuid: rune },
+      contact2: { uuid: myrtel },
+      rel_type: 'parent'
+    });
+    // «contact2 is contact1's rel_type», as stored
+    const said = flagged[0]?.evidence?.map((e) => `${e.contact2.first_name} ${e.rel_type} ${e.contact1.first_name}`);
+    expect(said).toEqual(['Rune parent Sval', 'Myrtel sibling Sval', 'Myrtel sibling Mica']);
+  });
 });

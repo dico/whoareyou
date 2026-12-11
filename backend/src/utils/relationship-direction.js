@@ -11,12 +11,28 @@
  *   stepparent  gen(B) = gen(A) - 1
  *   spouse, sibling, cousin, partner, … gen(B) = gen(A)
  *
- * We give every person a generation by weighted voting over all their
- * relationships (per connected family), then flag directional rows that only
- * fit the family if they are reversed. Birth years are the strongest
- * evidence: a row whose birth years contradict it is flagged even when the
- * graph is unsure, and such rows weigh 5× in the vote — without that, a batch
- * of rows reversed the same way can outvote the correct ones.
+ * Birth years first: a row whose birth years contradict it is flagged
+ * ('birth_year', high), and one they confirm is left alone. Such rows weigh 5×
+ * in the family vote below — without that, a batch of rows reversed the same
+ * way can outvote the correct ones.
+ *
+ * Without birth years ('generation'), a row is judged by the rest of the
+ * family: leave the row out, give every person a generation by weighted voting
+ * over their other relationships, and flag the row only when
+ *   - both ends are still connected, and each end's generation is decided by a
+ *     strict majority of its other relationships (no tie), and
+ *   - that puts the two exactly the reverse way of the row, and
+ *   - the answer is the same whichever end the vote is anchored at, so it does
+ *     not hinge on the order people were reached in.
+ * So a row whose end has no other relationships (a plain fan of children
+ * under one parent) is never flagged. When the rest only just outweighs the
+ * row — one relationship against this one, a tie if the row itself counted —
+ * the finding is 'low': one of the two is wrong, and both are listed, each
+ * with the other as evidence. Otherwise 'medium'.
+ *
+ * Each 'generation' finding carries `evidence`: up to three rel_ids of the
+ * rows that make the reverse fit — the shortest chain of them from one end to
+ * the other first, then other rows that hold the ends where they are.
  *
  * No birth years are required; they only make it more certain.
  *
@@ -24,12 +40,13 @@
  * likely reversed (pets are usually stored with a first name only).
  *
  * @param {Array<{rel_id, c1_id, c2_id, type, c1_birth, c2_birth, c1_last, c2_last}>} rels
- * @returns {Map<number, {reason: 'birth_year'|'generation'|'pet', severity: 'high'|'medium'}>}
+ * @returns {Map<number, {reason: 'birth_year'|'generation'|'pet', severity: 'high'|'medium'|'low', evidence?: number[]}>}
  */
 const DIRECTIONAL = { parent: -1, grandparent: -2, uncle_aunt: -1, stepparent: -1 };
 const SAME_GENERATION = new Set(['spouse', 'sibling', 'cousin', 'partner', 'cohabitant', 'boyfriend_girlfriend', 'ex']);
 // Minimum age gap (years) before birth years count as evidence
 const MIN_GAP = { parent: 12, grandparent: 30, uncle_aunt: 1, stepparent: 1 };
+const MAX_EVIDENCE = 3;
 
 function birthEvidence(r) {
   if (!r.c1_birth || !r.c2_birth) return 0;
@@ -59,9 +76,121 @@ export function findReversedRelationships(rels) {
   const link = (a, e) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push(e); };
   for (const e of edges) { link(e.r.c1_id, e); link(e.r.c2_id, e); }
 
-  // Per connected family: anchor the best-connected person at 0, spread
-  // outwards, then re-vote until stable.
-  const gen = new Map();
+  const other = (e, n) => (e.r.c1_id === n ? e.r.c2_id : e.r.c1_id);
+  // Where edge e puts n, given the generation of its other end
+  const placeOf = (e, n, gOther) => (e.r.c1_id === n ? gOther - e.d : gOther + e.d);
+
+  /** n's votes from its edges except `skip`: generation → { w, edges }. */
+  function votesAt(n, gen, skip) {
+    const votes = new Map();
+    for (const e of adj.get(n)) {
+      if (e === skip) continue;
+      const g0 = gen.get(other(e, n));
+      if (g0 === undefined) continue;
+      const g = placeOf(e, n, g0);
+      const v = votes.get(g) ?? { w: 0, edges: [] };
+      v.w += e.w;
+      v.edges.push(e);
+      votes.set(g, v);
+    }
+    return votes;
+  }
+
+  const tally = new Map(); // settle's scratch: generation → weight
+
+  /**
+   * Re-vote the people in `queue` (not `pinned`, and not over `skip`), and again whoever
+   * has a neighbour that moved, until stable. A tie keeps the generation one has.
+   */
+  function settle(gen, queue, pinned, skip) {
+    const queued = new Set(queue);
+    const limit = 50 * gen.size;
+    for (let i = 0; i < queue.length && i < limit; i++) {
+      const n = queue[i];
+      queued.delete(n);
+      let best, bestW = 0, tie = false;
+      for (const e of adj.get(n)) {
+        if (e === skip) continue;
+        const g0 = gen.get(other(e, n));
+        if (g0 === undefined) continue;
+        const g = placeOf(e, n, g0);
+        const w = (tally.get(g) ?? 0) + e.w;
+        tally.set(g, w);
+        if (w > bestW) { best = g; bestW = w; tie = false; } else if (w === bestW && g !== best) tie = true;
+      }
+      tally.clear();
+      if (best === undefined || tie || gen.get(n) === best) continue;
+      gen.set(n, best);
+      for (const e of adj.get(n)) {
+        const o = other(e, n);
+        if (e === skip || o === pinned || queued.has(o) || !gen.has(o)) continue;
+        queued.add(o);
+        queue.push(o);
+      }
+    }
+    return gen;
+  }
+
+  /** Generations of everyone reachable from `root` (at 0) without `skip`: spread out, then settle. */
+  function label(root, skip) {
+    const gen = new Map([[root, 0]]);
+    const order = [root];
+    for (let i = 0; i < order.length; i++) {
+      const n = order[i];
+      for (const e of adj.get(n)) {
+        if (e === skip) continue;
+        const o = other(e, n);
+        if (gen.has(o)) continue;
+        gen.set(o, placeOf(e, o, gen.get(n)));
+        order.push(o);
+      }
+    }
+    return settle(gen, order.slice(1), root, skip);
+  }
+
+  /**
+   * The rest of the family's verdict on edge e, the vote anchored at `root`:
+   * null unless both ends are decided by a strict majority and that is the reverse.
+   */
+  function verdict(e, root) {
+    const a = e.r.c1_id, b = e.r.c2_id;
+    const gen = label(root, e);
+    const ga = gen.get(a), gb = gen.get(b);
+    if (ga === undefined || gb === undefined || gb - ga !== -e.d) return null;
+    const ends = [];
+    for (const n of [a, b]) {
+      const votes = votesAt(n, gen, e);
+      const [top, next] = [...votes.entries()].sort((x, y) => y[1].w - x[1].w);
+      if (!top || top[0] !== gen.get(n) || (next && next[1].w === top[1].w)) return null;
+      // Would the rest still win with the row's own vote counted?
+      const own = votes.get(placeOf(e, n, gen.get(other(e, n))));
+      ends.push({ n, top: top[1], clear: top[1].w > (own?.w ?? 0) + e.w });
+    }
+    return { gen, ends };
+  }
+
+  /** The shortest chain of rows that fit `gen` from e's c1 to its c2, without e itself. */
+  function chain(gen, e) {
+    const a = e.r.c1_id, b = e.r.c2_id;
+    const fits = x => x !== e && gen.get(x.r.c2_id) - gen.get(x.r.c1_id) === x.d;
+    const via = new Map([[a, null]]);
+    const queue = [a];
+    while (queue.length && !via.has(b)) {
+      const n = queue.shift();
+      for (const x of adj.get(n)) {
+        const o = other(x, n);
+        if (via.has(o) || !fits(x)) continue;
+        via.set(o, x);
+        queue.push(o);
+      }
+    }
+    if (!via.has(b)) return [];
+    const path = [];
+    for (let n = b; n !== a; n = other(via.get(n), n)) path.unshift(via.get(n));
+    return path;
+  }
+
+  // Per connected family of at least three people
   const visited = new Set();
   for (const start of adj.keys()) {
     if (visited.has(start)) continue;
@@ -72,57 +201,43 @@ export function findReversedRelationships(rels) {
       const n = stack.pop();
       comp.push(n);
       for (const e of adj.get(n)) {
-        const o = e.r.c1_id === n ? e.r.c2_id : e.r.c1_id;
+        const o = other(e, n);
         if (!visited.has(o)) { visited.add(o); stack.push(o); }
       }
     }
     if (comp.length < 3) continue; // too small to say anything
 
+    // A family where every row fits one set of generations has nothing to flag
     const weight = n => adj.get(n).reduce((s, e) => s + e.w, 0);
-    const root = comp.reduce((a, b) => (weight(b) > weight(a) ? b : a));
-    gen.set(root, 0);
-    const queue = [root];
-    while (queue.length) {
-      const n = queue.shift();
-      for (const e of adj.get(n)) {
-        const isC1 = e.r.c1_id === n;
-        const o = isC1 ? e.r.c2_id : e.r.c1_id;
-        if (gen.has(o)) continue;
-        gen.set(o, gen.get(n) + (isC1 ? e.d : -e.d));
-        queue.push(o);
-      }
-    }
-    for (let iter = 0; iter < 50; iter++) {
-      let changed = false;
-      for (const n of comp) {
-        if (n === root) continue;
-        const votes = new Map();
-        for (const e of adj.get(n)) {
-          const isC1 = e.r.c1_id === n;
-          const o = isC1 ? e.r.c2_id : e.r.c1_id;
-          if (!gen.has(o)) continue;
-          const g = isC1 ? gen.get(o) - e.d : gen.get(o) + e.d;
-          votes.set(g, (votes.get(g) || 0) + e.w);
-        }
-        const ranked = [...votes.entries()].sort((a, b) => b[1] - a[1]);
-        if (!ranked.length || (ranked[1] && ranked[1][1] === ranked[0][1])) continue;
-        if (gen.get(n) !== ranked[0][0]) { gen.set(n, ranked[0][0]); changed = true; }
-      }
-      if (!changed) break;
+    const root = comp.reduce((x, y) => (weight(y) > weight(x) ? y : x));
+    const whole = label(root, null);
+    const inComp = new Set(comp);
+    const compEdges = edges.filter(e => inComp.has(e.r.c1_id));
+    if (compEdges.every(e => whole.get(e.r.c2_id) - whole.get(e.r.c1_id) === e.d)) continue;
+
+    for (const e of compEdges) {
+      if (!(e.r.type in DIRECTIONAL) || e.ev !== 0) continue;
+      // An end with no other relationships leaves nothing to judge by
+      if (adj.get(e.r.c1_id).length < 2 || adj.get(e.r.c2_id).length < 2) continue;
+      const fromA = verdict(e, e.r.c1_id);
+      if (!fromA) continue;
+      const fromB = verdict(e, e.r.c2_id);
+      if (!fromB) continue;
+      const clear = fromA.ends.every(x => x.clear) && fromB.ends.every(x => x.clear);
+
+      // Evidence: the shortest chain of fitting rows from one end to the other, then
+      // the other rows holding the ends where they are, the less certain end first.
+      const ends = [fromA.ends[1], fromA.ends[0]].sort((x, y) => x.top.w - y.top.w);
+      const evidence = [...new Set([...chain(fromA.gen, e), ...ends.flatMap(x => x.top.edges)])]
+        .slice(0, MAX_EVIDENCE)
+        .map(x => x.r.rel_id);
+
+      result.set(e.r.rel_id, { reason: 'generation', severity: clear ? 'medium' : 'low', evidence });
     }
   }
 
   for (const e of edges) {
-    if (!(e.r.type in DIRECTIONAL)) continue;
-    const expected = DIRECTIONAL[e.r.type];
-    if (e.ev === -1) {
-      result.set(e.r.rel_id, { reason: 'birth_year', severity: 'high' });
-      continue;
-    }
-    if (e.ev === 1) continue; // birth years confirm the stored direction
-    const g1 = gen.get(e.r.c1_id), g2 = gen.get(e.r.c2_id);
-    if (g1 === undefined || g2 === undefined) continue;
-    if (g2 - g1 === -expected) result.set(e.r.rel_id, { reason: 'generation', severity: 'medium' });
+    if (e.ev === -1) result.set(e.r.rel_id, { reason: 'birth_year', severity: 'high' });
   }
 
   for (const r of rels) {

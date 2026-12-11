@@ -4301,6 +4301,8 @@
       "title": "Relasjoner som ikke stemmer",
       "stored": "{sentence} (slik den er lagret)",
       "age": "Fødselsårene passer ikke: {b} og {a}.",
+      "oneAgainstOne": "Én annen relasjon tilsier motsatt retning. En av dem er feil.",
+      "evidence": "Bygger på",
       "swap": "Snu",
       "remove": "Slett relasjonen",
       "removeQuestion": "Slette relasjonen: {sentence}?",

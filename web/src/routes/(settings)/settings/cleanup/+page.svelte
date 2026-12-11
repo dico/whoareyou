@@ -3,7 +3,8 @@
   the same, merged in a sheet that shows what the merge will do. Adresser: the same address
   stored more than once. Familie: family links that seem to be missing, answered «Ja» or «Nei»
   (or added as another kind from ⋯: a stepparent, not a parent). Relasjoner: rows that do not
-  add up, turned around or deleted. Like innlegg: the same moment stored once per child (the
+  add up, turned around or deleted; a guess from the rest of the family lists the rows it builds
+  on («Bygger på»). Like innlegg: the same moment stored once per child (the
   MomentGarden import), with a small picture when it has photos; a row opens the copies side by
   side (PostDuplicatesSheet), and they are merged into the oldest post. Like grupper: two
   groups with the same name, side by side, merged in a sheet where you choose which stays. Merging and deleting ask first and say
@@ -432,6 +433,10 @@
   </a>
 {/snippet}
 
+{#snippet nameLink(p: CleanupPerson)}
+  <a class="name-link" href={personHref(p.uuid)} onclick={peekLink(p.uuid)}>{fullName(p)}</a>
+{/snippet}
+
 {#snippet groupWho(g: CleanupGroup & { type?: string })}
   <a class="who" href={groupHref(g.uuid)}>
     <IconTile icon={groupIcon(g.type ?? 'other')} src={mediaUrl(g.logo)} size="sm" />
@@ -858,6 +863,22 @@
                     </Tag>
                     {issueReason(issue)}
                   </span>
+                  {#if issue.evidence?.length}
+                    <span class="evidence">
+                      <span class="evidence-head" aria-hidden="true">
+                        {t('cleanup.relations.evidence')}
+                      </span>
+                      <span role="list" aria-label={t('cleanup.relations.evidence')}>
+                        {#each issue.evidence as ev (ev.rel_id)}
+                          <span class="evidence-row" role="listitem">
+                            {@render nameLink(ev.contact2)}
+                            {t('consistency.isTypeOf', { type: typeWord(ev.rel_type) })}
+                            {@render nameLink(ev.contact1)}
+                          </span>
+                        {/each}
+                      </span>
+                    </span>
+                  {/if}
                 </span>
                 <span class="actions">
                   {#if issue.suggest_swap}
@@ -1009,6 +1030,34 @@
     gap: var(--s1) var(--s2);
     color: var(--text-2);
     font-size: var(--t-sm);
+  }
+
+  /* The rows a «Middels» or «Lav» guess builds on, in the same words as the row */
+  .evidence {
+    display: grid;
+    gap: var(--s1);
+    padding-inline-start: var(--s2);
+    border-inline-start: var(--hairline) solid var(--border);
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .evidence-head {
+    font-weight: 600;
+  }
+
+  .evidence-row {
+    display: block;
+  }
+
+  .name-link {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .name-link:hover {
+    text-decoration: underline;
   }
 
   .actions {

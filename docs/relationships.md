@@ -103,8 +103,10 @@ Stored in `dismissed_suggestions` table (tenant_id, contact1_id, contact2_id, su
 - Grandparent younger than grandchild
 - Spouse age gap > 40 years
 - **Reversed direction** ([utils/relationship-direction.js](../backend/src/utils/relationship-direction.js), `type: 'direction'`, `suggest_swap: true`). Works without birth years:
-  - Every person in a family (connected component, ≥ 3 people) gets a generation by weighted voting over all their rows: parent/uncle_aunt/stepparent = one step, grandparent = two, spouse/sibling/cousin/partner/… = same generation.
-  - A directional row that only fits if reversed is flagged (`reason: 'generation'`, medium). A row whose birth years contradict it (parent ≥ 12, grandparent ≥ 30, uncle/aunt ≥ 1 year) is flagged regardless (`reason: 'birth_year'`, high).
+  - A row whose birth years contradict it (parent ≥ 12, grandparent ≥ 30, uncle/aunt ≥ 1 year) is flagged (`reason: 'birth_year'`, high); one they confirm is left alone.
+  - Otherwise the row is judged by the rest of the family (`reason: 'generation'`): leave the row out, give everyone in the family (connected component, ≥ 3 people) a generation by weighted voting over their other rows (parent/uncle_aunt/stepparent = one step, grandparent = two, spouse/sibling/cousin/partner/… = same generation), and flag the row only if both ends are decided by a strict majority (no tie) and that puts them exactly the reverse way, whichever end the vote is anchored at. A row with an end that has no other rows (a plain fan of children under one parent) is never flagged.
+  - Severity: medium when the rest wins even with the row itself counted; low when it is one against one (a tie with the row counted, so either row may be the wrong one; both are usually listed, each as the other's evidence).
+  - `evidence`: up to three other rows that make the reverse fit (the shortest chain between the two ends first), shown under the message as «Bygger på» in the same words as the row, with links to the people.
   - Birth-year-backed rows weigh 5× in the vote — otherwise a batch of rows reversed the same way (common after adding many relatives from one person's page) outvotes the correct ones.
   - Pets: "B is A's owner" where B has no last name and A has one (`reason: 'pet'`).
   - An age issue for the same row gets `suggest_swap` instead of a second issue.

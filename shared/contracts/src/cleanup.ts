@@ -262,11 +262,21 @@ export type SuggestionDone = z.infer<typeof SuggestionDone>;
 export const IssuePerson = CleanupPerson.extend({ birth_year: z.number().int().nullable() });
 export type IssuePerson = z.infer<typeof IssuePerson>;
 
+/** Another relationship row, as stored: «contact2 is contact1's `rel_type`». */
+export const IssueRelation = z.object({
+  rel_id: z.number().int(),
+  contact1: IssuePerson,
+  contact2: IssuePerson,
+  rel_type: z.string()
+});
+export type IssueRelation = z.infer<typeof IssueRelation>;
+
 /**
  * A relationship row that looks wrong: «contact2 is contact1's `rel_type`» as stored.
  * self: someone related to themselves; duplicate: the same pair and type twice; age: the
  * birth years do not fit; direction: the family (or the birth years) says the other way
- * round, and `suggest_swap` says turning it around fixes it.
+ * round, and `suggest_swap` says turning it around fixes it. For `reason: 'generation'`,
+ * `evidence` is the few other rows (at most 3) that make the other way round fit.
  */
 export const ConsistencyIssue = z.object({
   type: z.enum(['self', 'duplicate', 'age', 'direction']),
@@ -278,7 +288,8 @@ export const ConsistencyIssue = z.object({
   /** v1's English sentence. v2 writes its own from the fields. */
   message: z.string(),
   reason: z.enum(['birth_year', 'generation', 'pet']).optional(),
-  suggest_swap: z.boolean().optional()
+  suggest_swap: z.boolean().optional(),
+  evidence: z.array(IssueRelation).optional()
 });
 export type ConsistencyIssue = z.infer<typeof ConsistencyIssue>;
 
