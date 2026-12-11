@@ -72,6 +72,16 @@ export function similarFirstNames(a: string, b: string): boolean {
   return short.every((w) => long.includes(w) || (w.length > 1 && long[0]!.startsWith(w)));
 }
 
+/**
+ * Whether the shorter full name's words are all words of the longer, whole («Geir Trang» and
+ * «Geir Trang Olsen»), not letters inside a word («Silja» is not «Siljan Vemunstad Andresen»).
+ */
+function sameWords(a: string, b: string): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  const words = long.split(/[\s-]+/);
+  return short.split(/[\s-]+/).every((w) => words.includes(w));
+}
+
 /** How alike two people are (0–100), and why; v1's rules and weights. */
 export function compare(
   a: Pick<Candidate, 'first_name' | 'last_name' | 'birth_year' | 'birth_month' | 'birth_day'>,
@@ -104,7 +114,7 @@ export function compare(
       score += 50;
       reasons.push('similar_first_name');
     }
-  } else if (aFull.length > 3 && bFull.length > 3 && (aFull.includes(bFull) || bFull.includes(aFull))) {
+  } else if (aFull.length > 3 && bFull.length > 3 && sameWords(aFull, bFull)) {
     // The name split differently: "Geir Trang" + "Olsen" and "Geir" + "Trang"
     score += 60;
     reasons.push('similar_full_name');
@@ -164,6 +174,19 @@ export async function findDuplicates(anyCtx: Ctx): Promise<{ duplicates: Duplica
       avatarColumn()
     )) as Candidate[];
   const ids = people.map((p) => p.id);
+  // Pets (someone has them as «Eier»: the row A → B, owner, says B is A's owner, so A is the
+  // pet) are never the same as a person: «Silja» the pony is not «Siljan».
+  const pets = new Set(
+    ids.length
+      ? (
+          (await db('relationships')
+            .join('relationship_types', 'relationships.relationship_type_id', 'relationship_types.id')
+            .where('relationships.tenant_id', ctx.tenantId)
+            .where('relationship_types.name', 'owner')
+            .select('relationships.contact_id')) as { contact_id: number }[]
+        ).map((r) => r.contact_id)
+      : []
+  );
 
   const fields = ids.length
     ? ((await db('contact_fields')
@@ -198,6 +221,7 @@ export async function findDuplicates(anyCtx: Ctx): Promise<{ duplicates: Duplica
     for (let j = i + 1; j < people.length; j++) {
       const a = people[i]!;
       const b = people[j]!;
+      if (pets.has(a.id) !== pets.has(b.id)) continue;
       const { score, reasons } = compare(a, b, fieldsOf.get(a.id), fieldsOf.get(b.id));
       if (score < 50 || notSame.has(pairKey(a.id, b.id))) continue;
       duplicates.push({ contact1: person(a), contact2: person(b), score, reasons });

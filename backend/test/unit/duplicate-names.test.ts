@@ -29,3 +29,17 @@ describe('similar first names', () => {
     expect(result.score).toBe(0);
   });
 });
+
+describe('similar full names', () => {
+  const none = { birth_year: null, birth_month: null, birth_day: null };
+  it('are whole words, not letters inside a word: «Silja» is not «Siljan Vemunstad Andresen»', () => {
+    expect(
+      compare({ first_name: 'Silja', last_name: null, ...none }, { first_name: 'Siljan Vemunstad', last_name: 'Andresen', ...none })
+        .score
+    ).toBe(0);
+    expect(
+      compare({ first_name: 'Geir Trang', last_name: 'Olsen', ...none }, { first_name: 'Geir', last_name: 'Trang', ...none })
+        .reasons
+    ).toContain('similar_full_name');
+  });
+});
