@@ -600,7 +600,7 @@
         <div class="reach-rows">
           {#each reachRows as row (row.key)}
             <div class="reach-row">
-              <span class="reach-text"><b>{row.label}</b><small>{row.hint}</small></span>
+              <b class="reach-label">{row.label}</b>
               <IconButton
                 icon={Minus}
                 size="sm"
@@ -616,6 +616,7 @@
                 disabled={!canStep(1, row.which)}
                 onclick={() => stepReach(1, row.which)}
               />
+              <small class="reach-hint">{row.hint}</small>
             </div>
           {/each}
         </div>
@@ -957,23 +958,22 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* In the box: the toolbar's nowrap would push the hint under the − and + */
   .reach-rows {
     display: grid;
-    gap: var(--s2);
+    gap: var(--s3);
+    white-space: normal;
   }
 
   .reach-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto 1.5em auto;
-    gap: var(--s1);
+    column-gap: var(--s1);
     align-items: center;
   }
 
-  .reach-text {
-    display: grid;
-  }
-
-  .reach-text small {
+  .reach-hint {
+    grid-column: 1 / -1;
     color: var(--text-2);
     font-size: var(--t-xs);
   }
