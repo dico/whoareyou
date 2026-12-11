@@ -2598,6 +2598,7 @@
       "got": "Received",
       "unknown": "Unknown",
       "us": "Us",
+      "noRecipient": "Idea without a recipient",
       "noHistory": "Nobody has given or received this yet",
       "noLinks": "No shop links yet.",
       "addLink": "Add link",

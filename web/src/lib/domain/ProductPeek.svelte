@@ -100,10 +100,17 @@
   /** «Gitt til Ola og Kari» or «Fått fra Mormor». */
   function whoOf(o: Order): string {
     const people = given(o) ? o.recipients : o.givers;
-    return people.length ? formatList(people.map(nameOf)) : t('gifts.productPage.unknown');
+    if (people.length) return formatList(people.map(nameOf));
+    // «Idéer uten mottaker» on the plan
+    return given(o) && o.status === 'idea'
+      ? t('gifts.productPage.noRecipient')
+      : t('gifts.productPage.unknown');
   }
 
-  /** «Gitt · Jul 2023», with the year when the occasion's name does not have it. */
+  /**
+   * «Gitt · Jul 2023», with the year when the occasion's name does not have it. «Gitt» only
+   * once it is given; before that the status beside it says where it is («Idé», «Kjøpt»).
+   */
   function whenOf(o: Order): string {
     const date = o.event_date ?? o.created_at;
     const year = date ? String(new Date(date).getFullYear()) : '';
@@ -112,7 +119,11 @@
         ? o.event_name
         : `${o.event_name} ${year}`.trim()
       : year;
-    const dir = given(o) ? t('gifts.productPage.given') : t('gifts.productPage.got');
+    const dir = !given(o)
+      ? t('gifts.productPage.got')
+      : o.status === 'given'
+        ? t('gifts.productPage.given')
+        : '';
     return [dir, what].filter(Boolean).join(' · ');
   }
 

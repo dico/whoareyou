@@ -223,9 +223,12 @@
                   />
                 {/snippet}
                 <span class="when">
-                  <span class="dir">
-                    {given(o) ? t('gifts.productPage.given') : t('gifts.productPage.got')}
-                  </span>
+                  <!-- «Gitt» once it is given; before that the status at the end says where it is -->
+                  {#if !given(o) || o.status === 'given'}
+                    <span class="dir">
+                      {given(o) ? t('gifts.productPage.given') : t('gifts.productPage.got')}
+                    </span>
+                  {/if}
                   {when(o)}
                 </span>
                 <span class="flow">
@@ -239,7 +242,12 @@
                     hidden={Boolean(secret)}
                     label={t('gifts.planner.secret', { name: secret ?? '' })}
                   >
-                    {@render people(o.recipients, t('gifts.productPage.unknown'))}
+                    {@render people(
+                      o.recipients,
+                      given(o) && o.status === 'idea'
+                        ? t('gifts.productPage.noRecipient')
+                        : t('gifts.productPage.unknown')
+                    )}
                   </Secret>
                 </span>
                 {#snippet end()}
