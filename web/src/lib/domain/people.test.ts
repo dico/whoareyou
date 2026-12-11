@@ -194,6 +194,7 @@ describe('filters and counts', () => {
     expect(isMissing(ola, 'birthday')).toBe(false);
     expect(isMissing(ase, 'birthday')).toBe(true);
     expect(isMissing(marte, 'birthday')).toBe(false); // not family
+    expect(isMissing({ ...ase, pet: true }, 'birthday')).toBe(false); // a pet is not asked
     expect(isMissing(ase, 'photo')).toBe(false);
     expect(isMissing(marte, 'howwemet')).toBe(true);
     expect(isMissing(mona, 'howwemet')).toBe(false);

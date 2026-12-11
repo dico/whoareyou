@@ -195,7 +195,8 @@ export function searchText(p: DirectoryPerson, groupNames: ReadonlyMap<string, s
 export function isMissing(p: DirectoryPerson, missing: Missing): boolean {
   switch (missing) {
     case 'birthday':
-      return p.family && !p.deceased_date && !(p.birth_day && p.birth_month);
+      // Pets have no birthday to remember (as a rule): not asked for.
+      return p.family && !p.pet && !p.deceased_date && !(p.birth_day && p.birth_month);
     case 'photo':
       return !p.avatar;
     case 'howwemet':

@@ -71,7 +71,9 @@ async function loadCloseness(ctx: MemberCtx, contacts: readonly ContactRow[], gr
       contacts.filter((c) => c.how_we_met?.trim()).map((c) => [c.id, c.how_we_met as string])
     )
   });
-  return { selfId, closeness, memberships };
+  // A row «owner» (pet → owner) makes contactId a pet: no birthday asked for, and so on.
+  const pets = new Set(edges.filter((e) => e.type === 'owner').map((e) => e.contactId));
+  return { selfId, closeness, memberships, pets };
 }
 
 /** Puts names on the ids in a context line. */
@@ -209,7 +211,7 @@ export async function loadCircle(ctx: MemberCtx) {
       .where('tenant_id', ctx.tenantId)
       .select('id', 'uuid', 'name', 'type', 'is_followed', 'logo_path') as Promise<GroupRow[]>
   ]);
-  const { selfId, closeness, memberships } = await loadCloseness(ctx, contacts, groups);
+  const { selfId, closeness, memberships, pets } = await loadCloseness(ctx, contacts, groups);
   const people = new Map(contacts.map((c) => [c.id, c]));
   const groupById = new Map(groups.map((g) => [g.id, g]));
   return {
@@ -220,6 +222,7 @@ export async function loadCircle(ctx: MemberCtx) {
     memberships,
     people,
     groupById,
+    pets,
     /** The context line for one person, with names on it. */
     contextOf: (id: number) => describe(closeness.context(id), people, groupById)
   };
@@ -291,6 +294,7 @@ export async function directory(anyCtx: Ctx): Promise<ContactDirectory> {
         tagged_by_me_at: mentions.get(c.id)?.mineAt ?? null,
         inner: home.has(c.id) || closeness.family.get(c.id) === 1,
         has_how_we_met: Boolean(c.how_we_met?.trim()),
+        ...(circle.pets.has(c.id) ? { pet: true } : {}),
         added_at: seen.get(c.id)?.added ?? null,
         viewed_at: seen.get(c.id)?.viewed ?? null
       })),

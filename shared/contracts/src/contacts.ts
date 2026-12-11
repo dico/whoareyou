@@ -96,6 +96,8 @@ export const DirectoryPerson = z.object({
   /** Lives with you, or is one family step away (partner, parent, child, sibling). */
   inner: z.boolean().optional(),
   has_how_we_met: z.boolean(),
+  /** Has an owner (relationship «owner»): an animal, not asked for a birthday. */
+  pet: z.boolean().optional(),
   /** When they were added (the «Nyeste» sort, v1's «Nylig lagt til»). */
   added_at: Timestamp.nullable(),
   /** When you last opened their page (per user, contact_views): «Sist sett». */

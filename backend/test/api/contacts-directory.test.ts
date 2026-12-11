@@ -113,6 +113,14 @@ describe('GET /api/contacts/directory', () => {
     ]);
   });
 
+  it('marks a pet (it has an owner), and not the owner', async () => {
+    const pet = await person(ola, 'Pusur');
+    await relate(pet, 'owner', ola.contactUuid);
+    const dir = ContactDirectory.parse((await as(ola).get('/api/contacts/directory')).body);
+    expect(dir.people.find((p) => p.first_name === 'Pusur')?.pet).toBe(true);
+    expect(dir.people.find((p) => p.first_name === 'Kari')?.pet).toBeUndefined();
+  });
+
   it('lists labels, and which people have them', async () => {
     const dir = ContactDirectory.parse((await as(ola).get('/api/contacts/directory')).body);
     expect(dir.labels).toEqual([expect.objectContaining({ id: Number(uuids.label), name: 'Nabo' })]);
