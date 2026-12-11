@@ -188,8 +188,6 @@
         >
           <Thumb size="fill" src={picture} alt={product.name} />
         </button>
-      {:else}
-        <div class="picture"><Thumb size="fill" /></div>
       {/if}
       <div class="who">
         <h2>{product.name}</h2>
@@ -232,11 +230,7 @@
             {#each orders as o (o.uuid)}
               {@const secret = secretFor(o)}
               <!-- Blurred, the row is not a button: «Vis» comes first. -->
-              <Row
-                sub={whenOf(o)}
-                onclick={secret && !isShown(o.uuid) ? undefined : () => openGift(o)}
-                compact
-              >
+              <Row onclick={secret && !isShown(o.uuid) ? undefined : () => openGift(o)} compact>
                 {#snippet start()}
                   <IconTile
                     icon={given(o) ? ArrowUpRight : ArrowDownLeft}
@@ -251,6 +245,7 @@
                 >
                   <span class="who-got">{whoOf(o)}</span>
                 </Secret>
+                <span class="when">{whenOf(o)}</span>
                 {#snippet end()}
                   <span class="end">
                     {#if o.price}<span class="amount">{formatKroner(o.price)}</span>{/if}
@@ -387,6 +382,13 @@
   .who-got {
     font-size: var(--t-sm);
     font-weight: 550;
+  }
+
+  /* «Gitt · Jul 2025» under the name: where the gift comes from. */
+  .when {
+    display: block;
+    color: var(--text-2);
+    font-size: var(--t-xs);
   }
 
   .end {

@@ -65,4 +65,14 @@
 
     margin: 0 calc(-1 * var(--s3));
   }
+
+  /* As quiet as the history's rows above it */
+  .rows :global(.row .title) {
+    font-size: var(--t-sm);
+    font-weight: 550;
+  }
+
+  .rows :global(.row .sub) {
+    font-size: var(--t-xs);
+  }
 </style>
