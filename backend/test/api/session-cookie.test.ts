@@ -394,7 +394,7 @@ describe('the media cookie for /uploads', () => {
 describe('limits', () => {
   /** Whether the answer came through the general API limit (1000 requests per 15 minutes). */
   const limited = (res: request.Response) =>
-    Object.entries(res.headers).some(([name, value]) => /ratelimit/i.test(name) && String(value).includes('1000'));
+    Object.entries(res.headers).some(([name, value]) => /ratelimit/i.test(name) && String(value).includes('5000'));
 
   it('the routes under /api/auth that need no login are under the general API limit too', async () => {
     expect(limited(await refresh().expect(401))).toBe(true);

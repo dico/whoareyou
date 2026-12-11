@@ -51,12 +51,14 @@
 
   /** «Julen 2025: Skrujern, Lego · Julen 2024: Bok»: per occasion (or year), latest first. */
   function gaveText(r: EarlierRecipient): string {
-    const by = new Map<string, string[]>();
+    const by: [string, string[]][] = [];
     for (const g of r.gave) {
       const at = g.occasion ?? g.date.slice(0, 4);
-      by.set(at, [...(by.get(at) ?? []), g.title]);
+      const found = by.find(([key]) => key === at);
+      if (found) found[1].push(g.title);
+      else by.push([at, [g.title]]);
     }
-    return [...by]
+    return by
       .slice(0, 3)
       .map(([at, titles]) => `${at}: ${formatList(titles)}`)
       .join(' · ');
@@ -77,7 +79,7 @@
           toast(
             rows.length === 1
               ? t('gifts.planner.takeOverOne', {
-                  name: recipientName({ label: null, ...rows[0]! })
+                  name: recipientName({ label: null, members: rows[0]?.members ?? [] })
                 })
               : t('gifts.planner.takeOverMany', { count: rows.length })
           );
