@@ -80,7 +80,8 @@ router.get('/products/scrape', async (req, res, next) => {
       });
 
       // Detect bot-blocked pages and discard results
-      const blockedPatterns = /security checkpoint|access denied|captcha|just a moment|cloudflare|verify you are human/i;
+      // («Client Challenge»: Clas Ohlson; «Pardon Our Interruption»: Imperva; «Attention Required»: Cloudflare)
+      const blockedPatterns = /security checkpoint|access denied|captcha|just a moment|cloudflare|verify you are human|client challenge|attention required|pardon our interruption|are you a robot|bot protection|request unsuccessful|robot check/i;
       if (blockedPatterns.test(result.title) || blockedPatterns.test(html.slice(0, 2000))) {
         result.title = '';
         result.blocked = true;
