@@ -277,8 +277,11 @@
 </Sheet>
 
 <style>
+  /* One column as wide as the sheet: a link's long line («names · Delt siden …») is cut, it does
+     not make the column, and the fields in it, wider than the sheet */
   .form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
   }
 
