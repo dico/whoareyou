@@ -372,6 +372,10 @@ Brukeren vil ha disse, men ikke nå (5. desember). De kommer etter byttet i fase
 - [ ] Familieportal: gjester (f.eks. besteforeldre) med innlogging eller delelenke ser en delt tidslinje
 - [ ] Fotobok: trykkeklar bok (PDF) av innlegg fra tidslinjen
 - [ ] Import fra MomentGarden (ZIP)
+- [ ] Slektstre inn og ut med GEDCOM (standardformatet alle slektsprogrammer og -sider bruker, 11. desember):
+  - Import: last opp en .ged-fil (f.eks. fra TNG-sider som fam-bo.no, der filen sendes på e-post), se hvem som er i den og hvem du alt har, og kryss av for hvem og hva som tas med (navn, fødsel, død, relasjoner). Ingen dubletter; usikre treff blir forslag. Levende personer er ofte skjult i slik eksport («living – details excluded»).
+  - Eksport: lag en .ged-fil av slektstreet i WhoareYou, for andre slektsprogrammer eller familie.
+  - Senere, om det trengs: utvidelsen leser én TNG-personside (foreldre, ektefelle, barn), som «Hent fra profil».
 
 ## 8. Slik jobber en økt
 
