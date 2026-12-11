@@ -2,7 +2,8 @@
   Opprydding (admins): v1's clean-up tools in six tabs (?tab=). Personer: people who may be
   the same, merged in a sheet that shows what the merge will do. Adresser: the same address
   stored more than once. Familie: family links that seem to be missing, answered «Ja» or «Nei»
-  (or added as another kind from ⋯: a stepparent, not a parent). Relasjoner: rows that do not
+  (or added as another kind from ⋯: a stepparent, not a parent); the tree button before «Ja»
+  shows the link in the family tree first (SuggestionTreeSheet). Relasjoner: rows that do not
   add up, turned around or deleted; a guess from the rest of the family lists the rows it builds
   on («Bygger på»). Like innlegg: the same moment stored once per child (the
   MomentGarden import), with a small picture when it has photos; a row opens the copies side by
@@ -21,6 +22,7 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import ImageIcon from '@lucide/svelte/icons/image';
   import Merge from '@lucide/svelte/icons/merge';
+  import Network from '@lucide/svelte/icons/network';
   import Replace from '@lucide/svelte/icons/replace';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -32,6 +34,7 @@
     DuplicateGroup,
     DuplicatePair,
     DuplicatePerson,
+    FamilySuggestion,
     PostDuplicateGroup,
     PostMedia
   } from '#contracts';
@@ -87,6 +90,7 @@
   import type { RelationChoice } from '#lib/domain/relations.ts';
   import { isAdmin } from '#lib/domain/settings.ts';
   import SuggestAsSheet from '#lib/domain/SuggestAsSheet.svelte';
+  import SuggestionTreeSheet from '#lib/domain/SuggestionTreeSheet.svelte';
   import { errorText } from '#lib/domain/error-text.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
@@ -362,6 +366,14 @@
     if (addAs) add(addAs, choice, word);
   }
 
+  /** The suggestion in the family tree, with «Ja» and «Nei» there too. */
+  let showingTree = $state(false);
+  let treeOf = $state<FamilySuggestion | null>(null);
+  function openTree(s: FamilySuggestion) {
+    treeOf = s;
+    showingTree = true;
+  }
+
   /** «Nei»: set aside at once, with «Angre» in the toast. No relation changes. */
   function suggestionAside(s: Suggestion, restore = false) {
     const sentence = relationSentence(s.contact1, s.suggested_type, s.contact2);
@@ -618,8 +630,9 @@
                   </span>
                   <span class="sub">
                     <span>
-                      {suggestionReason(s.reason)}{#if s.via.length}
-                        · {t('cleanup.family.via')}
+                      {suggestionReason(
+                        s.reason
+                      )}{#if s.via.length}{` · ${t('cleanup.family.via')}`}
                         {#each s.via as p, i (p.uuid)}{listSeparators(s.via.length)[
                             i
                           ]}{@render nameLink(p)}{/each}{/if}
@@ -627,6 +640,12 @@
                   </span>
                 </span>
                 <span class="actions">
+                  <IconButton
+                    icon={Network}
+                    label={t('cleanup.family.showTree', { sentence })}
+                    aria-haspopup="dialog"
+                    onclick={() => openTree(s)}
+                  />
                   <Button
                     size="sm"
                     icon={Check}
@@ -954,6 +973,12 @@
 <GroupMergeSheet bind:open={mergingGroups} pair={groupPair} />
 <PostDuplicatesSheet bind:open={comparing} group={postGroup} />
 <SuggestAsSheet bind:open={addingAs} suggestion={addAs} onadd={addAsChoice} />
+<SuggestionTreeSheet
+  bind:open={showingTree}
+  suggestion={treeOf}
+  onyes={(s: FamilySuggestion) => add(s)}
+  onno={(s: FamilySuggestion) => suggestionAside(s)}
+/>
 
 <style>
   .cards {

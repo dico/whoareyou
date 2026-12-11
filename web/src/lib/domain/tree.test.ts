@@ -7,8 +7,10 @@ import {
   filterGraph,
   indexGraph,
   kinWord,
+  layoutAround,
   layoutTree,
   lineageLinks,
+  proposedLink,
   selectPeople,
   treeParams
 } from './tree.ts';
@@ -182,6 +184,44 @@ describe('layoutTree', () => {
 
   it('is empty for someone who is not in the graph', () => {
     expect(layoutTree(graph, 'nobody', 'family', 3).nodes).toEqual([]);
+  });
+});
+
+describe('layoutAround', () => {
+  // «Ella is Jonas' cousin», via Per and Kari (Per's sister): both families, not the network.
+  const around = layoutAround(graph, ['ella', 'kari', 'per', 'jonas'], {
+    from: 'ella',
+    to: 'jonas',
+    type: 'cousin'
+  });
+  const at = (key: string) => around.nodes.find((n) => n.key === key)!;
+
+  it('shows the people and their nearest family, in rows by generation', () => {
+    expect(around.nodes.map((n) => n.key).sort()).toEqual(
+      ['aud', 'ella', 'ingrid', 'jonas', 'kari', 'leif', 'line', 'per', 'sara', 'emma'].sort()
+    );
+    expect(at('leif').y).toBeLessThan(at('kari').y);
+    expect(at('kari').y).toBe(at('per').y);
+    expect(at('ella').y).toBe(at('jonas').y);
+    expect(at('emma').y).toBeGreaterThan(at('jonas').y);
+  });
+
+  it('draws the link «Ja» would add between the two, and the line that relates them today', () => {
+    expect(proposedLink(around, 'ella', 'jonas')?.kind).toBe('proposed');
+    expect(proposedLink(around, 'ella', 'nobody')).toBeNull();
+    // Ella → Kari → Leif → Per → Jonas
+    expect(lineageLinks(around, 'ella', 'jonas')).toHaveLength(4);
+  });
+
+  it('puts a bracket over siblings with no parent drawn in common', () => {
+    const siblings = layoutAround(
+      { people, relationships: [rel('ola', 'sibling', 'sara'), rel('emma', 'parent', 'sara')] },
+      ['ola', 'sara', 'emma']
+    );
+    expect(siblings.links.filter((l) => l.kind === 'sibling')).toHaveLength(1);
+    const y = (key: string) => siblings.nodes.find((n) => n.key === key)!.y;
+    expect(y('ola')).toBe(y('sara'));
+    expect(y('emma')).toBeGreaterThan(y('sara'));
   });
 });
 

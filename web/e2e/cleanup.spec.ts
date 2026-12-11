@@ -1,8 +1,9 @@
 // Opprydding under Innstillinger (admins), with v1's clean-up routes faked: pictures at phone
 // and desktop width and of the merge sheet; for merges, that nothing is sent before the
 // question that says what will change is answered, and what is sent after; «Ja» and «Snu»
-// happen at once, with «Angre» in the toast. «Like innlegg» opens the copies side by side,
-// with their photos, before merging. A member sees none of it.
+// happen at once, with «Angre» in the toast, and a family suggestion can be seen in the tree
+// first. «Like innlegg» opens the copies side by side, with their photos, before merging. A
+// member sees none of it.
 import type { Page } from '@playwright/test';
 import { ME, test, expect } from './fixtures.ts';
 
@@ -39,6 +40,55 @@ const plain = (p: ReturnType<typeof person>) => ({
   last_name: p.last_name,
   avatar: p.avatar
 });
+
+/** b is a's type (as stored), for the family graph. */
+let relId = 500;
+const rel = (a: string, type: string, b: string) => ({
+  id: ++relId,
+  a,
+  b,
+  type,
+  category: 'family',
+  ended: false
+});
+const node = (p: ReturnType<typeof person>, birth_year = p.birth_year) => ({
+  ...plain(p),
+  birth_year,
+  deceased: false,
+  death_year: null
+});
+const FAR = person('p-far', 'Far', 'Lie', 1948);
+const OLA = person('p-ola-vik', 'Ola', 'Vik', 1972);
+const EVA = person('p-eva', 'Eva', 'Vik', 1945);
+const LISE = person('p-lise', 'Lise', 'Lie', 2004);
+
+/**
+ * The family around «Mor is Sonja's grandparent, via Barn»: Mor and Far are Barn's parents,
+ * Barn and Ola Sonja's and Lise's, and Eva is Ola's mother.
+ */
+const FAMILY_GRAPH = {
+  self_uuid: null,
+  people: [
+    node(MOR),
+    node(FAR),
+    node(BARN, 1975),
+    node(OLA),
+    node(EVA),
+    node(SONJA, 2001),
+    node(LISE)
+  ],
+  relationships: [
+    rel(MOR.uuid, 'spouse', FAR.uuid),
+    rel(BARN.uuid, 'parent', MOR.uuid),
+    rel(BARN.uuid, 'parent', FAR.uuid),
+    rel(BARN.uuid, 'partner', OLA.uuid),
+    rel(OLA.uuid, 'parent', EVA.uuid),
+    rel(SONJA.uuid, 'parent', BARN.uuid),
+    rel(SONJA.uuid, 'parent', OLA.uuid),
+    rel(LISE.uuid, 'parent', BARN.uuid),
+    rel(LISE.uuid, 'parent', OLA.uuid)
+  ]
+};
 
 /** What merging `merge` into `keep` would do: more when Kari goes than when Kari N. goes. */
 function report(keep: string, merge: string) {
@@ -187,6 +237,7 @@ async function fakeCleanup(page: Page) {
       }
       if (path === '/api/relationships/suggestions')
         return route.fulfill({ json: { suggestions: state.suggestions } });
+      if (path === '/api/relationships/graph') return route.fulfill({ json: FAMILY_GRAPH });
       if (path === '/api/relationships/suggestions/dismissed')
         return route.fulfill({ json: { dismissed: [] } });
       if (path === '/api/relationships' && method === 'POST') {
@@ -427,8 +478,11 @@ test('a missing family link is added the right way round, at once and with «Ang
   const api = await fakeCleanup(page);
   await page.goto('/settings/cleanup?tab=family');
   // The reason names who it goes through, with a link (whose child, whose sibling …)
-  await expect(page.getByText('Forelders forelder er besteforelder · via Barn Lie')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Barn Lie' }).first()).toBeVisible();
+  const row = page.getByRole('listitem').filter({ hasText: 'Sonja Lie' });
+  const why = row.locator('.sub').first();
+  await expect(why).toContainText('Forelders forelder er besteforelder');
+  await expect(why).toContainText('via Barn Lie');
+  await expect(row.getByRole('link', { name: 'Barn Lie' })).toBeVisible();
 
   // «Ja» adds it straight away (cb066d5): no question, «Angre» in the toast instead.
   await page
@@ -437,6 +491,51 @@ test('a missing family link is added the right way round, at once and with «Ang
   await expect(page.getByText('Lagt til: Mor Lie er besteforelder til Sonja Lie')).toBeVisible();
   await expect(page.getByText('Ingen forslag. Familien henger sammen.')).toBeVisible();
   // «Mor is Sonja's grandparent»: the row is Sonja → Mor
+  expect(api.writes()).toEqual([
+    {
+      method: 'POST',
+      path: '/api/relationships',
+      query: '',
+      body: { contact_uuid: 'p-sonja', related_contact_uuid: 'p-mor', type: 'grandparent' }
+    }
+  ]);
+});
+
+test('the tree button shows the suggested link in the family tree, and «Ja» works from there', async ({
+  page
+}) => {
+  const api = await fakeCleanup(page);
+  await page.goto('/settings/cleanup?tab=family');
+  await page
+    .getByRole('button', { name: 'Vis i slektstreet: Mor Lie er besteforelder til Sonja Lie' })
+    .click();
+
+  const sheet = page.getByRole('dialog', { name: 'Forslaget i slektstreet' });
+  await expect(sheet).toContainText('Forelders forelder er besteforelder');
+  await expect(sheet).toContainText('via Barn Lie');
+  const tree = sheet.getByRole('group', {
+    name: 'Slektstreet rundt Mor Lie er besteforelder til Sonja Lie'
+  });
+  // The three and their nearest family: Barn's parents and partner, and Sonja's sister. Not
+  // Ola's mother: Ola is not one of them.
+  for (const name of ['Mor Lie', 'Far Lie', 'Barn Lie', 'Ola Vik', 'Sonja Lie', 'Lise Lie']) {
+    await expect(tree.getByText(name, { exact: true })).toBeVisible();
+  }
+  await expect(tree.getByText('Eva Vik')).toHaveCount(0);
+  // Barn is who it goes through; the new link is drawn on its own, dashed, and the line
+  // that relates them today (Mor → Barn → Sonja) is highlighted.
+  await expect(tree.getByText('Via', { exact: true })).toBeVisible();
+  await expect(tree.locator('path.proposed')).toHaveCount(1);
+  await expect(tree.locator('path.lineage')).toHaveCount(2);
+  await expect(sheet.getByText('Ny kobling hvis du sier ja')).toBeVisible();
+  await expect(sheet.getByText('Slik er de i slekt i dag')).toBeVisible();
+
+  await sheet
+    .getByRole('button', { name: 'Ja, legg til: Mor Lie er besteforelder til Sonja Lie' })
+    .click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText('Lagt til: Mor Lie er besteforelder til Sonja Lie')).toBeVisible();
+  await expect(page.getByText('Ingen forslag. Familien henger sammen.')).toBeVisible();
   expect(api.writes()).toEqual([
     {
       method: 'POST',

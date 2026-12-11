@@ -5,6 +5,8 @@
   families; lib/domain/tree.ts places the nodes and the page draws each one (`node`, often a
   TreeNode). Around the drawing: hints and a minimap on desktop, zoom buttons on a phone,
   and an optional notice. The page can call fit(), focus(key) and zoomBy(factor) (bind:this).
+  Lines are drawn by kind: `lineage` in the primary colour, `proposed` (a link not stored yet)
+  dashed in the accent colour.
   Design: _design/a-oversikt/05-slektstre.html ".canvas".
 -->
 <script lang="ts" generics="T extends { key: string; x: number; y: number }">
@@ -43,8 +45,9 @@
     label: string;
     /** When this changes (another person or view), the view is fitted again. */
     resetKey: string;
-    /** Kept in view when the drawing is too big to fit. */
-    focusKey?: string;
+    /** Kept in view when the drawing is too big to fit: one node, or several (all of them,
+     *  when the zoom allows). */
+    focusKey?: string | readonly string[];
     /** Marked in the minimap (the person in the middle). */
     accentKey?: string;
     /** The zoom level, for a "95 %" label. */
@@ -96,27 +99,47 @@
     y = Math.max(0, (h - height * zoom) / 2);
   }
 
-  /** Moves a node to the middle of the canvas, keeping the zoom. */
-  export function focus(key: string) {
-    const item = items.find((i) => i.key === key);
-    if (!item) return;
-    x = canvas.clientWidth / 2 - (item.x + nodeWidth / 2) * zoom;
-    y = canvas.clientHeight / 2 - (item.y + nodeHeight / 2) * zoom;
+  /** The box around some nodes, in drawing pixels. */
+  function boxOf(key: string | readonly string[]) {
+    const keys = typeof key === 'string' ? [key] : key;
+    const found = items.filter((i) => keys.includes(i.key));
+    if (!found.length) return null;
+    const left = Math.min(...found.map((i) => i.x));
+    const top = Math.min(...found.map((i) => i.y));
+    const right = Math.max(...found.map((i) => i.x)) + nodeWidth;
+    const bottom = Math.max(...found.map((i) => i.y)) + nodeHeight;
+    return { left, top, width: right - left, height: bottom - top };
   }
 
-  /** Fits when that is readable; otherwise a comfortable zoom around the focused node. */
+  /** Moves a node (or the middle of several) to the middle of the canvas, keeping the zoom. */
+  export function focus(key: string | readonly string[]) {
+    const box = boxOf(key);
+    if (!box) return;
+    x = canvas.clientWidth / 2 - (box.left + box.width / 2) * zoom;
+    y = canvas.clientHeight / 2 - (box.top + box.height / 2) * zoom;
+  }
+
+  /**
+   * Fits when that is readable; otherwise a comfortable zoom around the focused node, or a
+   * little smaller when several focused nodes need it to be seen together.
+   */
   function reset() {
     fit();
-    if (zoom < 0.6 && focusKey) {
-      zoom = canvas.clientWidth < 600 ? 0.7 : 0.8;
+    const box = focusKey ? boxOf(focusKey) : null;
+    if (zoom < 0.6 && focusKey && box) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const together = Math.min((w / box.width) * 0.92, (h / box.height) * 0.92);
+      zoom = Math.max(zoom, Math.min(w < 600 ? 0.7 : 0.8, together));
       focus(focusKey);
     }
   }
 
-  // A new person, view or depth: start from a fresh view, once the drawing is there.
+  // A new person, view or depth: start from a fresh view, once the drawing is there and the
+  // canvas has a size (in a sheet that is opening, it has none at first).
   let lastReset = '';
   $effect(() => {
-    if (!items.length || resetKey === lastReset) return;
+    if (!items.length || !cw || !ch || resetKey === lastReset) return;
     lastReset = resetKey;
     reset();
   });
@@ -446,6 +469,13 @@
   .links .lineage {
     stroke: var(--primary);
     stroke-width: 2.6;
+  }
+
+  .links .proposed {
+    stroke: var(--accent);
+    stroke-width: 2.6;
+    stroke-dasharray: 7 5;
+    stroke-linecap: round;
   }
 
   .item {

@@ -11,6 +11,10 @@
 //
 // A stored relationship (a, b, type) means "b is a's type". Partners are drawn side by
 // side; children hang from the middle between their parents.
+//
+// layoutAround draws a few people and their nearest family instead of a view around one
+// person (Opprydding: the family around a suggested link), and proposedLink the link «Ja»
+// would add.
 import type { GraphPerson, GraphRelationship } from '#contracts';
 
 export type TreeView = 'family' | 'ancestors' | 'descendants' | 'network';
@@ -27,6 +31,10 @@ const PARTNER_GAP = 12;
 const BLOCK_GAP = 28;
 const ROW_GAP = 72;
 const MARGIN = 40;
+/** How high a sibling bracket rises above the cards. */
+const SIBLING_RISE = 14;
+/** How far a proposed link's arc reaches out beside the cards (it bends to about 3/4 of it). */
+const SIDE_BULGE = 48;
 
 const PARENT_TYPES = new Set(['parent', 'stepparent']);
 const PARTNER_TYPES = new Set(['spouse', 'partner', 'cohabitant', 'boyfriend_girlfriend']);
@@ -54,7 +62,14 @@ export type TreeNode = {
   y: number;
 };
 
-export type TreeLink = { d: string; kind: 'child' | 'partner' | 'ghost' | 'lineage' };
+/**
+ * `sibling`: a bracket over two siblings with no parent drawn in common (layoutAround);
+ * `proposed`: a link that is not stored yet (proposedLink).
+ */
+export type TreeLink = {
+  d: string;
+  kind: 'child' | 'partner' | 'ghost' | 'lineage' | 'sibling' | 'proposed';
+};
 
 /** A parent–child line as drawn: from the parent (or between two parents) down to the child. */
 export type TreeEdge = { parent: string; child: string; from: { x: number; y: number } };
@@ -102,7 +117,7 @@ export function indexGraph(graph: Graph) {
 
 export type GraphIndex = ReturnType<typeof indexGraph>;
 
-type Placed = { uuid: string; generation: number; kin: Kin; via: string | null };
+type Placed = { uuid: string; generation: number; kin: Kin | null; via: string | null };
 
 /** The people a view shows, with their generation and what they are to the middle. */
 export function selectPeople(
@@ -227,7 +242,8 @@ function missingParents(
   const shown = new Set(placed.map((p) => p.uuid));
   return placed.filter((p) => {
     if (p.generation <= -generations) return false;
-    const onLine = p.kin.kind === 'self' || (p.kin.kind === 'line' && p.kin.down === 0);
+    const kin = p.kin;
+    const onLine = kin?.kind === 'self' || (kin?.kind === 'line' && kin.down === 0);
     if (!onLine) return false;
     const known = (index.parents.get(p.uuid) ?? []).filter((u) => shown.has(u)).length;
     return known < 2;
@@ -235,6 +251,9 @@ function missingParents(
 }
 
 type Block = { members: string[]; generation: number; x: number; order: number };
+type Ghost = { key: string; child: string; generation: number };
+
+const EMPTY: TreeLayout = { nodes: [], links: [], edges: [], width: 0, height: 0 };
 
 /** Places everyone: rows by generation, partners side by side, children under parents. */
 export function layoutTree(
@@ -245,9 +264,8 @@ export function layoutTree(
   { placeholders = true }: { placeholders?: boolean } = {}
 ): TreeLayout {
   const index = indexGraph(graph);
-  if (!index.people.has(center)) return { nodes: [], links: [], edges: [], width: 0, height: 0 };
+  if (!index.people.has(center)) return EMPTY;
   const placed = selectPeople(index, center, view, generations);
-  const byUuid = new Map(placed.map((p) => [p.uuid, p]));
 
   // Placeholders for missing parents, one per person (only while editing).
   const missing = placeholders ? missingParents(index, placed, view, generations) : [];
@@ -256,12 +274,27 @@ export function layoutTree(
     child: child.uuid,
     generation: child.generation - 1
   }));
+  return arrange(index, placed, ghosts, { network: view === 'network' });
+}
+
+/**
+ * Where the placed people stand and the lines between them. `network`: each hangs from the
+ * one it was reached by, and partners are not put side by side. `siblingLinks`: a bracket
+ * over siblings with no parent drawn in common.
+ */
+function arrange(
+  index: GraphIndex,
+  placed: readonly Placed[],
+  ghosts: readonly Ghost[],
+  { network = false, siblingLinks = false }: { network?: boolean; siblingLinks?: boolean } = {}
+): TreeLayout {
+  const byUuid = new Map(placed.map((p) => [p.uuid, p]));
 
   // Parents of each shown person, among those shown (placeholders included).
   const parentsOf = new Map<string, string[]>();
   for (const p of placed) {
     let list: string[];
-    if (view === 'network') list = p.via ? [p.via] : [];
+    if (network) list = p.via ? [p.via] : [];
     else list = (index.parents.get(p.uuid) ?? []).filter((u) => byUuid.has(u));
     parentsOf.set(p.uuid, list);
   }
@@ -280,7 +313,7 @@ export function layoutTree(
       order: blocks.length
     };
     blockOf.set(p.uuid, block);
-    if (view !== 'network') {
+    if (!network) {
       for (const partner of index.partners.get(p.uuid) ?? []) {
         const other = byUuid.get(partner.uuid);
         if (other && other.generation === p.generation && !blockOf.has(partner.uuid)) {
@@ -432,6 +465,7 @@ export function layoutTree(
   ];
 
   const { links, edges } = linksFor(blocks, parentsOf, pos, new Set(ghosts.map((g) => g.key)));
+  if (siblingLinks) links.push(...siblingBrackets(index, parentsOf, pos));
   return {
     nodes,
     links,
@@ -506,6 +540,169 @@ function linksFor(
     }
   }
   return { links, edges };
+}
+
+/** A bracket over two siblings in the same row who have no parent drawn in common. */
+function siblingBrackets(
+  index: GraphIndex,
+  parentsOf: ReadonlyMap<string, string[]>,
+  pos: ReadonlyMap<string, { x: number; y: number }>
+): TreeLink[] {
+  const links: TreeLink[] = [];
+  for (const [a, list] of index.siblings) {
+    const pa = pos.get(a);
+    if (!pa) continue;
+    for (const b of list) {
+      const pb = pos.get(b);
+      if (a > b || !pb || pa.y !== pb.y) continue;
+      const shared = (parentsOf.get(a) ?? []).some((p) => parentsOf.get(b)?.includes(p));
+      if (shared) continue;
+      const top = pa.y - SIBLING_RISE;
+      links.push({
+        d: `M${pa.x + NODE_W / 2},${pa.y} V${top} H${pb.x + NODE_W / 2} V${pb.y}`,
+        kind: 'sibling'
+      });
+    }
+  }
+  return links;
+}
+
+/** How many generations apart a stored relationship puts b from a ("b is a's type"). */
+const GENERATION_STEP: Record<string, number> = {
+  parent: -1,
+  stepparent: -1,
+  child: 1,
+  stepchild: 1,
+  sibling: 0,
+  spouse: 0,
+  partner: 0,
+  cohabitant: 0,
+  boyfriend_girlfriend: 0
+};
+/** Less sure: used only for someone the steps above do not reach. */
+const WEAK_STEP: Record<string, number> = {
+  grandparent: -2,
+  grandchild: 2,
+  uncle_aunt: -1,
+  nephew_niece: 1,
+  cousin: 0,
+  ex: 0
+};
+
+/**
+ * The people in `core` and their nearest family: parents, partners, children and siblings
+ * (with the parents' other children), so the families on both sides of a link show.
+ */
+export function nearestFamily(index: GraphIndex, core: readonly string[]): string[] {
+  const out = new Set<string>();
+  const add = (list: readonly string[] | undefined) => {
+    for (const u of list ?? []) if (index.people.has(u)) out.add(u);
+  };
+  add(core);
+  for (const c of core) {
+    add(index.parents.get(c));
+    for (const parent of index.parents.get(c) ?? []) add(index.children.get(parent));
+    add(index.partners.get(c)?.map((p) => p.uuid));
+    add(index.children.get(c));
+    add(index.siblings.get(c));
+  }
+  return [...out];
+}
+
+/**
+ * A family tree around a few people (`core`, the first one in row 0) and their nearest
+ * family. Generations come from the stored relationships between them: parents, partners
+ * and siblings first, then grandparents, aunts and cousins, and last `link` (a link not
+ * stored yet: «from is to's type»). Siblings without a parent in the drawing get a bracket.
+ */
+export function layoutAround(
+  graph: Graph,
+  core: readonly string[],
+  link?: { from: string; to: string; type: string }
+): TreeLayout {
+  const index = indexGraph(graph);
+  const shown = nearestFamily(index, core);
+  const first = core.find((c) => index.people.has(c));
+  if (!first) return EMPTY;
+  const inShown = new Set(shown);
+
+  // Steps from each person: [to, generations apart, cost]. The cheapest way wins.
+  const steps = new Map<string, [string, number, number][]>();
+  const step = (a: string, b: string, apart: number, cost: number) => {
+    if (!inShown.has(a) || !inShown.has(b) || a === b) return;
+    steps.set(a, [...(steps.get(a) ?? []), [b, apart, cost]]);
+    steps.set(b, [...(steps.get(b) ?? []), [a, -apart, cost]]);
+  };
+  for (const r of graph.relationships) {
+    if (r.type in GENERATION_STEP && !(PARTNER_TYPES.has(r.type) && r.ended)) {
+      step(r.a, r.b, GENERATION_STEP[r.type], 1);
+    } else if (r.type in WEAK_STEP) step(r.a, r.b, WEAK_STEP[r.type], 10);
+  }
+  if (link) step(link.to, link.from, GENERATION_STEP[link.type] ?? WEAK_STEP[link.type] ?? 0, 100);
+
+  // Cheapest first (a handful of people: a scan for the next one is enough). Someone no
+  // step reaches is left out.
+  const generation = new Map<string, number>();
+  const open = new Map<string, { cost: number; generation: number }>([
+    [first, { cost: 0, generation: 0 }]
+  ]);
+  const placed: Placed[] = [];
+  while (open.size) {
+    let at = first;
+    let next: { cost: number; generation: number } | undefined;
+    for (const [u, o] of open) {
+      if (!next || o.cost < next.cost) [at, next] = [u, o];
+    }
+    open.delete(at);
+    if (!next || generation.has(at)) continue;
+    generation.set(at, next.generation);
+    placed.push({ uuid: at, generation: next.generation, kin: null, via: null });
+    for (const [to, apart, cost] of steps.get(at) ?? []) {
+      const was = open.get(to);
+      if (generation.has(to) || (was && was.cost <= next.cost + cost)) continue;
+      open.set(to, { cost: next.cost + cost, generation: next.generation + apart });
+    }
+  }
+  return arrange(index, placed, [], { siblingLinks: true });
+}
+
+/**
+ * The link «Ja» would add, between two drawn people, so it never runs along the lines that
+ * are there: a dip under the row when they stand side by side; a curve from the lower edge of
+ * the one higher up to the top of the other when nobody stands between; otherwise an arc out
+ * to the side (the side with fewer people in between), from the side of one card to the other.
+ */
+export function proposedLink(
+  layout: Pick<TreeLayout, 'nodes'>,
+  from: string,
+  to: string
+): TreeLink | null {
+  const a = layout.nodes.find((n) => n.key === from);
+  const b = layout.nodes.find((n) => n.key === to);
+  if (!a || !b || a === b) return null;
+  const [top, low] = a.y <= b.y ? [a, b] : [b, a];
+  const tx = top.x + NODE_W / 2;
+  const lx = low.x + NODE_W / 2;
+  const y1 = top.y + NODE_H;
+  if (top.y === low.y) {
+    const dip = y1 + ROW_GAP * 0.5;
+    return { d: `M${tx},${y1} C${tx},${dip} ${lx},${dip} ${lx},${y1}`, kind: 'proposed' };
+  }
+  const between = layout.nodes.filter((n) => n.y > top.y && n.y < low.y);
+  if (!between.length && Math.abs(tx - lx) >= NODE_W) {
+    const mid = (y1 + low.y) / 2;
+    return { d: `M${tx},${y1} C${tx},${mid} ${lx},${mid} ${lx},${low.y}`, kind: 'proposed' };
+  }
+  const centre = (n: TreeNode) => n.x + NODE_W / 2;
+  const leftOf = between.filter((n) => centre(n) < Math.min(tx, lx)).length;
+  const rightOf = between.filter((n) => centre(n) > Math.max(tx, lx)).length;
+  const left = leftOf <= rightOf;
+  const ax = left ? top.x : top.x + NODE_W;
+  const bx = left ? low.x : low.x + NODE_W;
+  const out = left ? Math.min(ax, bx) - SIDE_BULGE : Math.max(ax, bx) + SIDE_BULGE;
+  const ay = top.y + NODE_H / 2;
+  const by = low.y + NODE_H / 2;
+  return { d: `M${ax},${ay} C${out},${ay} ${out},${by} ${bx},${by}`, kind: 'proposed' };
 }
 
 /**
