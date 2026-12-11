@@ -512,9 +512,10 @@ test('at phone width the wish opens as a sheet from the bottom', async ({ page }
   await expect(panel.getByRole('switch', { name: 'Del utenfor husstanden' })).toBeChecked();
   await expect(panel.getByRole('button', { name: 'Slett ønske' })).toBeVisible();
   await page.screenshot({ path: 'test-results/wish-panel-phone.png' });
-  await panel.getByRole('button', { name: 'Flere valg' }).click();
-  await expect(page.getByRole('dialog', { name: 'Flere valg' })).toBeVisible();
-  await page.screenshot({ path: 'test-results/wish-panel-phone-menu.png' });
+  // A wish from before everything was a product gets one here.
+  await panel.getByRole('button', { name: 'Koble til produkt' }).click();
+  await expect(page.getByRole('dialog', { name: 'Koble til produkt' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/wish-panel-phone-link.png' });
 });
 
 test('a sheet that starts with a search has the cursor in it', async ({ page }) => {

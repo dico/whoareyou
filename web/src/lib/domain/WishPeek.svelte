@@ -143,26 +143,28 @@
     fulfilled = Boolean(wish?.is_fulfilled);
   });
 
-  function put(values: WishValues, done?: () => void) {
+  // mutateAsync: a second change right after the first (the notes, then a switch) must not
+  // lose the first one's answer, as mutate's callbacks do.
+  function put(values: WishValues, done?: () => void, failed?: () => void) {
     if (!at) return;
     failure = '';
-    save.mutate(
-      { list: at.list, id: at.wish.id, values },
-      {
-        onSuccess: done,
-        onError: (error) => {
-          failure = t('ui.failed', { reason: errorText(error) });
-          onLinks = wish ? Boolean(wish.on_shared_links) : true;
-          fulfilled = Boolean(wish?.is_fulfilled);
-        }
-      }
-    );
+    save.mutateAsync({ list: at.list, id: at.wish.id, values }).then(done, (error: unknown) => {
+      failure = t('ui.failed', { reason: errorText(error) });
+      onLinks = wish ? Boolean(wish.on_shared_links) : true;
+      fulfilled = Boolean(wish?.is_fulfilled);
+      failed?.();
+    });
   }
 
   function saveNotes() {
     if (notes.trim() === savedNotes.trim()) return;
+    const before = savedNotes;
     savedNotes = notes;
-    put({ notes: notes.trim() || null }, () => (notesSaved = true));
+    put(
+      { notes: notes.trim() || null },
+      () => (notesSaved = true),
+      () => (savedNotes = before)
+    );
   }
 
   function close() {
@@ -186,6 +188,9 @@
   let swapOpen = $state(false);
   let swapTo = $state<PickedThing | null>(null);
   let swapFailure = $state('');
+  const swapTitle = $derived(
+    productUuid ? t('gifts.swapProduct') : t('gifts.planner.got.linkProduct')
+  );
   $effect.pre(() => {
     if (swapOpen) untrack(() => ((swapTo = null), (swapFailure = '')));
   });
@@ -220,18 +225,10 @@
   let editOpen = $state(false);
   let mergeOpen = $state(false);
 
-  const more = $derived<MenuItem[]>([
+  const more: MenuItem[] = [
     { label: t('gifts.swapProduct'), icon: Package, onselect: () => (swapOpen = true) },
-    ...(productUuid
-      ? [
-          {
-            label: t('gifts.planner.got.mergeProduct'),
-            icon: Merge,
-            onselect: () => (mergeOpen = true)
-          }
-        ]
-      : [])
-  ]);
+    { label: t('gifts.planner.got.mergeProduct'), icon: Merge, onselect: () => (mergeOpen = true) }
+  ];
 
   // The right side holds one panel: a person's or a product's panel takes over.
   $effect(() => {
@@ -278,12 +275,17 @@
           {t('gifts.productPage.edit')}
         </Button>
         <Button href={pageHref} iconEnd={ArrowRight}>{t('gifts.productPeek.open')}</Button>
+        <Menu label={t('ui.moreActions')} items={more}>
+          {#snippet trigger(props)}
+            <IconButton icon={Ellipsis} label={t('ui.moreActions')} {...props} />
+          {/snippet}
+        </Menu>
+      {:else}
+        <!-- A wish from before everything was a product: give it one. -->
+        <Button icon={Package} onclick={() => (swapOpen = true)}>
+          {t('gifts.planner.got.linkProduct')}
+        </Button>
       {/if}
-      <Menu label={t('ui.moreActions')} items={more}>
-        {#snippet trigger(props)}
-          <IconButton icon={Ellipsis} label={t('ui.moreActions')} {...props} />
-        {/snippet}
-      </Menu>
     </div>
 
     {#if shops.length}
@@ -383,7 +385,11 @@
     <ProductSheet bind:open={editOpen} uuid={productUuid} ondeleted={() => (at = null)} />
     <MergeProductSheet bind:open={mergeOpen} product={{ uuid: productUuid, name }} />
   {/if}
-  <Sheet bind:open={swapOpen} title={t('gifts.swapProduct')} description={t('gifts.wish.swapHint')}>
+  <Sheet
+    bind:open={swapOpen}
+    title={swapTitle}
+    description={productUuid ? t('gifts.wish.swapHint') : undefined}
+  >
     <form id="wish-swap-form" class="form" onsubmit={swap} novalidate>
       <FormError message={swapFailure} />
       <ProductPicker
@@ -396,7 +402,7 @@
     {#snippet footer()}
       <Button variant="ghost" onclick={() => (swapOpen = false)}>{t('ui.cancel')}</Button>
       <Button variant="primary" type="submit" form="wish-swap-form" loading={save.isPending}>
-        {t('gifts.swapProduct')}
+        {swapTitle}
       </Button>
     {/snippet}
   </Sheet>
