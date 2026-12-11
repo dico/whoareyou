@@ -6,8 +6,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs/promises';
 import { AppError } from '../utils/errors.js';
-import { decodeHtmlEntities } from '../utils/html-entities.js';
-import { productNameFromTitle } from '../utils/shop-title.js';
+import { readProductPage } from '../utils/product-page.js';
 import { config } from '../config/index.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
@@ -32,53 +31,6 @@ const router = Router();
 const ctx = (req) => ctxFromRequest(req);
 const text = (v) => (typeof v === 'string' ? v : undefined);
 
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** A <meta> value by property= or name= (teknikkdeler.no writes name="og:image"), either order. */
-export function metaContent(html, ...keys) {
-  for (const key of keys) {
-    const k = escapeRe(key);
-    const value =
-      html.match(new RegExp(`<meta[^>]*(?:property|name)=["']${k}["'][^>]*content=["']([^"']+)["']`, 'i'))?.[1] ||
-      html.match(new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*(?:property|name)=["']${k}["']`, 'i'))?.[1];
-    if (value) return value;
-  }
-  return undefined;
-}
-
-/**
- * The page's schema.org Product (JSON-LD), as { name, image, price }: also inside @graph or a
- * list. Shops without og:image or a price tag often have it here.
- */
-export function jsonLdProduct(html) {
-  const blocks = html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
-  const isProduct = (o) => o && typeof o === 'object' && [].concat(o['@type']).includes('Product');
-  const find = (o) => {
-    if (Array.isArray(o)) return o.map(find).find(Boolean);
-    if (!o || typeof o !== 'object') return undefined;
-    if (isProduct(o)) return o;
-    return o['@graph'] ? find(o['@graph']) : undefined;
-  };
-  for (const [, body] of blocks) {
-    let product;
-    try {
-      product = find(JSON.parse(body.trim()));
-    } catch {
-      continue;
-    }
-    if (!product) continue;
-    const first = (v) => (Array.isArray(v) ? v[0] : v);
-    const image = first(product.image);
-    const offer = first(product.offers);
-    const price = parseFloat(String(offer?.price ?? offer?.lowPrice ?? '').replace(',', '.'));
-    return {
-      name: typeof product.name === 'string' ? product.name : null,
-      image: typeof image === 'string' ? image : typeof image?.url === 'string' ? image.url : null,
-      price: Number.isFinite(price) && price > 0 ? price : null,
-    };
-  }
-  return null;
-}
 
 // ════════════════════════════════════════════
 // PRODUCTS
@@ -109,44 +61,12 @@ router.get('/products/scrape', async (req, res, next) => {
     const result = { url, title: '', image_url: '', price: null };
 
     try {
-      const { html } = await fetchPublicPage(
+      const { html, status } = await fetchPublicPage(
         url,
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
       );
-
-      const ld = jsonLdProduct(html);
-
-      // og:title, the product's name in JSON-LD, or <title>
-      const titleTag = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1];
-      const siteName = metaContent(html, 'og:site_name');
-      result.title = metaContent(html, 'og:title') || ld?.name || titleTag || '';
-      // «Polo til gutt | Kids Brand Store» → «Polo til gutt» (utils/shop-title.js)
-      result.title = productNameFromTitle(decodeHtmlEntities(result.title), {
-        siteName: siteName ? decodeHtmlEntities(siteName) : null,
-        url,
-      });
-
-      // Detect bot-blocked pages and discard results
-      // («Client Challenge»: Clas Ohlson; «Pardon Our Interruption»: Imperva; «Attention Required»: Cloudflare)
-      const blockedPatterns = /security checkpoint|access denied|captcha|just a moment|cloudflare|verify you are human|client challenge|attention required|pardon our interruption|are you a robot|bot protection|request unsuccessful|robot check/i;
-      if (blockedPatterns.test(result.title) || blockedPatterns.test(html.slice(0, 2000))) {
-        result.title = '';
-        result.blocked = true;
-      }
-
-      // og:image, else JSON-LD's; not logos or favicons
-      const image = [metaContent(html, 'og:image'), ld?.image].find(
-        (src) => src && !/apple-touch-icon|favicon|logo/i.test(src),
-      );
-      if (image) result.image_url = decodeHtmlEntities(image);
-
-      // Price: the meta tags, else JSON-LD's offer
-      const priceMatch = metaContent(html, 'product:price:amount', 'og:price:amount');
-      result.price = (priceMatch && parseFloat(priceMatch.replace(',', '.'))) || ld?.price || null;
-
-      // Extract description
-      const ogDesc = metaContent(html, 'og:description', 'description');
-      if (ogDesc) result.description = decodeHtmlEntities(ogDesc).replace(/\s+/g, ' ').trim();
+      // Name, picture, price and description, or `blocked` (utils/product-page.js)
+      Object.assign(result, readProductPage(html, { url, status }));
     } catch (err) {
       // An address inside (perhaps after a redirect) is refused; any other failure
       // is silent — return what we have
