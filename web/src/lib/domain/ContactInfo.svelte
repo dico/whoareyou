@@ -16,12 +16,14 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Phone from '@lucide/svelte/icons/phone';
   import Plus from '@lucide/svelte/icons/plus';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { Component } from 'svelte';
   import type { ContactField, ContactFieldType } from '#contracts';
-  import { fieldTypesQuery, saveField } from '#lib/api/queries/contacts.ts';
+  import { fieldTypesQuery, removeField, saveField } from '#lib/api/queries/contacts.ts';
   import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Chip from '#lib/ui/Chip.svelte';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import { copyText } from '#lib/ui/clipboard.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
@@ -45,6 +47,24 @@
 
   const types = createQuery(() => fieldTypesQuery());
   const save = createMutation(() => saveField);
+  const remove = createMutation(() => removeField);
+
+  /** «Slett» in the ⋯ menu: asked first, as in the field's sheet. */
+  async function drop(field: ContactField) {
+    const ok = await confirmDialog({
+      title: t('people.edit.removeField', { value: fieldText(field) }),
+      confirmLabel: t('people.info.remove'),
+      danger: true
+    });
+    if (!ok) return;
+    remove.mutate(
+      { uuid, fieldId: field.id },
+      {
+        onSuccess: () =>
+          toast(t('people.info.removed', { value: fieldText(field) }), { tone: 'ok' })
+      }
+    );
+  }
   const typeList: ContactFieldType[] = $derived(types.data?.types ?? []);
 
   function typeName(name: string): string {
@@ -90,7 +110,13 @@
         onselect: () => retype(field, ty)
       })),
       { separator: true },
-      { label: t('people.info.edit'), icon: Pencil, onselect: () => onedit(field) }
+      { label: t('people.info.edit'), icon: Pencil, onselect: () => onedit(field) },
+      {
+        label: t('people.info.remove'),
+        icon: Trash2,
+        danger: true,
+        onselect: () => void drop(field)
+      }
     ];
   }
 

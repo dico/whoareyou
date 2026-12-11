@@ -3854,6 +3854,8 @@
       "copy": "Kopier",
       "copyValue": "Kopier {value}",
       "copied": "Kopierte {value}",
+      "remove": "Slett",
+      "removed": "{value} er slettet",
       "copyFailed": "Kunne ikke kopiere",
       "more": "Flere valg for {value}",
       "edit": "Endre …"
@@ -4302,7 +4304,15 @@
       "restored": "Vises igjen: {sentence}",
       "added": "Lagt til: {sentence}",
       "undone": "Fjernet igjen: {sentence}",
-      "noType": "Typen finnes ikke i denne husstanden"
+      "noType": "Typen finnes ikke i denne husstanden",
+      "showTree": "Vis i slektstreet: {sentence}",
+      "treeTitle": "Forslaget i slektstreet",
+      "treeLabel": "Slektstreet rundt {sentence}",
+      "treeNew": "Ny kobling hvis du sier ja",
+      "treeNow": "Slik er de i slekt i dag",
+      "treePair": "De to forslaget gjelder",
+      "viaFlag": "Via",
+      "treeMissing": "En av de to er ikke i slektstreet, så den nye koblingen kan ikke tegnes."
     },
     "relations": {
       "title": "Relasjoner som ikke stemmer",

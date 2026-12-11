@@ -164,6 +164,18 @@ test('contact info: a pasted link is recognised, Enter saves it, and the guess c
   );
   await quick.press('Enter');
   expect((await saved).postDataJSON()).toEqual({ field_type_id: 6, value: 'https://haugen.no/cv' });
+
+  // ⋯ on a field has «Slett», asked first (11 Dec 2026)
+  await info
+    .getByRole('button', { name: /^Flere valg for/ })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name: 'Slett' }).click();
+  const removed = page.waitForRequest(
+    (r) => r.method() === 'DELETE' && /\/api\/contacts\/p-marte\/fields\/\d+$/.test(r.url())
+  );
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Slett' }).click();
+  await removed;
 });
 
 test('family: Tidslinje and Bilder tabs, a photo shown large, and a post about them', async ({

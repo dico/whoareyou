@@ -3854,6 +3854,8 @@
       "copy": "Copy",
       "copyValue": "Copy {value}",
       "copied": "Copied {value}",
+      "remove": "Delete",
+      "removed": "{value} was deleted",
       "copyFailed": "Could not copy",
       "more": "More for {value}",
       "edit": "Edit …"
@@ -4302,7 +4304,15 @@
       "restored": "Shown again: {sentence}",
       "added": "Added: {sentence}",
       "undone": "Removed again: {sentence}",
-      "noType": "This household does not have that type"
+      "noType": "This household does not have that type",
+      "showTree": "Show in the family tree: {sentence}",
+      "treeTitle": "The suggestion in the family tree",
+      "treeLabel": "The family tree around {sentence}",
+      "treeNew": "New link if you say yes",
+      "treeNow": "How they are related today",
+      "treePair": "The two the suggestion is about",
+      "viaFlag": "Via",
+      "treeMissing": "One of the two is not in the family tree, so the new link cannot be drawn."
     },
     "relations": {
       "title": "Relationships that don't add up",
