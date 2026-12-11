@@ -211,7 +211,8 @@ export function selectPeople(
     // Siblings with a sibling relationship but no parent in common in the data, and their
     // children. After the parents' children: placed first, a sibling who also has a parent
     // in the data stopped the way down there, and their children were left out (11 Dec 2026).
-    for (const sibling of index.siblings.get(center) ?? []) {
+    // Nothing up (the middle on top): no siblings beside them either.
+    for (const sibling of upTo ? (index.siblings.get(center) ?? []) : []) {
       if (placed.has(sibling)) continue;
       place({ uuid: sibling, generation: 0, kin: { kind: 'line', up: 1, down: 1 }, via: center });
       descend(sibling, 1, 1);
@@ -864,19 +865,20 @@ export function partnersOf(index: GraphIndex, uuid: string): GraphPerson[] {
 
 /**
  * Reads ?view=, ?up= and ?down= leniently: anything odd falls back to the defaults. ?gen=
- * (before up and down could differ, 11 Dec 2026) still counts for both.
+ * (before up and down could differ, 11 Dec 2026) still counts for both. Up or down can be 0
+ * (the middle on top, or at the bottom), the views that need one make it at least 1.
  */
 export function treeParams(params: Pick<URLSearchParams, 'get'>): { view: TreeView } & Reach {
   const view = params.get('view');
-  const count = (key: string) => {
+  const count = (key: string, min: number) => {
     const raw = params.get(key);
-    const n = raw === null ? NaN : Number(raw);
-    return Number.isInteger(n) && n >= MIN_GENERATIONS && n <= MAX_GENERATIONS ? n : null;
+    const n = raw === null || raw === '' ? NaN : Number(raw);
+    return Number.isInteger(n) && n >= min && n <= MAX_GENERATIONS ? n : null;
   };
-  const both = count('gen') ?? DEFAULT_GENERATIONS;
+  const both = count('gen', MIN_GENERATIONS) ?? DEFAULT_GENERATIONS;
   return {
     view: TREE_VIEWS.includes(view as TreeView) ? (view as TreeView) : 'family',
-    up: count('up') ?? both,
-    down: count('down') ?? both
+    up: count('up', 0) ?? both,
+    down: count('down', 0) ?? both
   };
 }

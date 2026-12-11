@@ -266,5 +266,7 @@ describe('treeParams', () => {
     // Up and down on their own; gen is the fallback for the one not given
     expect(treeParams(new URLSearchParams('up=4&down=1'))).toMatchObject({ up: 4, down: 1 });
     expect(treeParams(new URLSearchParams('gen=2&up=5'))).toMatchObject({ up: 5, down: 2 });
+    // 0 up: the middle on top (the page makes it 1 in the views that need one)
+    expect(treeParams(new URLSearchParams('up=0&down=2'))).toMatchObject({ up: 0, down: 2 });
   });
 });

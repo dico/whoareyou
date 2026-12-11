@@ -113,8 +113,9 @@
   // (?person=&view=&up=&down=).
   const params = $derived(treeParams(page.url.searchParams));
   const view = $derived(params.view);
-  const up = $derived(params.up);
-  const down = $derived(params.down);
+  // 0 up or down only in Familie (the middle on top or at the bottom); the other views need 1.
+  const up = $derived(view === 'family' ? params.up : Math.max(1, params.up));
+  const down = $derived(view === 'family' ? params.down : Math.max(1, params.down));
   const data = $derived(graph.data);
   const self = $derived(data?.self_uuid ?? null);
   const center = $derived(page.url.searchParams.get('person') ?? self);
@@ -147,7 +148,7 @@
     if (change.person) next.set('person', change.person);
     if (change.view) next.set('view', change.view);
     // Both, so the one not changed keeps what it was (and not the default).
-    if (change.up || change.down) {
+    if (change.up !== undefined || change.down !== undefined) {
       next.delete('gen');
       next.set('up', String(change.up ?? up));
       next.set('down', String(change.down ?? down));
@@ -158,14 +159,19 @@
   // in Etterkommere, both in Familie and Nettverk); the box between them sets each on its own.
   type Which = { up: boolean; down: boolean };
   const moves: Which = $derived({ up: view !== 'descendants', down: view !== 'ancestors' });
-  const clampReach = (n: number) => Math.min(MAX_GENERATIONS, Math.max(MIN_GENERATIONS, n));
-  const canStep = (by: number, which: Which) =>
-    (which.up && clampReach(up + by) !== up) || (which.down && clampReach(down + by) !== down);
+  const clampReach = (n: number) =>
+    Math.min(MAX_GENERATIONS, Math.max(view === 'family' ? 0 : MIN_GENERATIONS, n));
+  const stepped = (by: number, which: Which) => ({
+    up: which.up ? clampReach(up + by) : up,
+    down: which.down ? clampReach(down + by) : down
+  });
+  // A step that changes something, and leaves at least one generation besides the middle.
+  const canStep = (by: number, which: Which) => {
+    const next = stepped(by, which);
+    return (next.up !== up || next.down !== down) && next.up + next.down > 0;
+  };
   function stepReach(by: number, which: Which) {
-    void go({
-      up: which.up ? clampReach(up + by) : up,
-      down: which.down ? clampReach(down + by) : down
-    });
+    if (canStep(by, which)) void go(stepped(by, which));
   }
   const reachRows = $derived.by(() => {
     const upRow = {
