@@ -28,9 +28,9 @@ export type Ctx = {
 };
 
 /** A tab id from the app: letters, digits and dashes (a UUID). Anything else is ignored. */
-function tabOf(req: Request): string | null {
-  const tab = req.get('x-way-tab');
-  return tab && /^[A-Za-z0-9-]{1,64}$/.test(tab) ? tab : null;
+function tabOf(req: Request): string | undefined {
+  const tab = req.headers?.['x-way-tab'];
+  return typeof tab === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(tab) ? tab : undefined;
 }
 
 /** One ctx per request, so the v1 bridge can see whether a service already sent events. */
@@ -57,6 +57,7 @@ function buildCtx(req: Request): Ctx {
   }
   if (!req.user || !req.tenantId) throw new UnauthorizedError();
   const viaToken = Boolean(req.apiToken);
+  const tab = viaToken ? undefined : tabOf(req);
   return {
     tenantId: req.tenantId,
     actor: viaToken ? 'apiToken' : 'user',
@@ -64,7 +65,7 @@ function buildCtx(req: Request): Ctx {
     guestId: null,
     source: viaToken ? 'api-token' : 'ui',
     showSensitive: !viaToken && Boolean(req.showSensitive),
-    tab: viaToken ? null : tabOf(req)
+    ...(tab ? { tab } : {})
   };
 }
 

@@ -117,7 +117,7 @@ export function eventFor<K extends EventType>(ctx: Ctx, type: K, data: EventMap[
     tenantId: ctx.tenantId,
     source: ctx.source,
     userId: ctx.userId,
-    tab: ctx.tab ?? null,
+    ...(ctx.tab ? { tab: ctx.tab } : {}),
     data
   } as AppEvent<K>;
 }

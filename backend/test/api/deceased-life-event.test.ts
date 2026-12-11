@@ -23,7 +23,11 @@ const passedAway = async () => {
     .where({ 'life_events.contact_id': id, 'life_event_types.name': 'passed_away' })
     .select('life_events.id', 'life_events.event_date')) as { id: number; event_date: Date | string }[];
 };
-const day = (d: Date | string) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10);
+// A DATE comes back as local midnight: read it in local time, not UTC (a day early in Norway).
+const day = (d: Date | string) =>
+  d instanceof Date
+    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    : String(d).slice(0, 10);
 
 describe('date of death and «Gikk bort»', () => {
   it('a date set in the form makes the event, a new date moves it, and clearing it removes it', async () => {

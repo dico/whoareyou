@@ -28,6 +28,12 @@ describe('ctxFromRequest', () => {
     });
   });
 
+  it('passes on the browser tab that sent the request, and only a plain id', () => {
+    const headers = (tab: string) => ({ headers: { 'x-way-tab': tab } }) as Partial<Request>;
+    expect(ctxFromRequest(req({ user, tenantId: 2, ...headers('3f2a-9c') })).tab).toBe('3f2a-9c');
+    expect(ctxFromRequest(req({ user, tenantId: 2, ...headers('<script>') })).tab).toBeUndefined();
+  });
+
   it('never shows sensitive content to API tokens', () => {
     const ctx = ctxFromRequest(
       req({ user, tenantId: 2, showSensitive: true, apiToken: { id: 1, name: 'ai', scope: {} } })
