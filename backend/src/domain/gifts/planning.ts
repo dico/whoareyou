@@ -4,6 +4,8 @@
 import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type {
+  EarlierRecipient,
+  EarlierRecipients,
   GiftCard,
   GiftFamilyPerson,
   GiftHistory,
@@ -879,4 +881,135 @@ function repeatedAtOccasions(groups: readonly HistoryGroup[]) {
     if (found && (!best || found.times > best.times)) best = { ...found, event_type: type };
   }
   return best;
+}
+
+/**
+ * GET /api/gifts/planning/earlier?event=<uuid>: everyone the family gave a gift to in the
+ * three years before the occasion (bought, wrapped or given; at an occasion or with none),
+ * with what they got, latest first. For «Ta med fra tidligere år» (11 Dec 2026: last
+ * Christmas alone was not enough, and gifts registered without an occasion never showed).
+ */
+export async function earlierRecipients(anyCtx: Ctx, eventUuid: string): Promise<EarlierRecipients> {
+  const ctx = requireMember(anyCtx);
+  const events = await loadEvents(ctx);
+  const event = events.find((e) => e.uuid === eventUuid);
+  if (!event) throw new NotFoundError('Event not found');
+  const until = event.event_date === null ? today() : dayOf(event.event_date);
+  const since = `${Number(until.slice(0, 4)) - 3}${until.slice(4)}`;
+  const byId = new Map(events.map((e) => [e.id, e]));
+  const gifts = (
+    await loadGifts(ctx, byId, (q) =>
+      q
+        .where('gift_orders.order_type', 'outgoing')
+        .whereIn('gift_orders.status', ['purchased', 'wrapped', 'given'])
+        .where((w) => w.whereNull('gift_orders.event_id').orWhereNot('gift_orders.event_id', event.id))
+    )
+  ).filter((g) => g.date >= since && g.date < until && g.people.recipients.length);
+
+  type Draft = { key: string; refs: Gift['people']['recipients']; gifts: Gift[]; last: string };
+  const drafts = new Map<string, Draft>();
+  for (const g of gifts) {
+    const key = virtualKey(keysOf(g.people.recipients));
+    const d = drafts.get(key) ?? { key, refs: g.people.recipients, gifts: [], last: '' };
+    d.gifts.push(g);
+    if (g.date > d.last) d.last = g.date;
+    drafts.set(key, d);
+  }
+  if (!drafts.size) return { recipients: [] };
+
+  const all = [...drafts.values()];
+  const contactUuids = [...new Set(all.flatMap((d) => d.refs.flatMap((p) => (p.type === 'contact' ? [p.uuid] : []))))];
+  const groupUuids = [...new Set(all.flatMap((d) => d.refs.flatMap((p) => (p.type === 'company' ? [p.uuid] : []))))];
+  const [contacts, groups] = await Promise.all([
+    contactUuids.length
+      ? (db('contacts')
+          .modify(visibleContacts(ctx))
+          .whereIn('contacts.uuid', contactUuids)
+          .select('contacts.uuid', 'contacts.first_name', 'contacts.last_name', avatarColumn()) as Promise<
+          { uuid: string; first_name: string; last_name: string | null; avatar: string | null }[]
+        >)
+      : [],
+    groupUuids.length
+      ? (db('companies')
+          .where('tenant_id', ctx.tenantId)
+          .whereIn('uuid', groupUuids)
+          .select('uuid', 'name', 'logo_path as avatar') as Promise<
+          { uuid: string; name: string; avatar: string | null }[]
+        >)
+      : []
+  ]);
+  const contactBy = new Map(contacts.map((c) => [c.uuid, c]));
+  const groupBy = new Map(groups.map((g) => [g.uuid, g]));
+
+  // Their budget on the latest earlier list they were on (gift_event_recipients).
+  const budgets = await earlierBudgets(ctx, events, event, since, until);
+
+  const recipients: EarlierRecipient[] = [];
+  for (const d of all.sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : b.gifts.length - a.gifts.length))) {
+    const members: RecipientMember[] = d.refs.flatMap((p): RecipientMember[] => {
+      if (p.type === 'contact') {
+        const c = contactBy.get(p.uuid);
+        return c ? [{ type: 'contact', ...c, notes: null }] : [];
+      }
+      const g = groupBy.get(p.uuid);
+      return g ? [{ type: 'company', ...g, notes: null }] : [];
+    });
+    // Someone the caller cannot see is left out.
+    if (members.length !== d.refs.length) continue;
+    recipients.push({
+      key: d.key,
+      members,
+      gave: [...d.gifts]
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+        .map((g) => ({ occasion: g.event?.name ?? null, date: g.date, title: titleOf(g) })),
+      budget: budgets.get(d.key) ?? null
+    });
+  }
+  return { recipients };
+}
+
+/** Each recipient's budget on the latest list (same window) that had one, by their key. */
+async function earlierBudgets(
+  ctx: MemberCtx,
+  events: readonly EventRow[],
+  event: EventRow,
+  since: string,
+  until: string
+): Promise<Map<string, string>> {
+  const ids = events
+    .filter((e) => e.id !== event.id && e.event_date !== null && dayOf(e.event_date) >= since && dayOf(e.event_date) < until)
+    .sort((a, b) => (dayOf(a.event_date!) < dayOf(b.event_date!) ? 1 : -1))
+    .map((e) => e.id);
+  if (!ids.length) return new Map();
+  const rows = (await db('gift_event_recipients as r')
+    .join('gift_event_recipient_members as m', 'm.recipient_id', 'r.id')
+    .leftJoin('contacts', 'm.contact_id', 'contacts.id')
+    .leftJoin('companies', 'm.company_id', 'companies.id')
+    .where('r.tenant_id', ctx.tenantId)
+    .whereIn('r.event_id', ids)
+    .whereNotNull('r.budget')
+    .select('r.id', 'r.event_id', 'r.budget', 'contacts.uuid as contact_uuid', 'companies.uuid as company_uuid')) as {
+    id: number;
+    event_id: number;
+    budget: string;
+    contact_uuid: string | null;
+    company_uuid: string | null;
+  }[];
+  const byRow = new Map<number, { event: number; budget: string; keys: string[] }>();
+  for (const r of rows) {
+    const row = byRow.get(r.id) ?? { event: r.event_id, budget: r.budget, keys: [] };
+    if (r.contact_uuid) row.keys.push(contactKey(r.contact_uuid));
+    else if (r.company_uuid) row.keys.push(groupKey(r.company_uuid));
+    byRow.set(r.id, row);
+  }
+  const out = new Map<string, string>();
+  // Latest occasion first: the first budget found for a key wins.
+  for (const id of ids) {
+    for (const row of byRow.values()) {
+      if (row.event !== id) continue;
+      const key = virtualKey(row.keys);
+      if (!out.has(key)) out.set(key, row.budget);
+    }
+  }
+  return out;
 }

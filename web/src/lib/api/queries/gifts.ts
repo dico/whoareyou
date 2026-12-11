@@ -2,6 +2,7 @@
 // Everything lives under ['gifts'], so realtime (gift.* events) refreshes it all.
 import { queryOptions, type QueryKey } from '@tanstack/svelte-query';
 import {
+  EarlierRecipients,
   FamilyMembers,
   GiftCreated,
   GiftEventList,
@@ -30,6 +31,17 @@ import { mutation } from '../mutations.ts';
 const ALL: QueryKey = ['gifts'];
 
 /** The plan for an occasion; the next one when `event` is null. */
+/** Everyone given a gift in the three years before the occasion («Ta med fra tidligere år»). */
+export const earlierQuery = (event: string) =>
+  queryOptions({
+    queryKey: ['gifts', 'planning', event, 'earlier'] as const,
+    queryFn: ({ signal }) =>
+      apiGet(`/gifts/planning/earlier?event=${encodeURIComponent(event)}`, EarlierRecipients, {
+        signal
+      }),
+    staleTime: 30_000
+  });
+
 export const planningQuery = (event: string | null) =>
   queryOptions({
     queryKey: ['gifts', 'planning', event ?? ''] as const,

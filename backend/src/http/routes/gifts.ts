@@ -3,7 +3,7 @@
 // in app.js before v1's gift routes, under authenticate + tenantScope.
 import type { RequestHandler } from 'express';
 import { GiverLinkInput, ProductMergeInput, ReceivedInput, RecipientPatch, RecipientsInput } from '../../contracts.ts';
-import { giftHistory, giftPlanning } from '../../domain/gifts/planning.ts';
+import { earlierRecipients, giftHistory, giftPlanning } from '../../domain/gifts/planning.ts';
 import {
   addReceived,
   addRecipients,
@@ -20,6 +20,16 @@ export const giftPlanningRoute: RequestHandler = async (req, res, next) => {
   try {
     const event = typeof req.query.event === 'string' && req.query.event ? req.query.event : undefined;
     res.json(await giftPlanning(ctxFromRequest(req), event));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/gifts/planning/earlier?event=<uuid> */
+export const earlierRecipientsRoute: RequestHandler = async (req, res, next) => {
+  try {
+    const event = typeof req.query.event === 'string' ? req.query.event : '';
+    res.json(await earlierRecipients(ctxFromRequest(req), event));
   } catch (err) {
     next(err);
   }

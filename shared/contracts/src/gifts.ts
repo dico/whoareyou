@@ -739,6 +739,24 @@ export const PlanPerson = z.object({
 export type PlanPerson = z.infer<typeof PlanPerson>;
 
 /** GET /api/gifts/planning?event=<uuid>: the next occasion when left out. */
+/**
+ * GET /api/gifts/planning/earlier?event=<uuid>: everyone the family gave a gift to in the
+ * three years before the occasion, for «Ta med fra tidligere år» (latest first). Gifts with
+ * no occasion count too; ideas never bought do not.
+ */
+export const EarlierRecipient = z.object({
+  /** «v:» and the members' keys, as for a recipient not on a list. */
+  key: z.string(),
+  members: z.array(RecipientMember),
+  /** What they got, latest first: the occasion's name, or null for a gift with none. */
+  gave: z.array(z.object({ occasion: z.string().nullable(), date: z.string(), title: z.string() })),
+  /** Their budget at the latest occasion where they had one on the list. */
+  budget: Money.nullable()
+});
+export type EarlierRecipient = z.infer<typeof EarlierRecipient>;
+export const EarlierRecipients = z.object({ recipients: z.array(EarlierRecipient) });
+export type EarlierRecipients = z.infer<typeof EarlierRecipients>;
+
 export const GiftPlanning = z.object({
   occasion: GiftOccasion.nullable(),
   /** Every occasion, latest date first, for the picker. */

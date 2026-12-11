@@ -498,17 +498,13 @@
     { label: t('gifts.planner.newOccasion'), icon: Plus, onselect: newEvent }
   ]);
 
-  const previous = $derived(data?.previous ?? null);
+  // «Ta med fra tidligere år»: the last three years, not only the same occasion last year.
   const moreItems: MenuItem[] = $derived([
-    ...(previous
-      ? [
-          {
-            label: t('gifts.planner.takeOver', { name: previous.name }),
-            icon: ListPlus,
-            onselect: () => (takeOpen = true)
-          }
-        ]
-      : []),
+    {
+      label: t('gifts.planner.takeOverEarlier'),
+      icon: ListPlus,
+      onselect: () => (takeOpen = true)
+    },
     {
       label: t('gifts.planner.shared'),
       icon: Lightbulb,
@@ -715,11 +711,9 @@
         <IconTile icon={ListPlus} />
         <h2>{t('gifts.planner.emptyTitle')}</h2>
         <div class="empty-actions">
-          {#if previous}
-            <Button variant="primary" icon={ListPlus} onclick={() => (takeOpen = true)}>
-              {t('gifts.planner.takeOver', { name: previous.name })}
-            </Button>
-          {/if}
+          <Button variant="primary" icon={ListPlus} onclick={() => (takeOpen = true)}>
+            {t('gifts.planner.takeOverEarlier')}
+          </Button>
           <Button icon={Plus} onclick={() => (addOpen = true)}>
             {t('gifts.planner.recipient')}
           </Button>
@@ -853,8 +847,8 @@
   {/snippet}
 </Sheet>
 
-{#if occasion && previous}
-  <TakeOverSheet bind:open={takeOpen} event={occasion.uuid} {previous} {recipients} />
+{#if occasion}
+  <TakeOverSheet bind:open={takeOpen} event={occasion.uuid} {recipients} />
 {/if}
 {#if occasion}
   <SharedIdeasSheet

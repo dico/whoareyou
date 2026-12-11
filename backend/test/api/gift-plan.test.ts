@@ -4,7 +4,7 @@
 // photo), and merging two products. v1's routes keep answering for the same rows.
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GiftOrderList, GiftPlanning, PlanRecipient, RecipientsCreated } from '../../../shared/contracts/src/index.ts';
+import { EarlierRecipients, GiftOrderList, GiftPlanning, PlanRecipient, RecipientsCreated } from '../../../shared/contracts/src/index.ts';
 import { as, createFamily, db, type Member } from './helpers.ts';
 
 let ola: Member;
@@ -186,6 +186,22 @@ describe('recipients', () => {
     expect(last.recipients.map((r) => r.uuid)).toEqual([null]);
     const next = (await plan()).previous;
     expect(next?.uuid).toBe(lastYear);
+  });
+
+  it('«Ta med fra tidligere år» lists who got a gift the last three years, also with no occasion', async () => {
+    // Bought for Randi this year, registered without an occasion; an idea for Tor never bought.
+    await gift({ title: 'Kokebok', recipient_uuids: [people.Randi], status: 'purchased', visibility: 'shared' });
+    await gift({ title: 'Sykkel', recipient_uuids: [people.Tor], status: 'idea' });
+    const res = await as(ola).get(`/api/gifts/planning/earlier?event=${event}`).expect(200);
+    const list = EarlierRecipients.parse(res.body).recipients;
+    const names = (r: (typeof list)[number]) => r.members.map((m) => (m.type === 'contact' ? m.first_name : m.name)).sort();
+    const of = (...who: string[]) => list.find((r) => names(r).join() === who.join());
+    expect(of('Randi')?.gave).toEqual([{ occasion: null, date: expect.any(String), title: 'Kokebok' }]);
+    expect(of('Aud', 'Leif')?.gave).toEqual([{ occasion: 'Jul i fjor', date: '2025-12-24', title: 'Vinglass' }]);
+    expect(of('Tor')).toBeUndefined();
+    // Latest first: Randi's this year before Aud and Leif's last Christmas.
+    expect(list.indexOf(of('Randi')!)).toBeLessThan(list.indexOf(of('Aud', 'Leif')!));
+    await as(ola).get('/api/gifts/planning/earlier?event=nope').expect(404);
   });
 });
 
