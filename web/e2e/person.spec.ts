@@ -98,7 +98,7 @@ test('acquaintance: Om with groups and contact info, contact buttons and «Følg
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/contacts/p-marte');
-  await expect(page.getByText('Forelder til Sofie · 3B, Lilleby skole')).toBeVisible();
+  await expect(page.getByText('Forelder til Sofie i 3B, Lilleby skole')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ring' })).toHaveAttribute('href', 'tel:91234567');
   await expect(page.getByRole('link', { name: 'SMS' })).toHaveAttribute('href', 'sms:91234567');
   // Only Tidslinje: no tabs on a computer.

@@ -3774,7 +3774,7 @@
     },
     "context": {
       "via": "{relation} til {name}",
-      "viaGroup": "{relation} til {name} · {group}",
+      "viaGroup": "{relation} til {name} i {group}",
       "groupTitle": "{title} · {group}"
     },
     "birthday": "Bursdag {date}",

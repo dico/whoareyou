@@ -68,7 +68,7 @@ const search = new Map(directory.people.map((p) => [p.uuid, searchText(p, groupN
 describe('context line in words', () => {
   it('names the relation, the person in between and the group', () => {
     expect(contextText({ kind: 'relation', type: 'spouse' })).toBe('Ektefelle');
-    expect(contextText(directory.people[2].context)).toBe('Forelder til Sofie · 3B, Lilleby');
+    expect(contextText(directory.people[2].context)).toBe('Forelder til Sofie i 3B, Lilleby');
     expect(
       contextText({
         kind: 'group',

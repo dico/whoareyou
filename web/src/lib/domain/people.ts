@@ -93,7 +93,10 @@ export function categoryLabel(category: string): string {
   return hasMessage(key) ? t(key) : category;
 }
 
-/** «Ektefelle», «Forelder til Line», «Prosjektleder · Fosen IKT» … */
+/**
+ * «Ektefelle», «Forelder til Line», «Forelder til Line i 3B» (the group is Line's: «·» read as
+ * the person's own), «Prosjektleder · Fosen IKT» …
+ */
 export function contextText(line: ContextLine | null): string {
   if (!line) return '';
   switch (line.kind) {

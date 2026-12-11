@@ -28,7 +28,7 @@ for (const theme of ['light', 'dark'] as const) {
 test('rows say how you know each person', async ({ page }) => {
   await page.goto('/contacts');
   const marte = page.getByRole('listitem').filter({ hasText: 'Marte Haugen' });
-  await expect(marte).toContainText('Forelder til Sofie · 3B, Lilleby skole');
+  await expect(marte).toContainText('Forelder til Sofie i 3B, Lilleby skole');
   await expect(page.getByRole('listitem').filter({ hasText: 'Ola Nordby' })).toContainText(
     '40 år 12. des.'
   );
