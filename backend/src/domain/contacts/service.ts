@@ -54,6 +54,8 @@ export async function insertContact(
     is_sensitive: input.is_sensitive ?? false,
     visibility: input.visibility ?? 'shared'
   });
+  const created = columnsOf(input);
+  if (created.deceased_date) await syncPassedAway(tx, ctx, id as number, created.deceased_date as string);
   emit('contact.created', { uuid });
   return (await tx('contacts').where({ id }).first()) as ContactRow;
 }
@@ -67,9 +69,49 @@ export async function updateContact(anyCtx: Ctx, uuid: string, patch: ContactPat
   if (!Object.keys(changes).length) return contact;
   return withTx(ctx, async (tx, emit) => {
     await tx('contacts').where({ id: contact.id }).update(changes);
+    if ('deceased_date' in changes) await syncPassedAway(tx, ctx, contact.id, changes.deceased_date as string | null);
     emit('contact.updated', { uuid });
     return (await tx('contacts').where({ id: contact.id }).first()) as ContactRow;
   });
+}
+
+/**
+ * The date of death and the «Gikk bort» life event go together, both ways: the event sets the
+ * date (routes/life-events.js), and a date set in «Rediger» makes the event or moves it (11 Dec
+ * 2026: a date in the form made no event). Cleared, the event goes too, unless someone wrote
+ * something in it or linked others to it.
+ */
+async function syncPassedAway(tx: Knex.Transaction, ctx: MemberCtx, contactId: number, date: string | null) {
+  const type = (await tx('life_event_types')
+    .where({ name: 'passed_away' })
+    .where((w) => w.whereNull('tenant_id').orWhere('tenant_id', ctx.tenantId))
+    .first('id')) as { id: number } | undefined;
+  if (!type) return;
+  const events = (await tx('life_events')
+    .where({ tenant_id: ctx.tenantId, contact_id: contactId, event_type_id: type.id })
+    .select('id', 'description')) as { id: number; description: string | null }[];
+  if (date) {
+    if (events.length) {
+      await tx('life_events').whereIn('id', events.map((e) => e.id)).update({ event_date: date });
+    } else {
+      await tx('life_events').insert({
+        uuid: randomUUID(),
+        tenant_id: ctx.tenantId,
+        contact_id: contactId,
+        event_type_id: type.id,
+        event_date: date,
+        description: null,
+        remind_annually: false,
+        created_by: ctx.userId
+      });
+    }
+    return;
+  }
+  for (const event of events) {
+    if (event.description?.trim()) continue;
+    const linked = await tx('life_event_contacts').where({ life_event_id: event.id }).first('life_event_id');
+    if (!linked) await tx('life_events').where({ id: event.id }).del();
+  }
 }
 
 function fieldById(q: Knex | Knex.Transaction, id: number): Promise<ContactField> {
