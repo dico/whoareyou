@@ -157,10 +157,6 @@
     min-height: var(--control-h-sm);
   }
 
-  .head .fold {
-    flex: 1;
-  }
-
   .add {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -179,6 +175,7 @@
   /* «Butikklenker (4)»: the heading as a button, the chevron turns when open. */
   .fold {
     display: flex;
+    flex: 1;
     align-items: center;
     justify-content: space-between;
     gap: var(--s2);
