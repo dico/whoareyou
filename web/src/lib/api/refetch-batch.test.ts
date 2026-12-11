@@ -51,11 +51,16 @@ describe('realtime refetches', () => {
     markOwnWrites([['contacts'], ['relationships']]);
     expect(isOwnEcho(['contacts', 'abc', 'profile'])).toBe(true);
     expect(isOwnEcho(['addresses'])).toBe(false);
-    refetch.keys([['contacts', 'abc'], ['relationships']]);
+    refetch.keys([['contacts', 'abc'], ['relationships']], true);
     vi.advanceTimersByTime(BATCH_MS);
     expect(invalidateQueries).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(OWN_ECHO_MS);
+    // The same keys changed in another tab or on another device: refetched at once.
     refetch.keys([['relationships']]);
+    vi.advanceTimersByTime(BATCH_MS);
+    expect(invalidateQueries.mock.calls).toEqual([[{ queryKey: ['relationships'] }]]);
+    invalidateQueries.mockClear();
+    vi.advanceTimersByTime(OWN_ECHO_MS);
+    refetch.keys([['relationships']], true);
     vi.advanceTimersByTime(BATCH_MS);
     expect(invalidateQueries.mock.calls).toEqual([[{ queryKey: ['relationships'] }]]);
   });

@@ -101,6 +101,8 @@ export type AppEvent<K extends EventType = EventType> = {
     readonly tenantId: number;
     readonly source: Source;
     readonly userId: number | null;
+    /** The browser tab that made the change (Ctx.tab), if any. */
+    readonly tab?: string | null;
     readonly data: EventMap[T];
   };
 }[K];
@@ -110,7 +112,14 @@ type Handler<E> = (event: E) => void | Promise<void>;
 const handlers = new Map<EventType | '*', Set<Handler<AppEvent>>>();
 
 export function eventFor<K extends EventType>(ctx: Ctx, type: K, data: EventMap[K]): AppEvent<K> {
-  return { type, tenantId: ctx.tenantId, source: ctx.source, userId: ctx.userId, data } as AppEvent<K>;
+  return {
+    type,
+    tenantId: ctx.tenantId,
+    source: ctx.source,
+    userId: ctx.userId,
+    tab: ctx.tab ?? null,
+    data
+  } as AppEvent<K>;
 }
 
 /** Subscribe to one type, or to all with '*'. Returns the unsubscribe function. */

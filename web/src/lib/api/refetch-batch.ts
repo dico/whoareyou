@@ -6,7 +6,9 @@
 // - a tab that is not shown only marks the queries stale; they refetch when it is shown
 //   again (refetchOnWindowFocus), once, however many changes came;
 // - the tab that made the change has refetched already (the mutation's invalidates), so the
-//   same keys coming back from the stream within OWN_ECHO_MS are left alone.
+//   same keys coming back from the stream for its own change (the message's `tab` is this
+//   tab's TAB_ID) within OWN_ECHO_MS are left alone. A change from another tab or device is
+//   always refetched, even right after one of ours.
 import type { QueryClient } from '@tanstack/svelte-query';
 import type { QueryKey } from '#contracts';
 
@@ -65,8 +67,9 @@ export function refetcher(
   };
 
   return {
-    keys(keys: readonly QueryKey[]) {
-      const fresh = keys.filter((key) => !isOwnEcho(key));
+    /** `own`: the message is the echo of this tab's own change. */
+    keys(keys: readonly QueryKey[], own = false) {
+      const fresh = own ? keys.filter((key) => !isOwnEcho(key)) : keys;
       if (!fresh.length) return;
       for (const key of fresh) pending.set(JSON.stringify(key), key);
       later();

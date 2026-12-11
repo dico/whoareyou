@@ -20,7 +20,18 @@ export type Ctx = {
   readonly source: Source;
   /** Whether sensitive content may be shown (per session; never for tokens or guests). */
   readonly showSensitive: boolean;
+  /**
+   * The browser tab that sent the request (header X-Way-Tab), passed on in realtime messages
+   * so that tab need not refetch what it refetched itself (web/src/lib/api/refetch-batch.ts).
+   */
+  readonly tab?: string | null;
 };
+
+/** A tab id from the app: letters, digits and dashes (a UUID). Anything else is ignored. */
+function tabOf(req: Request): string | null {
+  const tab = req.get('x-way-tab');
+  return tab && /^[A-Za-z0-9-]{1,64}$/.test(tab) ? tab : null;
+}
 
 /** One ctx per request, so the v1 bridge can see whether a service already sent events. */
 const perRequest = new WeakMap<Request, Ctx>();
@@ -52,7 +63,8 @@ function buildCtx(req: Request): Ctx {
     userId: req.user.id,
     guestId: null,
     source: viaToken ? 'api-token' : 'ui',
-    showSensitive: !viaToken && Boolean(req.showSensitive)
+    showSensitive: !viaToken && Boolean(req.showSensitive),
+    tab: viaToken ? null : tabOf(req)
   };
 }
 

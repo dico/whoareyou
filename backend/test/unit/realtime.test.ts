@@ -36,6 +36,15 @@ describe('realtime subscriber', () => {
     expect(stranger).toEqual([]);
   });
 
+  it('says which browser tab made the change, so that tab can skip its own echo', async () => {
+    cleanup.push(subscribeRealtime());
+    const family = listen(1);
+
+    await publish(eventFor({ ...systemCtx(1), tab: 'tab-1' }, 'contact.updated', { uuid: 'u' }));
+
+    expect(family).toEqual([{ type: 'contact.updated', keys: [['contacts']], tab: 'tab-1' }]);
+  });
+
   it('also refreshes screens that show data from the changed area', () => {
     const keys = (area: string) => keysFor(eventFor(systemCtx(1), 'v1.changed', { area }));
     expect(keys('relationships')).toEqual([['relationships'], ['contacts']]);

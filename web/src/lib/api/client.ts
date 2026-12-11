@@ -6,6 +6,7 @@
 import { ApiErrorBody, type ErrorCode } from '#contracts';
 import { SignedOutError, freshToken, renewToken } from './auth.ts';
 import { markSignedOut } from './session.svelte.ts';
+import { TAB_ID } from './tab-id.ts';
 
 /** Anything with a zod-style parse, so callers need no direct zod import. */
 export type Schema<T> = { parse: (data: unknown) => T };
@@ -101,7 +102,7 @@ async function authorized(path: string, init: Init): Promise<Response> {
   const send = (token: string) =>
     fetch(url, {
       ...init,
-      headers: { ...init.headers, Authorization: `Bearer ${token}` }
+      headers: { ...init.headers, Authorization: `Bearer ${token}`, 'X-Way-Tab': TAB_ID }
     });
   try {
     const res = await send(await freshToken());

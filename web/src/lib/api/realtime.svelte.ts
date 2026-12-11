@@ -19,6 +19,7 @@ import { SignedOutError, freshToken, renewToken } from './auth.ts';
 import { markSignedOut, whenSignedIn } from './session.svelte.ts';
 import { refetcher } from './refetch-batch.ts';
 import { createSseParser } from './sse.ts';
+import { TAB_ID } from './tab-id.ts';
 
 export type RealtimeStatus = 'connecting' | 'open' | 'retrying' | 'signed-out';
 
@@ -71,7 +72,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
       if (missedSome) refetch.all();
       return;
     }
-    refetch.keys(message.keys);
+    refetch.keys(message.keys, message.tab === TAB_ID);
   }
 
   function handle(message: RealtimeMessage, missedSome: boolean) {

@@ -136,7 +136,11 @@ export function subscribeRealtime(): () => void {
   return on('*', (event) => {
     const clients = byTenant.get(event.tenantId);
     if (!clients) return;
-    const message: RealtimeMessage = { type: event.type, keys: keysFor(event) };
+    const message: RealtimeMessage = {
+      type: event.type,
+      keys: keysFor(event),
+      ...(event.tab ? { tab: event.tab } : {})
+    };
     const userId = onlyFor(event);
     for (const client of clients) {
       if (userId === null || client.userId === userId) client.send(message);
