@@ -269,6 +269,8 @@ The gift plan (the app's Gaver page):
 - `POST /api/gifts/events/:uuid/recipients` (one or more), `PUT` and `DELETE /api/gifts/recipients/:uuid` — the recipients on an occasion. Removing one deletes only the gifts and ideas the caller can see
 - `POST /api/gifts/events/:uuid/received` — gifts received («Fått»); `PUT /api/gifts/events/:uuid/givers` turns a giver typed as a name into people or groups on all their gifts
 - `POST /api/gifts/products/:uuid/merge` — merge another product into this one
+- `PUT /api/gifts/products/:uuid/shops` `{ order: ['own' | linkId, …] }` — every shop in a new order; the first becomes the product's own link and price (400 unless each shop is named once)
+- `GET /api/gifts/shopping` → `{ gifts }` — the shopping list: the family's gifts at «Skal kjøpes», each with `shop`, `event_name` and `hidden_from`
 
 Wishlist share links — one token covering one or more contacts (one person, or the whole family):
 - `GET /api/gifts/wishlist-shares` → `{ shares: [{ uuid, token, created_at, contacts: [{ uuid, first_name, last_name }] }] }`

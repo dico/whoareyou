@@ -254,7 +254,10 @@ export async function listProducts(
 }
 
 function linksOf(productId: number): Promise<GiftProductLink[]> {
-  return db('gift_product_links').where({ product_id: productId }).select('id', 'store_name', 'url', 'price');
+  return db('gift_product_links')
+    .where({ product_id: productId })
+    .orderBy([{ column: 'position' }, { column: 'id' }])
+    .select('id', 'store_name', 'url', 'price');
 }
 
 /** GET /api/gifts/products/:uuid/links */

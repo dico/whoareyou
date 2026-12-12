@@ -15,6 +15,7 @@ How the gift part of the app works now. Who may see a gift is in [security-acces
   - The plan: `GiftPlanner`, `PlanGrid`, `PlanRow`, `PlanDetail`, `PlanSteps`, `PlanBudget`, with the rules in `gift-plan.ts`.
   - Panels: `ProductPeek` (also opens a gift), `ProductHead`, `ProductParts`, `GiftFields`, `ProductShops`, `WishPeek`, `WishedBy`.
   - Sheets: `GiftSheet` (new gift and «Dupliser» only), `ProductSheet`, `SwapProductSheet`, `MergeProductSheet`, `EventSheet`, `WishSheet`, `WishlistShareSheet`.
+  - The shopping list: `ShoppingList`, with the grouping in `shopping.ts`.
   - Others: `ProductPicker`, `GiftStatus`, `GiftHistory`, `PersonGifts`, `WishlistCard`, `PublicWishlist`, `GiftPrint`, `gift-export.ts`, `GiftsNav`.
   - Queries are in `lib/api/queries/gifts.ts`.
 - **Events:** `gift.order.changed`, `gift.event.changed`, `gift.product.changed`, `gift.wishlist.changed`, `gift.share.changed` and `gift.note.changed`. Realtime makes everything under `['gifts']` stale, and does not say which person a change is about (that would leak a surprise).
@@ -89,10 +90,21 @@ A gift opens in the right panel together with its product (`ProductPeek` with `p
 
 **Store links** (`gift_product_links`) are one list, with the product's own link first:
 
+- **The top shop is where the product is bought.** It is the product's own link (`gift_products.url`, price `default_price`); the rest are ordered by `position`. A grip by ⋯ drags a shop up or down (pointer events, so a finger works too; ↑/↓ on the grip). Saving (`PUT /products/:uuid/shops`) swaps the moved shop's address and price with the product's own when it goes to the top. Why: the shopping list needs one shop per product, and the owner chooses it (12 Dec 2026).
 - Each link has ⋯ with «Endre lenken» (address and price) and «Slett lenken».
 - + adds a store. The price is read from the page by the server or the browser extension, and a new store gives its picture to a product without one.
 - The scraper reads `og:` meta, `<meta name="og:…">` and JSON-LD.
 - Only http(s) links are accepted; an address without a scheme gets `https://`.
+
+## The shopping list
+
+`/gifts/shopping`, tab «Handleliste», for the phone on a trip to town. One list for every occasion: what is left to buy does not depend on what it is for.
+
+- **What is on it:** the family's gifts at «Skal kjøpes» (`GET /api/gifts/shopping`), at every occasion and none, that the caller may see. «Bestilt» is already bought online and is not on it; other errands are on the family's own to-do list, not here.
+- **By shop:** each gift is under its product's top shop (see store links above), shops A–Z, «Uten butikk» last. Each shop shows how many are left and their sum.
+- **A line is short:** a box, «2× Lego» (the same product for several people is one line) and the price. The name opens the gift's panel (one gift) or the product's (several): who it is for, the other shops.
+- **Ticking** sets the line's gifts to «Kjøpt». The line stays struck through until the page is left, and unticking sets them back to «Skal kjøpes».
+- **Gifts for the household** are blurred with «Vis», name and price together, and never merged with someone else's line. The eye's level («Skjul») holds here too.
 
 ## Wishlists
 

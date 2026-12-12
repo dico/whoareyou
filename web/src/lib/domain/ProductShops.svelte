@@ -6,7 +6,8 @@
   again for the next product. With `product` (its uuid), a + beside the heading adds another
   shop: the link is read (by the server, or the Chrome extension when the shop stops it) for
   its price, and the shop is named by its address. Each shop then has a ⋯: «Endre» (the
-  address and the price, in place) and «Slett». The product's own link is the product's
+  address and the price, in place) and «Slett», and a grip to drag it up or down (or ↑/↓). The
+  top shop is the product's own link: the shop the shopping list puts it under. The product's own link is the product's
   address, and its price is the product's price. In «Rediger produkt» (ProductSheet) the list is
   open from the start (`unfold`), and `onread` gets the pictures of a page read for a new shop.
   In the product's and the gift's panel the heading is a Fold's (`bare`: no heading of its own,
@@ -18,12 +19,14 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import ExternalLink from '@lucide/svelte/icons/external-link';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import PenLine from '@lucide/svelte/icons/pen-line';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { GiftProductLink } from '#contracts';
   import {
     addProductLink,
+    orderShops,
     removeProductLink,
     saveProduct,
     updateProductLink
@@ -31,6 +34,8 @@
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import { moveKey } from '#lib/ui/data-table.ts';
+  import { dragGrip } from '#lib/ui/drag-grip.ts';
   import { formatKroner } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
@@ -120,6 +125,31 @@
   let editing = $state<string | null>(null);
   let editUrl = $state('');
   let editPrice = $state('');
+
+  // ── The order: dragged by the grip, saved when it is let go ──
+  const reorder = createMutation(() => orderShops);
+  /** The order while dragging and until the server has it; null: as the server says. */
+  let order = $state<string[] | null>(null);
+  let rowsEl = $state<HTMLElement>();
+  const shown = $derived(order ? order.flatMap((k) => shops.filter((s) => s.key === k)) : shops);
+  const sortable = $derived(Boolean(product) && shops.length > 1 && editing === null);
+
+  function moveShop(key: string, to: string) {
+    order = moveKey(order ?? shops.map((s) => s.key), key, to);
+  }
+
+  function dropShop() {
+    if (!order || !product || order.join() === shops.map((s) => s.key).join()) {
+      order = null;
+      return;
+    }
+    reorder.mutate(
+      { uuid: product, order: order.map((k) => (k === 'own' ? 'own' : Number(k))) },
+      { onSettled: () => (order = null) }
+    );
+  }
+
+  const gripRows = () => rowsEl?.querySelectorAll<HTMLElement>('[data-key]') ?? [];
 
   function startEdit(s: Shop) {
     editing = s.key;
@@ -223,9 +253,9 @@
       <p class="none">{t('gifts.productPage.noLinks')}</p>
     {/if}
     {#if shops.length === 1 || open || bare}
-      <div class="rows">
+      <div class="rows" bind:this={rowsEl}>
         <List label={t('gifts.storeLinks')}>
-          {#each shops as s (s.key)}
+          {#each shown as s (s.key)}
             {#if editing === s.key}
               <li class="edit">
                 <form onsubmit={(e) => saveEdit(e, s)}>
@@ -256,6 +286,23 @@
               </li>
             {:else}
               {#snippet more()}
+                {#if sortable}
+                  <button
+                    type="button"
+                    class="grip"
+                    data-key={s.key}
+                    aria-label={t('gifts.productPage.moveShop', { name: s.name })}
+                    title={t('gifts.productPage.moveShopHint')}
+                    use:dragGrip={{
+                      key: s.key,
+                      rows: gripRows,
+                      onmove: moveShop,
+                      ondrop: dropShop
+                    }}
+                  >
+                    <GripVertical />
+                  </button>
+                {/if}
                 <Menu label={t('gifts.productPage.linkMore', { name: s.name })} items={menuOf(s)}>
                   {#snippet trigger(props)}
                     <IconButton
@@ -372,6 +419,33 @@
   .none {
     color: var(--text-3);
     font-size: var(--t-sm);
+  }
+
+  /* The grip: dragged with a finger too, so the page must not scroll under it. */
+  .grip {
+    display: inline-grid;
+    place-items: center;
+    width: var(--control-h-sm);
+    height: var(--control-h-sm);
+    border-radius: var(--radius-sm);
+    color: var(--text-3);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .grip:hover,
+  .grip:focus-visible {
+    color: var(--text);
+  }
+
+  .grip :global(.lucide) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+  }
+
+  .rows :global(li.dragging) {
+    background: var(--surface-2);
+    cursor: grabbing;
   }
 
   .amount {

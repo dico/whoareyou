@@ -64,6 +64,8 @@ import {
   deleteRecipientRoute,
   giftHistoryRoute,
   giftPlanningRoute,
+  orderShopsRoute,
+  shoppingListRoute,
   earlierRecipientsRoute,
   linkGiverRoute,
   mergeProductsRoute,
@@ -255,6 +257,8 @@ app.post('/api/companies/:uuid/dates', authenticate, tenantScope, addGroupDateRo
 app.put('/api/companies/dates/:dateId', authenticate, tenantScope, updateGroupDateRoute);
 app.delete('/api/companies/dates/:dateId', authenticate, tenantScope, deleteGroupDateRoute);
 app.get('/api/gifts/planning', authenticate, tenantScope, giftPlanningRoute);
+app.get('/api/gifts/shopping', authenticate, tenantScope, shoppingListRoute);
+app.put('/api/gifts/products/:uuid/shops', authenticate, tenantScope, orderShopsRoute);
 app.get('/api/gifts/planning/earlier', authenticate, tenantScope, earlierRecipientsRoute);
 app.get('/api/gifts/history/:contactUuid', authenticate, tenantScope, giftHistoryRoute);
 app.post('/api/gifts/events/:uuid/recipients', authenticate, tenantScope, addRecipientsRoute);

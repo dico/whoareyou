@@ -22,6 +22,7 @@ import type {
   GiftProductLinkInput,
   GiftProductPatch,
   GiftStatus,
+  ShopOrderInput,
   WishlistInput,
   WishlistItemInput,
   WishlistItemPatch,
@@ -243,8 +244,13 @@ export async function addProductLink(anyCtx: Ctx, uuid: string, input: GiftProdu
   const ctx = requireMember(anyCtx);
   const product = await findProduct(ctx, uuid);
   return withTx(ctx, async (tx, emit) => {
+    // A new shop goes last.
+    const last = (await tx('gift_product_links').where({ product_id: product.id }).max('position as at').first()) as
+      | { at: number | null }
+      | undefined;
     const [id] = (await tx('gift_product_links').insert({
       product_id: product.id,
+      position: (last?.at ?? -1) + 1,
       store_name: input.store_name ?? null,
       url: input.url,
       price: input.price ?? null,
@@ -268,6 +274,48 @@ export async function updateProductLink(anyCtx: Ctx, id: number, input: GiftProd
       .where({ id: link.id })
       .update({ url: input.url, store_name: input.store_name ?? null, price: input.price ?? null });
     emit('gift.product.changed', { uuid: link.uuid });
+  });
+}
+
+/**
+ * PUT /api/gifts/products/:uuid/shops: the shops in a new order. The first becomes the product's
+ * own link and price (the shop the shopping list puts it under): when a link moves up there, it
+ * swaps address and price with the product's own link, or replaces it when there was none.
+ * `order` must name every shop once.
+ */
+export async function orderShops(anyCtx: Ctx, uuid: string, input: ShopOrderInput): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const product = await findProduct(ctx, uuid);
+  const own = typeof product.url === 'string' && product.url !== '';
+  const links = (await db('gift_product_links').where({ product_id: product.id }).select('id', 'url', 'price')) as {
+    id: number;
+    url: string;
+    price: string | null;
+  }[];
+  const keys = [...(own ? ['own'] : []), ...links.map((l) => String(l.id))];
+  const wanted = input.order.map(String);
+  if (wanted.length !== keys.length || new Set(wanted).size !== wanted.length || !wanted.every((k) => keys.includes(k)))
+    throw new AppError('The order must name every shop once', 400);
+
+  await withTx(ctx, async (tx, emit) => {
+    const [first, ...rest] = wanted;
+    let order = rest;
+    const top = links.find((l) => String(l.id) === first);
+    if (top) {
+      await tx('gift_products').where({ id: product.id }).update({ url: top.url, default_price: top.price });
+      if (own) {
+        // The old own link takes the moved link's row, at the place «own» has in the order.
+        await tx('gift_product_links')
+          .where({ id: top.id })
+          .update({ url: product.url, price: product.default_price ?? null, store_name: null });
+        order = rest.map((k) => (k === 'own' ? String(top.id) : k));
+      } else {
+        await tx('gift_product_links').where({ id: top.id }).del();
+      }
+    }
+    for (const [position, key] of order.entries())
+      await tx('gift_product_links').where({ id: Number(key), product_id: product.id }).update({ position });
+    emit('gift.product.changed', { uuid });
   });
 }
 

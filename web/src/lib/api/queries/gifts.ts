@@ -17,6 +17,7 @@ import {
   PublicWishlist,
   ReceivedCreated,
   RecipientsCreated,
+  ShoppingList,
   WishlistDetail,
   WishlistList,
   WishlistShareCreated,
@@ -30,7 +31,6 @@ import { mutation } from '../mutations.ts';
 
 const ALL: QueryKey = ['gifts'];
 
-/** The plan for an occasion; the next one when `event` is null. */
 /** Everyone given a gift in the three years before the occasion («Ta med fra tidligere år»). */
 export const earlierQuery = (event: string) =>
   queryOptions({
@@ -42,6 +42,7 @@ export const earlierQuery = (event: string) =>
     staleTime: 30_000
   });
 
+/** The plan for an occasion; the next one when `event` is null. */
 export const planningQuery = (event: string | null) =>
   queryOptions({
     queryKey: ['gifts', 'planning', event ?? ''] as const,
@@ -49,6 +50,14 @@ export const planningQuery = (event: string | null) =>
       apiGet(`/gifts/planning${event ? `?event=${encodeURIComponent(event)}` : ''}`, GiftPlanning, {
         signal
       }),
+    staleTime: 30_000
+  });
+
+/** The shopping list: the family's gifts at «Skal kjøpes», at every occasion. */
+export const shoppingQuery = () =>
+  queryOptions({
+    queryKey: ['gifts', 'shopping'] as const,
+    queryFn: ({ signal }) => apiGet('/gifts/shopping', ShoppingList, { signal }),
     staleTime: 30_000
   });
 
@@ -379,6 +388,13 @@ export const updateProductLink = mutation({
       store_name: v.store_name,
       price: v.price
     }),
+  invalidates: () => [ALL]
+});
+
+/** The product's shops in a new order: the first becomes its own link and price. */
+export const orderShops = mutation({
+  fn: (v: { uuid: string; order: ('own' | number)[] }) =>
+    apiSend('PUT', `/gifts/products/${v.uuid}/shops`, { order: v.order }),
   invalidates: () => [ALL]
 });
 

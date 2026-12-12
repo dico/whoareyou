@@ -21,7 +21,8 @@ import type {
   PlanPerson,
   PlanRecipient,
   PlanStep,
-  RecipientMember
+  RecipientMember,
+  ShoppingList
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { NotFoundError } from '../../platform/errors.ts';
@@ -410,6 +411,27 @@ const keysOf = (list: readonly GiftParticipant[]) =>
   list.map((p) => (p.type === 'contact' ? contactKey(p.uuid) : groupKey(p.uuid)));
 
 const priceOf = (g: Gift) => Number(g.price ?? g.product_price ?? 0);
+
+/**
+ * GET /api/gifts/shopping: what is left to buy. The gifts at «Skal kjøpes» that the family gives,
+ * at every occasion and none, that the caller may see (so never a surprise for them). A gift
+ * for someone in the household says who, so the app blurs it until «Vis».
+ */
+export async function shoppingList(anyCtx: Ctx): Promise<ShoppingList> {
+  const ctx = requireMember(anyCtx);
+  const [events, family, household] = await Promise.all([loadEvents(ctx), familyContactIds(ctx), familyPeople(ctx)]);
+  const byId = new Map(events.map((e) => [e.id, e]));
+  const gifts = await loadGifts(ctx, byId, (q) => q.where('gift_orders.status', 'planned'));
+  const names = new Map(household.map((p) => [p.uuid, p.first_name]));
+  return {
+    gifts: gifts.flatMap((g) => {
+      const card = toCard(g, family);
+      if (!card.ours) return [];
+      const member = card.recipients.find((p) => p.type === 'contact' && names.has(p.uuid));
+      return [{ ...card, event_name: g.event?.name ?? null, hidden_from: member ? (names.get(member.uuid) ?? null) : null }];
+    })
+  };
+}
 
 /** The household: members with a login (adults) and those without (small children). */
 async function familyPeople(ctx: MemberCtx): Promise<GiftFamilyPerson[]> {

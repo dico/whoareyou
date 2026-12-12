@@ -178,6 +178,31 @@ describe('products', () => {
     expect((await as(ola).get(`/api/gifts/products/${uuid}/links`).expect(200)).body.links).toEqual([]);
   });
 
+  it('shops: a new order; the top one becomes the product’s own link and price', async () => {
+    const uuid = await newProduct({ name: 'Termos', url: 'https://a.example/termos', default_price: 300 });
+    const add = async (url: string, price: number) =>
+      (await as(ola).post(`/api/gifts/products/${uuid}/links`).send({ url, price }).expect(201)).body.id as number;
+    const b = await add('https://b.example/termos', 250);
+    const c = await add('https://c.example/termos', 280);
+    // Not every shop, or one twice: refused.
+    await as(ola).put(`/api/gifts/products/${uuid}/shops`).send({ order: [b, 'own'] }).expect(400);
+    await as(ola).put(`/api/gifts/products/${uuid}/shops`).send({ order: [b, b, 'own'] }).expect(400);
+
+    await as(ola).put(`/api/gifts/products/${uuid}/shops`).send({ order: [c, 'own', b] }).expect(200);
+    const { product, links } = (await as(ola).get(`/api/gifts/products/${uuid}`).expect(200)).body;
+    expect(product).toMatchObject({ url: 'https://c.example/termos', default_price: '280.00' });
+    expect(links.map((l: { url: string; price: string }) => [l.url, l.price])).toEqual([
+      ['https://a.example/termos', '300.00'],
+      ['https://b.example/termos', '250.00']
+    ]);
+
+    // The shopping list puts a gift at «Skal kjøpes» under that shop.
+    const gift = await newGift({ product_uuid: uuid, recipient_uuids: [jonas], order_type: 'outgoing', status: 'planned' });
+    const { gifts } = (await as(ola).get('/api/gifts/shopping').expect(200)).body;
+    expect(gifts.find((g: { uuid: string }) => g.uuid === gift)).toMatchObject({ shop: 'c.example', hidden_from: null });
+    expect(gifts.every((g: { status: string }) => g.status === 'planned')).toBe(true);
+  });
+
   it('?url= finds a product by its own address or one of its links (the extension: «finnes allerede»)', async () => {
     const own = await newProduct({ name: 'Hodelykt', url: 'https://butikk.example/hodelykt/' });
     const linked = await newProduct({ name: 'Termos' });

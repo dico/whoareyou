@@ -2312,6 +2312,13 @@
     "noHistory": "Dette produktet er ikke brukt i noen gaver ennå",
     "wishlistFor": "Ønskeliste for {name}",
     "description": "Beskrivelse",
+    "shopping": {
+      "title": "Handleliste",
+      "empty": "Ingenting å kjøpe",
+      "emptyText": "Gaver som står på «Skal kjøpes», havner her, under butikken de skal kjøpes i.",
+      "noShop": "Uten butikk",
+      "bought": "Kjøpt: {title}"
+    },
     "storeLinks": "Butikklenker",
     "dropImage": "Slipp bilde her eller klikk for å laste opp",
     "noProductInfo": "Ingen detaljer ennå — rediger produktet for å legge til info",
@@ -2624,6 +2631,8 @@
       "removeLink": "Slett lenken",
       "removeLinkTitle": "Slette butikklenken?",
       "linkAddress": "Lenke til butikken",
+      "moveShop": "Flytt {name}",
+      "moveShopHint": "Dra for å endre rekkefølgen. Butikken øverst er der handlelista sier du skal kjøpe den.",
       "linkMore": "Mer for {name}",
       "wishedBy": "Ønsket av",
       "noWishes": "Ingen har dette på ønskelisten.",

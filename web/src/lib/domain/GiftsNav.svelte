@@ -1,6 +1,6 @@
 <!--
   The gift section's bar, above the page's own heading: «Gaver» and its parts, Anledninger,
-  Ønskelister and Produkter. It sits over the heading so it reads as where you are in the
+  Ønskelister, Produkter and Handleliste. It sits over the heading so it reads as where you are in the
   app, not as a switch inside an occasion (the owner's note, 8 Dec). Wish lists and products
   are the family's, not an occasion's. A tab is underlined on its own list only; on a page under
   it (an occasion, a product) the tab is just darker, so it reads as the way to the list with
@@ -15,13 +15,14 @@
   import Gift from '@lucide/svelte/icons/gift';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
-  type Section = 'events' | 'wishlists' | 'products';
+  type Section = 'events' | 'wishlists' | 'products' | 'shopping';
   let { current }: { current: Section } = $props();
 
   const items = $derived([
     { value: 'events', label: t('gifts.planner.occasions'), href: resolve('/gifts/events') },
     { value: 'wishlists', label: t('gifts.wishlists'), href: resolve('/gifts/wishlists') },
-    { value: 'products', label: t('gifts.products'), href: resolve('/gifts/products') }
+    { value: 'products', label: t('gifts.products'), href: resolve('/gifts/products') },
+    { value: 'shopping', label: t('gifts.shopping.title'), href: resolve('/gifts/shopping') }
   ]);
 </script>
 

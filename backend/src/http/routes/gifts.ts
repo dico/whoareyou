@@ -2,8 +2,15 @@
 // «Fått», and merging products. Thin: read the request, call the domain, answer. Mounted
 // in app.js before v1's gift routes, under authenticate + tenantScope.
 import type { RequestHandler } from 'express';
-import { GiverLinkInput, ProductMergeInput, ReceivedInput, RecipientPatch, RecipientsInput } from '../../contracts.ts';
-import { earlierRecipients, giftHistory, giftPlanning } from '../../domain/gifts/planning.ts';
+import {
+  GiverLinkInput,
+  ProductMergeInput,
+  ReceivedInput,
+  RecipientPatch,
+  RecipientsInput,
+  ShopOrderInput
+} from '../../contracts.ts';
+import { earlierRecipients, giftHistory, giftPlanning, shoppingList } from '../../domain/gifts/planning.ts';
 import {
   addReceived,
   addRecipients,
@@ -12,6 +19,7 @@ import {
   mergeProducts,
   updateRecipient
 } from '../../domain/gifts/plan-writes.ts';
+import { orderShops } from '../../domain/gifts/service.ts';
 import { ctxFromRequest } from '../../platform/ctx.ts';
 import { parse } from '../parse.ts';
 
@@ -20,6 +28,25 @@ export const giftPlanningRoute: RequestHandler = async (req, res, next) => {
   try {
     const event = typeof req.query.event === 'string' && req.query.event ? req.query.event : undefined;
     res.json(await giftPlanning(ctxFromRequest(req), event));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/gifts/shopping */
+export const shoppingListRoute: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await shoppingList(ctxFromRequest(req)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** PUT /api/gifts/products/:uuid/shops */
+export const orderShopsRoute: RequestHandler<{ uuid: string }> = async (req, res, next) => {
+  try {
+    await orderShops(ctxFromRequest(req), req.params.uuid, parse(ShopOrderInput, req.body));
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }

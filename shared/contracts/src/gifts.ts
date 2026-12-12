@@ -230,6 +230,16 @@ export const GiftProductLinkInput = z.object({
 });
 export type GiftProductLinkInput = z.infer<typeof GiftProductLinkInput>;
 
+/**
+ * PUT /api/gifts/products/:uuid/shops: every shop of the product, in the order wanted. 'own' is
+ * the product's own link, a number a link's id. The first becomes the product's own link and
+ * price: the shop the product is bought at (the shopping list).
+ */
+export const ShopOrderInput = z.object({
+  order: z.array(z.union([z.literal('own'), z.number().int().positive()])).min(1).max(100)
+});
+export type ShopOrderInput = z.infer<typeof ShopOrderInput>;
+
 /** POST /api/gifts/wishlists */
 export const WishlistInput = z.object({
   contact_uuid: z.string().min(1),
@@ -787,6 +797,19 @@ export const GiftPlanning = z.object({
   money: z.object({ budget: z.number(), spent: z.number(), planned: z.number() })
 });
 export type GiftPlanning = z.infer<typeof GiftPlanning>;
+
+/** A gift on the shopping list: `shop` is where to buy it (the product's own link). */
+export const ShoppingGift = GiftCard.extend({
+  /** Its occasion; null for a gift with no occasion yet. */
+  event_name: z.string().nullable(),
+  /** The household member it is for (blurred on the screen until «Vis»), else null. */
+  hidden_from: z.string().nullable()
+});
+export type ShoppingGift = z.infer<typeof ShoppingGift>;
+
+/** GET /api/gifts/shopping: the family's gifts at «Skal kjøpes», at every occasion. */
+export const ShoppingList = z.object({ gifts: z.array(ShoppingGift) });
+export type ShoppingList = z.infer<typeof ShoppingList>;
 
 /** Gifts at one occasion, or registered on one day when there was none. */
 export const HistoryGroup = z.object({

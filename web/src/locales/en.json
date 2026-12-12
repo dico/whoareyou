@@ -2312,6 +2312,13 @@
     "noHistory": "This product hasn't been used in any gifts yet",
     "wishlistFor": "Wishlist for {name}",
     "description": "Description",
+    "shopping": {
+      "title": "Shopping list",
+      "empty": "Nothing to buy",
+      "emptyText": "Gifts at «To buy» show up here, under the shop to buy them at.",
+      "noShop": "No shop",
+      "bought": "Bought: {title}"
+    },
     "storeLinks": "Store links",
     "dropImage": "Drop image here or click to upload",
     "noProductInfo": "No details yet — edit this product to add info",
@@ -2624,6 +2631,8 @@
       "removeLink": "Delete link",
       "removeLinkTitle": "Delete the shop link?",
       "linkAddress": "Link to the shop",
+      "moveShop": "Move {name}",
+      "moveShopHint": "Drag to change the order. The top shop is where the shopping list says to buy it.",
       "linkMore": "More for {name}",
       "wishedBy": "Wished for by",
       "noWishes": "Nobody has this on a wishlist.",

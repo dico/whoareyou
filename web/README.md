@@ -98,7 +98,7 @@ Every component is shown in its states at **`/_ui`** (light and dark). Before ma
 | `SearchPalette`                                                  | Global search (Ctrl K)                                                                                          |
 | `BrandPanel`                                                     | The logo half of the sign-in screen                                                                             |
 
-Helpers next to them: `format.ts` (dates, numbers, amounts, age), `data-table.ts` (CSV), `map.ts`, `menu.ts`, `confirm.svelte.ts`, `theme.svelte.ts`, `page-meta.svelte.ts`.
+Helpers next to them: `format.ts` (dates, numbers, amounts, age), `data-table.ts` (CSV, `moveKey`), `drag-grip.ts` (drag a row by its grip, also by touch), `map.ts`, `menu.ts`, `confirm.svelte.ts`, `theme.svelte.ts`, `page-meta.svelte.ts`.
 
 ### App pieces (`lib/domain`)
 
