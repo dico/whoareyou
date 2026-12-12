@@ -172,7 +172,8 @@ test('an occasion is under Anledninger, and ⌄ by its name switches to another'
     'Gaver',
     'Anledninger',
     'Ønskelister',
-    'Produkter'
+    'Produkter',
+    'Handleliste'
   ]);
   const tab = nav.getByRole('link', { name: 'Anledninger' });
   await expect(tab).toHaveAttribute('aria-current', 'true');
