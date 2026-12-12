@@ -66,7 +66,7 @@ function gift(uuid: string, title: string, extra: object = {}) {
   };
 }
 
-const STEP_ORDER = ['idea', 'reserved', 'purchased', 'wrapped', 'given'];
+const STEP_ORDER = ['idea', 'planned', 'reserved', 'purchased', 'wrapped', 'given'];
 
 /** The plan's row for one person (draft 03c), from the v1-shaped entry. */
 function recipientOf(e: {

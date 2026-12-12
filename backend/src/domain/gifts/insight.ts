@@ -44,7 +44,7 @@ export function nextDay(from: string, month: number, day: number): string {
 /** What the plan says about someone: ready when something is bought, idea when there are only ideas. */
 export function planState(gifts: readonly { status: GiftStatus }[]): PlanState {
   if (gifts.some((g) => g.status === 'purchased' || g.status === 'wrapped' || g.status === 'given')) return 'ready';
-  if (gifts.some((g) => g.status === 'idea' || g.status === 'reserved')) return 'idea';
+  if (gifts.some((g) => g.status === 'idea' || g.status === 'planned' || g.status === 'reserved')) return 'idea';
   return 'missing';
 }
 

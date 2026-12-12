@@ -48,7 +48,7 @@ import {
   type GiftFact
 } from './insight.ts';
 import { honoreesOf, participantsOf, peopleOf, publicHonoree, type Honoree, type People } from './queries.ts';
-import { contactKey, groupKey, isPastIdea, rowFor, virtualKey, type ListRow } from './recipients.ts';
+import { contactKey, groupKey, rowFor, virtualKey, type ListRow } from './recipients.ts';
 
 // ── Loading gifts ───────────────────────────────────────────────────────────
 
@@ -285,7 +285,7 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
           loose
             .whereNull('gift_orders.event_id')
             .where('gift_orders.order_type', 'outgoing')
-            .whereIn('gift_orders.status', ['idea', 'reserved'])
+            .whereIn('gift_orders.status', ['idea', 'planned', 'reserved'])
         )
     )
   );
@@ -396,9 +396,15 @@ async function ideaBank(ctx: MemberCtx, byId: ReadonlyMap<number, EventRow>): Pr
 
 // ── The list (draft 03c) ────────────────────────────────────────────────────
 
-/** The steps of a gift on the plan, in order. «Brukt» counts from «Bestilt» (reserved). */
-const STEPS = ['idea', 'reserved', 'purchased', 'wrapped', 'given'] as const satisfies readonly GiftStatus[];
+/**
+ * The steps of a gift on the plan, in order. «Brukt» counts from «Bestilt» (reserved), and
+ * «planlagt» is what «Skal kjøpes» (planned) will cost; an «Idé» counts in neither (the owner,
+ * 12 Dec: ideas made the row's sum wrong).
+ */
+const STEPS = ['idea', 'planned', 'reserved', 'purchased', 'wrapped', 'given'] as const satisfies readonly GiftStatus[];
 const stepOf = (status: GiftStatus) => Math.max(0, (STEPS as readonly string[]).indexOf(status));
+/** Ordered or further on: counts in «Brukt». */
+const isBought = (status: GiftStatus) => stepOf(status) >= stepOf('reserved');
 
 const keysOf = (list: readonly GiftParticipant[]) =>
   list.map((p) => (p.type === 'contact' ? contactKey(p.uuid) : groupKey(p.uuid)));
@@ -625,8 +631,8 @@ async function planRecipients(
       comment: d.row?.comment ?? null,
       gifts: gifts.map((g) => toCard(g, family)),
       status,
-      spent: gifts.filter((g) => isPastIdea(g.status) && g.event_id === event.id).reduce((s, g) => s + priceOf(g), 0),
-      planned: gifts.filter((g) => g.status === 'idea').reduce((s, g) => s + priceOf(g), 0),
+      spent: gifts.filter((g) => isBought(g.status) && g.event_id === event.id).reduce((s, g) => s + priceOf(g), 0),
+      planned: gifts.filter((g) => g.status === 'planned').reduce((s, g) => s + priceOf(g), 0),
       wishes: ids.reduce((s, id) => s + (wishes.get(id) ?? 0), 0),
       hidden_from: familyMember?.type === 'contact' ? familyMember.first_name : null,
       past: past(keys)

@@ -2233,6 +2233,7 @@
     "directionsOutgoing": "Giving only",
     "statuses": {
       "idea": "Idea",
+      "planned": "To buy",
       "reserved": "Ordered",
       "purchased": "Bought",
       "wrapped": "Wrapped",
@@ -2381,6 +2382,7 @@
       "steps": {
         "none": "No gift",
         "idea": "Idea",
+        "planned": "To buy",
         "reserved": "Ordered",
         "purchased": "Bought",
         "wrapped": "Wrapped",

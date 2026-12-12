@@ -16,21 +16,22 @@ import { isUrl, nameFromUrl } from './gifts.ts';
 import { fold, fullName } from './people.ts';
 
 /**
- * The steps of a gift on the plan: Idé → Bestilt → Kjøpt → Pakket → Gitt. «Idé» is only the
- * first step: every gift on a recipient's row is planned for them (the owner's decision, 12 Dec).
+ * The steps of a gift on the plan: Idé → Skal kjøpes → Bestilt → Kjøpt → Pakket → Gitt. «Idé»
+ * is only the first step: every gift on a recipient's row is for them (the owner's decision,
+ * 12 Dec). An idea costs nothing yet; «Skal kjøpes» is decided, and counts as planned.
  */
-export const STEPS = ['idea', 'reserved', 'purchased', 'wrapped', 'given'] as const;
+export const STEPS = ['idea', 'planned', 'reserved', 'purchased', 'wrapped', 'given'] as const;
 export type Step = (typeof STEPS)[number];
 
 export function stepLabel(step: PlanStep): string {
   return t(`gifts.planner.steps.${step}`);
 }
 
-/** Where the step is: not started, under way (ordered), or done. */
+/** Where the step is: not started, under way (to buy, ordered), or done. */
 export function stepTone(step: PlanStep): 'none' | 'idea' | 'warn' | 'ok' {
   if (step === 'none') return 'none';
   if (step === 'idea') return 'idea';
-  return step === 'reserved' ? 'warn' : 'ok';
+  return step === 'planned' || step === 'reserved' ? 'warn' : 'ok';
 }
 
 /** The step one click moves to, or null at the end (or when there is no gift yet). */

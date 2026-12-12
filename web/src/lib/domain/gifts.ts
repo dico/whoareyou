@@ -30,6 +30,7 @@ import {
 
 export const STATUSES: readonly GiftStatus[] = [
   'idea',
+  'planned',
   'reserved',
   'purchased',
   'wrapped',
@@ -43,7 +44,7 @@ export function statusLabel(status: GiftStatus): string {
 
 /** Ideas look like ideas, anything bought looks done. */
 export function statusTone(status: GiftStatus): 'idea' | 'ok' | 'none' {
-  if (status === 'idea' || status === 'reserved') return 'idea';
+  if (status === 'idea' || status === 'planned' || status === 'reserved') return 'idea';
   if (status === 'cancelled') return 'none';
   return 'ok';
 }

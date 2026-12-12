@@ -2233,6 +2233,7 @@
     "directionsOutgoing": "Kun gitte gaver",
     "statuses": {
       "idea": "Idé",
+      "planned": "Skal kjøpes",
       "reserved": "Bestilt",
       "purchased": "Kjøpt",
       "wrapped": "Pakket",
@@ -2381,6 +2382,7 @@
       "steps": {
         "none": "Ingen gave",
         "idea": "Idé",
+        "planned": "Skal kjøpes",
         "reserved": "Bestilt",
         "purchased": "Kjøpt",
         "wrapped": "Pakket",

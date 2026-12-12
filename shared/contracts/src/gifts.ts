@@ -4,7 +4,7 @@ import { ContextLine, OptionalDate, OptionalText, PersonRef, Visibility } from '
 
 // ── Words ───────────────────────────────────────────────────────────────────
 
-export const GiftStatus = z.enum(['idea', 'reserved', 'purchased', 'wrapped', 'given', 'cancelled']);
+export const GiftStatus = z.enum(['idea', 'planned', 'reserved', 'purchased', 'wrapped', 'given', 'cancelled']);
 export type GiftStatus = z.infer<typeof GiftStatus>;
 
 /** outgoing: the family gives. incoming: the family gets. */
@@ -645,7 +645,7 @@ export const GiftCard = z.object({
 export type GiftCard = z.infer<typeof GiftCard>;
 
 /** Where a recipient's gifts are: nothing yet, or the step of the one furthest behind. */
-export const PlanStep = z.enum(['none', 'idea', 'reserved', 'purchased', 'wrapped', 'given']);
+export const PlanStep = z.enum(['none', 'idea', 'planned', 'reserved', 'purchased', 'wrapped', 'given']);
 export type PlanStep = z.infer<typeof PlanStep>;
 
 /**
