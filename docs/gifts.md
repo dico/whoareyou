@@ -64,7 +64,10 @@ How the gift part of the app works now. Who may see a gift is in [security-acces
   - They are not gifts: they don't count in the budget, in «Brukt i N gaver» or in the product's history (the product says «Forslag til Jul 2026»).
   - «Gi til …» copies one to a recipient, and the idea stays.
   - «Skjul idéen» makes it private (only its maker sees it), and it is blurred with «Vis».
-- **Blurring.** Gifts for someone in the household are blurred with «Vis» (`Secret`). The eye in the plan cycles show → blurred → hidden.
+- **Blurring: only the household's gifts, never anyone else's** (the owner's decision, repeated many times; do not widen it).
+  - Why: the app is the family's own and nobody outside the household uses it, and the gift list is not opened with other relatives in the room. The risk is a household member reading over your shoulder; on their own login they never see gifts for themselves (backend secrecy, [security-access.md](security-access.md#gifts-are-secret-from-their-recipients)).
+  - Gifts for someone in the household (Innstillinger → Husstand) and private ideas are the secrets. Gifts for everyone else always show, at every level of the eye.
+  - The eye by ⋯ (`secret.svelte.ts`) is about the secrets only and cycles Vis → Uskarpt → Skjul: «Vis» shows them, «Uskarpt» blurs them with a «Vis» each (the first level), «Skjul» removes the household's rows and the private ideas from the page.
 - **The occasion's ⋯:**
   - «Last ned som CSV» and «Skriv ut», both with Gitt and Fått. Blurred gifts stay «Skjult gave» until shown.
 - **Linking to a person.** `/gifts?person=<uuid>` (from the person's gift card) opens and highlights that person's row. If the person is not on the list, it opens their history with «Legg til på listen».

@@ -2421,16 +2421,16 @@
       "addRecipient": "Add recipient",
       "secret": "Hidden gift for {name}",
       "secretCell": "Hidden",
-      "level": "How much of the gifts is shown",
+      "level": "The household's gifts",
       "levelNow": "{title} (now: {level})",
       "levelIs": { "show": "shown", "blur": "blurred", "hide": "hidden" },
-      "levels": { "show": "Show the gifts", "blur": "Blur", "hide": "Hide the gifts" },
+      "levels": { "show": "Show them", "blur": "Blur them", "hide": "Hide them" },
       "levelHints": {
-        "show": "Only the household's gifts are blurred",
-        "blur": "«Show» one recipient at a time",
-        "hide": "No gifts or prices, and the household is off the list"
+        "show": "The household's gifts and private ideas show too",
+        "blur": "«Show» one at a time. Every other gift shows",
+        "hide": "The household and private ideas are off the list"
       },
-      "quick": { "show": "Show the gifts (only the household's blurred)", "blur": "Blur all the gifts", "hide": "Hide the gifts completely" },
+      "quick": { "show": "Show the household's gifts", "blur": "Blur the household's gifts", "hide": "Hide the household's gifts completely" },
       "hiddenHere": "Hidden. Press the eye at the top to bring it back.",
       "giftAdded": "The gift for {name} is added",
       "addHint": "Pick several for a couple or a family. A name that is nobody yet is added as typed.",

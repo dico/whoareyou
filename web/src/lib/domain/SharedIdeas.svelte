@@ -16,8 +16,9 @@
   «Skjul forslaget» (in ⋯, and the lock by the field for a new one): only you see it (private),
   and on your screen it is blurred with «Vis» (Secret), its shop and price too, for a small
   gift to someone in the household while the family plans beside you. The eye by ⋯
-  (secret.svelte.ts) blurs every idea at «Gjør uskarpt», and at «Skjul gavene» the list is
-  gone. A blurred idea is not searched, and sorts last.
+  (secret.svelte.ts) works on the private ideas only (docs/gifts.md, «Blurring»): blurred at
+  «Uskarpt», gone at «Skjul» (GiftPlanner leaves them out). A blurred idea is not searched,
+  and sorts last.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -25,7 +26,6 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
-  import EyeOff from '@lucide/svelte/icons/eye-off';
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
   import Lock from '@lucide/svelte/icons/lock';
   import LockOpen from '@lucide/svelte/icons/lock-open';
@@ -46,7 +46,7 @@
   import Menu from '#lib/ui/Menu.svelte';
   import type { MenuItem } from '#lib/ui/menu.ts';
   import Secret from '#lib/ui/Secret.svelte';
-  import { giftLevel, giftVeil } from '#lib/ui/secret.svelte.ts';
+  import { giftVeil } from '#lib/ui/secret.svelte.ts';
   import Select from '#lib/ui/Select.svelte';
   import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
@@ -76,9 +76,8 @@
 
   const hidden = (idea: GiftCard) => idea.visibility === 'private';
   const keyOf = (idea: GiftCard) => `idea:${idea.uuid}`;
-  /** Blurred now: hidden (private), or every idea at «Gjør uskarpt», until «Vis». */
+  /** Blurred now: a private idea at «Uskarpt», until «Vis». */
   const veiled = (idea: GiftCard) => giftVeil(keyOf(idea), hidden(idea)) === 'blur';
-  const gone = $derived(giftLevel() === 'hide');
 
   const same = (a: GiftCard, b: GiftCard) =>
     (a.product_uuid && a.product_uuid === b.product_uuid) || a.title === b.title;
@@ -280,7 +279,7 @@
 </script>
 
 <Card>
-  <div class="tools" class:alone={!ideas.length || gone}>
+  <div class="tools" class:alone={!ideas.length}>
     <div class="add">
       <div class="field">
         <ProductPicker
@@ -300,7 +299,7 @@
         onclick={() => (hideNew = !hideNew)}
       />
     </div>
-    {#if ideas.length && !gone}
+    {#if ideas.length}
       <div class="find">
         <div class="search">
           <Input
@@ -324,9 +323,7 @@
     {/if}
   </div>
 
-  {#if gone && ideas.length}
-    <p class="note"><EyeOff />{t('gifts.planner.hiddenHere')}</p>
-  {:else if !ideas.length}
+  {#if !ideas.length}
     <p class="note"><Lightbulb />{t('gifts.planner.ideaTab.empty')}</p>
   {:else if !rows.length}
     <p class="note">{t('gifts.planner.gridNone')}</p>

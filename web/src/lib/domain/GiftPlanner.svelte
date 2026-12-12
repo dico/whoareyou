@@ -17,10 +17,11 @@
   «Fått» (the default from the occasion's day on), ?modus=forslag «Forslag», ?add=gift (the + sheet) the gift sheet, and
   ?person=<uuid> (the person page's gift card) opens that person's row and scrolls to it, or
   shows their history in a sheet when they are not on the list. ⋯ also has «Last ned CSV» and
-  «Skriv ut» (gift-export.ts, GiftPrint). How much of the gifts shows, so the list can be gone
-  through with the family beside you, is chosen in ⋯: «Vis gavene» (the first time: only the
-  household's gifts are blurred), «Gjør uskarpt» or «Skjul gavene» (secret.svelte.ts). The eye
-  beside ⋯ goes round the three. At «Skjul» the household's own rows are gone too. The rows, the grid, the phone's sheet, the file and the paper all follow it.
+  «Skriv ut» (gift-export.ts, GiftPrint). How the household's gifts show (only theirs, never
+  anyone else's: docs/gifts.md «Blurring») is chosen in ⋯: «Vis dem», «Gjør uskarpe» (the
+  first time) or «Skjul dem» (secret.svelte.ts). The eye beside ⋯ goes round the three. At
+  «Skjul» the household's rows and the private ideas are gone. The rows, the grid, the phone's
+  sheet, the file and the paper all follow it.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -187,21 +188,19 @@
     if (param === 'ideer') return 'forslag';
     return isPast ? 'fatt' : 'gitt';
   });
-  const ideas = $derived(data?.shared_ideas ?? []);
+  /** At «Skjul» the private ideas are gone (and not counted); everyone's ideas stay. */
+  const ideas = $derived(
+    (data?.shared_ideas ?? []).filter(
+      (i) => giftVeil(`idea:${i.uuid}`, i.visibility === 'private') !== 'hide'
+    )
+  );
   const modes = $derived([
     { value: 'gitt' as const, label: `${t('gifts.planner.given')} ${recipients.length}` },
     {
       value: 'fatt' as const,
       label: `${t('gifts.planner.received')} ${data?.received.length ?? 0}`
     },
-    {
-      value: 'forslag' as const,
-      // At «Skjul gavene» the suggestions are gone, and so is how many there are.
-      label:
-        level === 'hide'
-          ? t('gifts.planner.ideaTab.tab')
-          : `${t('gifts.planner.ideaTab.tab')} ${ideas.length}`
-    }
+    { value: 'forslag' as const, label: `${t('gifts.planner.ideaTab.tab')} ${ideas.length}` }
   ]);
   /**
    * «Forslag»: what they cost together, of those that show now (a blurred one's price is
@@ -693,19 +692,17 @@
       </Button>
     {:else if modus === 'forslag'}
       <div class="sum">
-        {#if level !== 'hide'}
-          <span class="b" class:muted={!ideas.length}>
-            {ideas.length === 0
-              ? t('gifts.planner.ideaTab.none')
-              : ideas.length === 1
-                ? t('gifts.planner.ideaTab.countOne')
-                : t('gifts.planner.ideaTab.count', { count: ideas.length })}
+        <span class="b" class:muted={!ideas.length}>
+          {ideas.length === 0
+            ? t('gifts.planner.ideaTab.none')
+            : ideas.length === 1
+              ? t('gifts.planner.ideaTab.countOne')
+              : t('gifts.planner.ideaTab.count', { count: ideas.length })}
+        </span>
+        {#if ideaTotal > 0}
+          <span class="b muted">
+            · {t('gifts.planner.ideaTab.total', { amount: formatKroner(ideaTotal) })}
           </span>
-          {#if ideaTotal > 0}
-            <span class="b muted">
-              · {t('gifts.planner.ideaTab.total', { amount: formatKroner(ideaTotal) })}
-            </span>
-          {/if}
         {/if}
         <Popover label={t('gifts.planner.shared')} align="start" width="20rem">
           {#snippet trigger(props)}
@@ -847,7 +844,7 @@
           planned={sheetRow.planned}
           budget={kroner(sheetRow.budget)}
           name={recipientName(sheetRow)}
-          hideSpent={level === 'hide'}
+          hideSpent={giftVeil(sheetRow.key, Boolean(sheetRow.hidden_from)) === 'hide'}
           onsave={(b: number | null) => setBudget(sheetRow, b)}
         />
         {#if !stepSummary(sheetRow).several}

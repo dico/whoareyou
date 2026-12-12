@@ -24,7 +24,7 @@
     /** Whose budget, for the label. */
     name: string;
     /**
-     * The gifts are hidden («Skjul gavene», secret.svelte.ts): what they cost is not shown (one
+     * The row's gifts are hidden («Skjul», secret.svelte.ts): what they cost is not shown (one
      * gift's sum is its price), only the budget.
      */
     hideSpent?: boolean;

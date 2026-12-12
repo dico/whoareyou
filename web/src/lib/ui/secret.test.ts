@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/gifts/events/e-1') } }));
 
 const USER = 'u-1';
-const KEY = `way2-gift-level-v2:${USER}`;
+const KEY = `way2-gift-level-v3:${USER}`;
 
 let storage: Map<string, string>;
 let win: EventTarget;
@@ -39,25 +39,25 @@ afterEach(() => {
 });
 
 describe('readLevel', () => {
-  it('is «Vis» without a stored level, or with one that is not ours', async () => {
+  it('is «Uskarpt» without a stored level, or with one that is not ours', async () => {
     const { readLevel } = await load();
-    expect(readLevel(null)).toBe('show');
-    expect(readLevel('not json')).toBe('show');
-    expect(readLevel('{"level":"all"}')).toBe('show');
+    expect(readLevel(null)).toBe('blur');
+    expect(readLevel('not json')).toBe('blur');
+    expect(readLevel('{"level":"all"}')).toBe('blur');
   });
 
-  it('keeps «Uskarpt» and «Skjul» for good', async () => {
+  it('keeps «Vis» and «Skjul» for good', async () => {
     const { readLevel } = await load();
     expect(readLevel('{"level":"hide"}')).toBe('hide');
-    expect(readLevel('{"level":"blur"}')).toBe('blur');
+    expect(readLevel('{"level":"show"}')).toBe('show');
   });
 });
 
 describe('the level', () => {
-  it('is «Vis» the first time', async () => {
+  it('is «Uskarpt» the first time', async () => {
     const { giftLevel, useGiftLevel } = await load();
     useGiftLevel(USER);
-    expect(giftLevel()).toBe('show');
+    expect(giftLevel()).toBe('blur');
   });
 
   it('is stored per user on this device, and read back on the next visit', async () => {
@@ -69,16 +69,16 @@ describe('the level', () => {
     const next = await load();
     next.useGiftLevel(USER);
     expect(next.giftLevel()).toBe('hide');
-    // Someone else on the same device starts at «Vis».
+    // Someone else on the same device starts at «Uskarpt».
     next.useGiftLevel('u-2');
-    expect(next.giftLevel()).toBe('show');
+    expect(next.giftLevel()).toBe('blur');
   });
 
-  it('does not leave a device that kept the old default («Uskarpt» for everyone) blurring', async () => {
-    storage.set(`way2-gift-level:${USER}`, '{"level":"blur"}');
+  it('does not read v2’s «Vis» (which kept the household blurred) as showing the household', async () => {
+    storage.set(`way2-gift-level-v2:${USER}`, '{"level":"show"}');
     const { giftLevel, useGiftLevel } = await load();
     useGiftLevel(USER);
-    expect(giftLevel()).toBe('show');
+    expect(giftLevel()).toBe('blur');
   });
 
   it('goes round with the eye: Vis → Uskarpt → Skjul → Vis', async () => {
@@ -100,37 +100,43 @@ describe('the level', () => {
 });
 
 describe('giftVeil', () => {
-  it('at «Vis» blurs only the household, until «Vis» on the recipient', async () => {
-    const { giftVeil, reveal, setGiftLevel, useGiftLevel } = await load();
+  it('never veils a gift for someone outside the household, at any level', async () => {
+    const { giftVeil, setGiftLevel, useGiftLevel, GIFT_LEVELS } = await load();
+    useGiftLevel(USER);
+    for (const level of GIFT_LEVELS) {
+      setGiftLevel(level);
+      expect(giftVeil('teo', false)).toBe('none');
+    }
+  });
+
+  it('at «Vis» shows the household too', async () => {
+    const { giftVeil, setGiftLevel, useGiftLevel } = await load();
     useGiftLevel(USER);
     setGiftLevel('show');
-    expect(giftVeil('teo', false)).toBe('none');
-    expect(giftVeil('ailo', true)).toBe('blur');
-    reveal('ailo');
     expect(giftVeil('ailo', true)).toBe('none');
   });
 
-  it('at «Uskarpt» blurs everyone, and «Vis» shows one', async () => {
+  it('at «Uskarpt» blurs the household, and «Vis» shows one', async () => {
     const { giftVeil, reveal, setGiftLevel, useGiftLevel } = await load();
     useGiftLevel(USER);
     setGiftLevel('blur');
-    expect(giftVeil('teo', false)).toBe('blur');
-    reveal('teo');
-    expect(giftVeil('teo', false)).toBe('none');
-    expect(giftVeil('mats', false)).toBe('blur');
+    expect(giftVeil('ailo', true)).toBe('blur');
+    reveal('ailo');
+    expect(giftVeil('ailo', true)).toBe('none');
+    expect(giftVeil('veronica', true)).toBe('blur');
   });
 
-  it('at «Skjul» hides everyone, and nothing shows one by one', async () => {
+  it('at «Skjul» hides the household, and nothing shows one by one', async () => {
     const { giftVeil, reveal, setGiftLevel, useGiftLevel } = await load();
     useGiftLevel(USER);
-    reveal('teo');
+    reveal('ailo');
     setGiftLevel('hide');
-    expect(giftVeil('teo', false)).toBe('hide');
-    reveal('teo');
-    expect(giftVeil('teo', false)).toBe('hide');
+    expect(giftVeil('ailo', true)).toBe('hide');
+    reveal('ailo');
+    expect(giftVeil('ailo', true)).toBe('hide');
     // A new level starts with nothing shown.
     setGiftLevel('blur');
-    expect(giftVeil('teo', false)).toBe('blur');
+    expect(giftVeil('ailo', true)).toBe('blur');
   });
 
   it('hides what «Vis» showed when the tab is hidden, or after a while without use', async () => {

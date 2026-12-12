@@ -106,8 +106,8 @@
   );
 
   // The eye by ⋯ (secret.svelte.ts) holds here too: blurred gifts (until «Vis» in their row
-  // above) are «Skjult» in the table, and at «Skjul gavene» every gift cell is, with or without
-  // something in it. The search does not find what is hidden.
+  // above) are «Skjult» in the table. Only the household's rows are ever veiled. The search
+  // does not find what is hidden.
   const veilOf = (r: PlanRecipient) => giftVeil(r.key, Boolean(r.hidden_from));
   /** The household's row while blurred: its cost and step are «Skjult» too (PlanRow blurs them). */
   const homeMasked = (r: PlanRecipient) => Boolean(r.hidden_from) && veilOf(r) !== 'none';

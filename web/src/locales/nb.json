@@ -2421,16 +2421,16 @@
       "addRecipient": "Legg til mottaker",
       "secret": "Skjult gave til {name}",
       "secretCell": "Skjult",
-      "level": "Hvor mye av gavene som vises",
+      "level": "Gavene til husstanden",
       "levelNow": "{title} (nå: {level})",
-      "levelIs": { "show": "vises", "blur": "uskarpt", "hide": "skjult" },
-      "levels": { "show": "Vis gavene", "blur": "Gjør uskarpt", "hide": "Skjul gavene" },
+      "levelIs": { "show": "vises", "blur": "uskarpe", "hide": "skjult" },
+      "levels": { "show": "Vis dem", "blur": "Gjør uskarpe", "hide": "Skjul dem" },
       "levelHints": {
-        "show": "Bare gavene til husstanden er uskarpe",
-        "blur": "«Vis» på én mottaker om gangen",
-        "hide": "Ingen gaver eller priser, og husstanden er borte fra lista"
+        "show": "Også gavene til husstanden og private forslag vises",
+        "blur": "«Vis» på én om gangen. Alle andre gaver vises",
+        "hide": "Husstanden og private forslag er borte fra lista"
       },
-      "quick": { "show": "Vis gavene (bare husstandens er uskarpe)", "blur": "Gjør alle gavene uskarpe", "hide": "Skjul gavene helt" },
+      "quick": { "show": "Vis husstandens gaver", "blur": "Gjør husstandens gaver uskarpe", "hide": "Skjul husstandens gaver helt" },
       "hiddenHere": "Skjult. Trykk på øyet øverst for å få det fram igjen.",
       "giftAdded": "Gaven til {name} er lagt til",
       "addHint": "Velg flere for et par eller en familie. Et navn som ikke er noen ennå, legges til som det er.",
