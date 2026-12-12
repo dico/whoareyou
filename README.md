@@ -92,7 +92,7 @@ Developer documentation is in the [docs/](docs/) folder:
 - [Database](docs/database.md) — schema, tables, migrations
 - [API Reference](docs/api.md) — all REST endpoints
 - [The app](web/README.md) — folders, components, texts, build rules
-- [Design Guidelines](docs/v2-design.md) — UI rules (Norwegian)
+- [Design Guidelines](docs/design.md) — UI rules (Norwegian)
 - [Testing](docs/testing.md) — unit, API and browser tests
 - [Security](docs/security.md) — auth flow, IP security, audits
 - [Integrations](docs/integrations.md) — MomentGarden, SMTP, geolocation
