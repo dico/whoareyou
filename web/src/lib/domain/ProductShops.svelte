@@ -7,9 +7,11 @@
   shop: the link is read (by the server, or the Chrome extension when the shop stops it) for
   its price, and the shop is named by its address. Each shop then has a ⋯: «Endre» (the
   address and the price, in place) and «Slett». The product's own link is the product's
-  address, and its price is the product's price.
+  address, and its price is the product's price. In «Rediger produkt» (ProductSheet) the list is
+  open from the start (`unfold`), and `onread` gets the pictures of a page read for a new shop.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { createMutation } from '@tanstack/svelte-query';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -42,7 +44,9 @@
     url,
     links,
     product,
-    price = null
+    price = null,
+    unfold = false,
+    onread
   }: {
     url: string | null;
     links: readonly GiftProductLink[];
@@ -50,6 +54,10 @@
     product?: string;
     /** The product's own price: the price at its own link. */
     price?: string | null;
+    /** Several shops start open (not folded under «Butikklenker (3)»). */
+    unfold?: boolean;
+    /** The pictures on a new shop's page, when it was read. */
+    onread?: (images: string[]) => void;
   } = $props();
 
   type Shop = { key: string; id: number | null; url: string; name: string; price: string | null };
@@ -63,7 +71,7 @@
       price: l.price
     }))
   ]);
-  let open = $state(false);
+  let open = $state(untrack(() => unfold));
 
   const add = createMutation(() => addProductLink);
   let adding = $state(false);
@@ -80,6 +88,7 @@
     const found = await readProduct(address, () => (viaExtension = true)).catch(() => null);
     reading = false;
     viaExtension = false;
+    if (found?.ok) onread?.(found.images);
     add.mutate(
       {
         uuid: product,
@@ -200,6 +209,9 @@
           {t('common.add')}
         </Button>
       </form>
+    {/if}
+    {#if !shops.length && !adding}
+      <p class="none">{t('gifts.productPage.noLinks')}</p>
     {/if}
     {#if shops.length === 1 || open}
       <div class="rows">
@@ -346,6 +358,11 @@
     --card-pad: var(--s3);
 
     margin: 0 calc(-1 * var(--s3));
+  }
+
+  .none {
+    color: var(--text-3);
+    font-size: var(--t-sm);
   }
 
   .amount {
