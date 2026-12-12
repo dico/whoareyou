@@ -168,7 +168,7 @@
         <Secret
           key={r.key}
           hidden={veil === 'blur'}
-          start
+          fill
           label={t('gifts.planner.secret', { name: short })}
         >
           <Thumb size="xs" src={mediaUrl(summary.first.image)} />
@@ -194,7 +194,7 @@
         </Secret>
       {:else if homeVeiled}
         <!-- The household's row: not even whether there is a gift, until «Vis». -->
-        <Secret key={r.key} start label={t('gifts.planner.secret', { name: short })}>
+        <Secret key={r.key} fill label={t('gifts.planner.secret', { name: short })}>
           <span class="t quiet">{t('gifts.planner.noGift')}</span>
         </Secret>
       {:else}

@@ -5,7 +5,8 @@
   only, and hides it again when the tab is hidden or the screen is left alone. `label` says
   what is hidden («Skjult gave til Ailo»). `hidden={false}` shows it as usual. `compact` is
   an eye without the word, for the grid's cells. `start`: «Vis» at the start instead of the
-  middle, so it lines up from row to row in a list (11 Dec 2026).
+  middle, so it lines up from row to row in a list. `fill`: the secret fills its cell and «Vis»
+  stands in the cell's middle, the same place on every row (the gift plan, 12 Dec 2026).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -20,6 +21,7 @@
     block = false,
     compact = false,
     start = false,
+    fill = false,
     children
   }: {
     key: string;
@@ -29,6 +31,7 @@
     block?: boolean;
     compact?: boolean;
     start?: boolean;
+    fill?: boolean;
     children: Snippet;
   } = $props();
 
@@ -36,7 +39,7 @@
 </script>
 
 {#if veiled}
-  <span class="secret" class:block class:start>
+  <span class="secret" class:block class:start class:fill>
     <span class="veil" aria-hidden="true" inert>{@render children()}</span>
     <button
       type="button"
@@ -73,6 +76,13 @@
 
   .secret > * {
     grid-area: 1 / 1;
+  }
+
+  .fill {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
+    width: 100%;
   }
 
   .block {
