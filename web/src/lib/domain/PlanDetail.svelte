@@ -416,7 +416,7 @@
             <dd>
               {#if o.gave.length}
                 <span class="faint">{t('gifts.planner.pastGave')}</span>
-                <!-- Spaces as text: Svelte trims them at the edges of a block -->
+                <!-- eslint-disable svelte/no-useless-mustaches -- spaces as text: Svelte trims them at the edges of a block -->
                 {#each o.gave as g, i (i)}{#if i}{', '}{/if}{@render pastThing(
                     g
                   )}{#if g.price}{' '}({formatNumber(Number(g.price))}){/if}{/each}
@@ -430,6 +430,7 @@
                       names: formatList(g.to)
                     })}){/if}{/each}
               {/if}
+              <!-- eslint-enable svelte/no-useless-mustaches -->
             </dd>
           {/each}
         </dl>
