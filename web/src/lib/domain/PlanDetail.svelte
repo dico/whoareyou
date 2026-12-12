@@ -416,16 +416,19 @@
             <dd>
               {#if o.gave.length}
                 <span class="faint">{t('gifts.planner.pastGave')}</span>
-                {#each o.gave as g, i (i)}{#if i},
-                  {/if}{@render pastThing(g)}{#if g.price}
-                    ({formatNumber(Number(g.price))}){/if}{/each}
+                <!-- Spaces as text: Svelte trims them at the edges of a block -->
+                {#each o.gave as g, i (i)}{#if i}{', '}{/if}{@render pastThing(
+                    g
+                  )}{#if g.price}{' '}({formatNumber(Number(g.price))}){/if}{/each}
               {/if}
               {#if o.gave.length && o.got.length}<br />{/if}
               {#if o.got.length}
                 <span class="faint">{t('gifts.planner.pastGot')}</span>
-                {#each o.got as g, i (i)}{#if i},
-                  {/if}{@render pastThing(g)}{#if g.to.length}
-                    ({t('gifts.planner.pastTo', { names: formatList(g.to) })}){/if}{/each}
+                {#each o.got as g, i (i)}{#if i}{', '}{/if}{@render pastThing(
+                    g
+                  )}{#if g.to.length}{' '}({t('gifts.planner.pastTo', {
+                      names: formatList(g.to)
+                    })}){/if}{/each}
               {/if}
             </dd>
           {/each}
