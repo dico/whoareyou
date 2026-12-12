@@ -33,7 +33,7 @@ A token-based, read-only display for a TV (`/signage/<token>`), allowed in frame
   - Sent with `Cache-Control: private`.
 - **Media** (`/api/signage/media/<token>?path=`) serves only the `file_path` or `thumbnail_path` of an image on a post that passes the screen's filters (`screenPosts` in `routes/signage.js`, the same query as the feed). Everything else answers 404, even existing files.
   - **Path traversal:** `..`, absolute paths and null bytes are refused, and the path is checked with `startsWith(uploadsDir + path.sep)`.
-- **Limits.** 60 requests per minute per IP. The public paths match an anchored regex (`/^\/(?:feed|media)\/[^/]+$/`).
+- **Limits.** Feed 60 and media 600 requests per minute per IP. The public paths match an anchored regex (`/^\/(?:feed|media)\/[^/]+$/`).
 - **Turning a screen off** (`is_active = false`) blocks feed and media at once. Deleting it makes the token invalid for good.
 
 ## Family portal

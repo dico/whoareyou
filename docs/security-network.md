@@ -42,11 +42,15 @@ System-level lists that apply to **every** request to `/api` and `/uploads`: log
 
 ## Rate limits
 
-- **The whole API:** 1000 requests / 15 min, `/api/auth` included. The info screen's `/api/signage/*` has its own limit instead.
-- **Login routes:** 20 / 15 min. That covers login, register, 2FA, forgot-password, invite, member edit, the invitation routes, `/2fa/disable` and `/change-password`.
+All in `backend/src/app.js`. A refusal is logged as `[rate-limit] <limiter>: refused …`, and `GET /api/health/limits` answers 503 while anyone was refused in the last two minutes. Pulse watches it.
+
+- **The whole API:** 5000 requests / 15 min **per login** (the verified access token, otherwise the IP), `/api/auth` included. It is per login so one looping client can't lock the whole household out.
+- **Login routes:** 20 / 15 min per IP. That covers login, register, 2FA, forgot and reset password, invite, the invitation routes, `/2fa/disable` and `/change-password`.
 - **TOTP codes** also have a per-account lockout ([security-auth.md](security-auth.md#two-factor-authentication)).
+- **Export:** 10 / hour.
 - **Portal API:** 200 / 15 min; portal login 20 / 15 min.
-- **Signage:** 60 / min per IP. Public wishlists: 120 / min per IP.
+- **Signage:** feed 60 / min and media 600 / min per IP, instead of the API limit.
+- **Public wishlists:** 120 / min per IP.
 
 ## HTTP headers on the pages
 

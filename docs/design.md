@@ -118,6 +118,7 @@ Reglene for hvordan appen (`web/`) ser ut og oppfører seg. Komponentene står i
 - Kort og konkret, på stedets premisser. Ingen interne begreper eller plassholdere som «Giver: gift, gift».
 - Forklaringer går i en (i)-tooltip, ikke i brødteksten.
 - Tall med tusenskille etter språket (`8 746`). Et tall uten budsjett er nøytralt («Brukt 8 746»), ikke rødt «over».
+- Aldri rå feiltekst fra nettleser, utvidelse eller server. En feil sier på vanlig norsk hva som skjedde og hva brukeren kan gjøre («Logg inn med e-post og passord»); selve feilen går til `console.warn` eller serverloggen. Ingen `{message}` fra et unntak i en tekstnøkkel.
 
 ## 10. Tilgjengelighet
 

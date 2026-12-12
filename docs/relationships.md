@@ -123,3 +123,12 @@ The app adds, changes and removes relationships in one sheet (`web/src/lib/domai
 
 The swap (`swap: true`) exchanges `contact_id` and `related_contact_id` in the database, reversing the relationship direction. Opprydding → Relasjoner uses it for «Snu».
 
+## Correcting directions in bulk
+
+Reversed rows have been flipped the wrong way before, so:
+
+1. Flip only a few first (`PUT /api/relationships/:id { "swap": true }`, which the same call undoes). Save the ids you touched.
+2. Check the result as the app shows it (`GET /api/contacts/:uuid`, `relationship` per person), not from the raw rows, and tell the owner which person pages to open.
+3. Do the rest only after the owner confirms.
+
+Birth years are the strongest evidence. In Opprydding → Relasjoner, «Høy» (both birth years contradict) is safe to flip; «Middels» (a generation vote) is not safe in bulk, because neighbouring rows without birth years may be reversed themselves. Check each family before flipping.

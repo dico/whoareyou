@@ -8,6 +8,7 @@ The index. Read only the file for what you touch. For reporting a vulnerability,
 | [security-access.md](security-access.md) | Tenant isolation, Visibility, Visibility circles, Sensitive content mode, Roles and permissions (incl. changing a post), The bin, Gifts are secret from their recipients |
 | [security-network.md](security-network.md) | Client IP, IP and country whitelists, Trusted networks, Rate limits, HTTP headers and CSP, Uploads, Fetching remote pages (SSRF), Links from users (and CSV) |
 | [security-public.md](security-public.md) | Wishlist share links, Signage, Family portal, Web Push |
+| [security-model.md](security-model.md) | Users and trust boundaries, Public by design, Accepted risks (the owner's decisions) |
 
 ## Principles
 
@@ -42,13 +43,9 @@ Security events go to `audit_log` through `utils/audit.js`.
 
 **Not logged yet:** passkey register and remove, trusted-network changes, export, portal guest actions, signage access. See [todo.md](todo.md#technical).
 
-## Accepted by design
+## Public by design and accepted risks
 
-- **Address ids are numbers** that can be read within the household. Addresses belong to the household, and every member may see them.
-- **One system admin can act on another** (a new password, for example). A household admin can't ([security-auth.md](security-auth.md#member-invitation)).
-- **The wish «oracle».** A recipient can tell something from their own list (a wish that is taken). Hiding it would make the list lie to its owner.
-- **Sensitive mode** guards against people near the screen, not against a compromised browser.
-- **The e-mail login code** is weaker than TOTP or a passkey.
+What is open on purpose, who decided it, and the risks the owner has accepted: [security-model.md](security-model.md). Read it before acting on a security finding.
 
 ## Reviews
 

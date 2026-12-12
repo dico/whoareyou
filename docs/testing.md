@@ -18,6 +18,7 @@ whoareyou is a personal app, and the dev server is a shared home server. The own
 - **Text, docs or a typo:** no tests.
 - **While coding:** type checks and the unit tests for what you touched. No full suites, and no e2e unless you are working on that flow.
 - **Before a batch goes to main** (and so to prod): one full run (backend, web-check and e2e) on the merged code. Fix what fails, then push.
+- **A small UI fix on top of a batch that already passed** (spacing, one CSS rule, a wording): lint and Prettier on that file only, then it goes with the batch. A full run is for logic, backend or contract changes.
 - **Screenshots:** run e2e with `--ignore-snapshots`, except when a page or component was redesigned on purpose. Then use `--update-snapshots` for those specs only, and look at a few of the pictures.
 - **On the dev server**, every run goes through one lock, so only one runs at a time: `flock /tmp/way-test.lock sh <checkout>/scripts/isolated-test.sh …`. Parallel runs hung the server on 2026-12-08.
 

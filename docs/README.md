@@ -8,6 +8,7 @@ Start with [CLAUDE.md](../CLAUDE.md): what to read for what you touch, and how d
 
 | Document | Description |
 |----------|-------------|
+| [Principles](principles.md) | App-standard v1: the shared rules for all the owner's apps, plus this app's additions |
 | [Conventions](conventions.md) | Code rules for backend and app: one place per thing, layers, done means |
 | [Design Guidelines](design.md) | UI rules for the app (Norwegian) |
 | [web/README.md](../web/README.md) | The app's folders, component catalogue, texts and build rules |
@@ -18,6 +19,8 @@ Start with [CLAUDE.md](../CLAUDE.md): what to read for what you touch, and how d
 | [Database](database.md) | Schema overview, key tables, migration conventions |
 | [API Reference](api.md) | REST endpoints grouped by module |
 | [Security](security.md) | Index, principles and audit log; split into auth, access, network and public |
+| [Security model](security-model.md) | What is public on purpose, trust boundaries, accepted risks |
+| [Review log](review-log.md) | One line per `/app-review` |
 | [Testing](testing.md) | Unit, API and browser tests, and when to run them |
 | [AI agent access](ai-agent.md) | Short-lived API tokens, what an agent may do, recipes |
 | [Integrations](integrations.md) | MomentGarden import, ipgeolocation.io, SMTP, Brreg, Monica |

@@ -1,0 +1,55 @@
+# Security model
+
+**What:** Who may reach what in this app, what is public on purpose, and why.
+**Read this before** changing authentication or access control, or before acting on a security finding.
+**See also:** [principles.md](principles.md) §4, and [security.md](security.md) for how each rule is built.
+
+> **Rule for agents and reviewers:** a finding that contradicts this document is a question for the owner, not a fix. Something open that is *not* listed here is a bug until the owner says otherwise. If this document is wrong, update it in the same commit as the code.
+
+## Users and trust boundaries
+
+- **Household members** sign in (password + 2FA or e-mail code outside trusted networks, or a passkey). An admin's invitation is the only way in; open registration is off. Roles per household: Administrator, Medlem, Begrenset ([security-access.md](security-access.md#roles-and-permissions)).
+- **Households are watertight.** Every row has `tenant_id`; a role in one household, or system admin, gives nothing in another ([security-auth.md](security-auth.md#several-households)).
+- **Inside a household** there are further walls: visibility (`private`, `circle`), sensitive mode per session, and gifts secret from their recipients until the occasion is over ([security-access.md](security-access.md)).
+- **System admins** run the installation (households, SMTP, IP lists) but don't get into households' data.
+- **Anonymous visitors** reach only what is listed below.
+- **All of `/api` and `/uploads`** (except health) is behind the system-wide IP and country whitelist when one is set.
+
+## Public by design
+
+| Surface | Why it is public | What protects it instead | Owner decision |
+|---|---|---|---|
+| `GET /api/health`, `GET /api` | Uptime monitoring (Pulse) | Says only status, version and environment; registered before the IP whitelist on purpose | 2026-12 (v2 plan) |
+| `GET /api/health/limits` | Pulse's «WhoAreYou rate limit» monitor | Says only whether a limit refused anyone in the last 2 min; no addresses or logins | 2026-12-09, Robert |
+| Login routes under `/api/auth` (`/login`, `/2fa/*`, `/passkey/login*`, `/forgot-password`, `/reset-password`, `/invitation*`, `/refresh`, `/logout`) | Signing in | Login rate limit (20/15 min), TOTP lockout, same answer and timing for unknown accounts, cookie with `SameSite=Strict` + `X-Requested-With` + `Origin` check ([security-auth.md](security-auth.md)) | 2026-12-08, Robert |
+| `POST /api/auth/register`, `GET /api/system/registration-status` | First user of a fresh install | Registration off unless a system admin turns it on; only the first user may always register | 2026-12-05, Robert |
+| `/w/<token>` and `/api/public/wishlists/<token>[/image]` | Grandparents without an account see the children's wishlists | 24-byte token (hash stored), explicit people per link, only open wishes not marked «Bare hjemme», only the product's own picture, revocable by any member, 120/min, `noindex`/`no-referrer` ([security-public.md](security-public.md#wishlist-share-links)) | 2026-12-07/08, Robert |
+| `/signage/<token>`, `/api/signage/feed/<token>`, `/api/signage/media/<token>` | Info screens on a TV, also framed on other sites | 48-byte token (hash stored), only posts matching the screen's filters, media only from its own feed, can be turned off or given a new token, 60 and 600/min ([security-public.md](security-public.md#signage-info-screen)) | 2026-12-08, Robert |
+| `/api/portal/*` (family portal) | Guests (grandparents) with their own login or a share link | **Switched off in code** (`PORTAL_ENABLED`, 404 everywhere) until the app has portal pages | 2026-12-08, Robert |
+| `GET /api/extension`, `GET /api/extension/<zip>` | The browser extension for the family to download from Innstillinger | Only the extension's own files (no tests or config); public API rate limit and IP whitelist | **Not confirmed — ask the owner** |
+| The app's static files (`/`, `/_app/*`, `/sw.js`, `manifest.json`, icons) | It's an SPA: the sign-in screen must load | Holds no data; every data call needs a login | 2026-12-08, Robert |
+
+## Authenticated surfaces and roles
+
+- Every other `/api` route needs `authenticate` + `tenantScope` (`backend/src/app.js`), and files under `/uploads` need the media cookie or a header, with a check per folder ([security-network.md](security-network.md#uploads)).
+- What each role may do: [security-access.md](security-access.md#roles-and-permissions). The check lives in `can()` / `requirePermission()` in `domain/auth/permissions.ts`; visibility in `domain/*/access.ts` (and, for the older routers, `utils/visibility.js` with the same rules).
+- Admin-only: members, invitations, roles, trusted networks, sessions, AI access, import, the portal, export.
+
+## Service-to-service and tokens
+
+- **API tokens for AI agents** (`way_…`): made by an admin, 1 h–7 days, read or write, never DELETE, only seven areas, logged per request ([security-auth.md](security-auth.md#api-tokens-ai-agents)).
+- **Web Push**: VAPID keys in `system_settings`; payloads encrypted per subscription ([security-public.md](security-public.md#web-push)).
+- **Outgoing fetches** (link previews, shop pages, remote pictures) only to public addresses, checked on every connection ([security-network.md](security-network.md#fetching-remote-pages-and-pictures-ssrf)).
+- **ipgeolocation.io** (country whitelist) and **SMTP**: keys and passwords in `system_settings`, never sent back to the client.
+
+## Accepted risks
+
+| Risk | Reason | Accepted by / date | Review by |
+|---|---|---|---|
+| Address ids are numbers that can be read within the household | Addresses belong to the household; every member may see them | Robert, 2026-12-08 | 2027-12 |
+| One system admin can act on another (e.g. set a new password) | System admins are trusted with the whole installation; a household admin can't | Robert, 2026-12-08 | 2027-12 |
+| The wish «oracle»: a recipient can tell a wish is taken from their own list or link | Hiding it would make the list lie to its owner | Robert, 2026-12-08 | 2027-12 |
+| Sensitive mode only guards against people near the screen | It is meant for guests and projectors, not a compromised browser | Robert, 2026-12 (design) | 2027-12 |
+| The e-mail login code is weaker than TOTP or a passkey | Usability for family members; a passkey is offered after login | Robert, 2026-12 | 2027-12 |
+| Portal sessions last 365 days (when the portal is back) | Made for grandparents; admins can revoke | Robert (v1) | When the portal is rebuilt |
+| TOTP lockout and passkey challenges are kept in memory | One API process; a restart only resets counters | Robert, 2026-12-08 | 2027-12 |
