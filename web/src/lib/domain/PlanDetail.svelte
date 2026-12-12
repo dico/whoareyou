@@ -79,6 +79,10 @@
   const remove = createMutation(() => deleteGift);
   const note = createMutation(() => saveGiftNote);
 
+  /** saveGift is silent (forms show their own error): a change made right in the line says so here. */
+  const failed = (err: unknown) =>
+    toast(t('ui.failed', { reason: errorText(err) }), { tone: 'bad' });
+
   const gifts = $derived(r.gifts);
   const who = $derived(firstNames(r));
   /**
@@ -100,7 +104,8 @@
       label: stepLabel(s),
       selected: g.status === s || (s === 'idea' && g.status === 'cancelled'),
       onselect: () => {
-        if (g.status !== s) save.mutate({ uuid: g.uuid, values: stepValues(g, r, event, s) });
+        if (g.status !== s)
+          save.mutate({ uuid: g.uuid, values: stepValues(g, r, event, s) }, { onError: failed });
       }
     }));
   }
@@ -188,7 +193,8 @@
     pricing = null;
     if (!keep) return;
     const next = priceOf(priceDraft);
-    if (next !== kroner(g.price)) save.mutate({ uuid: g.uuid, values: { price: next } });
+    if (next !== kroner(g.price))
+      save.mutate({ uuid: g.uuid, values: { price: next } }, { onError: failed });
   }
 
   // ── The gift note («Gavenotat», gift_notes): about the person, for every occasion; never
