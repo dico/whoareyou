@@ -59,7 +59,13 @@
 
   const picture = $derived(mediaUrl(product?.image_url ?? null));
   const photos = $derived(picture ? [{ src: picture, alt: product?.name ?? '' }] : []);
-  const orders = $derived(detail.data?.orders ?? []);
+  // A suggestion (given, nobody to get it) is not a gift yet: not in the history or the count,
+  // only «Forslag til Jul 2026» under the name
+  const isSuggestion = (o: Order) => o.order_type === 'outgoing' && !o.recipients.length;
+  const orders = $derived((detail.data?.orders ?? []).filter((o) => !isSuggestion(o)));
+  const suggestedIn = $derived([
+    ...new Set((detail.data?.orders ?? []).filter(isSuggestion).flatMap((o) => o.event_name ?? []))
+  ]);
   const wishes = $derived(detail.data?.wishlist_items ?? []);
   const links = $derived(detail.data?.links ?? []);
 
@@ -195,9 +201,16 @@
           {t('gifts.lastPaid', { price: formatKroner(lastPaid.price), name: lastPaid.name })}
         </span>
       {/if}
-      <span class="muted">
-        {count === 1 ? t('gifts.productPage.usedOne') : t('gifts.productPage.used', { count })}
-      </span>
+      {#if count}
+        <span class="muted">
+          {count === 1 ? t('gifts.productPage.usedOne') : t('gifts.productPage.used', { count })}
+        </span>
+      {/if}
+      {#if suggestedIn.length}
+        <span class="muted">
+          {t('gifts.productPage.suggestedIn', { names: suggestedIn.join(', ') })}
+        </span>
+      {/if}
     </div>
     {#if product.description}<p class="desc">{product.description}</p>{/if}
     {#snippet actions()}
@@ -242,12 +255,7 @@
                     hidden={Boolean(secret)}
                     label={t('gifts.planner.secret', { name: secret ?? '' })}
                   >
-                    {@render people(
-                      o.recipients,
-                      given(o) && o.status === 'idea'
-                        ? t('gifts.productPage.noRecipient')
-                        : t('gifts.productPage.unknown')
-                    )}
+                    {@render people(o.recipients, t('gifts.productPage.unknown'))}
                   </Secret>
                 </span>
                 {#snippet end()}

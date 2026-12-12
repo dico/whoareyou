@@ -175,7 +175,8 @@ export async function findWishlist(ctx: MemberCtx, uuid: string): Promise<Row & 
 // ── Products ────────────────────────────────────────────────────────────────
 
 /**
- * GET /api/gifts/products?search&url&limit. gift_count: the gifts (that you may see) that are it.
+ * GET /api/gifts/products?search&url&limit. gift_count: the gifts (that you may see) that are it,
+ * not the suggestions (outgoing with no recipient).
  * `url`: the products with this shop address, as their own or as one of their links (with or
  * without a trailing slash), so «Legg til fra nettbutikk» can say it is already there.
  */
@@ -214,6 +215,16 @@ export async function listProducts(
     .whereIn(
       'gift_orders.product_id',
       rows.map((r) => r.id)
+    )
+    // A suggestion (outgoing, nobody to get it) is not a gift yet
+    .where((w) =>
+      w.where('gift_orders.order_type', 'incoming').orWhereExists((e) =>
+        e
+          .select(db.raw('1'))
+          .from('gift_order_participants as r')
+          .whereRaw('r.order_id = gift_orders.id')
+          .where('r.role', 'recipient')
+      )
     )
     .groupBy('gift_orders.product_id')
     .select('gift_orders.product_id')

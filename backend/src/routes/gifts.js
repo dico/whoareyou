@@ -21,7 +21,7 @@ import {
 } from '../domain/gifts/queries.ts';
 import {
   addProductLink, addWish, createEvent, createOrder, createProduct, createShare, createWishlist, deleteEvent,
-  deleteOrder, deleteProduct, deleteProductLink, deleteShare, deleteWish, saveProductImage, setOrderStatus,
+  deleteOrder, deleteProduct, deleteProductLink, updateProductLink, deleteShare, deleteWish, saveProductImage, setOrderStatus,
   updateEvent, updateOrder, updateProduct, updateShare, updateWish,
 } from '../domain/gifts/service.ts';
 import { saveOrderImage } from '../domain/gifts/plan-writes.ts';
@@ -130,6 +130,12 @@ router.get('/products/:uuid/links', async (req, res) => {
 // POST /api/gifts/products/:uuid/links
 router.post('/products/:uuid/links', async (req, res) => {
   res.status(201).json(await addProductLink(ctx(req), req.params.uuid, parse(GiftProductLinkInput, req.body)));
+});
+
+// PUT /api/gifts/products/links/:id — change a shop link's address, name and price
+router.put('/products/links/:id', async (req, res) => {
+  await updateProductLink(ctx(req), Number(req.params.id), parse(GiftProductLinkInput, req.body));
+  res.json({ message: 'Link updated' });
 });
 
 // DELETE /api/gifts/products/links/:id

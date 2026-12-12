@@ -372,6 +372,16 @@ export const addProductLink = mutation({
   silent: true
 });
 
+export const updateProductLink = mutation({
+  fn: (v: { id: number; url: string; store_name: string | null; price: number | null }) =>
+    apiSend('PUT', `/gifts/products/links/${v.id}`, {
+      url: v.url,
+      store_name: v.store_name,
+      price: v.price
+    }),
+  invalidates: () => [ALL]
+});
+
 export const removeProductLink = mutation({
   fn: (v: { id: number }) => apiSend('DELETE', `/gifts/products/links/${v.id}`),
   invalidates: () => [ALL]

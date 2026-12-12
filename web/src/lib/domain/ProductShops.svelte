@@ -5,41 +5,59 @@
   what comes below stays in sight (the owner's notes, 11 Dec). Wrap it in {#key} to close it
   again for the next product. With `product` (its uuid), a + beside the heading adds another
   shop: the link is read (by the server, or the Chrome extension when the shop stops it) for
-  its price, and the shop is named by its address.
+  its price, and the shop is named by its address. Each shop then has a ⋯: «Endre» (the
+  address and the price, in place) and «Slett». The product's own link is the product's
+  address, and its price is the product's price.
 -->
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import ExternalLink from '@lucide/svelte/icons/external-link';
+  import PenLine from '@lucide/svelte/icons/pen-line';
   import Plus from '@lucide/svelte/icons/plus';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { GiftProductLink } from '#contracts';
-  import { addProductLink } from '#lib/api/queries/gifts.ts';
+  import {
+    addProductLink,
+    removeProductLink,
+    saveProduct,
+    updateProductLink
+  } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
+  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import { formatKroner } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
   import List from '#lib/ui/List.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
+  import type { MenuItem } from '#lib/ui/menu.ts';
   import Row from '#lib/ui/Row.svelte';
   import { safeHref } from '#lib/safe-href.ts';
-  import { isUrl } from './gifts.ts';
+  import { isUrl, priceOf } from './gifts.ts';
   import { readProduct } from './product-read.ts';
 
   let {
     url,
     links,
-    product
+    product,
+    price = null
   }: {
     url: string | null;
     links: readonly GiftProductLink[];
-    /** The product's uuid: shows «Legg til butikklenke» (+). */
+    /** The product's uuid: shows «Legg til butikklenke» (+), and ⋯ on each shop. */
     product?: string;
+    /** The product's own price: the price at its own link. */
+    price?: string | null;
   } = $props();
 
-  const shops = $derived([
-    ...(url ? [{ key: 'own', url, name: hostOf(url), price: null }] : []),
+  type Shop = { key: string; id: number | null; url: string; name: string; price: string | null };
+  const shops: Shop[] = $derived([
+    ...(url ? [{ key: 'own', id: null, url, name: hostOf(url), price }] : []),
     ...links.map((l) => ({
       key: String(l.id),
+      id: l.id,
       url: l.url,
       name: l.store_name ?? hostOf(l.url),
       price: l.price
@@ -78,6 +96,63 @@
       }
     );
   }
+
+  // ── «Endre» and «Slett» on a shop ──
+  const update = createMutation(() => updateProductLink);
+  const remove = createMutation(() => removeProductLink);
+  const saveOwn = createMutation(() => saveProduct);
+  let editing = $state<string | null>(null);
+  let editUrl = $state('');
+  let editPrice = $state('');
+
+  function startEdit(s: Shop) {
+    editing = s.key;
+    editUrl = s.url;
+    editPrice = s.price ? String(Math.round(Number(s.price))) : '';
+  }
+
+  function saveEdit(e: SubmitEvent, s: Shop) {
+    e.preventDefault();
+    if (!product || !isUrl(editUrl)) return;
+    const address = editUrl.trim();
+    const cost = priceOf(editPrice);
+    const done = { onSuccess: () => (editing = null) };
+    if (s.id === null) {
+      saveOwn.mutate({ uuid: product, values: { url: address, default_price: cost } }, done);
+    } else {
+      update.mutate(
+        {
+          id: s.id,
+          url: address,
+          store_name: s.url === address ? s.name : hostOf(address),
+          price: cost
+        },
+        done
+      );
+    }
+  }
+
+  async function removeShop(s: Shop) {
+    const ok = await confirmDialog({
+      title: t('gifts.productPage.removeLinkTitle'),
+      text: s.name,
+      confirmLabel: t('common.delete'),
+      danger: true
+    });
+    if (!ok || !product) return;
+    if (s.id === null) saveOwn.mutate({ uuid: product, values: { url: null } });
+    else remove.mutate({ id: s.id });
+  }
+
+  const menuOf = (s: Shop): MenuItem[] => [
+    { label: t('gifts.productPage.editLink'), icon: PenLine, onselect: () => startEdit(s) },
+    {
+      label: t('gifts.productPage.removeLink'),
+      icon: Trash2,
+      danger: true,
+      onselect: () => void removeShop(s)
+    }
+  ];
 
   /** «xxl.no» from a shop link (the link itself if it is not one). */
   function hostOf(link: string): string {
@@ -130,12 +205,60 @@
       <div class="rows">
         <List label={t('gifts.storeLinks')}>
           {#each shops as s (s.key)}
-            <Row title={s.name} href={safeHref(s.url) ?? undefined} external compact>
-              {#snippet end()}
-                {#if s.price}<span class="amount">{formatKroner(s.price)}</span>{/if}
-                <ExternalLink />
+            {#if editing === s.key}
+              <li class="edit">
+                <form onsubmit={(e) => saveEdit(e, s)}>
+                  <Input
+                    label={t('gifts.productPage.linkAddress')}
+                    type="url"
+                    bind:value={editUrl}
+                    autofocus
+                  />
+                  <div class="edit-row">
+                    <Input
+                      label={t('gifts.price')}
+                      inputmode="numeric"
+                      bind:value={editPrice}
+                      optional
+                    />
+                    <Button onclick={() => (editing = null)}>{t('ui.cancel')}</Button>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={!isUrl(editUrl)}
+                      loading={update.isPending || saveOwn.isPending}
+                    >
+                      {t('common.save')}
+                    </Button>
+                  </div>
+                </form>
+              </li>
+            {:else}
+              {#snippet more()}
+                <Menu label={t('gifts.productPage.linkMore', { name: s.name })} items={menuOf(s)}>
+                  {#snippet trigger(props)}
+                    <IconButton
+                      icon={Ellipsis}
+                      size="sm"
+                      label={t('gifts.productPage.linkMore', { name: s.name })}
+                      {...props}
+                    />
+                  {/snippet}
+                </Menu>
               {/snippet}
-            </Row>
+              <Row
+                title={s.name}
+                href={safeHref(s.url) ?? undefined}
+                external
+                compact
+                menu={product ? more : undefined}
+              >
+                {#snippet end()}
+                  {#if s.price}<span class="amount">{formatKroner(s.price)}</span>{/if}
+                  <ExternalLink />
+                {/snippet}
+              </Row>
+            {/if}
           {/each}
         </List>
       </div>
@@ -155,6 +278,24 @@
     justify-content: space-between;
     gap: var(--s2);
     min-height: var(--control-h-sm);
+  }
+
+  .edit {
+    padding: var(--s2) var(--s3);
+    list-style: none;
+  }
+
+  .edit form {
+    display: grid;
+    gap: var(--s2);
+  }
+
+  /* Price, Avbryt and Lagre on one line, all as high as the field */
+  .edit-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--s2);
+    align-items: end;
   }
 
   .add {

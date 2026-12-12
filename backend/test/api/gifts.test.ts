@@ -136,6 +136,16 @@ describe('products', () => {
     expect(list.find((p: { uuid: string }) => p.uuid === priced)).not.toHaveProperty('last_price');
   });
 
+  it('gift_count leaves out suggestions (outgoing, nobody to get it)', async () => {
+    const uuid = await newProduct({ name: 'Bitstrekkersett' });
+    await newGift({ product_uuid: uuid, title: 'Bitstrekkersett', order_type: 'outgoing', status: 'idea' });
+    const count = async () =>
+      (await as(ola).get('/api/gifts/products?search=Bitstrekker').expect(200)).body.products[0].gift_count;
+    expect(await count()).toBe(0);
+    await newGift({ product_uuid: uuid, recipient_uuids: [jonas], status: 'idea' });
+    expect(await count()).toBe(1);
+  });
+
   it('PUT changes what is sent, and 404 for a product that is not there', async () => {
     const uuid = await newProduct({ name: 'Bok', description: 'Om dinosaurer' });
     await as(ola).put(`/api/gifts/products/${uuid}`).send({ name: ' Dinobok ', default_price: 249 }).expect(200);
@@ -156,6 +166,14 @@ describe('products', () => {
     expect(id).toEqual(expect.any(Number));
     const links = (await as(ola).get(`/api/gifts/products/${uuid}/links`).expect(200)).body.links;
     expect(links).toEqual([{ id, store_name: 'Kjøkkenbutikken', url: 'https://k.example/kvern', price: '899.00' }]);
+    await as(ola)
+      .put(`/api/gifts/products/links/${id}`)
+      .send({ store_name: 'Kjøkkenbutikken', url: 'https://k.example/kvern-2', price: 799 })
+      .expect(200);
+    expect((await as(ola).get(`/api/gifts/products/${uuid}/links`).expect(200)).body.links).toEqual([
+      { id, store_name: 'Kjøkkenbutikken', url: 'https://k.example/kvern-2', price: '799.00' }
+    ]);
+    await as(ola).put(`/api/gifts/products/links/999999`).send({ url: 'https://x.example' }).expect(404);
     await as(ola).delete(`/api/gifts/products/links/${id}`).expect(200);
     expect((await as(ola).get(`/api/gifts/products/${uuid}/links`).expect(200)).body.links).toEqual([]);
   });

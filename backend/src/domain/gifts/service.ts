@@ -255,6 +255,22 @@ export async function addProductLink(anyCtx: Ctx, uuid: string, input: GiftProdu
   });
 }
 
+/** PUT /api/gifts/products/links/:id: the address, shop name and price; on the family's own products. */
+export async function updateProductLink(anyCtx: Ctx, id: number, input: GiftProductLinkInput): Promise<void> {
+  const ctx = requireMember(anyCtx);
+  const link = (await db('gift_product_links')
+    .join('gift_products', 'gift_product_links.product_id', 'gift_products.id')
+    .where({ 'gift_product_links.id': id, 'gift_products.tenant_id': ctx.tenantId })
+    .first('gift_product_links.id', 'gift_products.uuid')) as { id: number; uuid: string } | undefined;
+  if (!link) throw new AppError('Link not found', 404);
+  await withTx(ctx, async (tx, emit) => {
+    await tx('gift_product_links')
+      .where({ id: link.id })
+      .update({ url: input.url, store_name: input.store_name ?? null, price: input.price ?? null });
+    emit('gift.product.changed', { uuid: link.uuid });
+  });
+}
+
 /**
  * DELETE /api/gifts/products/links/:id. Only links on the family's own products, and only
  * with «slette gaver» («egne»: links the caller added).
