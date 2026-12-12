@@ -230,7 +230,8 @@
     {#if veil === 'hide'}
       <p class="none hidden-note"><EyeOff />{t('gifts.planner.hiddenHere')}</p>
     {:else if gifts.length}
-      <Secret key={r.key} hidden={veil === 'blur'} label={secretLabel} block>
+      <!-- One «Vis» per secret: the row's own is above it; a sheet has none, so the gifts get it. -->
+      <Secret key={r.key} hidden={veil === 'blur'} label={secretLabel} block veilOnly={!inSheet}>
         <ul class="list">
           {#each gifts as g (g.uuid)}
             {@const at = g.status === 'cancelled' ? 'idea' : g.status}
@@ -354,7 +355,13 @@
       {#if r.members.length}{@render noteHead()}{/if}
       <p class="none hidden-note"><EyeOff />{t('gifts.planner.secretCell')}</p>
     {:else}
-      <Secret key={r.key} hidden={veil === 'blur'} label={secretLabel} block>
+      <Secret
+        key={r.key}
+        hidden={veil === 'blur'}
+        label={secretLabel}
+        block
+        veilOnly={!inSheet || gifts.length > 0}
+      >
         {@render side()}
       </Secret>
     {/if}

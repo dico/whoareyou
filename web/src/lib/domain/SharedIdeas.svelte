@@ -373,7 +373,6 @@
                     ? t('gifts.planner.ideaHidden')
                     : t('gifts.planner.sharedIdea')}
                   block
-                  start
                 >
                   <span class="thing">
                     <Thumb size="sm" src={mediaUrl(idea.image)} />

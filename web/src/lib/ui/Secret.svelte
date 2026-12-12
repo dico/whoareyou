@@ -4,9 +4,10 @@
   «Vis» shows together (one recipient's gifts); secret.svelte.ts keeps it for this page visit
   only, and hides it again when the tab is hidden or the screen is left alone. `label` says
   what is hidden («Skjult gave til Ailo»). `hidden={false}` shows it as usual. `compact` is
-  an eye without the word, for the grid's cells. `start`: «Vis» at the start instead of the
-  middle, so it lines up from row to row in a list. `fill`: the secret fills its cell and «Vis»
-  stands in the cell's middle, the same place on every row (the gift plan, 12 Dec 2026).
+  an eye without the word, for the grid's cells. «Vis» stands in the middle. `fill`: the
+  secret fills its cell, so «Vis» is in the same place on every row (the gift plan).
+  `veilOnly`: the blur without a «Vis», when one with the same `key` is right above it (an
+  open row in the gift plan), so one secret has one button.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -20,8 +21,8 @@
     hidden = true,
     block = false,
     compact = false,
-    start = false,
     fill = false,
+    veilOnly = false,
     children
   }: {
     key: string;
@@ -30,8 +31,8 @@
     /** A block (a list) instead of a line of text. */
     block?: boolean;
     compact?: boolean;
-    start?: boolean;
     fill?: boolean;
+    veilOnly?: boolean;
     children: Snippet;
   } = $props();
 
@@ -39,25 +40,27 @@
 </script>
 
 {#if veiled}
-  <span class="secret" class:block class:start class:fill>
+  <span class="secret" class:block class:fill>
     <span class="veil" aria-hidden="true" inert>{@render children()}</span>
-    <button
-      type="button"
-      class="show"
-      class:compact
-      aria-label={`${label}. ${t('ui.show')}`}
-      title={label}
-      onclick={(e) => {
-        // Inside a link or a row that opens: show it, and do nothing else.
-        e.preventDefault();
-        e.stopPropagation();
-        reveal(key);
-      }}
-      onkeydown={(e) => e.stopPropagation()}
-    >
-      <Eye />
-      {#if !compact}<span>{t('ui.show')}</span>{/if}
-    </button>
+    {#if !veilOnly}
+      <button
+        type="button"
+        class="show"
+        class:compact
+        aria-label={`${label}. ${t('ui.show')}`}
+        title={label}
+        onclick={(e) => {
+          // Inside a link or a row that opens: show it, and do nothing else.
+          e.preventDefault();
+          e.stopPropagation();
+          reveal(key);
+        }}
+        onkeydown={(e) => e.stopPropagation()}
+      >
+        <Eye />
+        {#if !compact}<span>{t('ui.show')}</span>{/if}
+      </button>
+    {/if}
   </span>
 {:else}
   {@render children()}
@@ -128,10 +131,6 @@
   .show:hover {
     border-color: var(--border-strong);
     color: var(--text);
-  }
-
-  .start .show {
-    justify-self: start;
   }
 
   .show.compact {
