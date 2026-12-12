@@ -28,10 +28,13 @@
 
   let {
     open = $bindable(false),
-    gift
+    gift,
+    onswapped
   }: {
     open: boolean;
     gift: GiftCard | null;
+    /** After the swap, with the gift's new product (the gift's panel follows it). */
+    onswapped?: (product: { uuid: string; name: string }) => void;
   } = $props();
 
   const current = createQuery(() => ({
@@ -115,6 +118,7 @@
         uuid: gift.uuid,
         values: { product_uuid: target.uuid, title: target.name }
       });
+      onswapped?.(target);
       open = false;
     } catch (error) {
       failure = t('ui.failed', { reason: errorText(error) });

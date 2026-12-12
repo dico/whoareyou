@@ -2616,7 +2616,6 @@
       "got": "Fått",
       "unknown": "Ukjent",
       "us": "Oss",
-      "noRecipient": "Forslag",
       "noHistory": "Ingen har gitt eller fått dette ennå",
       "noLinks": "Ingen butikklenker ennå.",
       "addLink": "Legg til lenke",
@@ -2635,6 +2634,20 @@
       "addImage": "Legg til bilde",
       "changeImage": "Bytt bilde",
       "imageSaved": "Bildet er lagret"
+    },
+    "giftPeek": {
+      "title": "Gave",
+      "of": "Gaven {title}",
+      "section": "Gaven",
+      "saved": "Lagret",
+      "saveFailed": "Fikk ikke lagret endringen. Sjekk nettet og prøv igjen.",
+      "editProduct": "Endre produkt",
+      "copy": "Dupliser gaven",
+      "occasion": "Anledning",
+      "otherOccasion": "Annen anledning",
+      "private": "Bare synlig for deg",
+      "share": "Del med familien",
+      "back": "Tilbake til produktet"
     },
     "productPeek": {
       "title": "Produkt",

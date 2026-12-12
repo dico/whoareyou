@@ -310,16 +310,17 @@ test('«Fra»: the household by default, a marker and a filter for gifts without
   await expect(page.getByRole('button', { name: 'Åpne Mats Berg' })).toHaveCount(0);
   await page.getByRole('button', { name: /^Ingen giver på Kokebok: Norsk jul/ }).click();
 
-  const sheet = page.getByRole('dialog', { name: 'Rediger gave' });
-  const quick = sheet.getByRole('group', { name: 'Hvem den er fra' });
+  // «fra?» opens the gift's panel, where «Fra» is saved at once.
+  const panel = page.getByRole('region', { name: 'Gaven Kokebok: Norsk jul' });
+  const quick = panel.getByRole('group', { name: 'Hvem den er fra' });
   await expect(quick.getByRole('button', { name: 'Hele husstanden' })).toBeVisible();
   await quick.getByRole('button', { name: 'Kari' }).click();
   await expect(quick.getByRole('button', { name: 'Kari' })).toHaveAttribute('aria-pressed', 'true');
-  await sheet.getByRole('button', { name: 'Lagre' }).click();
-  await expect(sheet).toBeHidden();
-  expect(sentTo('PUT', '/api/gifts/orders/g-kokebok')).toEqual([
-    expect.objectContaining({ giver_uuids: ['p-kari'] })
-  ]);
+  await expect
+    .poll(() => sentTo('PUT', '/api/gifts/orders/g-kokebok'))
+    .toEqual([expect.objectContaining({ giver_uuids: ['p-kari'] })]);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
 
   // A new gift in the row's field is from Kari and Ola.
   await filter.click();
@@ -339,6 +340,35 @@ test('«Fra»: the household by default, a marker and a filter for gifts without
         giver_uuids: ['p-kari', 'p-ola']
       })
     ]);
+});
+
+// A gift and its product in one place (the owner's note, 12 Dec): the gift's name on the plan
+// opens its panel, each field saves when it changes, and «Slett gaven» asks first.
+test('a gift opens in the panel with its product, and its fields save in place', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/gifts/events/e-jul26');
+  // One gift on a closed row: its name opens it.
+  await page.getByRole('button', { name: 'Ullsokker', exact: true }).click(FIRST);
+  const panel = page.getByRole('region', { name: 'Gaven Ullsokker' });
+  await expect(panel.getByRole('button', { name: 'Koble til produkt' })).toBeVisible();
+
+  await panel.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Gitt' }).click();
+  await expect(panel.getByText('Lagret')).toBeVisible();
+  const price = panel.getByRole('textbox', { name: /Pris/ });
+  await price.fill('299');
+  await price.press('Enter');
+  await expect
+    .poll(() => sentTo('PUT', '/api/gifts/orders/g-sokker'))
+    .toEqual([{ status: 'given' }, { price: 299 }]);
+
+  await panel.getByRole('button', { name: 'Slett gaven' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Slett' }).click();
+  await expect(panel).toBeHidden();
+  expect(sent.some((s) => s.method === 'DELETE' && s.path === '/api/gifts/orders/g-sokker')).toBe(
+    true
+  );
 });
 
 test('old links: ?event= and v1’s ideas go to the occasion’s page', async ({ page }) => {
@@ -600,18 +630,23 @@ test('a product’s panel: ⋯ for merging, shops folded, a gift and a wish open
     page.getByRole('menuitem', { name: 'Slå sammen med et annet produkt' })
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  // Three shops fold under «Butikklenker (3)».
+  // Each part folds under its heading with a count; the product's panel opens the shops.
+  const shops = panel.getByRole('button', { name: 'Butikklenker (3)' });
+  await expect(shops).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel.getByRole('link', { name: /Elkjøp/ })).toBeVisible();
+  await shops.click();
   await expect(panel.getByRole('link', { name: /Elkjøp/ })).toBeHidden();
-  await panel.getByRole('button', { name: 'Butikklenker (3)' }).click();
+  await shops.click();
   await expect(panel.getByRole('link', { name: /Elkjøp/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/product-panel-desktop.png' });
 
-  // A gift in the history opens in its sheet.
+  // A gift in the history opens in the panel, its product on top, with a way back.
   await panel.getByRole('button', { name: /Jonas Berg/ }).click();
-  const sheet = page.getByRole('dialog', { name: 'Rediger gave' });
-  await expect(sheet).toBeVisible();
-  await sheet.getByRole('button', { name: 'Avbryt' }).click();
-  await expect(sheet).toBeHidden();
+  const gift = page.getByRole('region', { name: 'Gaven Kaffekvern' });
+  await expect(gift.getByRole('group', { name: 'Status' })).toBeVisible();
+  await expect(gift.getByRole('button', { name: 'Endre produkt' })).toBeVisible();
+  await gift.getByRole('button', { name: 'Tilbake til produktet' }).click();
+  await expect(panel.getByRole('button', { name: 'Endre' })).toBeVisible();
 
   // A wish opens in the wish's panel, in place of the product's.
   await panel.getByRole('button', { name: /Kari Nordby/ }).click();

@@ -2616,7 +2616,6 @@
       "got": "Received",
       "unknown": "Unknown",
       "us": "Us",
-      "noRecipient": "Suggestion",
       "noHistory": "Nobody has given or received this yet",
       "noLinks": "No shop links yet.",
       "addLink": "Add link",
@@ -2635,6 +2634,20 @@
       "addImage": "Add picture",
       "changeImage": "Change picture",
       "imageSaved": "The picture is saved"
+    },
+    "giftPeek": {
+      "title": "Gift",
+      "of": "The gift {title}",
+      "section": "The gift",
+      "saved": "Saved",
+      "saveFailed": "The change was not saved. Check your connection and try again.",
+      "editProduct": "Edit product",
+      "copy": "Duplicate gift",
+      "occasion": "Occasion",
+      "otherOccasion": "Another occasion",
+      "private": "Only visible to you",
+      "share": "Share with the family",
+      "back": "Back to the product"
     },
     "productPeek": {
       "title": "Product",

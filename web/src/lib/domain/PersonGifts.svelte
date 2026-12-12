@@ -3,7 +3,9 @@
   you give gifts to when an occasion is less than six weeks away (the rule is the backend's:
   profile sectionsFor()). Shows what
   is planned for them, the last thing you gave them, their gift note («Gavenotat», written on
-  the gift page) and what the history noticed, with a link to them on the gift page.
+  the gift page) and what the history noticed, with a link to them on the gift page. A gift
+  opens in the gift's panel (peekGift: its product and its own fields); ⌘/Ctrl-click opens
+  them on the gift page.
   Design: _design/a-oversikt/02-person.html (the «Gaver» card).
 -->
 <script lang="ts">
@@ -24,6 +26,7 @@
   import Thumb from '#lib/ui/Thumb.svelte';
   import GiftStatus from './GiftStatus.svelte';
   import { insightHtml, nearText } from './gifts.ts';
+  import { giftPeekLink } from './product-peek.svelte.ts';
 
   let { uuid }: { uuid: string } = $props();
 
@@ -64,7 +67,7 @@
         {#each data.planned.slice(0, 3) as gift (gift.uuid)}
           <li>
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-            <a class="row" {href}>
+            <a class="row" {href} onclick={giftPeekLink(gift, { secret: `person:${uuid}` })}>
               <Secret
                 key="person:{uuid}"
                 hidden={Boolean(member)}
@@ -85,7 +88,7 @@
         {#if last}
           <li>
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-            <a class="row" {href}>
+            <a class="row" {href} onclick={giftPeekLink(last.gift)}>
               <Thumb src={mediaUrl(last.gift.image)} />
               <span class="main">
                 <span class="title">{last.gift.title}</span>

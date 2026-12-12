@@ -92,7 +92,7 @@
   import PlanGrid from './PlanGrid.svelte';
   import PlanRow from './PlanRow.svelte';
   import PlanSteps from './PlanSteps.svelte';
-  import { productPeekState } from './product-peek.svelte.ts';
+  import { peekGift, productPeekOpen } from './product-peek.svelte.ts';
   import ReceivedNotes from './ReceivedNotes.svelte';
   import RecipientSheet from './RecipientSheet.svelte';
   import SharedIdeas from './SharedIdeas.svelte';
@@ -282,9 +282,20 @@
       onlyGiverless = false;
     });
   });
-  // A product's panel (a name in a row) cannot be used under the phone's row sheet: it gives way.
+  // A product's or a gift's panel cannot be used under the phone's row sheet: the sheet gives
+  // way, and comes back when the panel is closed (after «Slett gaven» too, without the gift).
+  let resumeKey: string | null = null;
   $effect(() => {
-    if (productPeekState.uuid) untrack(() => (sheetKey = null));
+    const peeking = productPeekOpen();
+    untrack(() => {
+      if (peeking && sheetKey) {
+        resumeKey = sheetKey;
+        sheetKey = null;
+      } else if (!peeking && resumeKey) {
+        if (phone.current) sheetKey = resumeKey;
+        resumeKey = null;
+      }
+    });
   });
 
   const addRecs = createMutation(() => addRecipients);
@@ -447,8 +458,7 @@
 
   // ── Sheets (one at a time) ────────────────────────────────────────────────
   let giftOpen = $state(false);
-  let giftEdit = $state<GiftCard | null>(null);
-  let giftCopy = $state(false);
+  let giftCopy = $state<GiftCard | null>(null);
   let swapOpen = $state(false);
   let swapGift = $state<GiftCard | null>(null);
   let mergeOpen = $state(false);
@@ -461,21 +471,18 @@
   let addOpen = $state(false);
 
   function addGift() {
-    giftEdit = null;
-    giftCopy = false;
+    giftCopy = null;
     giftOpen = true;
   }
-  function editGift(gift: GiftCard) {
-    sheetKey = null;
-    giftEdit = gift;
-    giftCopy = false;
-    giftOpen = true;
+  /** A gift in someone's history (not on the list): its panel, in place of the sheet. */
+  function openPastGift(gift: GiftCard) {
+    historyFor = null;
+    peekGift(gift, { plan: occasion ? { event: occasion.uuid, row: null } : null });
   }
   /** «Dupliser»: the same gift as a new one, for someone else or another occasion. */
   function copyGift(gift: GiftCard) {
     sheetKey = null;
-    giftEdit = gift;
-    giftCopy = true;
+    giftCopy = gift;
     giftOpen = true;
   }
   function swapProduct(gift: GiftCard) {
@@ -740,7 +747,6 @@
       family={data.family}
       view={gotView}
       {recipients}
-      onedit={editGift}
       oncopy={copyGift}
       onswap={swapProduct}
       onmerge={mergeProduct}
@@ -782,7 +788,6 @@
           onbudget={setBudget}
           onrename={rename}
           onremove={remove}
-          onedit={editGift}
           oncopy={copyGift}
           onmerge={mergeProduct}
         />
@@ -816,7 +821,7 @@
       {occasion}
       head={false}
       family={data?.family ?? []}
-      onedit={editGift}
+      onedit={openPastGift}
     />
   {/if}
   {#snippet footer()}
@@ -860,7 +865,6 @@
         event={occasion.uuid}
         family={data?.family ?? []}
         inSheet
-        onedit={editGift}
         oncopy={copyGift}
         onmerge={(g: GiftCard) => {
           sheetKey = null;
@@ -895,11 +899,9 @@
 <MergeProductSheet bind:open={mergeOpen} gift={mergeGift} />
 <GiftSheet
   bind:open={giftOpen}
-  gift={giftEdit}
-  copy={giftCopy}
+  copyOf={giftCopy}
   occasion={occasion?.uuid ?? null}
   occasions={data?.occasions ?? []}
-  onswap={swapProduct}
 />
 <SwapProductSheet bind:open={swapOpen} gift={swapGift} />
 <EventSheet

@@ -7,6 +7,7 @@ import type {
   GiftInsight,
   GiftOccasion,
   GiftParticipant,
+  GiftProductDetail,
   GiftStatus,
   HistoryGroup,
   NearOccasion,
@@ -57,6 +58,61 @@ export function participantName(p: GiftParticipant): string {
 /** «Aud og Leif» */
 export function namesOf(list: readonly GiftParticipant[]): string {
   return formatList(list.map(participantName));
+}
+
+/**
+ * A gift the family gives to someone in the household, not given yet, is a surprise: whom it
+ * is for («Ailo»), so it is blurred until «Vis» (Secret); null for any other gift.
+ */
+export function surpriseFor(
+  g: Pick<GiftCard, 'order_type' | 'status' | 'recipients'>,
+  household: ReadonlySet<string>
+): string | null {
+  if (g.order_type !== 'outgoing' || g.status === 'given') return null;
+  const theirs = g.recipients.filter((p) => household.has(p.uuid));
+  return theirs.length ? namesOf(theirs) : null;
+}
+
+/**
+ * A suggestion («Forslag»): a gift we give with no recipient, person or group, yet. It is not a
+ * gift (the owner's note, 12 Dec): a product's «Brukt i …» and history leave it out.
+ */
+export function isSuggestion(o: Pick<GiftCard, 'order_type' | 'recipients'>): boolean {
+  return o.order_type === 'outgoing' && o.recipients.length === 0;
+}
+
+/**
+ * A product's suggestions as one quiet line, by occasion («Forslag til Jul 2026»), as on the
+ * product's page; null when none has an occasion.
+ */
+export function suggestionLine(list: readonly { event_name: string | null }[]): string | null {
+  const names = [...new Set(list.flatMap((o) => (o.event_name ? [o.event_name] : [])))];
+  return names.length ? t('gifts.productPage.suggestedIn', { names: names.join(', ') }) : null;
+}
+
+/** A gift in a product's history (its detail's `orders`) as a gift card, for the gift's panel. */
+export function orderGift(
+  o: GiftProductDetail['orders'][number],
+  product: Pick<GiftProductDetail['product'], 'uuid' | 'image_url'>
+): GiftCard {
+  return {
+    uuid: o.uuid,
+    title: o.title,
+    status: o.status,
+    order_type: o.order_type,
+    price: o.price,
+    image: product.image_url,
+    product_uuid: product.uuid,
+    event_uuid: o.event_uuid,
+    from_wishlist: false,
+    ours: o.order_type === 'outgoing',
+    notes: o.notes,
+    visibility: o.visibility,
+    giver_name: o.giver_name,
+    shop: null,
+    givers: o.givers,
+    recipients: o.recipients
+  };
 }
 
 /** Who a gift is from, for «fra …»: the family is «dere». */

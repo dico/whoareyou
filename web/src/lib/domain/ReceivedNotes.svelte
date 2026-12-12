@@ -2,8 +2,9 @@
   «Fått» (draft 03c, C, and the owner's notes of 8 Dec): what the family got, shaped like
   «Gitt». A card per family member (and one for the grown-ups together) with avatar, name and
   how many gifts, then a row per gift: who gave it (avatar and name), the gift with its
-  picture (with a product it opens the product's panel, ProductPeek; without one it opens the
-  gift), and ⋯ (change it, link or change its product, merge the product, delete).
+  picture (it opens the gift's panel, peekGift: its product and its own fields together; ⌘/Ctrl-
+  click opens the product's page), and ⋯ (change it, link or change its product, merge the
+  product, delete).
   «+ Legg til gave» on a card opens a row in it: «Fra» (WhoPicker; a name that is nobody yet
   is kept as typed and can be linked later, «Koble»), «Gave» (several with commas), a photo,
   Enter saves. With «Fra» empty, «Mormor: ullgenser» in «Gave» works too. «Legg til
@@ -38,7 +39,6 @@
   import Thumb from '#lib/ui/Thumb.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import ProductPicker from './ProductPicker.svelte';
-  import { productPeekLink } from './product-peek.svelte.ts';
   import WhoPicker from './WhoPicker.svelte';
   import type { PickedThing, ProductRef } from './gifts.ts';
   import {
@@ -55,6 +55,7 @@
     type Who
   } from './gift-plan.ts';
   import { fullName } from './people.ts';
+  import { giftPeekLink, peekGift } from './product-peek.svelte.ts';
 
   let {
     event,
@@ -62,7 +63,6 @@
     family,
     recipients,
     view = 'to',
-    onedit,
     oncopy,
     onswap,
     onmerge,
@@ -75,7 +75,6 @@
     recipients: readonly PlanRecipient[];
     /** Per mottaker (to) or per giver (from); switched in the page's bar. */
     view?: 'to' | 'from';
-    onedit: (gift: GiftCard) => void;
     /** «Dupliser»: the same gift for someone else, or another occasion (GiftSheet). */
     oncopy: (gift: GiftCard) => void;
     onswap: (gift: GiftCard) => void;
@@ -387,6 +386,9 @@
     );
   }
 
+  /** A gift's panel, as opened from «Fått» on this occasion. */
+  const at = $derived({ plan: { event, row: null } });
+
   /** The typed name of a gift's giver, when it is not linked to anyone yet. */
   const unlinked = (g: GiftCard | null) =>
     g && !g.givers.length && g.giver_name ? g.giver_name : null;
@@ -394,7 +396,7 @@
   function giftMenu(g: GiftCard): MenuItem[] {
     const name = unlinked(g);
     return [
-      { label: t('gifts.planner.got.edit'), icon: PenLine, onselect: () => onedit(g) },
+      { label: t('gifts.planner.got.edit'), icon: PenLine, onselect: () => peekGift(g, at) },
       { label: t('gifts.sheet.copy'), icon: Copy, onselect: () => oncopy(g) },
       {
         label: g.product_uuid ? t('gifts.swapProduct') : t('gifts.planner.got.linkProduct'),
@@ -489,18 +491,18 @@
                   <span></span><span></span>
                 {/if}
                 {#if g.product_uuid}
-                  <!-- A product: its panel (ProductPeek); «Endre gaven» is in ⋯. -->
+                  <!-- The gift's panel; ⌘/Ctrl-click opens the product's page. -->
                   <a
                     class="what"
                     href={resolve('/gifts/products/[uuid=uuid]', { uuid: g.product_uuid })}
-                    onclick={productPeekLink(g.product_uuid)}
+                    onclick={giftPeekLink(g, at)}
                     title={giftTitle(g)}
                   >
                     <Thumb size="sm" src={mediaUrl(g.image)} />
                     <span class="t">{giftTitle(g)}</span>
                   </a>
                 {:else}
-                  <button type="button" class="what" onclick={() => onedit(g)}>
+                  <button type="button" class="what" onclick={() => peekGift(g, at)}>
                     <Thumb size="sm" src={mediaUrl(g.image)} icon={g.title ? undefined : Camera} />
                     <span class="t" class:quiet={!g.title}>{giftTitle(g)}</span>
                   </button>

@@ -5,6 +5,7 @@ import {
   fromText,
   giftHint,
   insightHtml,
+  isSuggestion,
   isUrl,
   lastHint,
   nameFromUrl,
@@ -16,6 +17,7 @@ import {
   shareTitle,
   shareUrl,
   statusTone,
+  surpriseFor,
   thingTitle,
   whenText,
   wishCount
@@ -131,6 +133,31 @@ describe('gift rules on the page', () => {
   it('plans this Christmas until Christmas Eve, then the next', () => {
     expect(nextChristmas(now)).toEqual({ name: 'Jul 2026', date: '2026-12-24' });
     expect(nextChristmas(new Date(2026, 11, 26))).toEqual({ name: 'Jul 2027', date: '2027-12-24' });
+  });
+
+  it('keeps a gift for someone in the household a surprise until it is given', () => {
+    const ailo = {
+      type: 'contact' as const,
+      uuid: 'p-ailo',
+      first_name: 'Ailo',
+      last_name: null,
+      avatar: null
+    };
+    const home = new Set(['p-ailo']);
+    expect(surpriseFor(gift({ recipients: [ailo] }), home)).toBe('Ailo');
+    expect(surpriseFor(gift({ recipients: [ailo], status: 'given' }), home)).toBeNull();
+    expect(surpriseFor(gift({ recipients: [ailo], order_type: 'incoming' }), home)).toBeNull();
+    expect(surpriseFor(gift({ recipients: [ailo] }), new Set())).toBeNull();
+  });
+
+  it('does not count a suggestion (no recipient yet) as a gift', () => {
+    expect(isSuggestion(gift())).toBe(true);
+    expect(isSuggestion(gift({ order_type: 'incoming' }))).toBe(false);
+    expect(
+      isSuggestion(
+        gift({ recipients: [{ type: 'company', uuid: 'c1', name: '3B', avatar: null }] })
+      )
+    ).toBe(false);
   });
 
   it('reads prices and links as people type them', () => {

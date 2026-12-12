@@ -1,6 +1,7 @@
 <!--
   A few mutually exclusive choices side by side ("Nære | Alle", "Lys | Mørk | Auto").
   Options with `href` are links (filters that live in the URL); otherwise buttons that set `value`.
+  `full` fills the width with equal parts (a field in a panel: the steps of a gift).
   Design: _design/a-oversikt app.css ".segmented".
 -->
 <script lang="ts" module>
@@ -14,6 +15,7 @@
     label,
     size = 'md',
     nav = false,
+    full = false,
     onchange
   }: {
     options: SegmentOption<V>[];
@@ -22,6 +24,8 @@
     size?: 'sm' | 'md';
     /** A page's sub-navigation: on a phone, pills that scroll sideways (_design 03-gaver ".sub-nav"). */
     nav?: boolean;
+    /** As wide as the column, the choices in equal parts. */
+    full?: boolean;
     onchange?: (value: V) => void;
   } = $props();
 
@@ -45,7 +49,14 @@
   }
 </script>
 
-<div class="segmented {size}" class:nav role="group" aria-label={label} bind:this={group}>
+<div
+  class="segmented {size}"
+  class:nav
+  class:full
+  role="group"
+  aria-label={label}
+  bind:this={group}
+>
   {#each options as option (option.value)}
     {#if option.href}
       <a
@@ -97,6 +108,23 @@
   a:hover,
   button:hover {
     color: var(--text);
+  }
+
+  .full {
+    display: flex;
+    width: 100%;
+  }
+
+  /* Equal parts; a long word («Skal kjøpes») wraps to two lines rather than overlap. */
+  .full a,
+  .full button {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding: 2px var(--s1);
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
   }
 
   .sm a,

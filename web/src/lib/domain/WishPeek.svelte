@@ -49,7 +49,7 @@
   import MergeProductSheet from './MergeProductSheet.svelte';
   import { closePeek, peekState } from './peek.svelte.ts';
   import ProductPicker from './ProductPicker.svelte';
-  import { closeProductPeek, productPeekState } from './product-peek.svelte.ts';
+  import { closeProductPeek, productPeekOpen } from './product-peek.svelte.ts';
   import { closeWishPeek, wishPeekState } from './wish-peek.svelte.ts';
   import ProductSheet from './ProductSheet.svelte';
   import ProductShops from './ProductShops.svelte';
@@ -200,7 +200,7 @@
 
   // The right side holds one panel: a person's or a product's panel takes over.
   $effect(() => {
-    if (peekState.stack.length || productPeekState.uuid) untrack(close);
+    if (peekState.stack.length || productPeekOpen()) untrack(close);
   });
   $effect(() => {
     if (key) untrack(() => (closePeek(), closeProductPeek()));

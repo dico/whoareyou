@@ -1,29 +1,25 @@
 <!--
-  Add or change a gift, in a Sheet: what it is (ProductPicker), who it is for and from, the
-  occasion (none makes it a loose idea), status, price and a note. A gift you give is from
-  the whole household (but not the one it is for) unless you say otherwise; under «Fra»,
-  «Hele husstanden» and each of them set it in one tap. A new gift is shared with the family
+  A new gift, in a Sheet: what it is (ProductPicker), who it is for and from, the occasion
+  (none makes it a loose idea), status, price and a note. A gift you give is from the whole
+  household (but not the one it is for) unless you say otherwise; under «Fra», «Hele
+  husstanden» and each of them set it in one tap. A new gift is shared with the family
   (hidden from its recipient until it is given). `product` starts a new gift as that product
-  (/gifts/add, from the browser extension). Changing one shows «Bytt produkt» (the caller opens
-  SwapProductSheet: only one sheet is open at a time), «Dupliser» and «Slett». «Dupliser» (or `copy` from a gift's ⋯) makes the form a new gift with the same
-  product, givers, occasion and price, and «Til» empty with the cursor in it: a copy is the
-  same thing for someone else. A gift you give starts as an idea again, and the note stays
-  with the original (v1's «Dupliser»).
+  (/gifts/add, from the browser extension). `copyOf` («Dupliser» in a gift's ⋯ or its panel)
+  makes it a new gift with the same product, givers, occasion and price, and «Til» empty with
+  the cursor in it: a copy is the same thing for someone else. A gift you give starts as an
+  idea again, and the note stays with the original (v1's «Dupliser»). A gift that exists is
+  changed in its panel (GiftFields in ProductPeek, the owner's note 12 Dec), not here.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
-  import Copy from '@lucide/svelte/icons/copy';
   import type { GiftCard, GiftDirection, GiftOccasion, GiftStatus } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
-  import { meQuery } from '#lib/api/queries/auth.ts';
-  import { deleteGift, familyQuery, saveGift } from '#lib/api/queries/gifts.ts';
+  import { familyQuery, saveGift } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Chip from '#lib/ui/Chip.svelte';
-  import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import FormError from '#lib/ui/FormError.svelte';
   import FieldRow from '#lib/ui/FieldRow.svelte';
   import Input from '#lib/ui/Input.svelte';
@@ -45,24 +41,21 @@
     type ProductRef
   } from './gifts.ts';
   import { fullName, type PickPerson } from './people.ts';
-  import { allowed } from './permissions.ts';
   import { errorText, fieldErrors } from './error-text.ts';
 
   type Company = { uuid: string; name: string; avatar: string | null };
 
   let {
     open = $bindable(false),
-    gift,
+    copyOf = null,
     recipient,
     product = null,
     occasion = null,
-    occasions,
-    copy = false,
-    onswap
+    occasions
   }: {
     open: boolean;
-    /** Missing: a new gift. */
-    gift?: GiftCard | null;
+    /** «Dupliser»: a new gift like this one, for someone else. */
+    copyOf?: GiftCard | null;
     /** A new gift for this person. */
     recipient?: PickPerson | null;
     /** A new gift of this product (a GiftProduct will do): picked, its price filled in. */
@@ -70,18 +63,11 @@
     /** A new gift's occasion (null: a loose idea). */
     occasion?: string | null;
     occasions: readonly GiftOccasion[];
-    /** Open `gift` as a copy: saving makes a new gift. */
-    copy?: boolean;
-    onswap?: (gift: GiftCard) => void;
   } = $props();
 
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: open }));
   const family = createQuery(() => ({ ...familyQuery(), enabled: open }));
   const save = createMutation(() => saveGift);
-  const remove = createMutation(() => deleteGift);
-  // Deleting is as the role allows (lib/domain/permissions.ts); «Egne» is decided by the server.
-  const me = createQuery(() => meQuery());
-  const mayDelete = $derived(allowed(me.data?.permissions, 'gifts.delete'));
 
   /** The family as people (those linked to a person), for «fra dere». */
   const familyPeople = $derived(
@@ -119,10 +105,8 @@
   let price = $state('');
   let notes = $state('');
   let shared = $state(false);
-  /** The form is a copy of `gift`: saving makes a new one. */
+  /** The form is a copy of `copyOf`: «Til» starts empty, with the cursor in it. */
   let copying = $state(false);
-  /** «Til»'s field, for the cursor in a copy. */
-  let toInput = $state<HTMLInputElement>();
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
   // Givers were set by hand (or come with the gift): the family default stays out of it.
@@ -143,6 +127,7 @@
   });
 
   function reset() {
+    const gift = copyOf;
     direction = gift?.order_type ?? 'outgoing';
     thing = gift
       ? gift.product_uuid
@@ -165,14 +150,16 @@
             }
           }
         : null;
-    recipients = gift ? gift.recipients.flatMap(asPerson) : recipient ? [recipient] : [];
+    // A copy is the same thing for someone else (the owner's note, 9 Dec): «Til» starts empty.
+    recipients = !gift && recipient ? [recipient] : [];
     givers = gift ? gift.givers.flatMap(asPerson) : [];
-    recipientGroups = gift ? gift.recipients.flatMap(asGroup) : [];
+    recipientGroups = [];
     giverGroups = gift ? gift.givers.flatMap(asGroup) : [];
     event = (gift ? gift.event_uuid : occasion) ?? '';
-    status = gift?.status ?? 'idea';
+    // A gift you give is an idea again; what it got does not come with it.
+    status = gift && gift.order_type === 'incoming' ? gift.status : 'idea';
     price = gift?.price ? String(Number(gift.price)) : '';
-    notes = gift?.notes ?? '';
+    notes = '';
     // New gifts are shared with the family; the recipient still does not see one until it is
     // given (domain/gifts/access.ts). 'family' is an older word for shared.
     shared = gift ? gift.visibility !== 'private' : true;
@@ -180,24 +167,7 @@
     pricedFrom = gift?.product_uuid ?? '';
     errors = {};
     failure = '';
-    copying = false;
-    if (gift && copy) duplicate();
-  }
-
-  /**
-   * The same gift as a new one, for someone else: «Til» starts empty with the cursor in it (the
-   * owner's note, 9 Dec). A gift you give is an idea again, and the note stays.
-   */
-  function duplicate() {
-    copying = true;
-    recipients = [];
-    recipientGroups = [];
-    if (direction === 'outgoing') status = 'idea';
-    notes = '';
-    errors = {};
-    failure = '';
-    // After the sheet has put focus on itself.
-    requestAnimationFrame(() => toInput?.focus());
+    copying = Boolean(gift);
   }
 
   /** «Fra» for a gift you give: the household, except the ones it is for. */
@@ -299,7 +269,6 @@
     if (Object.keys(errors).length) return;
     save.mutate(
       {
-        uuid: copying ? undefined : gift?.uuid,
         values: {
           title,
           product_uuid: thing && 'product' in thing ? thing.product.uuid : null,
@@ -314,8 +283,8 @@
           recipient_company_uuids: recipientGroups.map((g) => g.uuid),
           giver_company_uuids: giverGroups.map((g) => g.uuid),
           // A copy keeps a giver typed in «Fått» («Naboen»), as long as no one is picked instead.
-          ...(copying && gift?.giver_name && !givers.length && !giverGroups.length
-            ? { giver_name: gift.giver_name }
+          ...(copyOf?.giver_name && !givers.length && !giverGroups.length
+            ? { giver_name: copyOf.giver_name }
             : {})
         }
       },
@@ -328,30 +297,12 @@
       }
     );
   }
-
-  async function drop() {
-    if (!gift) return;
-    const ok = await confirmDialog({
-      title: t('gifts.deleteGift'),
-      text: t('gifts.deleteGiftConfirm'),
-      confirmLabel: t('gifts.sheet.delete'),
-      danger: true
-    });
-    if (!ok) return;
-    remove.mutate(
-      { uuid: gift.uuid, recipients: recipients.map((p) => p.uuid) },
-      { onSuccess: () => (open = false) }
-    );
-  }
 </script>
 
 <Sheet
   bind:open
-  title={copying ? t('gifts.sheet.copyTitle') : gift ? t('gifts.editGift') : t('gifts.newGift')}
+  title={copying ? t('gifts.sheet.copyTitle') : t('gifts.newGift')}
   description={copying ? t('gifts.sheet.copyHint') : undefined}
-  remove={gift && !copying && mayDelete
-    ? { label: t('gifts.deleteGift'), onclick: () => void drop(), loading: remove.isPending }
-    : undefined}
 >
   <form id="gift-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
@@ -369,27 +320,14 @@
       label={t('gifts.gift')}
       bind:value={thing}
       error={errors.title}
-      autofocus={!gift && !product}
+      autofocus={!copyOf && !product}
     />
-    {#if gift && !copying}
-      <div class="swap">
-        {#if onswap && thing && 'product' in thing}
-          <Button size="sm" variant="ghost" icon={ArrowLeftRight} onclick={() => onswap(gift)}>
-            {t('gifts.swapProduct')}
-          </Button>
-        {/if}
-        <Button size="sm" variant="ghost" icon={Copy} onclick={duplicate}>
-          {t('gifts.sheet.copy')}
-        </Button>
-      </div>
-    {/if}
 
     <!-- One or several each way, as chips in the field («Ailo og Teo» gave it together). -->
     <WhoPicker
       label={t('gifts.to')}
       placeholder={t('gifts.sheet.addRecipient')}
-      bind:input={toInput}
-      autofocus={!gift && Boolean(product) && !recipient}
+      autofocus={Boolean(copyOf) || (Boolean(product) && !recipient)}
       first={whoOf(familyPeople, [])}
       bind:value={
         () => whoOf(recipients, recipientGroups),
@@ -468,7 +406,6 @@
     gap: var(--s4);
   }
 
-  .swap,
   .quick {
     display: flex;
     flex-wrap: wrap;

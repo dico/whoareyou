@@ -3,6 +3,7 @@
   person's picture and name and the wish's notes (or «Oppfylt»). A press opens that wish in
   its panel (WishPeek), where it can be changed (the owner's note, 11 Dec). `exclude` leaves
   out the person whose wish is already open, and `title` names the part («Også ønsket av»).
+  `bare` leaves the heading to a Fold around it (the product's and the gift's panel).
 -->
 <script lang="ts">
   import { useQueryClient } from '@tanstack/svelte-query';
@@ -16,8 +17,12 @@
 
   type Wished = GiftProductDetail['wishlist_items'][number];
 
-  let { items, title, exclude }: { items: readonly Wished[]; title: string; exclude?: string } =
-    $props();
+  let {
+    items,
+    title,
+    exclude,
+    bare = false
+  }: { items: readonly Wished[]; title: string; exclude?: string; bare?: boolean } = $props();
 
   const client = useQueryClient();
   const shown = $derived(items.filter((w) => w.contact_uuid !== exclude));
@@ -26,7 +31,7 @@
 
 {#if shown.length}
   <section class="wished">
-    <h3>{title}</h3>
+    {#if !bare}<h3>{title}</h3>{/if}
     <div class="rows">
       <List label={title}>
         {#each shown as w (w.id)}

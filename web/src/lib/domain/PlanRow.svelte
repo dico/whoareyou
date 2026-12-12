@@ -1,8 +1,11 @@
 <!--
   One recipient on the gift plan (draft 03c, C): who, their gift («2 gaver: Bok, Sokker»), the
-  budget bar (the budget is changed right here) and the status in five steps. A click opens
-  the row in place (PlanDetail); on a phone the page shows it in a sheet instead. Rare
-  actions are in ⋯: a name for the recipient, and taking them off the list.
+  budget bar (the budget is changed right here) and the status in five steps. A row without a
+  gift says so in red («Ingen gave ennå») and has no status: a click opens it to add one. A click opens
+  the row in place (PlanDetail); on a phone the page shows it in a sheet instead. With one
+  gift, its name opens the gift in the panel on a large screen (peekGift: the product and the
+  gift together); on a phone the card is one target, and the gift opens from the row's sheet.
+  Rare actions are in ⋯: a name for the recipient, and taking them off the list.
 -->
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
@@ -26,8 +29,8 @@
   import PlanBudget from './PlanBudget.svelte';
   import PlanDetail from './PlanDetail.svelte';
   import PlanSteps from './PlanSteps.svelte';
+  import { peekGift } from './product-peek.svelte.ts';
   import {
-    focusAddField,
     giftSummary,
     kroner,
     recipientName,
@@ -49,7 +52,6 @@
     onbudget,
     onrename,
     onremove,
-    onedit,
     oncopy,
     onmerge
   }: {
@@ -66,8 +68,7 @@
     onbudget: (r: PlanRecipient, budget: number | null) => Promise<unknown> | void;
     onrename: (r: PlanRecipient) => void;
     onremove: (r: PlanRecipient) => void;
-    /** A gift's «Endre gaven», «Dupliser» and «Slå sammen …» (PlanDetail). */
-    onedit?: (gift: GiftCard) => void;
+    /** A gift's «Dupliser» and «Slå sammen …» (PlanDetail). */
     oncopy?: (gift: GiftCard) => void;
     onmerge?: (gift: GiftCard) => void;
   } = $props();
@@ -98,10 +99,9 @@
     for (const change of stepSaves(r, event, step, onlyBehind)) save.mutate(change);
   }
 
-  /** «+ Legg til produkt», or a row with several gifts: open it (the field gets the cursor). */
-  function openRow(focus: boolean) {
+  /** A row with several gifts: a step opens it, where each gift's step is set by itself. */
+  function openRow() {
     if (!open) ontoggle();
-    if (focus) focusAddField(r.key);
   }
 
   const menu: MenuItem[] = $derived([
@@ -172,7 +172,25 @@
           label={t('gifts.planner.secret', { name: short })}
         >
           <Thumb size="xs" src={mediaUrl(summary.first.image)} />
-          <span class="t" title={summary.text}>{summary.text}</span>
+          {#if r.gifts.length === 1 && inline}
+            {@const g = summary.first}
+            <!-- One gift: its name opens it in the panel; the rest of the line opens the row. On
+                 a phone the whole card opens the row's sheet, where the gift is one tap away. -->
+            <button
+              type="button"
+              class="t open-gift"
+              title={summary.text}
+              onclick={(e) => {
+                e.stopPropagation();
+                peekGift(g, { plan: { event, row: r.uuid }, secret: r.key });
+              }}
+              onkeydown={(e) => e.stopPropagation()}
+            >
+              {summary.text}
+            </button>
+          {:else}
+            <span class="t" title={summary.text}>{summary.text}</span>
+          {/if}
         </Secret>
       {:else if homeVeiled}
         <!-- The household's row: not even whether there is a gift, until «Vis». -->
@@ -180,7 +198,8 @@
           <span class="t quiet">{t('gifts.planner.noGift')}</span>
         </Secret>
       {:else}
-        <span class="t quiet">{t('gifts.planner.noGift')}</span>
+        <!-- Red, so the rows still without a gift stand out (the owner's note, 12 Dec). -->
+        <span class="t missing">{t('gifts.planner.noGift')}</span>
       {/if}
     </span>
     <span class="budget" class:veiled={homeVeiled} inert={homeVeiled} aria-hidden={homeVeiled}>
@@ -194,15 +213,18 @@
       />
     </span>
     <span class="status" class:veiled={homeVeiled} inert={homeVeiled} aria-hidden={homeVeiled}>
-      <PlanSteps
-        step={r.status}
-        {name}
-        several={steps.several}
-        label={steps.label}
-        onset={(s: Step) => setStep(s, false)}
-        onadvance={(s: Step) => setStep(s, true)}
-        onopen={() => openRow(r.status === 'none')}
-      />
+      <!-- No gift yet: nothing here; the row itself opens to add one. -->
+      {#if r.status !== 'none'}
+        <PlanSteps
+          step={r.status}
+          {name}
+          several={steps.several}
+          label={steps.label}
+          onset={(s: Step) => setStep(s, false)}
+          onadvance={(s: Step) => setStep(s, true)}
+          onopen={openRow}
+        />
+      {/if}
     </span>
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <span class="menu" onclick={(e) => e.stopPropagation()}>
@@ -219,7 +241,7 @@
     </span>
   </div>
   {#if open && inline}
-    <PlanDetail {r} {event} {family} {onedit} {oncopy} {onmerge} />
+    <PlanDetail {r} {event} {family} {oncopy} {onmerge} />
   {/if}
 </article>
 
@@ -371,6 +393,25 @@
   .t.quiet {
     color: var(--text-2);
     font-weight: 400;
+  }
+
+  .t.missing {
+    color: var(--bad);
+    font-weight: 400;
+  }
+
+  /* The one gift's name: a link to its panel, only the text (the rest of the line opens the row). */
+  .open-gift {
+    padding: 0;
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .open-gift:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   .hidden-gifts {

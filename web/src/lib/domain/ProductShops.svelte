@@ -9,6 +9,8 @@
   address and the price, in place) and «Slett». The product's own link is the product's
   address, and its price is the product's price. In «Rediger produkt» (ProductSheet) the list is
   open from the start (`unfold`), and `onread` gets the pictures of a page read for a new shop.
+  In the product's and the gift's panel the heading is a Fold's (`bare`: no heading of its own,
+  the list open), and the Fold's + sets `adding`.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -46,6 +48,8 @@
     product,
     price = null,
     unfold = false,
+    bare = false,
+    adding = $bindable(false),
     onread
   }: {
     url: string | null;
@@ -56,6 +60,10 @@
     price?: string | null;
     /** Several shops start open (not folded under «Butikklenker (3)»). */
     unfold?: boolean;
+    /** No heading (a Fold has it): the shops are listed open. */
+    bare?: boolean;
+    /** The field for a new shop is open (bindable: a Fold's + opens it). */
+    adding?: boolean;
     /** The pictures on a new shop's page, when it was read. */
     onread?: (images: string[]) => void;
   } = $props();
@@ -74,7 +82,6 @@
   let open = $state(untrack(() => unfold));
 
   const add = createMutation(() => addProductLink);
-  let adding = $state(false);
   let link = $state('');
   let reading = $state(false);
   let viaExtension = $state(false);
@@ -175,25 +182,27 @@
 
 {#if shops.length || product}
   <section class="shops">
-    <div class="head">
-      {#if shops.length <= 1}
-        <h3>{t('gifts.storeLinks')}</h3>
-      {:else}
-        <button type="button" class="fold" aria-expanded={open} onclick={() => (open = !open)}>
-          <span>{t('gifts.storeLinks')} ({shops.length})</span>
-          <ChevronDown />
-        </button>
-      {/if}
-      {#if product}
-        <IconButton
-          icon={Plus}
-          size="sm"
-          label={t('gifts.sheet.addLink')}
-          aria-expanded={adding}
-          onclick={() => (adding = !adding)}
-        />
-      {/if}
-    </div>
+    {#if !bare}
+      <div class="head">
+        {#if shops.length <= 1}
+          <h3>{t('gifts.storeLinks')}</h3>
+        {:else}
+          <button type="button" class="fold" aria-expanded={open} onclick={() => (open = !open)}>
+            <span>{t('gifts.storeLinks')} ({shops.length})</span>
+            <ChevronDown />
+          </button>
+        {/if}
+        {#if product}
+          <IconButton
+            icon={Plus}
+            size="sm"
+            label={t('gifts.sheet.addLink')}
+            aria-expanded={adding}
+            onclick={() => (adding = !adding)}
+          />
+        {/if}
+      </div>
+    {/if}
     {#if adding}
       <form class="add" onsubmit={save}>
         <Input
@@ -213,7 +222,7 @@
     {#if !shops.length && !adding}
       <p class="none">{t('gifts.productPage.noLinks')}</p>
     {/if}
-    {#if shops.length === 1 || open}
+    {#if shops.length === 1 || open || bare}
       <div class="rows">
         <List label={t('gifts.storeLinks')}>
           {#each shops as s (s.key)}

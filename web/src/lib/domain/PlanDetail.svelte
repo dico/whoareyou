@@ -3,13 +3,14 @@
   and its own status (Idé → Bestilt → Kjøpt → Pakket → Gitt; every gift on the row counts, the
   owner's decision 12 Dec: there is no picking among ideas), a field that adds a product (search
   or a shop's link), the note about them («Gjelder alle anledninger»: the person's own note), and
-  «Tidligere år» folded to one line. In the row on a large screen, in a sheet on a phone. Each
-  gift's ⋯ has «Endre gaven», «Dupliser» (the page opens GiftSheet: onedit, oncopy), with a
-  product «Slå sammen med et annet produkt» (onmerge), and «Slett gaven». A gift's name opens its
-  product in the panel (ProductPeek; ⌘/Ctrl-click the page), or «Endre gaven» when it is only
-  text; so do the products under «Tidligere år».
+  «Tidligere år» folded to one line. In the row on a large screen, in a sheet on a phone. A
+  gift's name opens the gift in the panel (peekGift: its product and its own fields together,
+  the owner's note 12 Dec; ⌘/Ctrl-click opens the product's page), and so does «Endre gaven»
+  in its ⋯, beside «Dupliser» (the page opens GiftSheet: oncopy), with a product «Slå sammen
+  med et annet produkt» (onmerge), and «Slett gaven». The products under «Tidligere år» open
+  in the product's panel.
   A new gift is from the whole household (`family`, but not the one it is for); a gift that
-  says nobody gave it has «fra?», which opens «Endre gaven».
+  says nobody gave it has «fra?», which opens the gift's panel.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -47,7 +48,7 @@
     stepValues
   } from './gift-plan.ts';
   import ProductPicker from './ProductPicker.svelte';
-  import { productPeekLink } from './product-peek.svelte.ts';
+  import { giftPeekLink, peekGift, productPeekLink } from './product-peek.svelte.ts';
   import Secret from '#lib/ui/Secret.svelte';
   import { giftVeil } from '#lib/ui/secret.svelte.ts';
   import { priceOf, type PickedThing } from './gifts.ts';
@@ -58,7 +59,6 @@
     event,
     family = [],
     inSheet = false,
-    onedit,
     oncopy,
     onmerge
   }: {
@@ -69,8 +69,7 @@
     family?: readonly GiftFamilyPerson[];
     /** In a sheet: menus open as popovers. */
     inSheet?: boolean;
-    /** «Endre gaven» and «Dupliser» in a gift's ⋯ (the page has the sheet). */
-    onedit?: (gift: GiftCard) => void;
+    /** «Dupliser» in a gift's ⋯ (the page has the sheet). */
     oncopy?: (gift: GiftCard) => void;
     /** «Slå sammen med et annet produkt» (the page has MergeProductSheet). */
     onmerge?: (gift: GiftCard) => void;
@@ -106,11 +105,12 @@
     }));
   }
 
+  /** The gift's panel, as opened from this row (the row's «Vis» shows it there too). */
+  const opened = $derived({ plan: { event, row: r.uuid }, secret: r.key });
+
   function giftItems(g: GiftCard): MenuItem[] {
     return [
-      ...(onedit
-        ? [{ label: t('gifts.planner.got.edit'), icon: PenLine, onselect: () => onedit(g) }]
-        : []),
+      { label: t('gifts.planner.got.edit'), icon: PenLine, onselect: () => peekGift(g, opened) },
       ...(oncopy ? [{ label: t('gifts.sheet.copy'), icon: Copy, onselect: () => oncopy(g) }] : []),
       // The same thing from two shops is two products: one of them can take the other in.
       ...(onmerge && g.product_uuid
@@ -239,40 +239,32 @@
                 <a
                   class="title"
                   href={resolve('/gifts/products/[uuid=uuid]', { uuid: g.product_uuid })}
-                  onclick={productPeekLink(g.product_uuid)}
+                  onclick={giftPeekLink(g, opened)}
                   title={giftTitle(g)}
                 >
                   {giftTitle(g)}{#if g.shop}<span class="shop">&nbsp;· {g.shop}</span>{/if}
                 </a>
-              {:else if onedit}
+              {:else}
                 <button
                   type="button"
                   class="title"
-                  title={`${t('gifts.planner.got.edit')}: ${giftTitle(g)}`}
-                  onclick={() => onedit(g)}
+                  title={giftTitle(g)}
+                  onclick={() => peekGift(g, opened)}
                 >
                   {giftTitle(g)}
                 </button>
-              {:else}
-                <span class="title">
-                  {giftTitle(g)}{#if g.shop}<span class="shop">&nbsp;· {g.shop}</span>{/if}
-                </span>
               {/if}
               {#if noGiver(g)}
                 {@const hint = t('gifts.planner.noGiverFor', { title: giftTitle(g) })}
-                {#if onedit}
-                  <button
-                    type="button"
-                    class="price no-giver"
-                    aria-label={hint}
-                    title={hint}
-                    onclick={() => onedit(g)}
-                  >
-                    {t('gifts.planner.noGiver')}
-                  </button>
-                {:else}
-                  <span class="price no-giver" title={hint}>{t('gifts.planner.noGiver')}</span>
-                {/if}
+                <button
+                  type="button"
+                  class="price no-giver"
+                  aria-label={hint}
+                  title={hint}
+                  onclick={() => peekGift(g, opened)}
+                >
+                  {t('gifts.planner.noGiver')}
+                </button>
               {/if}
               {#if pricing === g.uuid}
                 <input
@@ -510,8 +502,8 @@
     border-top: var(--hairline) solid var(--border);
   }
 
-  /* The name opens the product's panel (links, price, pictures, who got it and when); a gift
-     without a product opens «Endre gaven». Only the text is the link, the rest of the line not. */
+  /* The name opens the gift's panel (its product, shops and history, and the gift's own
+     fields). Only the text is the link, the rest of the line not. */
   .title {
     min-width: 0;
     margin-right: auto;
