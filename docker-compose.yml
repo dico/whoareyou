@@ -35,7 +35,7 @@ services:
       - VIRTUAL_HOST=${VIRTUAL_HOST}
       - SELF_SIGNED_HOST=${VIRTUAL_HOST}
       # The reverse proxy in front (whoareyou.dev.krokenlab.no: Nginx Proxy Manager on KrokenProd, seen
-      # from its LAN address, 192.168.1.230). Set it in .env; docs/security.md «Client IP».
+      # from its LAN address, 192.168.1.230). Set it in .env; docs/security-network.md «Client IP».
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
       - TZ=Europe/Oslo
     extra_hosts:

@@ -1,7 +1,7 @@
 // The system's settings, for system admins (system.ts, requireSystemAdmin): sign-in options
 // (open registration, password reset by e-mail, the family portal), e-mail (SMTP and the
 // e-mail on a new sign-in), and who may reach the app at all (the IP and country
-// whitelists, docs/security.md). Stored in system_settings through utils/settings.js; v1's
+// whitelists, docs/security-network.md). Stored in system_settings through utils/settings.js; v1's
 // routes (routes/system.js) call these, as v2 does.
 import net from 'node:net';
 import type {

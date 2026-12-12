@@ -1,4 +1,4 @@
-// Links from users are http(s) only (docs/security.md «Links from users»): a post's link card
+// Links from users are http(s) only (docs/security-network.md «Links from users»): a post's link card
 // and a product's shop links are refused with any other scheme, and an old link card that
 // holds one is not sent to v1 or v2.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

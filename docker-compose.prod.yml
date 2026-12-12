@@ -21,10 +21,10 @@ services:
       - CORS_ORIGIN=${CORS_ORIGIN}
       # Optional — hostname used for login emails + password-reset links.
       - VIRTUAL_HOST=${VIRTUAL_HOST:-}
-      # Optional — /24 ranges that skip 2FA (not a whitelist; see security.md).
+      # Optional — /24 ranges that skip 2FA (not a whitelist; see docs/security-network.md).
       - TRUSTED_IP_RANGES=${TRUSTED_IP_RANGES:-}
       # Recommended — the reverse proxy's address as the container sees it: only the client
-      # address it reports counts (docs/security.md, «Client IP»).
+      # address it reports counts (docs/security-network.md, «Client IP»).
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
       # Optional — where the app reports its checks (Pulse's «App events»). Can also be set
       # in the app: Systemadministrasjon → Overvåking.

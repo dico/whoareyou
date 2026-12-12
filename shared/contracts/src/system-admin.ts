@@ -333,7 +333,7 @@ export type PulseTestResult = z.infer<typeof PulseTestResult>;
 
 /**
  * GET /api/system/ip-security: who may reach the app at all (every request, not only the
- * sign-in; docs/security.md, IP Security). Empty: nothing is restricted.
+ * sign-in; docs/security-network.md, IP and country whitelists). Empty: nothing is restricted.
  */
 export const AccessSettings = z.object({
   /** ipgeolocation.io, for the country whitelist. */

@@ -1,4 +1,4 @@
-// The refresh token is an httpOnly cookie (http/refresh-cookie.ts, docs/security.md «Session
+// The refresh token is an httpOnly cookie (http/refresh-cookie.ts, docs/security-auth.md «Session
 // cookie»): every way in sets it and none puts it in the body, refresh reads it and swaps it,
 // logout clears it, a request from another site or without the header is refused, and an
 // ended session cannot be refreshed. A switched household survives a refresh.

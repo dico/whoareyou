@@ -1,5 +1,5 @@
 // The refresh token lives in an httpOnly cookie, never in a JSON body or in the page's
-// storage (docs/security.md, «Session cookie»). Script on the page cannot read it, and the
+// storage (docs/security-auth.md, «Session cookie»). Script on the page cannot read it, and the
 // browser sends it only to /api/auth (Path), only from this site (SameSite=Strict), and over
 // https only when the page was loaded over https (Secure).
 //

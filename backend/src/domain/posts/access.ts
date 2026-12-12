@@ -57,7 +57,7 @@ export type PostRights = { readonly editAll: boolean; readonly admin: boolean };
 /**
  * Changing someone else's post (text, people, place, where it is, photos) needs
  * «Slette innlegg» for all posts, which admins always have; changing who sees it needs
- * an admin. The one who wrote a post may do both (docs/security.md «Changing a post»).
+ * an admin. The one who wrote a post may do both (docs/security-access.md «Changing a post»).
  */
 export async function postRights(ctx: MemberCtx): Promise<PostRights> {
   const [permissions, role] = await Promise.all([permissionsOf(ctx), roleIn(ctx.userId, ctx.tenantId)]);

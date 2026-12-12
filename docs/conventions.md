@@ -1,6 +1,6 @@
 # Code conventions
 
-The rules that keep the backend and the app from growing two of everything. They apply to every change. UI look and behaviour is in [v2-design.md](v2-design.md), and the component catalogue is in [web/README.md](../web/README.md#components).
+The rules that keep the backend and the app from growing two of everything. They apply to every change. UI look and behaviour is in [design.md](design.md), and the component catalogue is in [web/README.md](../web/README.md#components).
 
 ## Before you add something
 
@@ -15,9 +15,9 @@ The rules that keep the backend and the app from growing two of everything. They
 | Need | The one place | Never |
 |---|---|---|
 | Write to a table | The owner's `domain/<area>/service.ts` (owners in `domain/ownership.ts`) | `db('<table>')` writes in a route, an import or another area |
-| Who may see which people | `visibleContacts(ctx)` in `domain/contacts/access.ts` | Own `WHERE` clauses for visibility |
-| Who may see which posts, and edit them | `domain/posts/access.ts` (`mayEditPost`, `mayChangeAudience`) | Checks in routes or pages |
-| Who may see which gifts (gift secrecy) | `visibleOrders` / `hideOwnSurprises` in `domain/gifts/access.ts` | Filtering gifts anywhere else ([security.md](security.md#gifts-are-secret-from-their-recipients)) |
+| Who may see which people and posts | `visibleContacts(ctx)` in `domain/contacts/access.ts`, `visiblePosts(ctx)` in `domain/posts/access.ts`. The older routers use `utils/visibility.js` and `utils/sensitive.js` with the same rules: change both | Own `WHERE` clauses for visibility |
+| Who may edit a post or change its audience | `mayEditPost`, `mayChangeAudience` in `domain/posts/access.ts` | Checks in routes or pages |
+| Who may see which gifts (gift secrecy) | `visibleOrders` / `hideOwnSurprises` in `domain/gifts/access.ts` | Filtering gifts anywhere else ([security-access.md](security-access.md#gifts-are-secret-from-their-recipients)) |
 | What a role may do | `can()` / `requirePermission()` in `domain/auth/permissions.ts`; the action list in `shared/contracts/src/permissions.ts` | `role === 'admin'` checks for actions in the list |
 | Who is «nær» (family, followed people and groups) | `buildCloseness` in `domain/contacts/closeness.ts` | Own family or favourite checks in timeline, memories or notifications |
 | Which sections and tabs a person page has | `domain/contacts/profile.ts` | Pages guessing whether a card should show |

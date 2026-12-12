@@ -1,6 +1,6 @@
 <!--
   Systemadministrasjon → IP og land: who may reach the app at all (every request: sign-in,
-  info screens, shared wish lists, the portal and files; docs/security.md). Only some
+  info screens, shared wish lists, the portal and files; docs/security-network.md). Only some
   addresses, or else only some countries (looked up at ipgeolocation.io, with a key that can
   be tested here). Saving asks first and says what will happen; the server refuses a list that
   would shut out this browser's own address, and a country list without a key.

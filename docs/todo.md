@@ -48,6 +48,7 @@ The data and API are still there. Only the app pages are missing.
 ## Technical
 
 - **Older routers (`backend/src/routes/*.js`).** Move the remaining writes into `domain/` services, and lower `--max-warnings` in `backend/package.json` (114 now). When none are left, make `table-ownership` an error and remove `events/v1-bridge.ts`.
+- **One visibility rule, not two.** `utils/visibility.js` and `utils/sensitive.js` (older routers, `req`) repeat the rules in `domain/contacts/access.ts` and `domain/posts/access.ts` (`ctx`). Move the remaining callers to the domain helpers and delete the utils.
 - **Contact visibility outside the moved areas.** People, relationships, addresses and the map filter by `visibleContacts`. Check life events, reminders, gift participants, and group and label counts, which may still show or count another user's private contact.
 - **Security hardening:**
   - Deny-by-default routing: auth unless a route is explicitly public.

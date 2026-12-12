@@ -1,6 +1,6 @@
 // Links made from what people typed or a page gave us (a link card, a shop, a website field):
 // only http(s) is opened. javascript:, data: and the like would run in the app's page
-// (docs/security.md «Links from users»). The server refuses them on new data; old rows can
+// (docs/security-network.md «Links from users»). The server refuses them on new data; old rows can
 // still hold anything, so every such href in v2 goes through here.
 
 /** The schemes besides http(s) a link may have where it is meant to: a phone number, an e-mail. */

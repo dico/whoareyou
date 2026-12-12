@@ -6,7 +6,7 @@
 - **Soft deletes** — `deleted_at` timestamp (null = active)
 - **Timestamps** — `created_at`, `updated_at` on most tables
 - **UUIDs** — external-facing IDs are UUIDs; internal PKs are auto-increment integers
-- **Visibility** — `shared` / `family` / `private` on contacts, posts, labels, gift orders; posts also support `circle` (see [security.md](security.md#visibility-four-levels)). Query rules live in `utils/visibility.js`
+- **Visibility** — `shared` / `family` / `private` on contacts, posts, labels, gift orders; posts also support `circle` (see [security-access.md](security-access.md#visibility)). Query rules live in `utils/visibility.js`
 
 ## Core Tables
 
@@ -24,7 +24,7 @@ Login accounts. Can be full members or household members without login.
 - `linked_contact_id` — FK → contacts (links user to their own contact record)
 - `totp_secret`, `totp_enabled`, `totp_backup_codes` — 2FA
 - `reset_token_hash`, `reset_token_expires_at` — password reset
-- `email_otp_hash`, `email_otp_expires_at`, `email_otp_sent_at`, `email_otp_attempts`, `email_otp_sends` — one-time email login code (migration 088, see [security.md](security.md#email-login-code-fallback-second-factor))
+- `email_otp_hash`, `email_otp_expires_at`, `email_otp_sent_at`, `email_otp_attempts`, `email_otp_sends` — one-time email login code (migration 088, see [security-auth.md](security-auth.md#e-mail-login-code))
 
 ### contacts
 People being tracked. Not login accounts.
@@ -32,7 +32,7 @@ People being tracked. Not login accounts.
 - `birth_day`, `birth_month`, `birth_year` — partial dates supported (e.g., day+month without year)
 - `how_we_met`, `notes`
 - `is_favorite`, `visibility`, `last_contacted_at`, `last_viewed_at`
-- `is_sensitive` — orthogonal to visibility; when true the contact AND every post that references it (subject or tagged) is hidden from every session unless sensitive mode is on. See [security.md](security.md#sensitive-content-mode).
+- `is_sensitive` — orthogonal to visibility; when true the contact AND every post that references it (subject or tagged) is hidden from every session unless sensitive mode is on. See [security-access.md](security-access.md#sensitive-content-mode).
 
 ### posts
 Universal timeline entries (replaces Monica's notes/activities/diary).
@@ -42,7 +42,7 @@ Universal timeline entries (replaces Monica's notes/activities/diary).
 - `post_date` — when the event happened
 - `visibility` — shared/family/circle/private
 - `circle_id` — FK → visibility_circles (only for `visibility = 'circle'`; ON DELETE SET NULL as a fallback — the delete route converts posts to `private` first)
-- `is_sensitive` — orthogonal to visibility; when true the post is hidden from every session unless that session has sensitive mode on. See [security.md](security.md#sensitive-content-mode).
+- `is_sensitive` — orthogonal to visibility; when true the post is hidden from every session unless that session has sensitive mode on. See [security-access.md](security-access.md#sensitive-content-mode).
 - `author_contact_id` — FK → contacts. The primary source of author identity for display. Points directly to a contact, independent of user/guest/membership status. Set on creation, survives membership changes. `created_by` and `portal_guest_id` are kept for audit only.
 - `portal_guest_id` — set when created by portal guest (audit field)
 

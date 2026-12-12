@@ -1,4 +1,4 @@
-// Reuse detection for the refresh token (domain/auth/sessions.ts, docs/security.md «Session
+// Reuse detection for the refresh token (domain/auth/sessions.ts, docs/security-auth.md «Session
 // cookie»). A refresh token that has been swapped out and is presented again is a sign it was
 // copied: the session is ended.
 //

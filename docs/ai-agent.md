@@ -2,7 +2,7 @@
 
 How an AI agent (e.g. Claude Code) reads and writes contact data in WhoareYou
 on the user's behalf, using a short-lived API token. For the security model
-see [security.md](security.md#api-tokens-ai-agents).
+see [security-auth.md#api-tokens-ai-agents).
 
 ## Getting a token
 

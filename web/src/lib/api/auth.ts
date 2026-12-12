@@ -1,5 +1,5 @@
 // The login. The refresh token is in an httpOnly cookie that script cannot read (the server
-// sets it when someone signs in, docs/security.md «Session cookie»); the access token is kept
+// sets it when someone signs in, docs/security-auth.md «Session cookie»); the access token is kept
 // here, in memory only, and fetched with the cookie on every page load. Nothing about the
 // login is in localStorage or sessionStorage. Only this file and the other files in lib/api
 // read the token.

@@ -23,13 +23,14 @@ Read only the doc (or section) for what you touch. Don't read everything.
 | You touch | Read |
 |---|---|
 | Any backend code | [docs/conventions.md](docs/conventions.md) |
-| Any screen or component | [docs/v2-design.md](docs/v2-design.md) (UI rules, Norwegian) and [web/README.md](web/README.md) (components, texts, build rules); check `/_ui` |
+| Any screen or component | [docs/design.md](docs/design.md) (UI rules, Norwegian) and [web/README.md](web/README.md) (components, texts, build rules); check `/_ui` |
 | Gifts | [docs/gifts.md](docs/gifts.md) |
 | People, posts, groups, addresses, household, cleanup, export, settings | [docs/features.md](docs/features.md), the area's section |
 | Relationships, family tree | [docs/relationships.md](docs/relationships.md) |
 | Tables, migrations | [docs/database.md](docs/database.md) |
 | An endpoint | [docs/api.md](docs/api.md), the module's section |
-| Login, visibility, secrecy, uploads, headers | [docs/security.md](docs/security.md), the matching section |
+| Login, visibility, permissions, gift secrecy, uploads, headers, public links | [docs/security.md](docs/security.md) (index), then the one file it names |
+| Portal, photo book, export, integrations | [docs/portal.md](docs/portal.md), [docs/books.md](docs/books.md), [docs/export.md](docs/export.md), [docs/integrations.md](docs/integrations.md) |
 | Folders, middleware, deployment | [docs/architecture.md](docs/architecture.md) |
 | What's planned | [docs/todo.md](docs/todo.md) |
 

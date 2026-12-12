@@ -480,7 +480,7 @@ function requireExport(req, res, next) {
 }
 
 // An export leaves out the gifts that are a surprise for whoever makes it, admins too
-// (docs/security.md «Gifts are secret from their recipients»).
+// (docs/security-access.md «Gifts are secret from their recipients»).
 function surprisesFor(req) {
   return surpriseSecrets(requireMember(ctxFromRequest(req)));
 }

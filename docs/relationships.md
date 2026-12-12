@@ -115,7 +115,7 @@ The page reads each row as a sentence ("Thea is stored as uncle/aunt of Robert")
 
 ## Family Tree
 
-The tree in the app is drawn from `GET /api/relationships/graph` (`domain/relationships/queries.ts`): every person the caller may see (visibility, sensitive mode) and the relationships between them. v1's `/family-tree/:uuid` and `/tree/:uuid` were removed on 8 Dec 2026: nothing used them after the switch, and they did not leave out people other members had made private.
+The tree in the app is drawn from `GET /api/relationships/graph` (`domain/relationships/queries.ts`): every person the caller may see (visibility, sensitive mode) and the relationships between them.
 
 ## Edit Sheet
 

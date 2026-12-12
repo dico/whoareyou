@@ -1,6 +1,6 @@
 // The export (data and full backup) is for admins only, whatever the matrix once said: no role
 // can be given 'export', a grant stored before is ignored, and the security log (audit_log)
-// is not in the backup (docs/security.md «Roles and permissions»).
+// is not in the backup (docs/security-access.md «Roles and permissions»).
 import request from 'supertest';
 import AdmZip from 'adm-zip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

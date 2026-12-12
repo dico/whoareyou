@@ -136,11 +136,11 @@ All config is in `config/index.js`, from environment variables:
 
 ## The App (`web/`)
 
-A SvelteKit single-page app, built to static files (`adapter-static`, with `200.html` as the fallback for every path). Folders, components and build rules are in [web/README.md](../web/README.md). UI rules are in [v2-design.md](v2-design.md), code rules in [conventions.md](conventions.md), and every component is shown at `/_ui`.
+A SvelteKit single-page app, built to static files (`adapter-static`, with `200.html` as the fallback for every path). Folders, components and build rules are in [web/README.md](../web/README.md). UI rules are in [design.md](design.md), code rules in [conventions.md](conventions.md), and every component is shown at `/_ui`.
 
 - **API calls** only go through `src/lib/api`. Reads are TanStack queries in `lib/api/queries/<area>.ts`; answers are parsed with the contracts.
 - **Live updates:** `lib/api/realtime.svelte.ts` listens on `/api/events`. Each message names the query keys that changed, and those queries are fetched again.
-- **Sign-in** (`lib/api/auth.ts`): on every page load the app calls `POST /api/auth/refresh`, which reads the httpOnly cookie and returns an access token. The access token is kept in memory only. A 401 renews it once. Tabs take turns renewing (Web Locks) and tell each other about sign-in, sign-out and household switches (`BroadcastChannel`). Details in [security.md](security.md#session-cookie).
+- **Sign-in** (`lib/api/auth.ts`): on every page load the app calls `POST /api/auth/refresh`, which reads the httpOnly cookie and returns an access token. The access token is kept in memory only. A 401 renews it once. Tabs take turns renewing (Web Locks) and tell each other about sign-in, sign-out and household switches (`BroadcastChannel`). Details in [security-auth.md](security-auth.md#session-cookie).
 - **Public pages** (`/w/<token>` for a shared wishlist, `/signage/<token>` for an info screen) work without sign-in.
 - **Old addresses** (v1's paths, and `/v2/…` from before the switch) are sent on to the same page by `lib/domain/redirects.ts`. Other unknown paths show «Fant ikke siden».
 - **Push:** `static/sw.js` shows pushes and opens the link on a tap. `manifest.json` and the icons make it installable.

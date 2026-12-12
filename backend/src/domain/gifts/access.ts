@@ -1,4 +1,4 @@
-// Who sees which gift (docs/conventions.md, One place per thing, docs/security.md «Gifts are secret from their
+// Who sees which gift (docs/conventions.md, One place per thing, docs/security-access.md «Gifts are secret from their
 // recipients»). Two rules, both here and nowhere else:
 //
 // 1. A private gift (an idea, by default) is seen only by whoever made it. A shared gift is

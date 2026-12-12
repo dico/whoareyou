@@ -28,7 +28,7 @@ const findContact = (req, uuid) => db('contacts')
 
 const router = Router();
 
-// The import is for the household's admin, every route (docs/security.md), and before
+// The import is for the household's admin, every route (docs/security-access.md), and before
 // multer takes a ZIP. It sees and touches only what the admin may see.
 router.use((req, res, next) => {
   if (req.user.role !== 'admin') return next(new AppError('Admin access required', 403));

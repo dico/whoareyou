@@ -15,7 +15,7 @@ function themeScriptHash(): `sha256-${string}` {
 }
 
 /**
- * The Content-Security-Policy of the built app (docs/security.md, «HTTP headers on the pages»).
+ * The Content-Security-Policy of the built app (docs/security-network.md, «HTTP headers on the pages»).
  * SvelteKit puts it in a <meta> tag in 200.html and adds the hash of its own start script to
  * script-src; nginx sends what a meta tag cannot carry (frame-ancestors). Only in the build: the
  * Vite dev server injects scripts and styles of its own and talks to its websocket.

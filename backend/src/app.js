@@ -95,7 +95,7 @@ startSubscribers();
 
 // req.ip is the address the external proxy saw: nginx in the container on loopback, then the
 // external proxy (TRUSTED_PROXIES), and nothing further left of X-Forwarded-For
-// (http/client-ip.ts, docs/security.md «Client IP»).
+// (http/client-ip.ts, docs/security-network.md «Client IP»).
 app.set('trust proxy', trustProxy(config.trustedProxies));
 
 // Security

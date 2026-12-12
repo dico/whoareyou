@@ -8,7 +8,7 @@ import { getSmtpConfig, sendEmail } from '../services/email.js';
 // Email login codes — the second step for users without an authenticator app
 // (TOTP) who log in from outside the trusted network. Weaker than TOTP or a
 // passkey (anyone with access to the mailbox + the password gets in), but far
-// better than a login that can't be completed at all. See docs/security.md.
+// better than a login that can't be completed at all. See docs/security-auth.md.
 //
 // - 6 digits, valid 10 minutes, max 5 wrong guesses per code, max 3 sends per
 //   login (30 s apart). A new code always requires the password again after that.

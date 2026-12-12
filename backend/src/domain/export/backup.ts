@@ -104,7 +104,7 @@ export type Surprises = {
 };
 
 /**
- * The backup without the gifts that are a surprise for the one who exports it (docs/security.md
+ * The backup without the gifts that are a surprise for the one who exports it (docs/security-access.md
  * «Gifts are secret from their recipients»): those gifts, their people, products only they
  * use, the plan's rows about the exporter, and the marks on the exporter's own wishes. What
  * is left still fits together for a restore. The manifest does not say what was left out.

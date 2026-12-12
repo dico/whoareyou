@@ -1,4 +1,4 @@
-// The refresh token moves to an httpOnly cookie (docs/security.md, «Session cookie»), and
+// The refresh token moves to an httpOnly cookie (docs/security-auth.md, «Session cookie»), and
 // with it two things the session row has to remember now that the browser keeps nothing but
 // the cookie:
 //

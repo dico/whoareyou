@@ -94,6 +94,18 @@ The rules per area that are owner decisions or not obvious from the code. Gifts 
   - The bell counts unread close items.
   - «Merk alle som lest» covers everything.
 - **Texts are built in the app** (`lib/domain/notifications.ts`) from stored names and data, so they follow the user's language.
+- **Generation.** The hourly job `notifications` (`src/jobs.ts`, `services/notification-generate.js`) runs for every household.
+  - It makes birthdays, anniversaries, reminders and memories, then sends the e-mail digest.
+  - It is idempotent, with one per day.
+  - Memory notifications fire only on milestone years (1, 5, 10, 15, 20, 25, 30, 40, 50). The Minner page shows every year.
+- **Stored body formats** (pipe-separated, `body`): `birthday` `{contact_uuid}`; `anniversary` `{contact_uuid}|{event_type}|{years}`; `reminder` `{contact_uuid?}`; `memory` `{count}|{thumbnail_path}|{post_uuid}`; `family_post` `{post_uuid}|{thumbnail_path?}`; `family_comment` `{post_uuid}|{preview}`.
+  - Sentences are made in the app, and for e-mail and push in `services/notification-text.js`. Keep the two in step.
+- **Filter** (`shouldNotify` in `domain/notifications/service.ts`, pure rules in `rules.ts`): a person override (always or never), then the type's scope, then the channel switches. Nobody is notified about their own actions.
+- **E-mail digest** (`services/notification-email.js`):
+  - At most one an hour per recipient, with all unsent e-mail notifications grouped by type.
+  - Only to active members with an e-mail; never to contacts or guests.
+- **Push** (`services/notification-push.js`, on by default) is sent at once. In the app, `web/static/sw.js` shows it and opens the link, and `lib/api/push.ts` subscribes.
+  - On iOS, push works only in the installed PWA (16.4+).
 - **Settings:**
   - One row per type: who (none, close, everyone) and how (app, push, e-mail), saved at once.
   - Per-person exceptions: «Regel | Alltid | Aldri».

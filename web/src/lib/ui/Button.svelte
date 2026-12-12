@@ -45,7 +45,7 @@
 
   /**
    * A ghost button with only text would read as plain text (WCAG: what can be clicked must
-   * show it, docs/v2-design.md §5), so it keeps a thin border: «quiet». With an icon it is
+   * show it, docs/design.md §5), so it keeps a thin border: «quiet». With an icon it is
    * a real ghost.
    */
   const look = $derived(variant === 'ghost' && !Icon && !IconEnd ? 'ghost quiet' : variant);

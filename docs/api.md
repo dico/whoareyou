@@ -4,11 +4,11 @@ Base URL: `/api`
 
 All endpoints require authentication unless noted. Responses are JSON. The contracts for most answers and requests are zod schemas in [shared/contracts/src](../shared/contracts/src).
 
-**Authentication:** send `Authorization: Bearer <access token>`. The access token is a JWT that lasts 15 minutes; get a new one from `POST /api/auth/refresh`. An API token (`way_…`, [ai-agent.md](ai-agent.md)) goes in the same header. Pictures under `/uploads` can take the access token as `?token=`.
+**Authentication:** send `Authorization: Bearer <access token>`. The access token is a JWT that lasts 15 minutes; get a new one from `POST /api/auth/refresh`. An API token (`way_…`, [ai-agent.md](ai-agent.md)) goes in the same header. Files under `/uploads` are opened with the media cookie `way_media` (or the header), never `?token=` ([security-auth.md](security-auth.md#session-cookie)).
 
 ## Auth (`/api/auth`)
 
-The refresh token is never in a body. Every way in sets it as the httpOnly cookie `way_refresh` (`Path=/api/auth`, `SameSite=Strict`) and answers `{ token, must_change_password, user }`. `/refresh` and `/logout` read the cookie and need the header `X-Requested-With` (any value). Details: [security.md](security.md#session-cookie).
+The refresh token is never in a body. Every way in sets it as the httpOnly cookie `way_refresh` (`Path=/api/auth`, `SameSite=Strict`) and answers `{ token, must_change_password, user }`. `/refresh` and `/logout` read the cookie and need the header `X-Requested-With` (any value). Details: [security-auth.md](security-auth.md#session-cookie).
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
@@ -104,7 +104,7 @@ Reading posts. Every list applies visibility and sensitive mode (`visiblePosts` 
 | POST, DELETE | `/:uuid/hide-memory` | Hide a post from Minner, or show it again |
 | GET | `/gallery` | Photo gallery for a contact or `company` (`subgroups=1` includes subgroups) |
 | GET | `/:uuid/comments` | List comments |
-| GET | `/link-preview` | Read a link's title, description and picture (safe fetch, [security.md](security.md#url-scraping-ssrf-protection)) |
+| GET | `/link-preview` | Read a link's title, description and picture (safe fetch, [security-network.md](security-network.md#fetching-remote-pages-and-pictures-ssrf)) |
 
 Writing posts:
 
@@ -193,7 +193,7 @@ CRUD, 10 types, annual reminder opt-in, linked contacts.
 CRUD, recurring (yearly).
 
 ### Notifications (`/api/notifications`)
-The feed, read marks, each user's rules and overrides, and push devices. API tokens never get here.
+The feed, read marks, each user's rules and overrides, and push devices. API tokens never get here. How notifications are made, filtered and delivered: [features.md](features.md#notifications).
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -211,8 +211,6 @@ Notification payloads beyond `title` put structured data in `body` as pipe-separ
 | `family_post` | `{post_uuid}\|{thumbnail_path?}` |
 | `family_comment` | `{post_uuid}\|{preview}` |
 
-**Generation** is the hourly job `notifications` (`src/jobs.ts`, `services/notification-generate.js`) for every tenant: birthdays, anniversaries, reminders and memories, then the e-mail digest. It is idempotent — duplicates for the same day are suppressed. `memory` notifications only fire on **milestone anniversaries** to avoid annual repeats: years_ago ∈ {1, 5, 10, 15, 20, 25, 30, 40, 50}. The `/memories` page still lists every matching post regardless of milestone.
-
 **Per-user preferences and per-contact overrides** (`utils/notification-prefs.js`):
 
 | Method | Endpoint | Description |
@@ -223,13 +221,7 @@ Notification payloads beyond `title` put structured data in `body` as pipe-separ
 | POST | `/overrides` | Create/update override `{ contact_uuid, type, mode }` where `mode ∈ {'always','never'}`; answers `{ id }` |
 | DELETE | `/overrides/:id` | Remove an override |
 
-**Filter logic** (`shouldNotify`): override (always/never) → global type scope → channel toggles. Never notifies the actor about their own actions. `family_post` scope filters by `authorIsGuest`; `family_comment` scope filters by whether the post is the viewer's own.
 
-**Posts and comments:** `domain/posts` sends `post.created` and `comment.created` for every way in (app, portal, import, API tokens). The subscriber `events/subscribers/notifications.ts` alone decides who is told, by the event's source (`RULES`): the app and API tokens tell the members who can see the post (`family_post`, `family_comment`), the portal tells the family, and import and timed jobs tell nobody. It runs after the response is sent.
-
-**Email digest** ([services/notification-email.js](../backend/src/services/notification-email.js)): the `deliver_email=true` toggle triggers an hourly-throttled digest email. `sendDigestsForTenant(tenantId)` is called from the hourly job and from the post/comment subscriber. Per-recipient throttle: 60 minutes, implemented as `MAX(notifications.email_sent_at) < now - 1h OR IS NULL`. Digest renders all unsent email-flagged notifications for the user as one email grouped by type. Defense-in-depth: `sendDigestFor(userId, tenantId)` only emails users that are active `tenant_members` with a non-null `users.email` — never contacts, never portal guests, never users outside the tenant.
-
-**Web Push** ([services/notification-push.js](../backend/src/services/notification-push.js)): the `deliver_push=true` toggle (on by default) sends an immediate web push from `tryCreateNotification`. VAPID keys are auto-generated on first use and stored in `system_settings`. Expired subscriptions (HTTP 404/410 from the push service) are pruned automatically.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -238,10 +230,8 @@ Notification payloads beyond `title` put structured data in `body` as pipe-separ
 | POST | `/push/unsubscribe` | Remove a subscription by endpoint |
 | POST | `/push/test` | Send a test push to the current user's active subscriptions |
 
-In the app: [web/static/sw.js](../web/static/sw.js) is served at `/sw.js` and handles `push` (showNotification) and `notificationclick` (focus the app's window and go to the link, or open a new one). [web/src/lib/api/push.ts](../web/src/lib/api/push.ts) registers it and provides `pushState()`, `enablePush()`, `disablePush()` and `testPush()`, used on Innstillinger → Varsler. iOS note: Web Push only works in PWAs installed to the home screen (iOS 16.4+) — in a regular Safari tab, `Notification.requestPermission` resolves to `denied`.
-
 ### Visibility circles (`/api/circles`)
-Named subsets of tenant members used as a post audience (`visibility = 'circle'`). Grant visibility only. See [security.md](security.md#visibility-circles).
+Named subsets of tenant members used as a post audience (`visibility = 'circle'`). Grant visibility only. See [security-access.md](security-access.md#visibility-circles).
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
@@ -292,66 +282,7 @@ Wishlist share links — one token covering one or more contacts (one person, or
 - Rate limit: 120 req/min per IP.
 
 ### Books (`/api/books`)
-The app has no book pages yet; they are listed in [todo.md](todo.md#later-phase-8-pages-that-went-with-v1). The API and the saved books are still there.
-
-Photo book generation. Books are definitions stored in `book_jobs`; the HTML preview is rendered client-side from `/data`, and PDF is produced via browser print (`window.print()` with `@media print` CSS). No server-side PDF generation.
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | List current user's books |
-| POST | `/` | Create a book (title, contact_uuids, date_from/to, layout_options) |
-| POST | `/preview` | Estimate post + page count for a set of params without creating a book. Returns `{ postCount, estimatedPages }`. Used by the wizard for live page-count feedback. |
-| GET | `/:uuid` | Book metadata |
-| PATCH | `/:uuid` | Update title/subtitle/layout_options (including `layout_options.overrides` for per-post weight, template, focal point, media/post exclusion, custom text, comment visibility, batch order/variant) |
-| DELETE | `/:uuid` | Delete book |
-| GET | `/:uuid/data` | Full rendered content: contacts + posts (with media, comments, reactions). Posts come from the saved **snapshot** (`layout_options.snapshot.postUuids`) — falls back to a dynamic query for legacy books without one. **Never includes `private` posts from any user** — enforces `WHERE visibility IN ('shared','family')`. Comment rows include `author_avatar` (thumbnail_path) for bubble rendering. |
-| GET | `/:uuid/regenerate-preview` | Returns `{ added, removed, total, currentTotal, generatedAt }` describing what a regenerate would change. Shows that new posts are available. No mutation. |
-| POST | `/:uuid/regenerate` | Re-runs the post query for the book's current contacts/dates/visibility, replaces `layout_options.snapshot`, and prunes per-post overrides (`postWeight`, `templates`, `customText`, `hideComments`) that reference posts no longer in the book. Returns `{ added, removed, total, generatedAt }`. |
-| POST | `/:uuid/cover` | Upload a custom cover image (multipart `cover` field, image only). Processed via sharp, stored under `/uploads/books/{uuid}/cover_*.webp`, replaces previous cover file. Updates `layout_options.theme.coverImage`. |
-| DELETE | `/:uuid/cover` | Remove the custom cover image, reverting to the default gradient or theme color. |
-
-**`layout_options` shape:**
-```
-{
-  language: 'nb' | 'en',
-  chapterGrouping: 'year' | 'contact' | 'none',
-  includeComments: boolean,
-  includeReactions: boolean,
-  showPageNumbers: boolean,
-  pageSize: 'bf-170x240' | 'bf-a5' | 'bf-a4' | 'small-square' | 'large-square' | ...,
-  theme: {
-    coverImage: '/uploads/books/{uuid}/cover_*.webp' | null,
-    coverBg: '#hexcolor' | null,
-    titlePosition: 'center' | 'top' | 'bottom' | 'bottom-left',
-    accent: '#hexcolor',
-    fontFamily: 'CSS font-family value',
-    fontSize: 'small' | 'normal' | 'large',
-    backText: 'custom back cover text' | null,
-  },
-  overrides: {
-    postWeight:    { [postUuid]: 'full' | 'small' | 'hidden' },
-    excludedMedia: [file_path, ...],
-    mediaFocal:    { [file_path]: 'X% Y%' },
-    mediaRotation: { [file_path]: 90 | 180 | 270 },
-    templates:     { [postUuid]: 'hero-top'|'full-bleed'|'grid-2'|'grid-3'|'grid-4'|'text-heavy'|'image-side' },
-    customText:    { [postUuid]: 'overrides post.body in book' },
-    hideComments:  { [postUuid]: true },
-    batchOrder:    { [batchKey]: [postUuid, ...] },
-    batchVariant:  { [batchKey]: 'horizontal'|'vertical'|'big-left'|'big-top'|'grid'|'rows'|'columns' },
-  },
-  snapshot: {
-    generatedAt: ISO timestamp,
-    postUuids:   [post_uuid, ...]   // frozen list — see /regenerate
-  }
-}
-```
-
-`pageSize` selects the physical book dimensions in mm. Two groups: Bokfabrikken (Norwegian, much cheaper for Norwegian customers — 130×210, A5, 170×240, A4) and Blurb ImageWrap Hardcover (mini/small/large square + standard portrait/landscape + large landscape).
-
-**Security notes:**
-- Override values are saved as JSON. The book reader must check them against allow-lists before rendering, to prevent CSS or class injection (v1's reader did).
-- Cover files at `/uploads/books/{uuid}/` are scoped to the book owner only (never readable by other tenant members or portal guests). Checked in `middleware/uploads-access.js`.
-- `/preview` enforces tenant isolation and visibility filtering (same rules as `/data`).
+Photo books (no pages in the app yet). Endpoints and `layout_options`: [books.md](books.md).
 
 ### Signage (`/api/signage`)
 Token-based, read-only display of timeline posts on TVs / digital signage.

@@ -1,5 +1,5 @@
 // Who the client is (req.ip), for the trusted network (no 2FA at home, 365-day sessions), the
-// login rate limits, the IP and country whitelists and the audit log (docs/security.md,
+// login rate limits, the IP and country whitelists and the audit log (docs/security-network.md,
 // «Client IP»).
 //
 // The chain in front of node: the client → the external proxy (Nginx Proxy Manager, which

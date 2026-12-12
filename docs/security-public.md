@@ -1,0 +1,70 @@
+# Security: public entrances and push
+
+Part of [security.md](security.md). These are the ways in without a member's login: share links, the info screen and the family portal.
+
+## Wishlist share links
+
+Read-only links (`/w/<token>`) so relatives without an account can see what people want.
+
+- **Scope.** A link (`wishlist_shares`) covers an explicit set of contacts (`wishlist_share_contacts`). New household members are never added automatically.
+- **The token** is 24 random bytes (base64url), looked up by SHA-256 (`token_hash`).
+  - The plaintext is kept in `token`, so members can copy the link again.
+  - The `note` («Delt med bestemor») is only for members.
+- **Revoking** (`DELETE /api/gifts/wishlist-shares/:uuid`) deletes the row, and the link stops at once.
+  - Any member who can see the link may revoke it.
+  - Changing who is on it keeps the URL.
+- **What the page shows:** first and last name, and avatar, per person. For **open** wishes on each person's default list: title, description, price, product URL and image.
+  - Fulfilled wishes and «Bare hjemme» wishes (`on_shared_links` false) are left out, from the list and from the image proxy.
+  - No UUIDs, no household data, no gifts.
+- **The image proxy** serves only:
+  - avatars of the shared people, from a household contact's folder;
+  - an open wish's picture, from its product's own folder (`/uploads/products/<uuid>/…`).
+- **The page itself** (`routes/(public)/w/[token]`) sends `noindex` and `no-referrer`, has no login, menu or realtime, and checks the answer against the `PublicWishlist` contract.
+- **Limits.** 120 requests per minute per IP. The IP and country whitelists apply, so relatives outside them can't open the link.
+
+## Signage (info screen)
+
+A token-based, read-only display for a TV (`/signage/<token>`), allowed in frames on other sites ([security-network.md](security-network.md#http-headers-on-the-pages)).
+
+- **The token** is 48 random bytes, stored as SHA-256 (`signage_screens.token_hash`). The token is the authentication: no cookies, no headers.
+  - `POST /:uuid/regenerate-token` makes the old URL stop working.
+- **Data.** The feed returns only posts that match the screen's people, visibility, sensitive filter (default: exclude) and days back.
+  - It contains only the configured fields, image paths, reaction counts and the last 3 comments. No UUIDs or user ids.
+  - Sent with `Cache-Control: private`.
+- **Media** (`/api/signage/media/<token>?path=`) serves only the `file_path` or `thumbnail_path` of an image on a post that passes the screen's filters (`screenPosts` in `routes/signage.js`, the same query as the feed). Everything else answers 404, even existing files.
+  - **Path traversal:** `..`, absolute paths and null bytes are refused, and the path is checked with `startsWith(uploadsDir + path.sep)`.
+- **Limits.** 60 requests per minute per IP. The public paths match an anchored regex (`/^\/(?:feed|media)\/[^/]+$/`).
+- **Turning a screen off** (`is_active = false`) blocks feed and media at once. Deleting it makes the token invalid for good.
+
+## Family portal
+
+**Switched off in code** (`PORTAL_ENABLED`, `config.portal.enabled`, default off) until the app has portal pages ([todo.md](todo.md)). While it is off:
+- Every `/api/portal` route and `portalAuthenticate` answer 404.
+- The `/uploads` fallback lets no guest in.
+- Guests get no digest e-mails.
+
+The data and `/api/portal-admin` stay. Architecture: [portal.md](portal.md).
+
+- **Defence in depth:**
+  - Guests live in `portal_guests`, not `users`, so there is no user to escalate to.
+  - The JWT has `type: 'portal'`, which the main `authenticate` refuses.
+  - `contactIds` are loaded from `portal_guest_contacts` on every request, never baked into the token.
+- **Tokens:** the access token lasts 15 minutes. The refresh token lasts 365 days, stored as SHA-256 in `portal_sessions`.
+- **Access:**
+  - Every portal query filters by `contactIds`, and only `shared`, non-sensitive posts.
+  - Tagged and subject contacts are filtered to the accessible ones.
+  - Media is checked against `contactIds`.
+- **Share links:** 48 random bytes (SHA-256), with a set expiry (30 d, 90 d, 1 year, never). They are revocable, and each use creates a fresh ephemeral guest session.
+- **Switches:** `system_settings.portal_enabled` (system admin) and `tenants.portal_enabled` (household admin), both checked on every request.
+- **Sessions** are visible to admins and revocable. Deactivating a guest revokes all of their sessions.
+- **Rate limits:** 200 / 15 min for the API, 20 / 15 min for login.
+- **Accepted:** 365-day sessions (made for grandparents; admins can revoke).
+- **When the portal gets pages:** keep its refresh token out of the page, as the main app does.
+
+## Web Push
+
+- **VAPID keys** are generated on first use and stored in `system_settings`. The private key is never exposed.
+- **Subscriptions** are per user and endpoint (`push_subscriptions`). The payloads are encrypted end-to-end with the subscription's keys (`p256dh`, `auth`).
+- **Expired subscriptions** (the push service answers 404 or 410) are deleted on the next send.
+- **Unsubscribing** is limited to the current user's own rows.
+- **Sending:** `sendPushToUser(userId, tenantId, …)` filters on both. Payloads are built on the server from the notification row, through the same renderer as the bell.

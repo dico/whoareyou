@@ -1,4 +1,4 @@
-// Frames and nginx's security headers (docs/security.md, «HTTP headers on the pages»): the info
+// Frames and nginx's security headers (docs/security-network.md, «HTTP headers on the pages»): the info
 // screen may be shown in a frame on any site, the rest of the app on none.
 //
 // The page on another site is infoskjerm.example (faked). The test servers have private

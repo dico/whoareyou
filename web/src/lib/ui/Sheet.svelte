@@ -6,7 +6,7 @@
   stacks on it until it closes.
   On a phone it can be dragged down to close, or it fills the screen (`full`, for writing).
   `remove` is an edit sheet's «Slett …»: one red button at the left of the footer, with
-  Avbryt/Lagre on the right (docs/v2-design.md §5); on a phone it gets a row of its own.
+  Avbryt/Lagre on the right (docs/design.md §5); on a phone it gets a row of its own.
   Design: _design/a-oversikt app.css ".sheet".
 -->
 <script lang="ts" module>

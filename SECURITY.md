@@ -14,7 +14,7 @@ WhoareYou is designed for self-hosting on private networks. Security is layered:
 
 The following assessment was performed by Claude (AI) based on a review of the actual source code. This is **not** a professional penetration test — it is an automated review for transparency.
 
-*Last audited: 2026-03-29 (round 4). Later rounds and the review of 8 December 2026 are in [docs/security.md](docs/security.md).*
+*Last audited: 2026-03-29 (round 4). Later rounds and the review of 8 December 2026 are summarised in [docs/security.md](docs/security.md).*
 
 ### Summary
 

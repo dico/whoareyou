@@ -1,6 +1,6 @@
 # Gifts
 
-How the gift part of the app works now. Who may see a gift is in [security.md](security.md#gifts-are-secret-from-their-recipients), tables in [database.md](database.md#gift-tables), and endpoints in [api.md](api.md) (`/api/gifts`).
+How the gift part of the app works now. Who may see a gift is in [security-access.md](security-access.md#gifts-are-secret-from-their-recipients), tables in [database.md](database.md#gift-tables), and endpoints in [api.md](api.md) (`/api/gifts`).
 
 ## Where the code is
 

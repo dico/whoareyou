@@ -1,4 +1,4 @@
-// Who may change a post (domain/posts/access.ts, docs/security.md «Changing a post»): the one
+// Who may change a post (domain/posts/access.ts, docs/security-access.md «Changing a post»): the one
 // who wrote it may do everything; anyone else needs «Slette innlegg» for all posts (admins
 // always have it) to change the text, people, where it is and its photos, and must be an
 // admin to change who sees it. The timeline says so per post (can_edit,

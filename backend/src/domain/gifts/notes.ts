@@ -3,7 +3,7 @@
 // than to an occasion, and only the gift pages show it. Whoever may see the person may read
 // and write it, except the person themselves: the note about the caller's own contact, or
 // about a group they are in now (the same membership as the surprise rule), is never read out
-// to them or written by them (docs/security.md «Gifts are secret from their recipients»). It
+// to them or written by them (docs/security-access.md «Gifts are secret from their recipients»). It
 // is not otherwise part of the surprise rule.
 import { db } from '../../db.js';
 import type { GiftNoteInput } from '../../contracts.ts';

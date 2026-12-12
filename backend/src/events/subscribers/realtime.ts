@@ -77,7 +77,7 @@ export function keysFor(event: AppEvent): QueryKey[] {
       // «Snart» on Hjem (['contacts', 'upcoming']) shows how many gifts are ready, and person
       // pages whether to show the gift card. Not which person: every member hears this, and
       // a key with the recipient's uuid would tell them a surprise for them changed
-      // (docs/security.md «Gifts are secret from their recipients»).
+      // (docs/security-access.md «Gifts are secret from their recipients»).
       return [['gifts'], ['contacts']];
     case 'gift.event.changed':
       return [['gifts'], ['contacts']];

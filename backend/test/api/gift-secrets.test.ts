@@ -1,4 +1,4 @@
-// The surprise rule (domain/gifts/access.ts, docs/security.md «Gifts are secret from their
+// The surprise rule (domain/gifts/access.ts, docs/security-access.md «Gifts are secret from their
 // recipients»): Ola plans presents for Kari, who has her own login. Until the day after the
 // occasion, Kari finds them nowhere: not in v1's routes, the plan, her history, her person
 // page, products, her wishlist, Hjem, search or her export. Ola sees everything. Then the

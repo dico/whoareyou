@@ -31,7 +31,7 @@ export type Me = z.infer<typeof Me>;
 /**
  * A finished sign-in (POST /api/auth/login, /2fa/verify, /2fa/email/verify, /passkey/login,
  * /invitation/accept): the access token and who signed in. The refresh token is in the httpOnly
- * cookie the same answer sets, never in the body (docs/security.md, «Session cookie»).
+ * cookie the same answer sets, never in the body (docs/security-auth.md, «Session cookie»).
  * must_change_password is set when the password came in a welcome e-mail (v1's invitation).
  */
 export const SignedIn = z.object({

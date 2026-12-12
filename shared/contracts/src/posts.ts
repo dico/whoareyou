@@ -33,7 +33,7 @@ export type LinkPreview = z.infer<typeof LinkPreview>;
 /**
  * A stored link card as it may be shown: null when its address is not http(s), and without a
  * picture that is not. Rows written before the server checked this can hold anything
- * (docs/security.md «Links from users»).
+ * (docs/security-network.md «Links from users»).
  */
 export function safeLinkPreview<T extends { url: string; image_url: string | null }>(row: T): T | null {
   if (!isWebUrl(row.url)) return null;

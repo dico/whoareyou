@@ -1,5 +1,5 @@
 // A signed-in browser's session, as the refresh cookie sees it (http/refresh-cookie.ts,
-// docs/security.md «Session cookie»). The routes in routes/auth.js call these for
+// docs/security-auth.md «Session cookie»). The routes in routes/auth.js call these for
 // POST /refresh, /logout and /switch-tenant; signing in makes the row (utils/session.js).
 //
 // Every refresh swaps the refresh token. Two refreshes at the same moment (two tabs) sign
@@ -132,7 +132,7 @@ export async function noteActivity(sessionId: number, { ip, userAgent }: { ip: s
 
 /**
  * A session made on the trusted network leaves it: no longer trusted, and at most the
- * ordinary lifetime left (docs/security.md, Session Management).
+ * ordinary lifetime left (docs/security-auth.md, Sessions).
  */
 export async function leaveTrustedNetwork(sessionId: number, expiresAt: Date): Promise<void> {
   await db('sessions').where({ id: sessionId }).update({ is_trusted_ip: false, expires_at: expiresAt });
