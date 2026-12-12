@@ -104,7 +104,7 @@ A gift opens in the right panel together with its product (`ProductPeek` with `p
 - **By shop:** each gift is under its product's top shop (see store links above), shops A–Z, «Uten butikk» last. Each shop shows how many are left and their sum.
 - **A line is short:** a box, «2× Lego» (the same product for several people is one line) and the price. The name opens the gift's panel (one gift) or the product's (several): who it is for, the other shops.
 - **Ticking** sets the line's gifts to «Kjøpt». The line stays struck through until the page is left, and unticking sets them back to «Skal kjøpes».
-- **Gifts for the household** are blurred with «Vis», name and price together, and never merged with someone else's line. The eye's level («Skjul») holds here too.
+- **Gifts for the household** are blurred with «Vis», name and price together, and never merged with someone else's line; the shop's sum is left out while one is blurred. Only these: the occasion's eye («Uskarpt», «Skjul») does not count here, since the list must be readable in the shop and the eye is not on this page.
 
 ## Wishlists
 
