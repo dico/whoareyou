@@ -1,7 +1,7 @@
 <!--
   The ⋯ menu and the right-click menu. Open it from a trigger (a snippet that gets the button
   props) or at a point (`at`, for right-click and long press). On a phone the same items show
-  in a Sheet instead (plan §4.5). Arrow keys move, Enter picks, Escape closes.
+  in a Sheet instead (web/README.md, Catalogue). Arrow keys move, Enter picks, Escape closes.
   Design: _design/a-oversikt app.css ".menu".
 -->
 <script lang="ts">

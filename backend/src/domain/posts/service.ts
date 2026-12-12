@@ -2,7 +2,7 @@
 // (domain/ownership.ts). The app, the portal, import and API tokens all come
 // through here, so every new post sends the same 'post.created' event; who
 // hears about it is decided in events/subscribers/notifications.ts from the
-// event's source, never here (docs/v2-plan.md §5.1).
+// event's source, never here (docs/conventions.md, One place per thing).
 //
 // Files on disk are processed by the routes (services/image.js) before they
 // get here; this stores what was made and removes files when posts go. Turning
@@ -641,7 +641,7 @@ export async function removeComment(anyCtx: Ctx, uuid: string, commentId: number
     postUuid = comment.uuid;
     where = { id: comment.id };
   } else {
-    // One's own; the household's admin may remove anyone's (v2-plan §10, 2026-12-08)
+    // One's own; the household's admin may remove anyone's (decided 2026-12-08)
     const ctx = requireMember(anyCtx);
     const post = await findVisiblePost(ctx, uuid);
     const admin = (await roleIn(ctx.userId, ctx.tenantId)) === 'admin';

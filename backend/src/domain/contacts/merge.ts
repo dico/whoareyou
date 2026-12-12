@@ -8,7 +8,7 @@
 //
 // A merge rewrites rows in many areas' tables (posts, gifts, addresses ...). That is the one
 // write here that is not the contacts area's own; the table names come from the list, which
-// is why the table-ownership lint rule does not see them (docs/v2-plan.md §10).
+// is why the table-ownership lint rule does not see them.
 import type { Knex } from 'knex';
 import { db } from '../../db.js';
 import type { MergeArea, MergeField, MergeReport } from '../../contracts.ts';

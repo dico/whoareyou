@@ -1,4 +1,4 @@
-// GET /api/events: Server-Sent Events for v2 (docs/v2-plan.md §4.4).
+// GET /api/events: Server-Sent Events for v2 (docs/conventions.md, Realtime).
 // Mounted after authenticate + tenantScope. Each message is a RealtimeMessage
 // (shared/contracts/src/realtime.ts) on the default "message" event.
 //

@@ -10,7 +10,7 @@ export function onMutationError(reporter: ErrorReporter): void {
 }
 
 /**
- * One cache for the whole app. Defaults match plan §4.3: show old data while
+ * One cache for the whole app. Defaults match docs/conventions.md, Frontend: show old data while
  * refetching, refetch on focus. Retry once for network and server errors;
  * a 4xx answer (not signed in, no access, not found) will not change by retrying.
  * A failed write is reported unless the mutation is silent (it shows the error itself).

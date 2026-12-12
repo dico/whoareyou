@@ -1,5 +1,5 @@
 // The family portal is off in code until the app has its pages again (config.portal,
-// docs/portal.md, v2-plan phase 8): no guest login, share link, portal route, file through
+// docs/portal.md, docs/todo.md, phase 8): no guest login, share link, portal route, file through
 // the portal's fallback on /uploads, or digest e-mail. The data and /api/portal-admin stay.
 import jwt from 'jsonwebtoken';
 import request from 'supertest';

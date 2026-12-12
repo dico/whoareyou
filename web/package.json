@@ -2,7 +2,7 @@
   "name": "whoareyou-web",
   "version": "0.1.0",
   "private": true,
-  "description": "WhoareYou v2: SvelteKit SPA served at /v2. See docs/v2-plan.md.",
+  "description": "WhoareYou app: SvelteKit SPA served at /. See web/README.md.",
   "type": "module",
   "imports": {
     "#lib/*": "./src/lib/*"

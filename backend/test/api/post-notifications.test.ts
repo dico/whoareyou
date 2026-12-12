@@ -1,7 +1,7 @@
 // family_post and family_comment notifications. The first part was written before the posts
 // service moved (plan phase 4) and stays green; the last part is the rule for each source
 // (events/subscribers/notifications.ts): app, API token, portal, import and system.
-// A change in behaviour must be deliberate and written down in docs/v2-plan.md §10.
+// A change in behaviour must be deliberate and written down in docs/features.md (Notifications).
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

@@ -1,6 +1,6 @@
 # Testing
 
-Four kinds of tests, and one rule: **a test of today's behaviour comes before code is moved** (docs/v2-plan.md, phase 1).
+Four kinds of tests, and one rule: **a test of today's behaviour comes before code is moved**.
 
 | What | Where | Runs |
 |---|---|---|
@@ -95,7 +95,7 @@ npm run check        # tsc, ESLint, unit tests
 npm run test:unit
 ```
 
-`npm run lint` includes the architecture rules from plan §5.2:
+`npm run lint` includes the architecture rules from [conventions.md](conventions.md#enforced-by-the-build):
 
 - **table-ownership** (`eslint/table-ownership.js`): only the owner in `src/domain/ownership.ts` writes to a table. It warns for now, and `--max-warnings` in `package.json` is set to today's count (114, most of them in the older routers in `src/routes`). **When an area moves into `domain/`, lower the number** so it can only go down. It becomes an error when those routers are gone.
 - **No `setInterval`** outside `platform/scheduler.ts`. Timed jobs go in `src/jobs.ts`.

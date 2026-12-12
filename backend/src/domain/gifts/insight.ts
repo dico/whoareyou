@@ -3,7 +3,7 @@
 // days, YYYY-MM-DD.
 import type { GiftStatus, NearOccasion, PlanState } from '../../contracts.ts';
 
-/** The gift card shows on a person page when an occasion is closer than this (plan §7, fase 3). */
+/** The gift card shows on a person page when an occasion is closer than this (docs/gifts.md). */
 export const SIX_WEEKS = 42;
 
 /** Someone counts as a person you give gifts to for this long after the last one. */

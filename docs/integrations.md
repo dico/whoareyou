@@ -4,7 +4,7 @@
 
 Import photos, videos, and captions from MomentGarden (Minnehagen) ZIP exports.
 
-> The app has no page for the import yet; it comes in phase 8 of [v2-plan.md](v2-plan.md). The API (`/api/import`) is unchanged. The flow below is how v1's page used it.
+> The app has no page for the import yet; it is listed in [todo.md](todo.md#later-phase-8-pages-that-went-with-v1). The API (`/api/import`) is unchanged. The flow below is how v1's page used it.
 
 ### How It Works
 1. User exports from MomentGarden (requires paid Star subscription)

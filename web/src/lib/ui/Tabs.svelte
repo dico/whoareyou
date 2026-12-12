@@ -1,5 +1,5 @@
 <!--
-  Page tabs as links, so the tab is in the URL and the back button works (plan §4.3).
+  Page tabs as links, so the tab is in the URL and the back button works (docs/conventions.md, Frontend).
   Scrolls sideways on narrow screens, with the current tab in view (a link to the last tab
   on a phone). `count` is shown quietly after the label.
   Design: _design/a-oversikt app.css ".tabs".

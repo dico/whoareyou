@@ -575,7 +575,7 @@ router.post('/momentgarden/manual', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// POST /api/import/momentgarden/cleanup is gone (v2-plan §10, 2026-12-08): an imported
+// POST /api/import/momentgarden/cleanup is gone (decided 2026-12-08): an imported
 // heart or comment without a person is stored like a member's own (user_id, no contact_id),
 // so it could not be told apart from them, and the cleanup took everyone's.
 

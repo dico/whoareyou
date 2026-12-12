@@ -1,5 +1,5 @@
 <!--
-  Grey shape while data loads, instead of a spinner (plan §4.3). Shapes: text (one line),
+  Grey shape while data loads, instead of a spinner (docs/conventions.md, Frontend). Shapes: text (one line),
   circle (an avatar) and block. `lines` repeats text lines, the last one shorter.
   Shown only after a short delay, so fast loads do not flicker.
 -->

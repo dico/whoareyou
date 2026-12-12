@@ -3,7 +3,7 @@
   on a desktop. The chosen ones show as previews that can be removed. `kept` are photos that
   are saved already (a post being changed): first in the list, with the same ×, which asks
   the form to take them away (`onunkeep`). With `max={1}` it holds
-  one picture, and a new one replaces it. Cropping is not here yet (see docs/v2-plan.md §4.5).
+  one picture, and a new one replaces it. Cropping is not here yet.
   `bare` shows only the previews, for a form with its own
   buttons (the composer's toolbar): it calls pick(), shoot() and add() (dropped files).
   Replaces v1's media-picker.js.

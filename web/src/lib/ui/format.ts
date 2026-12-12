@@ -1,5 +1,5 @@
 // Dates, numbers, amounts and ages: formatted here only, never with
-// toLocale…String in pages (docs/v2-plan.md §5.1). Follows the language from lib/i18n.
+// toLocale…String in pages (docs/conventions.md, One place per thing). Follows the language from lib/i18n.
 import { intlLocale } from '#lib/i18n/i18n.svelte.ts';
 
 const cache = new Map<string, Intl.DateTimeFormat>();

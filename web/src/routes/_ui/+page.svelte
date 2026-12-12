@@ -1,5 +1,5 @@
 <!--
-  The style guide (plan §4.6): every component in lib/ui in its states, in light and dark.
+  The style guide (web/README.md, Catalogue): every component in lib/ui in its states, in light and dark.
   Playwright screenshots each section (web/e2e/ui.spec.ts), so a change shows in the diff.
   Sample texts are written here directly: this page is for building v2, not for users.
   Works without a login.

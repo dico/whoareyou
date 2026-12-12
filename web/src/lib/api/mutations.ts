@@ -1,4 +1,4 @@
-// Writes (plan §4.3): every mutation says which queries it makes stale, so the screen
+// Writes (docs/conventions.md, Frontend): every mutation says which queries it makes stale, so the screen
 // that made the change updates at once. Other tabs and devices get the same through
 // realtime. Small changes (a checkbox, a status) can show the result before the server
 // answers and roll back if it fails.

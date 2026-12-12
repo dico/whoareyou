@@ -1,0 +1,117 @@
+# Gifts
+
+How the gift part of the app works now. Who may see a gift is in [security.md](security.md#gifts-are-secret-from-their-recipients), tables in [database.md](database.md#gift-tables), and endpoints in [api.md](api.md) (`/api/gifts`).
+
+## Where the code is
+
+- **Backend `domain/gifts/`:**
+  - `service.ts` writes. `plan-writes.ts` and `recipients.ts` write the plan.
+  - `queries.ts` reads. `planning.ts` builds the plan (pure rules, tested).
+  - `access.ts`: who sees which gift.
+  - `insight.ts`: the person page's gift card and history insights.
+  - `notes.ts`: gift notes.
+  - The product page scraper is in `routes/gifts.js`.
+- **App `lib/domain/`:**
+  - The plan: `GiftPlanner`, `PlanGrid`, `PlanRow`, `PlanDetail`, `PlanSteps`, `PlanBudget`, with the rules in `gift-plan.ts`.
+  - Panels: `ProductPeek` (also opens a gift), `ProductHead`, `ProductParts`, `GiftFields`, `ProductShops`, `WishPeek`, `WishedBy`.
+  - Sheets: `GiftSheet` (new gift and «Dupliser» only), `ProductSheet`, `SwapProductSheet`, `MergeProductSheet`, `EventSheet`, `WishSheet`, `WishlistShareSheet`.
+  - Others: `ProductPicker`, `GiftStatus`, `GiftHistory`, `PersonGifts`, `WishlistCard`, `PublicWishlist`, `GiftPrint`, `gift-export.ts`, `GiftsNav`.
+  - Queries are in `lib/api/queries/gifts.ts`.
+- **Events:** `gift.order.changed`, `gift.event.changed`, `gift.product.changed`, `gift.wishlist.changed`, `gift.share.changed` and `gift.note.changed`. Realtime makes everything under `['gifts']` stale, and does not say which person a change is about (that would leak a surprise).
+
+## Concepts
+
+- **Gift** (`gift_orders`). `order_type` is `outgoing` («Vi gir», tab Gitt) or `incoming` («Vi får», tab Fått). Givers and receivers are people or groups (`gift_order_participants`).
+- **Everything is a product.** A typed title gets the product with that name, or a new one, when the gift or wish is saved. A product without its own price takes the last price paid («Sist betalt»).
+- **«Dere»** (us) are the household's members (`tenant_members`, also children without login). A gift is «fra dere» when it is outgoing or a member is a giver. A new outgoing gift is from all members until changed.
+- **Occasion** (`gift_events`): jul, a birthday and so on, with honorees and an optional `budget`. A received gift gets the occasion's date.
+- **Recipient row** (`gift_event_recipients` + `_members`). One row per recipient on an occasion: one person, or a couple or group as one, with its own budget. An old gift without a row shows as a recipient from who the gift is for, and gets a row when something changes.
+- **Gift note** (`gift_notes`, «Gavenotat om Aud»). Sizes, likes, what they have. It is per person or group and kept from year to year, separate from the contact note.
+  - It shows in the plan and on the person's gift card.
+  - It is never shown to the person it is about, nor to a group's current members.
+  - It follows the person's visibility, not gift secrecy.
+
+## Statuses
+
+`idea` Idé → `planned` Skal kjøpes → `reserved` Bestilt → `purchased` Kjøpt → `wrapped` Pakket → `given` Gitt. `cancelled` is hidden. The steps are `STEPS` in `planning.ts`.
+
+- A recipient row's status is the lowest step among its gifts.
+- **«Brukt»** (spent) counts gifts from Bestilt onward at this occasion.
+- **«planlagt»** (the hatched part, «ca.») is gifts at Skal kjøpes.
+- Ideas count in neither.
+- The occasion's budget is a shared cap that only warns (red when over). Each recipient row has its own budget.
+- A gift without an occasion that moves a step gets the occasion and the row, so it stays on the plan.
+
+## The plan
+
+- **Addresses.** `/gifts` goes to the next occasion, `/gifts/events/<uuid>`, where the occasion's title has ⌄ to switch.
+- **Navigation.** The sub-tabs are Anledninger, Ønskelister and Produkter. Inside an occasion the tabs are **Gitt | Fått | Forslag** (`?modus=forslag`). Old links (`?event=`, `/gifts/planning`, `?modus=ideer`) still work.
+- **Gitt** is the list of what is to be bought and given:
+  - Every gift in a recipient's row counts.
+  - An empty row says «Ingen gave ennå» in red.
+  - «+ Legg til produkt» opens the row with the cursor in «Legg til produkt (søk eller lim inn lenke)».
+- **Who is on the plan:**
+  - The recipient rows.
+  - «Ta med fra tidligere år» lists everyone the household gave to in the last three years, latest first, with what they got. Add one with «Ta med», or all with «Ta med alle».
+- **Removing a recipient** deletes only the gifts and ideas you can see. The others stay without a row (`recipient_id` NULL), and you are not told they exist.
+- **Fått:**
+  - Incoming gifts. The product is optional, and a photo is enough.
+  - The giver is looked up among people and groups. An unknown name is stored as free text (`giver_name`) until it is linked.
+  - Never secret.
+- **Forslag** (the idea bank, `ideaBank` in `planning.ts`):
+  - Outgoing ideas with no recipient and no row. They show on every occasion's plan, from year to year, until deleted.
+  - They are not gifts: they don't count in the budget, in «Brukt i N gaver» or in the product's history (the product says «Forslag til Jul 2026»).
+  - «Gi til …» copies one to a recipient, and the idea stays.
+  - «Skjul idéen» makes it private (only its maker sees it), and it is blurred with «Vis».
+- **Blurring.** Gifts for someone in the household are blurred with «Vis» (`Secret`). The eye in the plan cycles show → blurred → hidden.
+- **The occasion's ⋯:**
+  - «Last ned som CSV» and «Skriv ut», both with Gitt and Fått. Blurred gifts stay «Skjult gave» until shown.
+- **Linking to a person.** `/gifts?person=<uuid>` (from the person's gift card) opens and highlights that person's row. If the person is not on the list, it opens their history with «Legg til på listen».
+- **Phone menu.** In November and December the phone's bottom bar has Gaver instead of Minner (`inBottomBar` in `lib/domain/nav.ts`).
+
+## The gift and product panel
+
+A gift opens in the right panel together with its product (`ProductPeek` with `peekGift`). The panel is the same from the plan, Fått, the product's history and the person page.
+
+1. **The product on top:**
+   - Picture, price and «Brukt i N gaver».
+   - «Endre produkt» and «Åpne produkt».
+   - ⋯ with Bytt produkt, Slå sammen and Dupliser gaven.
+   - A gift without a product has «Koble til produkt».
+2. **«Gaven»:**
+   - The gift's own fields, saved when they change («Lagret»).
+   - The six steps, and «Slett gaven».
+   - From an occasion, «Vi gir / Vi får» and «Anledning» are not shown.
+   - A private gift says «Bare synlig for deg» with «Del med familien». New gifts are shared with the household by default.
+3. **Folds** (`Fold`, open state remembered): Butikklenker, Historikk, Ønsket av, Lignende.
+
+**«Dupliser»** opens `GiftSheet` as «Kopi av gaven»: same product, givers, recipients, occasion and price. A copy of a given gift starts as an idea again, and the note is not copied.
+
+**Store links** (`gift_product_links`) are one list, with the product's own link first:
+
+- Each link has ⋯ with «Endre lenken» (address and price) and «Slett lenken».
+- + adds a store. The price is read from the page by the server or the browser extension, and a new store gives its picture to a product without one.
+- The scraper reads `og:` meta, `<meta name="og:…">` and JSON-LD.
+- Only http(s) links are accepted; an address without a scheme gets `https://`.
+
+## Wishlists
+
+- **Lists and wishes.** One list per family member. A wish is a product, and opens in `WishPeek` (product, wish notes, switches, «Oppfylt», who else wishes for it).
+- **«Med på delte lenker»** (`on_shared_links`, default on). When off, the wish shows as «Bare hjemme»: the household sees it, the share link doesn't.
+- **Fulfilled wishes.** A wish fulfilled through a gift points to it (`fulfilled_by_order_id`). Its mark follows the gift's secrecy date.
+- **Bought by others.** Wishes others marked as bought are visible to the list's owner only behind «Vis det som er kjøpt» (off by default).
+- **Share links** (`/w/<token>`, `wishlist_shares`):
+  - You choose whose lists to share, and can add a note («Delt med bestemor») that only the household sees.
+  - Anyone in the household can stop sharing.
+  - The public page is read-only: no fulfilled wishes, only the product's own picture, `noindex` and `no-referrer`.
+
+## The person page's gift card
+
+- **When it shows** (`insight.ts`):
+  - The person has gifts or wishes, or
+  - the household gave them a gift in the last `GIVING_YEARS` (3) years and an occasion is less than `SIX_WEEKS` (42 days) away.
+- **Occasions it counts.** Jul if they have had a Christmas gift before, a birthday if they have had a birthday gift before, and occasions where they are an honoree or have a gift planned.
+- **History insights** are sent as data, and the app words them:
+  - A word that recurs at the same kind of occasion («Lego», three Christmases).
+  - The number of open wishes.
+  - Wishes that resemble something they already got.

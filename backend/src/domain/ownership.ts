@@ -1,5 +1,5 @@
 // Which part of the backend owns each table: the only place allowed to write
-// to it (docs/v2-plan.md §4.2 "Bare eieren skriver"). Everything else reads
+// to it (docs/conventions.md, "One place per thing"). Everything else reads
 // freely but writes through the owner's service.
 //
 // Enforced by the ESLint rule table-ownership (eslint/table-ownership.js),

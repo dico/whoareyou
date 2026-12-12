@@ -1,6 +1,6 @@
 // Removing someone from an occasion's list (DELETE /api/gifts/recipients/:uuid) deletes only the
 // gifts and ideas the caller may see. Someone else's private idea stays, loses the row, and is
-// still for the same people (docs/v2-plan.md §10).
+// still for the same people.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { as, createFamily, db, type Family, type Member } from './helpers.ts';
 

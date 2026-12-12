@@ -1,5 +1,5 @@
 // Who gets a notification of which type, decided from the user's own rules
-// (docs/v2-plan.md §5.1). Pure: service.ts loads the rule, the per-person
+// (docs/conventions.md, One place per thing). Pure: service.ts loads the rule, the per-person
 // override and whether the person is close, and this decides. Unit tested in
 // test/unit/notification-rules.test.ts.
 //

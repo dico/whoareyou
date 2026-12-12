@@ -1,6 +1,6 @@
 <!--
   Whether the login and realtime work, and the last messages from the server, so it can be
-  checked on a phone (plan §4.4), e.g. behind the proxy in prod. At the bottom of «Mer».
+  checked on a phone (docs/conventions.md, Realtime), e.g. behind the proxy in prod. At the bottom of «Mer».
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';

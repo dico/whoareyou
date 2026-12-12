@@ -1,4 +1,4 @@
-// The one place for timed jobs (docs/v2-plan.md §4.2, §5.2: no setInterval
+// The one place for timed jobs (docs/conventions.md: no setInterval
 // elsewhere in the backend). The jobs themselves are listed in src/jobs.ts.
 //
 // - A run that is still going when the next tick comes is skipped, not doubled.

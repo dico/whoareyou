@@ -418,7 +418,7 @@ describe('the bin', () => {
   });
 });
 
-// ── What moved into the services: contracts, events and the tightenings (docs/v2-plan.md §10) ──
+// ── What moved into the services: contracts, events and the tightenings ──
 
 describe('the answers match the contracts', () => {
   it('members, an invitation, trusted networks and sessions', async () => {

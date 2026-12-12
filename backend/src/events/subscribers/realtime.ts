@@ -1,5 +1,5 @@
 // Tells connected browsers *what* changed in their tenant, never the data
-// (docs/v2-plan.md §4.4). The SSE route (http/routes/events.ts) registers
+// (docs/conventions.md, Realtime). The SSE route (http/routes/events.ts) registers
 // connections here; this subscriber turns bus events into query keys.
 import type { QueryKey, RealtimeMessage } from '../../contracts.ts';
 import { on, type AppEvent } from '../bus.ts';

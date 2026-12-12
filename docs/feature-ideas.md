@@ -52,9 +52,6 @@ Bulk-import photos with EXIF dates → automatic timeline posts. Google Photos h
 Export contacts as vCard for phone import. vCard export is simple; CardDAV server is larger scope.
 - Reuses: contacts data
 
-### Email notifications (hourly digest) — delivered ✅
-Implemented in [services/notification-email.js](../backend/src/services/notification-email.js). Per-user 60-minute throttle, bundles any unsent email-flagged notifications into one email grouped by type. Triggered opportunistically from `/notifications/generate` and post/comment hooks. Remaining: cron for reliable delivery even when nobody opens the app (see [todo.md](todo.md)).
-
 ---
 
 ## Social & Engagement
@@ -95,13 +92,6 @@ Interactive network graph (D3.js force graph) showing all contacts and their rel
 
 ## Portal & Sharing
 
-### Wishlist sharing via portal
-Already on the TODO list. Let portal guests browse wishlists for their accessible contacts.
-
-### Portal push notifications
-Push notifications to portal guests when new photos are posted. Web Push API (no app required). Grandparents get "New photo of Teo!" in their browser.
-- Reuses: portal infrastructure, Web Push API
-
 ### Portal contributions
 Let portal guests upload their own photos (partially implemented). Extend with a "Send a photo to the family" flow with simple UI.
 - Reuses: portal post creation (already exists)
@@ -110,19 +100,14 @@ Let portal guests upload their own photos (partially implemented). Extend with a
 
 ## Signage & Display
 
-### "This day in history" — Phase 1 delivered ✅
-Implemented as `/memories` page (see [todo.md](todo.md) for Phase 2 plan: navbar notification + notification filters). Shows posts from the same MM-DD in previous years with year-group dividers. Endpoint `GET /api/posts/memories` and `renderMemories()` page. Next steps: surface on main timeline, in notifications, and on signage.
-
 ### Digital photo frame mode
 Dedicated fullscreen mode with transition effects, background music, and "this day last year" function. Runs on an old iPad or Raspberry Pi.
 - Reuses: signage infrastructure, media serving
 
 ---
 
-## Top 5 Recommendations (value vs. effort)
+## Top recommendations (value vs. effort)
 
 1. **Calendar sync (iCal feed)** — one endpoint, daily value for every user
-2. **"This day in history"** — emotionally engaging, trivial query
-3. **Family calendar page** — data exists, just needs a view
-4. **Gift statistics** — natural extension of the gift module
-5. **Daily birthday/reminder emails** — SMTP exists, cron pattern exists
+2. **Family calendar page** — data exists, just needs a view
+3. **Gift statistics** — natural extension of the gift module

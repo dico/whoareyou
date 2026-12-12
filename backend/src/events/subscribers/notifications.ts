@@ -1,5 +1,5 @@
 // Who hears about new posts and comments: the one place that decides it
-// (docs/v2-plan.md §4.2 and §5.1). domain/posts sends 'post.created' and
+// (docs/conventions.md). domain/posts sends 'post.created' and
 // 'comment.created' for every door (app, portal, import, API tokens), and the
 // rule for the event's source says whether anyone is told. Each member's own
 // settings still apply (domain/notifications/service.ts: tryCreateNotification),

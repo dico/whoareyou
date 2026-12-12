@@ -1,4 +1,4 @@
-// Who may see which people (docs/v2-plan.md §5.1: the one place for contact
+// Who may see which people (docs/conventions.md, One place per thing: the one place for contact
 // visibility). Services and queries in every area use these modifiers instead
 // of writing their own WHERE clauses.
 import type { Knex } from 'knex';

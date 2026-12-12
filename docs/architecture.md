@@ -113,7 +113,7 @@ Client → nginx → Express
 | `/api/portal-admin` | `routes/portal-admin.js` | Portal guests and share links |
 | `/api/signage` | `routes/signage.js` | Info screens: settings and the public feed |
 
-The app has no pages yet for the family portal, the photo book or the MomentGarden import. Their data and API are still there; the pages come in phase 8 of [v2-plan.md](v2-plan.md).
+The app has no pages yet for the family portal, the photo book or the MomentGarden import. Their data and API are still there; the pages are listed in [todo.md](todo.md#later-phase-8-pages-that-went-with-v1).
 
 ### Services
 | Service | File | Purpose |
@@ -136,7 +136,7 @@ All config is in `config/index.js`, from environment variables:
 
 ## The App (`web/`)
 
-A SvelteKit single-page app, built to static files (`adapter-static`, with `200.html` as the fallback for every path). Folders, components and build rules are in [web/README.md](../web/README.md). UI rules are in [v2-design.md](v2-design.md), and every component is shown at `/_ui`.
+A SvelteKit single-page app, built to static files (`adapter-static`, with `200.html` as the fallback for every path). Folders, components and build rules are in [web/README.md](../web/README.md). UI rules are in [v2-design.md](v2-design.md), code rules in [conventions.md](conventions.md), and every component is shown at `/_ui`.
 
 - **API calls** only go through `src/lib/api`. Reads are TanStack queries in `lib/api/queries/<area>.ts`; answers are parsed with the contracts.
 - **Live updates:** `lib/api/realtime.svelte.ts` listens on `/api/events`. Each message names the query keys that changed, and those queries are fetched again.

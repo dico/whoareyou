@@ -1,5 +1,5 @@
 // v2's person page: the person, the people and places around them, and which
-// sections have something to show (docs/v2-plan.md §5.1: the page never guesses).
+// sections have something to show (docs/conventions.md, One place per thing: the page never guesses).
 //
 // Most people are acquaintances (colleagues, parents of the children's friends),
 // so the page adapts: «Slik kjenner dere hverandre» for people outside the

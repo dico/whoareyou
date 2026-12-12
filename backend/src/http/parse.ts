@@ -1,4 +1,4 @@
-// Reads request input with a contract from shared/contracts (docs/v2-plan.md §4.2:
+// Reads request input with a contract from shared/contracts (docs/conventions.md, Backend:
 // routes parse with the contract, call one service function and answer).
 import { ValidationError } from '../platform/errors.ts';
 

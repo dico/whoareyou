@@ -7,7 +7,7 @@ export type QueryKey = z.infer<typeof QueryKey>;
 /**
  * One message on GET /api/events (Server-Sent Events, default "message" event).
  * It says *what* changed, never the data: the client refetches through the
- * normal API, where visibility rules apply (docs/v2-plan.md §4.4).
+ * normal API, where visibility rules apply (docs/conventions.md, Realtime).
  *
  * - type "hello": sent first on every connection. After a reconnect the client
  *   refetches everything it shows, since it may have missed messages.

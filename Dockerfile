@@ -1,6 +1,6 @@
 # ── Stage 1: the app (web/) ───────────────────────────────────────────────
 # Type check, lint and test before building. If anything fails, the image
-# never reaches Docker Hub, and so never reaches prod (docs/v2-plan.md §5.2).
+# never reaches Docker Hub, and so never reaches prod (docs/conventions.md).
 FROM node:24-alpine AS web
 WORKDIR /src
 COPY tsconfig.base.json ./

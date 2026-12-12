@@ -1,4 +1,4 @@
-// The style guide in pictures (plan §4.6): each section, and the frame around it, at phone,
+// The style guide in pictures (web/README.md, Catalogue): each section, and the frame around it, at phone,
 // tablet and desktop width, light and dark. A changed component shows up as a changed PNG.
 import { test, expect } from './fixtures.ts';
 

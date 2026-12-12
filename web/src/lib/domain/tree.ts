@@ -19,7 +19,7 @@ import type { GraphPerson, GraphRelationship } from '#contracts';
 
 export type TreeView = 'family' | 'ancestors' | 'descendants' | 'network';
 // Nettverk is out of the list (11 Dec 2026: one long flat row said nothing). The code stays
-// for a node map later (docs/v2-plan.md, «Senere»); ?view=network falls back to Familie.
+// for a node map later (docs/todo.md, phase 8); ?view=network falls back to Familie.
 export const TREE_VIEWS: readonly TreeView[] = ['family', 'ancestors', 'descendants'];
 
 export const MIN_GENERATIONS = 1;

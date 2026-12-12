@@ -72,7 +72,7 @@ Portal middleware resolves:
 
 ## Pages
 
-The portal has no pages now. v1 had them (`/portal/login`, `/portal`, `/portal/s/<token>`, and a Portal tab under the household admin), and they went with v1 at the switch to the new app. They come back in phase 8 of [v2-plan.md](v2-plan.md).
+The portal has no pages now. v1 had them (`/portal/login`, `/portal`, `/portal/s/<token>`, and a Portal tab under the household admin), and they went with v1 at the switch to the new app. They are listed in [todo.md](todo.md#later-phase-8-pages-that-went-with-v1).
 
 ### Off until phase 8
 

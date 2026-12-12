@@ -1,6 +1,6 @@
 // Who is close to the signed-in user, and the one line that says how they know
 // someone ("Forelder til Sofie · 3B, Lilleby"). This is the only place that
-// decides family and following (docs/v2-plan.md §5.1); the timeline, memories
+// decides family and following (docs/conventions.md, One place per thing); the timeline, memories
 // and notifications ask here instead of checking favourites themselves.
 //
 // Pure on purpose: queries.ts loads the rows, this works them out, so the rules

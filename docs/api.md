@@ -292,7 +292,7 @@ Wishlist share links — one token covering one or more contacts (one person, or
 - Rate limit: 120 req/min per IP.
 
 ### Books (`/api/books`)
-The app has no book pages yet; they come back in phase 8 ([v2-plan.md](v2-plan.md)). The API and the saved books are still there.
+The app has no book pages yet; they are listed in [todo.md](todo.md#later-phase-8-pages-that-went-with-v1). The API and the saved books are still there.
 
 Photo book generation. Books are definitions stored in `book_jobs`; the HTML preview is rendered client-side from `/data`, and PDF is produced via browser print (`window.print()` with `@media print` CSS). No server-side PDF generation.
 

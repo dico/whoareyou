@@ -1,7 +1,7 @@
 {
   "name": "whoareyou",
   "private": true,
-  "description": "WhoareYou. backend/ is the API, web/ is the app (v2, at /), shared/contracts/ holds the API schemas. See docs/v2-plan.md.",
+  "description": "WhoareYou. backend/ is the API, web/ is the app (v2, at /), shared/contracts/ holds the API schemas. See CLAUDE.md.",
   "scripts": {
     "setup": "npm ci --prefix shared/contracts && npm ci --prefix web",
     "check": "npm run check --prefix shared/contracts && npm run check --prefix web",

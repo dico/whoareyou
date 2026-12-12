@@ -1,4 +1,4 @@
-// Ask before something that cannot be undone (plan §5.1: never window.confirm).
+// Ask before something that cannot be undone (docs/conventions.md: never window.confirm).
 //   if (await confirmDialog({ title: 'Slette Ola?', confirmLabel: 'Slett', danger: true })) …
 // ConfirmDialog in the layout shows the question. It may open over a Sheet.
 

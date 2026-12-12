@@ -28,7 +28,7 @@ export type NavItem = {
 };
 
 /**
- * Main menu, decided in docs/v2-plan.md §10 (2026-12-03). In November and December Gaver
+ * Main menu, described in docs/features.md (App-wide). In November and December Gaver
  * takes Minner's place in the bottom bar, and Minner moves under "Mer" (§10, 2026-12-05).
  */
 export const NAV: NavItem[] = [
@@ -59,7 +59,7 @@ export const MORE_PATH = '/more';
 export const NOTIFICATIONS_PATH = '/notifications';
 export const SETTINGS_PATH = '/settings';
 export const PROFILE_PATH = '/profile';
-/** The style guide (plan §4.6): every component in every state. */
+/** The style guide (web/README.md, Catalogue): every component in every state. */
 export const STYLE_GUIDE_PATH = '/_ui';
 /** v2's sign-in screen at its own address; it is also shown on any page while signed out. */
 export const SIGN_IN_PATH = '/login';

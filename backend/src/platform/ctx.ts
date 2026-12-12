@@ -1,7 +1,7 @@
 // Who is asking, for which tenant, and through which door. Middleware builds
 // it once per request; services, access rules and events take a Ctx instead
 // of `req`, so the same rules apply to the app, API tokens, portal guests,
-// import and timed jobs (docs/v2-plan.md §4.2).
+// import and timed jobs (docs/conventions.md, Backend).
 import type { Request } from 'express';
 import { UnauthorizedError } from './errors.ts';
 

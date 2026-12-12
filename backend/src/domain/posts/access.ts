@@ -1,5 +1,5 @@
 // Which posts the caller may see and touch: the one place for post visibility
-// (docs/v2-plan.md §5.1). Members follow v1's rules (utils/visibility.js and
+// (docs/conventions.md, One place per thing). Members follow v1's rules (utils/visibility.js and
 // utils/sensitive.js, wrapped here so code that takes a ctx can use them);
 // portal guests see shared posts about the people they were given.
 import type { Knex } from 'knex';

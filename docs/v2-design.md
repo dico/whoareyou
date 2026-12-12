@@ -1,6 +1,6 @@
 # Designretningslinjer
 
-Reglene for hvordan appen (`web/`) ser ut og oppfører seg. Komponentene står i katalogen i [v2-plan.md §4.5](v2-plan.md), og den levende stilguiden er på `/_ui`. Hvordan koden er delt opp, og hva bygget håndhever, står i [web/README.md](../web/README.md). Utkastene i [`_design/a-oversikt/`](../_design/a-oversikt/) er fasiten for utseendet.
+Reglene for hvordan appen (`web/`) ser ut og oppfører seg. Komponentene står i katalogen i [web/README.md](../web/README.md#catalogue-libui), og den levende stilguiden er på `/_ui`. Kodereglene står i [conventions.md](conventions.md). Hvordan koden er delt opp, og hva bygget håndhever, står i [web/README.md](../web/README.md). Utkastene i [`_design/a-oversikt/`](../_design/a-oversikt/) er fasiten for utseendet.
 
 **Les dette før du lager eller endrer en side. Når du lærer en ny regel, eller eieren gir en tilbakemelding som gjelder mer enn én side, skriver du den inn her i samme commit.**
 
@@ -131,5 +131,5 @@ Reglene for hvordan appen (`web/`) ser ut og oppfører seg. Komponentene står i
 1. **Se på siden selv.** Ta skjermbilder (headless Chrome eller e2e) av hver tilstand du har endret, på desktop og telefon, i lys og mørk. Sjekk særlig at felt og knapper på samme linje er like høye (§5).
 2. **Sammenlign** med utkastet i `_design/` og med lignende sider i appen. Rett avvik i bredde, høyde, avstand, knappetyper og avatarer.
 3. **Gå gjennom flyten** som en bruker: kommer man inn, legger til, retter og kommer seg ut uten å lete?
-4. Er komponenten ny, vises den på `/_ui` og står i katalogen (v2-plan §4.5).
+4. Er komponenten ny, vises den på `/_ui` og står i katalogen (`web/README.md`).
 5. Har du lært en ny regel, står den her.

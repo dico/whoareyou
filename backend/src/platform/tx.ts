@@ -1,5 +1,5 @@
 // Transactions with events that are sent only after commit, so nobody hears
-// about a change that was rolled back (docs/v2-plan.md §4.2).
+// about a change that was rolled back (docs/conventions.md, Backend).
 //
 //   const post = await withTx(ctx, async (tx, emit) => {
 //     const [id] = await tx('posts').insert(row);

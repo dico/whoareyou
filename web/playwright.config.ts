@@ -1,4 +1,4 @@
-// Browser tests and screenshots of v2 (plan §4.6 and §5.3). They run in Docker on the dev
+// Browser tests and screenshots of v2 (docs/conventions.md, Done means). They run in Docker on the dev
 // server against the running Vite dev server (service web), with the API faked per test:
 //   docker compose --profile test run --rm web-e2e
 //   docker compose --profile test run --rm web-e2e npx playwright test --update-snapshots

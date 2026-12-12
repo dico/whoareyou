@@ -1,5 +1,5 @@
 // Routes only v1 used, with the checks their v2 equivalents have (security review after the
-// switch, 8 Dec 2026; docs/v2-plan.md §10): the MomentGarden import is for the admin and only
+// switch, 8 Dec 2026): the MomentGarden import is for the admin and only
 // touches what the admin may see, its cleanup is gone, v1's family-tree routes are gone, and
 // birth years, mg-imported and photo books follow visibility and sensitive mode.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

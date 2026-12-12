@@ -121,7 +121,7 @@ I tillegg:
 
 ## Mulig fremgangsmåte
 
-Den fulle planen, med arkitektur, regler mot dobbel logikk og oppgaver per fase, står i [docs/v2-plan.md](../docs/v2-plan.md).
+Reglene mot dobbel logikk står i [docs/conventions.md](../docs/conventions.md), og UI-reglene i [docs/v2-design.md](../docs/v2-design.md).
 
 1. Velg konsept, eller en blanding, og juster det her i utkastene til det sitter.
 2. Lag tokens og de cirka ti kjernekomponentene i v2-frontenden.

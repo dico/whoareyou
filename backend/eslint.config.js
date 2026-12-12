@@ -1,6 +1,6 @@
 // Backend lint (`npm run lint`).
 // - New TypeScript: the recommended rules.
-// - Everything in src/: the architecture rules from docs/v2-plan.md §5.2.
+// - Everything in src/: the architecture rules from docs/conventions.md.
 //   table-ownership warns for now, since v1's routes still write directly;
 //   it becomes an error when the areas have moved into domain/.
 // v1's JavaScript is not held to the recommended rules; it is replaced, not tidied.

@@ -14,7 +14,7 @@ import {
 
 // The family graph the app draws is GET /api/relationships/graph (http/routes/contacts.ts,
 // domain/relationships/queries.ts), with only the people the caller may see. v1's
-// /family-tree/:uuid and /tree/:uuid are gone with v1 (v2-plan §10, 2026-12-08).
+// /family-tree/:uuid and /tree/:uuid are gone with v1 (decided 2026-12-08).
 
 const router = Router();
 

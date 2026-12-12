@@ -4,7 +4,7 @@
 // Response body: { error: message, code, fields? }
 // `error` stays a plain string because v1 shows it as the message. `code` is
 // what v2 branches on, and `fields` maps input names to messages for forms.
-// (docs/v2-plan.md §4.2 and the decision log, 2026-12-05.)
+// (docs/conventions.md, Backend.)
 // The codes and the body are defined in shared/contracts/src/errors.ts.
 import type { ApiErrorBody, ErrorCode } from '../contracts.ts';
 

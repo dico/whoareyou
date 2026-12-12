@@ -1,5 +1,5 @@
 <!--
-  Status as a dot plus words, never colour alone (plan §4.3). Tones: ok, warn, bad, idea, none.
+  Status as a dot plus words, never colour alone (docs/conventions.md, Frontend). Tones: ok, warn, bad, idea, none.
   With `button` it is a button that looks the same, with a ⌄ (a Menu's trigger: a gift's
   step in the gift plan); the rest of the props go to the button.
   Design: _design/a-oversikt app.css ".status".

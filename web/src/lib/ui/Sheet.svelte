@@ -1,5 +1,5 @@
 <!--
-  The one sheet for every dialog (plan §4.3): slides up from the bottom on a phone, a centred
+  The one sheet for every dialog (docs/conventions.md, Frontend): slides up from the bottom on a phone, a centred
   dialog on larger screens. Built on <dialog>, so focus stays inside, Escape closes, and the
   page behind is inert. Only one sheet is open at a time: opening one closes the one before,
   except a sheet inside the open one (the photo viewer of a post shown in a sheet), which

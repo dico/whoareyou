@@ -1,6 +1,6 @@
 # web: WhoareYou
 
-SvelteKit 3 (Svelte 5, TypeScript) as a single-page app at `/`, in the same container and on the same domain as the API (`/api`). It replaced v1 (vanilla JS in `frontend/`, removed in phase 7). The plan is [docs/v2-plan.md](../docs/v2-plan.md), and the design is [_design/a-oversikt](../_design/a-oversikt/).
+SvelteKit 3 (Svelte 5, TypeScript) as a single-page app at `/`, in the same container and on the same domain as the API (`/api`). The code rules are in [docs/conventions.md](../docs/conventions.md), the UI rules in [docs/v2-design.md](../docs/v2-design.md), and the design drafts in [_design/a-oversikt](../_design/a-oversikt/).
 
 ## Run it
 
@@ -28,7 +28,7 @@ Vite proxies `/api` and `/uploads` to that address. That means the app and the A
 
 | Folder            | What                                                                                                                     | May import       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| `src/lib/ui/`     | Design system: tokens and the catalogue in plan §4.5 (`AppShell`, `Sheet`, `Menu`, `Field` …). See them all at `/_ui`    | `lib/i18n` only  |
+| `src/lib/ui/`     | Design system: tokens and the components in the catalogue below. See them all at `/_ui`                                  | `lib/i18n` only  |
 | `src/lib/i18n/`   | `t()` with typed keys, the language, `tHtml()` for the few texts with markup                                             | `#locales`       |
 | `src/lib/domain/` | App pieces built from `ui` (menu, `PersonRow`, `PostCard` …) and their logic (`people.ts`)                               | `ui`, `api`      |
 | `src/lib/api/`    | `client.ts` (API calls), `auth.ts` (the shared login), `realtime.svelte.ts` (SSE), `queries/<area>.ts`, the query client | `#contracts`     |
@@ -41,7 +41,7 @@ Vite proxies `/api` and `/uploads` to that address. That means the app and the A
 
 ## Components
 
-The catalogue is in plan §4.5, and every component is shown in its states at **`/_ui`** (light and dark). Before making a new one, check there: extend what nearly fits instead of making a variant.
+Every component is shown in its states at **`/_ui`** (light and dark). Before making a new one, check the catalogue: extend what nearly fits (a prop, a tone, a size) instead of making a variant. A new component goes in the catalogue and on `/_ui` in the same commit.
 
 - **One sheet** (`Sheet`, on `<dialog>`): from the bottom on a phone, a dialog on larger screens. Only one is open at a time. `confirmDialog()` (`ConfirmDialog`) may open over it.
 - **`toast()`** for receipts and undo, **`confirmDialog()`** before something that cannot be undone. Both are shown by hosts in the layout.
@@ -52,6 +52,63 @@ The catalogue is in plan §4.5, and every component is shown in its states at **
 - **Resizing:** `ResizeHandle` on the edge of a sidebar or panel. The menu and the tree's panel use it; the width is kept in `localStorage`.
 - **Types a page imports** go in a `.ts` file (`lib/ui/menu.ts`, `lib/domain/people.ts`), not in a component's `<script module>`: ESLint's type checks cannot see those and treat them as `any`.
 - **Links built from a string:** `v2Path('/contacts/…')` from `lib/domain/nav.ts`, where SvelteKit's typed `resolve()` does not know the path. Old addresses (v1's) are sent on to the same page by `lib/domain/redirects.ts`; `[...rest]` shows «Fant ikke siden» for the rest.
+
+### Catalogue (`lib/ui`)
+
+| Component                                                        | Use it for                                                                                                         |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `AppShell`                                                       | The frame: side menu (desktop), rail (tablet), top bar and bottom bar with + (phone)                               |
+| `PageHeader`                                                     | Title, overline and actions (`phoneTitle` for the top bar)                                                         |
+| `Toolbar`                                                        | The row above a list: search, buttons, menus, `Segmented`, one height                                              |
+| `Card`, `CardHeader`                                             | A surface with border. `flush` for cards of rows, `tone="highlight"`                                               |
+| `List`, `Row`                                                    | Rows with start (avatar, icon), title, subtitle and end; link, button or plain; `menu` adds ⋯                      |
+| `Avatar`, `AvatarStack`                                          | Picture or initials coloured from the name                                                                         |
+| `Button`, `IconButton`                                           | Primary, tonal, secondary, ghost, danger. Never `size=sm` beside an `Input` ([v2-design §5](../docs/v2-design.md)) |
+| `Tabs`, `Segmented`                                              | Page tabs as links (state in the URL); segmented choice, `nav` for pill links                                      |
+| `Sheet`                                                          | Every dialog and form sheet (`full`, `beforeClose`, `action`)                                                      |
+| `ConfirmDialog` + `confirmDialog()`                              | Asking before something that can't be undone                                                                       |
+| `Toaster` + `toast()`                                            | Receipts and undo                                                                                                  |
+| `Menu`                                                           | ⋯ and context menus; a `Sheet` on a phone (`inSheet`, `hint`)                                                      |
+| `Popover`                                                        | A box under a button that stays open while you work in it (column filter); a `Sheet` on a phone                    |
+| `Floating`                                                       | A box next to a point on screen (the «@» list at the caret)                                                        |
+| `PeekPanel`                                                      | A quick look without leaving the page (person, product, gift, wish): right panel on desktop, sheet on a phone      |
+| `SidePanel`                                                      | Panel beside a work surface (the tree), resizable                                                                  |
+| `ResizeHandle`                                                   | Drag a sidebar or panel wider; width kept in `localStorage`                                                        |
+| `Fold`                                                           | A foldable part of a panel with title, count and chevron; open state remembered                                    |
+| `ScopeSwitch`, `HiddenNote`                                      | «Nære \| Alle» with one line of what is shown, and «N om andre · Vis» at the end                                   |
+| `Field`, `FieldRow`                                              | Label, hint, error and frame around an input; fields side by side that stack when narrow                           |
+| `Input`, `Textarea`, `Select`, `DateInput`, `Checkbox`, `Toggle` | Form inputs (inside `Field`)                                                                                       |
+| `Combobox`                                                       | Searchable picker, the base of every picker (`chips`, `addFirst`, `oneLine`)                                       |
+| `FormError`                                                      | An error for the whole form, above the fields                                                                      |
+| `SettingRow`, `ToggleGroup`                                      | One setting in a card (text left, control right); on/off buttons side by side                                      |
+| `Status`                                                         | Dot plus words (`ok`, `warn`, `bad`, `idea`, `none`); `button` for a step menu                                     |
+| `Tag`, `Chip`, `Badge`                                           | Quiet label; interactive pill (person, thing, removable); filled unread count                                      |
+| `IconTile`                                                       | Icon on a soft tile or a logo, sm–xl, tones `primary`, `grey` and six colours                                      |
+| `Tile`                                                           | A card that is one link: photo and text, or with `icon` a settings row                                             |
+| `Fact`                                                           | One fact in a card: icon, small label («BOR») and the value                                                        |
+| `DateBadge`                                                      | A date as a calendar leaf («17 DES»)                                                                               |
+| `Thumb`                                                          | Small square picture of a thing (product, gift), or a quiet icon                                                   |
+| `Photo`, `PhotoGrid`, `PhotoViewer`                              | One photo with label; post photos as 1, 2 or 3+; big viewer with arrows and thumbnails                             |
+| `PhotoInput`, `ImageCropper`, `CropSheet`                        | Pick, shoot or drop pictures; fit to a square before upload                                                        |
+| `Secret`                                                         | Blurred content with «Vis» (gifts for someone in the household)                                                    |
+| `MapView`                                                        | Leaflet map with pins and clusters; `interactive={false}` for a still                                              |
+| `TreeCanvas`, `TreeNode`                                         | The family tree work surface and one card in it                                                                    |
+| `DataTable`                                                      | A table to work in: sort, filter, columns, edit in cells, CSV, print; cards on a phone                             |
+| `Progress`, `EmptyState`, `Skeleton`                             | Progress, empty state, loading shapes (no spinners)                                                                |
+| `SearchPalette`                                                  | Global search (Ctrl K)                                                                                             |
+| `BrandPanel`                                                     | The logo half of the sign-in screen                                                                                |
+
+Helpers next to them: `format.ts` (dates, numbers, amounts, age), `data-table.ts` (CSV), `map.ts`, `menu.ts`, `confirm.svelte.ts`, `theme.svelte.ts`, `page-meta.svelte.ts`.
+
+### App pieces (`lib/domain`)
+
+Built from `ui`, one per thing; reuse them before writing a new row, card or sheet:
+
+- **People:** `PersonRow`, `PersonPicker`, `PersonPeek`, and the sheets `PersonSheet`, `ContactFieldSheet`, `AddressSheet`, `RelationSheet`, `LifeEventSheet`, `ReminderSheet`.
+- **Posts:** `PostCard`, `Timeline`, `Composer`, `ComposerPrompt`, `PostComments`, `PostSheets` (edit and move, hosted in the layout), `LinkCard`, `DocumentRow`, `PhotoGallery`.
+- **Groups:** `GroupRow`, `GroupPicker`, `GroupSheet`, `MemberRow`, `MemberSheet`, `MembershipSheet`, `SubgroupSheet`, `FamilyCard`.
+- **Gifts:** see [docs/gifts.md](../docs/gifts.md#where-the-code-is).
+- **Shell:** `nav.ts` (menus, `v2Path`), `redirects.ts`, `QuickAdd` (the + sheet), `AppearanceSettings`.
 
 ## Texts
 

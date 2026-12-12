@@ -76,7 +76,7 @@ export const config = {
 
   // The family portal for guests (/api/portal, the portal's fallback on /uploads, the
   // guests' digest e-mails). Off until the app has portal pages again (docs/portal.md,
-  // v2-plan phase 8); PORTAL_ENABLED=true turns it on. The data and /api/portal-admin stay.
+  // docs/todo.md, phase 8); PORTAL_ENABLED=true turns it on. The data and /api/portal-admin stay.
   portal: {
     enabled: process.env.PORTAL_ENABLED === 'true',
   },

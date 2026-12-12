@@ -1,4 +1,4 @@
-// Keeps the query cache in step with the server (docs/v2-plan.md §4.4):
+// Keeps the query cache in step with the server (docs/conventions.md, Realtime):
 // listens on /api/events and refetches the queries each message names.
 // Messages carry no data, only which query keys changed.
 //
