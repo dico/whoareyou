@@ -5,7 +5,8 @@
   (`action`: + for a new shop, «Lagret»). The parts are stacked with a hairline between them,
   so the panel reads as a list of headers and the owner opens what matters. `key` remembers it
   open or closed on this device (localStorage 'way2-fold:<key>'); `open` is how it starts the
-  first time.
+  first time. An action that puts something inside (the + for a new shop) calls `expand()`
+  (bind:this), or what it opened would stay hidden in a closed part.
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
@@ -53,6 +54,11 @@
     } catch {
       // Private mode or full: it holds for this visit.
     }
+  }
+
+  /** Opens it (and remembers that), for an action that adds something inside. */
+  export function expand() {
+    if (!shown) toggle();
   }
 </script>
 

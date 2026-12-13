@@ -50,6 +50,7 @@
   /** Which panel: what starts open, and what is remembered. */
   const where = $derived(gift ? 'gift' : 'product');
   let adding = $state(false);
+  let shopsFold = $state<{ expand: () => void }>();
   const shopCount = $derived((detail.product.url ? 1 : 0) + detail.links.length);
 
   const product = $derived(detail.product);
@@ -111,14 +112,24 @@
   );
 </script>
 
-<Fold title={t('gifts.storeLinks')} count={shopCount} open={!gift} key="{where}:shops">
+<Fold
+  bind:this={shopsFold}
+  title={t('gifts.storeLinks')}
+  count={shopCount}
+  open={!gift}
+  key="{where}:shops"
+>
   {#snippet action()}
     <IconButton
       icon={Plus}
       size="sm"
       label={t('gifts.sheet.addLink')}
       aria-expanded={adding}
-      onclick={() => (adding = !adding)}
+      onclick={() => {
+        adding = !adding;
+        // In a gift's panel the part starts closed: the field must show.
+        if (adding) shopsFold?.expand();
+      }}
     />
   {/snippet}
   {#key product.uuid}
