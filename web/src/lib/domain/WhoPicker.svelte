@@ -19,7 +19,7 @@
   import Combobox from '#lib/ui/Combobox.svelte';
   import type { ComboChip } from '#lib/ui/combobox.ts';
   import type { Who } from './gift-plan.ts';
-  import { fold, fullName } from './people.ts';
+  import { fold, fullName, shortName } from './people.ts';
 
   let {
     label,
@@ -114,11 +114,18 @@
     pick({ type: 'name', uuid: `n:${text}`, name: text, avatar: null });
   }
 
-  // What is picked stands as chips in the field, which stays open for one more.
+  // What is picked stands as chips in the field, which stays open for one more. A person's
+  // chip is short, «Anne Lisbeth J.» (the owner's note, 13 Dec: we know who they are); the
+  // list keeps the full name, to tell people apart while picking.
+  const people = $derived(new Map((directory.data?.people ?? []).map((p) => [p.uuid, p])));
+  const chipName = (w: Who) => {
+    const p = w.type === 'contact' ? people.get(w.uuid) : undefined;
+    return p ? shortName(p) : w.name;
+  };
   const chips: ComboChip[] = $derived(
     value.map((w) => ({
       key: w.uuid,
-      label: w.name,
+      label: chipName(w),
       ...(w.type === 'contact'
         ? { avatar: { name: w.name, src: mediaUrl(w.avatar) } }
         : { icon: w.type === 'company' ? Users : UserRound })

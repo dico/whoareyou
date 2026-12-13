@@ -81,6 +81,12 @@ export function fullName(p: { first_name: string; last_name: string | null }): s
   return p.last_name ? `${p.first_name} ${p.last_name}` : p.first_name;
 }
 
+/** «Anne Lisbeth J.»: the first name and the last name's first letter. */
+export function shortName(p: { first_name: string; last_name: string | null }): string {
+  const initial = p.last_name?.trim().charAt(0).toLocaleUpperCase('nb');
+  return initial ? `${p.first_name} ${initial}.` : p.first_name;
+}
+
 /** A relationship type in words: Forelder, Kollega … (custom types as they are named). */
 export function relationLabel(type: string): string {
   const key = `relationships.types.${type}`;

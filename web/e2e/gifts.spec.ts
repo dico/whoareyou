@@ -94,7 +94,7 @@ test.describe('dark', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/gifts/events/e-jul26?add=gift');
     const sheet = page.getByRole('dialog', { name: 'Legg til gave' });
-    await expect(sheet.getByText('Ola Nordby')).toBeVisible(FIRST);
+    await expect(sheet.getByText('Ola N.', { exact: true })).toBeVisible(FIRST);
     await expect(page).toHaveScreenshot('gifts-sheet-phone-dark.png');
   });
 });
@@ -103,7 +103,7 @@ test('the gift sheet at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/gifts/events/e-jul26?add=gift');
   const sheet = page.getByRole('dialog', { name: 'Legg til gave' });
-  await expect(sheet.getByText('Ola Nordby')).toBeVisible();
+  await expect(sheet.getByText('Ola N.', { exact: true })).toBeVisible();
   await expect(page).toHaveScreenshot('gifts-sheet-phone-light.png');
 });
 
