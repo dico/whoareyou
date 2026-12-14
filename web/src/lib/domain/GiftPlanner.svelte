@@ -235,12 +235,16 @@
       : (data?.money ?? { budget: 0, spent: 0, planned: 0 })
   );
   const cap = $derived(kroner(occasion?.budget));
+  /**
+   * What the bar at the top measures against: the occasion's own budget when it has one (the
+   * owner's decision, 14 Dec), else the sum of the recipients' budgets.
+   */
+  const target = $derived(cap ?? money.budget);
   /** Without any budget it only says what is spent: no bar, nothing «over». */
-  const hasBudget = $derived(money.budget > 0);
-  const left = $derived(money.budget - money.spent);
-  const capOver = $derived(cap !== null && money.spent > cap);
+  const hasBudget = $derived(target > 0);
+  const left = $derived(target - money.spent);
   const ready = $derived(recipients.filter(isReady).length);
-  const max = $derived(Math.max(money.budget, money.spent + money.planned, 1));
+  const max = $derived(Math.max(target, money.spent + money.planned, 1));
 
   // ── Rows: open in place, on a phone in a sheet ─────────────────────────
   const open = new SvelteSet<string>();
@@ -552,7 +556,11 @@
   const tip = $derived(
     [
       t('gifts.planner.info'),
-      cap !== null ? t('gifts.planner.infoCap', { cap: formatNumber(cap) }) : ''
+      cap === null
+        ? t('gifts.planner.infoSum')
+        : money.budget > 0
+          ? t('gifts.planner.infoCap', { sum: formatNumber(money.budget) })
+          : t('gifts.planner.infoCapOnly')
     ]
       .filter(Boolean)
       .join(' ')
@@ -637,7 +645,7 @@
           <span class="b">
             <b>{formatNumber(money.spent)}</b>
             <span class="muted">
-              {t('gifts.planner.budgetOf', { budget: formatNumber(money.budget) })}
+              {t('gifts.planner.budgetOf', { budget: formatNumber(target) })}
             </span>
           </span>
           <span class="bar" class:over={left < 0} aria-hidden="true">
@@ -671,9 +679,6 @@
           >
             · {t('gifts.planner.noGiverCount', { count: giverlessCount })}
           </button>
-        {/if}
-        {#if capOver && cap !== null}
-          <span class="b bad wide">· {t('gifts.planner.capOver', { cap: formatNumber(cap) })}</span>
         {/if}
         <Popover label={t('gifts.planner.colBudget')} align="end" width="20rem">
           {#snippet trigger(props)}

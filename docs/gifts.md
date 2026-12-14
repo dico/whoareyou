@@ -40,7 +40,7 @@ How the gift part of the app works now. Who may see a gift is in [security-acces
 - **«Brukt»** (spent) counts gifts from Bestilt onward at this occasion.
 - **«planlagt»** (the hatched part, «ca.») is gifts at Skal kjøpes.
 - Ideas count in neither.
-- The occasion's budget is a shared cap that only warns (red when over). Each recipient row has its own budget.
+- The bar at the top of «Gitt» measures against the occasion's budget when it has one, else against the sum of the recipient rows' budgets (the owner's decision: a budget typed on the occasion is what the family means to spend, so the bar must show that). Each recipient row has its own budget; over a budget the number and bar turn amber.
 - A gift without an occasion that moves a step gets the occasion and the row, so it stays on the plan.
 
 ## The plan

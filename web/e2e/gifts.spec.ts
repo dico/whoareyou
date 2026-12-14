@@ -916,11 +916,11 @@ test.describe('a shared wishlist, opened without a login', () => {
   });
 });
 
-test('the shared cap is set on the occasion, from ⋯', async ({ page }) => {
+test('the occasion’s budget is set from ⋯', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/gifts/events/e-jul26');
   await page.getByRole('button', { name: 'Flere valg' }).click(FIRST);
-  await page.getByRole('menuitem', { name: 'Endre felles tak' }).click();
+  await page.getByRole('menuitem', { name: 'Endre budsjett' }).click();
   const sheet = page.getByRole('dialog', { name: 'Rediger hendelse' });
   await expect(sheet.getByLabel('Budsjett')).toHaveValue('9000');
   await sheet.getByLabel('Budsjett').fill('10 000');
@@ -931,10 +931,10 @@ test('the shared cap is set on the occasion, from ⋯', async ({ page }) => {
   ]);
 });
 
-test('an occasion without a cap offers to set one, and 0 means none', async ({ page }) => {
+test('an occasion without a budget offers to set one, and 0 means none', async ({ page }) => {
   await page.goto('/gifts/events/e-ella26');
   await page.getByRole('button', { name: 'Flere valg' }).click(FIRST);
-  await page.getByRole('menuitem', { name: 'Sett felles tak' }).click();
+  await page.getByRole('menuitem', { name: 'Sett budsjett' }).click();
   const sheet = page.getByRole('dialog', { name: 'Rediger hendelse' });
   await expect(sheet.getByLabel('Budsjett')).toHaveValue('');
   await sheet.getByLabel('Budsjett').fill('mye');
