@@ -93,6 +93,24 @@ describe('placeInView', () => {
     expect(at).toEqual({ top: 450 - 4 - 264, left: 40, maxHeight: 338 });
     expect(at.top).toBeGreaterThanOrEqual(view.top);
   });
+
+  it('reads an anchor whose fields are getters, as a DOMRect', () => {
+    class Rect {
+      get top() {
+        return 200;
+      }
+      get left() {
+        return 40;
+      }
+      get width() {
+        return 0;
+      }
+      get height() {
+        return 24;
+      }
+    }
+    expect(placeInView(new Rect(), list, view)).toEqual({ top: 228, left: 40, maxHeight: 328 });
+  });
 });
 
 describe('formatFileSize', () => {

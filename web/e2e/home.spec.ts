@@ -184,7 +184,20 @@ test('writing a post: a mention, who sees it, the day, a place and a photo', asy
 
   // Tagged without being named in the text
   await sheet.getByRole('button', { name: 'Merk personer' }).click();
-  await sheet.getByRole('combobox', { name: 'Merk personer' }).fill('lei');
+  const tag = sheet.getByRole('combobox', { name: 'Merk personer' });
+  await tag.fill('lei');
+  // The list stands right by the field, under or over it (not somewhere up on the page).
+  await expect(page.getByRole('option', { name: /Leif Nordby/ })).toBeVisible();
+  const field = await tag.boundingBox();
+  const list = await page.getByRole('listbox').boundingBox();
+  expect(field && list).toBeTruthy();
+  if (field && list) {
+    const gap = Math.min(
+      Math.abs(list.y - (field.y + field.height)),
+      Math.abs(field.y - (list.y + list.height))
+    );
+    expect(gap).toBeLessThan(24);
+  }
   await page.getByRole('option', { name: /Leif Nordby/ }).click();
   await expect(sheet.getByRole('group', { name: 'Personer i innlegget' })).toContainText(
     'Leif Nordby'

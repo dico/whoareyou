@@ -51,8 +51,14 @@ export function placeInView(
   floating: { width: number; height: number },
   area: Box = visibleArea()
 ): { top: number; left: number; maxHeight: number } {
+  // Field by field: a DOMRect's fields are getters, and `{ ...rect }` copies none of them.
   const at = placeBelow(
-    { ...anchor, top: anchor.top - area.top, left: anchor.left - area.left },
+    {
+      top: anchor.top - area.top,
+      left: anchor.left - area.left,
+      width: anchor.width,
+      height: anchor.height
+    },
     floating,
     area
   );
