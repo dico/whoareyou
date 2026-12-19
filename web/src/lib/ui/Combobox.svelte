@@ -8,6 +8,8 @@
   as chips inside the same frame, before the text, and Backspace in an empty field takes the
   last one away (WhoPicker: recipients and givers). `oneLine` keeps the chips on one line, as
   tall as the other fields in a row: they shrink, and the full name is in their `title`.
+  On a phone the list stands in what can be seen, above the keyboard (placeInView), and a
+  press in it keeps it open even when iOS takes the focus from the field first.
 -->
 <script lang="ts" generics="T">
   import type { Component, Snippet } from 'svelte';
@@ -16,7 +18,7 @@
   import Chip from './Chip.svelte';
   import type { ComboChip } from './combobox.ts';
   import Field, { type ControlProps } from './Field.svelte';
-  import { placeBelow } from './position.ts';
+  import { placeInView } from './position.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
   let {
@@ -113,11 +115,9 @@
     const frame = input.parentElement ?? input;
     const rect = frame.getBoundingClientRect();
     const height = Math.min(list.scrollHeight, 320);
-    const at = placeBelow(
-      rect,
-      { width: rect.width, height },
-      { width: innerWidth, height: innerHeight }
-    );
+    // Inside what can be seen: on a phone with the keyboard up the list must stand above it
+    // (innerHeight still counts what is behind the keyboard).
+    const at = placeInView(rect, { width: rect.width, height });
     style = `top:${at.top}px;left:${rect.left}px;width:${rect.width}px;max-height:${Math.min(320, at.maxHeight)}px`;
   }
 
@@ -155,26 +155,53 @@
     window.addEventListener('resize', follow);
     window.addEventListener('scroll', follow, true);
     visualViewport?.addEventListener('resize', follow);
+    visualViewport?.addEventListener('scroll', follow);
     for (const m of moves) document.addEventListener(m, follow, true);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', follow);
       window.removeEventListener('scroll', follow, true);
       visualViewport?.removeEventListener('resize', follow);
+      visualViewport?.removeEventListener('scroll', follow);
       for (const m of moves) document.removeEventListener(m, follow, true);
     };
   });
 
+  // A press in the list: iOS takes the focus from the input before the click (preventDefault on
+  // pointerdown does not stop it there), and the list must not close under the finger.
+  let pressing = false;
+  function press() {
+    pressing = true;
+    const done = () => {
+      removeEventListener('pointerup', done, true);
+      removeEventListener('pointercancel', done, true);
+      // After the click that follows the pointerup.
+      setTimeout(() => {
+        pressing = false;
+        if (document.activeElement !== input) open = false;
+      }, 0);
+    };
+    addEventListener('pointerup', done, true);
+    addEventListener('pointercancel', done, true);
+  }
+
+  /** After a pick from the list, the cursor stays in the field (one more, with chips). */
+  function picked() {
+    open = false;
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (pressing && lost) input?.focus();
+  }
+
   function select(choice: T) {
     onselect(choice);
-    open = false;
+    picked();
   }
 
   function add() {
     const text = query.trim();
     if (!onadd || !text) return;
     onadd(text);
-    open = false;
+    picked();
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -223,7 +250,9 @@
     {...props}
     oninput={() => (open = true)}
     onfocus={() => (open = true)}
-    onblur={() => (open = false)}
+    onblur={() => {
+      if (!pressing) open = false;
+    }}
     {onkeydown}
   />
 {/snippet}
@@ -267,7 +296,16 @@
   </div>
 {/snippet}
 
-<div bind:this={list} id="{uid}-list" class="list" popover="manual" role="listbox" {style}>
+<div
+  bind:this={list}
+  id="{uid}-list"
+  class="list"
+  popover="manual"
+  role="listbox"
+  tabindex="-1"
+  {style}
+  onpointerdown={press}
+>
   {#if adding && addFirst}{@render addOption()}{/if}
   {#each items as option, i (key(option))}
     <!-- The input keeps focus and handles the keys (aria-activedescendant); options take pointers. -->
