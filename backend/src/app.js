@@ -9,6 +9,7 @@ import { config } from './config/index.js';
 import { db } from './db.js';
 import { errorHandler } from './http/middleware/error.ts';
 import { authenticate, authenticateMedia } from './middleware/auth.js';
+import { portalAuthenticate, portalAuthenticateMedia } from './middleware/portal-auth.js';
 import { tenantScope } from './middleware/tenant.js';
 import { accessControl } from './middleware/access-control.js';
 import authRoutes from './routes/auth.js';
@@ -334,17 +335,16 @@ app.use('/api', authenticate, tenantScope, uploadRoutes);
 // API tokens send the Authorization header. Never a token in the address (?token= is ignored:
 // it ended up in proxy logs, cache keys and the history).
 app.use('/uploads/', (req, res, next) => {
-  // Try main auth first, fall back to portal auth
+  // Try main auth first, fall back to portal auth: the portal's media cookie
+  // (way_portal_media), or a portal token in the Authorization header.
   const main = req.headers.authorization ? authenticate : authenticateMedia;
   main(req, res, (err) => {
     if (err || !req.user) {
-      // Try portal auth
-      import('./middleware/portal-auth.js').then(({ portalAuthenticate }) => {
-        portalAuthenticate(req, res, (portalErr) => {
-          if (portalErr || !req.portal) return res.status(401).json({ error: 'Authentication required' });
-          req.tenantId = req.portal.tenantId;
-          next();
-        });
+      const portal = req.headers.authorization ? portalAuthenticate : portalAuthenticateMedia;
+      portal(req, res, (portalErr) => {
+        if (portalErr || !req.portal) return res.status(401).json({ error: 'Authentication required' });
+        req.tenantId = req.portal.tenantId;
+        next();
       });
     } else {
       tenantScope(req, res, next);

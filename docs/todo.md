@@ -53,7 +53,7 @@ The data and API are still there. Only the app pages are missing.
 - **Security hardening:**
   - Deny-by-default routing: auth unless a route is explicitly public.
   - A central resource loader per type.
-  - Audit log actions for passkeys, export, security settings, portal login and signage access.
+  - Audit log actions for passkeys, export, security settings, portal guest actions and signage access.
   - An admin page to query `audit_log`.
   - A user's own account history.
 - **Signage access log.** Who fetched a screen's feed (IP, country, device), an online dot from `last_accessed_at`, and an alert on a new IP.

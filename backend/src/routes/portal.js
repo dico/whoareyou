@@ -13,6 +13,10 @@ import { processImage } from '../services/image.js';
 import { portalAuthenticate } from '../middleware/portal-auth.js';
 import { getSetting } from '../utils/settings.js';
 import { getClientIp } from '../utils/ip.js';
+import { logAuditFromReq } from '../utils/audit.js';
+import {
+  clearPortalCookies, cookieRequest, readPortalCookie, sameSite, setPortalCookies,
+} from '../http/refresh-cookie.ts';
 import { storedExtension } from '../utils/upload-types.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
@@ -45,46 +49,65 @@ router.use((req, res, next) => {
 
 // ── Auth (no middleware — public endpoints) ──
 
+// Compared against when the e-mail has no guest (or a guest without a password), so a wrong
+// address takes as long as a wrong password: the timing does not tell which addresses exist.
+const NO_PASSWORD = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 12);
+
+async function requirePortalOn() {
+  const globalEnabled = await getSetting('portal_enabled', 'true');
+  if (globalEnabled !== 'true') throw new AppError('Portal is disabled', 403);
+}
+
+/**
+ * A guest is signed in: a new session, its refresh token in the httpOnly cookie (never in the
+ * page: docs/security-public.md) and the media cookie, logged. Answers the access token.
+ */
+async function signIn(req, res, guest, method) {
+  const session = await createPortalSession(guest, req);
+  await db('portal_guests').where({ id: guest.id }).update({ last_login_at: db.fn.now() });
+  setPortalCookies(req, res, {
+    refreshToken: session.refreshToken,
+    expiresAt: session.expiresAt,
+    guestId: guest.id,
+    sid: session.sessionUuid,
+  });
+  logAuditFromReq(req, { action: 'portal.login', tenantId: guest.tenant_id, portalGuestId: guest.id, details: { method } });
+  res.json({ token: session.accessToken, guest: { uuid: guest.uuid, display_name: guest.display_name } });
+}
+
 // POST /api/portal/auth/login — portal guest login
-router.post('/auth/login', async (req, res, next) => {
+router.post('/auth/login', sameSite, async (req, res, next) => {
   try {
-    const globalEnabled = await getSetting('portal_enabled', 'true');
-    if (globalEnabled !== 'true') throw new AppError('Portal is disabled', 403);
+    await requirePortalOn();
 
-    const { email, password } = req.body;
-    if (!email || !password) throw new AppError('Email and password required', 400);
+    const { email, password } = req.body ?? {};
+    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
+      throw new AppError('Email and password required', 400);
+    }
+    const address = email.trim().toLowerCase();
 
-    const guest = await db('portal_guests')
-      .where({ email: email.trim().toLowerCase(), is_active: true })
-      .first();
-
-    if (!guest) throw new AppError('Invalid credentials', 401);
+    const guest = await db('portal_guests').where({ email: address, is_active: true }).first();
+    // A guest made for a share link has no password, and cannot sign in with one.
+    const valid = await bcrypt.compare(password, guest?.password_hash || NO_PASSWORD);
+    if (!guest?.password_hash || !valid) {
+      logAuditFromReq(req, { action: 'portal.login_fail', tenantId: guest?.tenant_id ?? null, portalGuestId: guest?.id ?? null, details: { email: address } });
+      throw new AppError('Invalid credentials', 401);
+    }
 
     const tenant = await db('tenants').where({ id: guest.tenant_id }).first();
     if (!tenant?.portal_enabled) throw new AppError('Portal is disabled', 403);
 
-    const valid = await bcrypt.compare(password, guest.password_hash);
-    if (!valid) throw new AppError('Invalid credentials', 401);
-
-    const session = await createPortalSession(guest, req);
-    await db('portal_guests').where({ id: guest.id }).update({ last_login_at: db.fn.now() });
-
-    res.json({
-      token: session.accessToken,
-      refreshToken: session.refreshToken,
-      guest: { uuid: guest.uuid, display_name: guest.display_name },
-    });
+    await signIn(req, res, guest, 'password');
   } catch (err) { next(err); }
 });
 
 // POST /api/portal/auth/link — validate share link and create session
-router.post('/auth/link', async (req, res, next) => {
+router.post('/auth/link', sameSite, async (req, res, next) => {
   try {
-    const globalEnabled = await getSetting('portal_enabled', 'true');
-    if (globalEnabled !== 'true') throw new AppError('Portal is disabled', 403);
+    await requirePortalOn();
 
-    const { token } = req.body;
-    if (!token) throw new AppError('Token required', 400);
+    const { token } = req.body ?? {};
+    if (typeof token !== 'string' || !token) throw new AppError('Token required', 400);
 
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const link = await db('portal_share_links')
@@ -129,43 +152,63 @@ router.post('/auth/link', async (req, res, next) => {
       }
     }
 
-    const session = await createPortalSession(guest, req);
-    await db('portal_guests').where({ id: guest.id }).update({ last_login_at: db.fn.now() });
-
-    res.json({
-      token: session.accessToken,
-      refreshToken: session.refreshToken,
-      guest: { uuid: guest.uuid, display_name: guest.display_name },
-    });
+    await signIn(req, res, guest, 'link');
   } catch (err) { next(err); }
 });
 
-// POST /api/portal/auth/refresh — refresh portal session
-router.post('/auth/refresh', async (req, res, next) => {
+/** The live session the portal's refresh cookie belongs to, or null. */
+async function cookieSession(req) {
+  const refreshToken = readPortalCookie(req);
+  if (!refreshToken) return null;
+  const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+  return (await db('portal_sessions')
+    .where({ refresh_token_hash: tokenHash, is_active: true })
+    .where('expires_at', '>', db.fn.now())
+    .first()) ?? null;
+}
+
+// POST /api/portal/auth/refresh — a new access token from the refresh cookie (and a new media
+// cookie). Same site, with X-Requested-With, as the app's /api/auth/refresh.
+router.post('/auth/refresh', cookieRequest, async (req, res, next) => {
   try {
-    const { refreshToken } = req.body;
-    if (!refreshToken) throw new AppError('Refresh token required', 400);
+    await requirePortalOn();
+    const session = await cookieSession(req);
+    const guest = session
+      ? await db('portal_guests').where({ id: session.portal_guest_id, is_active: true }).first()
+      : null;
+    if (!session || !guest) {
+      clearPortalCookies(req, res);
+      throw new AppError('Invalid or expired session', 401);
+    }
+    const tenant = await db('tenants').where({ id: guest.tenant_id }).first();
+    if (!tenant?.portal_enabled) throw new AppError('Portal is disabled', 403);
 
-    const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-    const session = await db('portal_sessions')
-      .where({ refresh_token_hash: tokenHash, is_active: true })
-      .where('expires_at', '>', db.fn.now())
-      .first();
-
-    if (!session) throw new AppError('Invalid or expired session', 401);
-
-    const guest = await db('portal_guests').where({ id: session.portal_guest_id, is_active: true }).first();
-    if (!guest) throw new AppError('Guest inactive', 401);
-
-    await db('portal_sessions').where({ id: session.id }).update({ last_activity_at: db.fn.now() });
+    await db('portal_sessions').where({ id: session.id }).update({
+      last_activity_at: db.fn.now(),
+      ip_address: getClientIp(req) || session.ip_address,
+    });
 
     const accessToken = jwt.sign(
       { portalGuestId: guest.id, tenantId: guest.tenant_id, type: 'portal', sid: session.uuid },
       config.jwt.secret,
       { expiresIn: '15m' }
     );
+    setPortalCookies(req, res, { guestId: guest.id, sid: session.uuid });
+    res.json({ token: accessToken, guest: { uuid: guest.uuid, display_name: guest.display_name } });
+  } catch (err) { next(err); }
+});
 
-    res.json({ token: accessToken });
+// POST /api/portal/auth/logout — ends the cookie's session, and always clears the cookies.
+router.post('/auth/logout', cookieRequest, async (req, res, next) => {
+  try {
+    const session = await cookieSession(req);
+    if (session) {
+      await db('portal_sessions').where({ id: session.id }).update({ is_active: false });
+      const guest = await db('portal_guests').where({ id: session.portal_guest_id }).first();
+      logAuditFromReq(req, { action: 'portal.logout', tenantId: guest?.tenant_id ?? null, portalGuestId: session.portal_guest_id });
+    }
+    clearPortalCookies(req, res);
+    res.status(204).end();
   } catch (err) { next(err); }
 });
 
@@ -601,7 +644,7 @@ async function createPortalSession(guest, req) {
     { expiresIn: '15m' }
   );
 
-  return { sessionUuid, accessToken, refreshToken };
+  return { sessionUuid, accessToken, refreshToken, expiresAt };
 }
 
 export default router;

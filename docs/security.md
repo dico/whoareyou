@@ -31,6 +31,7 @@ Security events go to `audit_log` through `utils/audit.js`.
 | `login.success` | Signed in; `details.method` is `password`, `password+totp`, `password+backup_code`, `password+email_code` or `passkey` |
 | `login.fail` | Wrong e-mail or password; a wrong, reused or locked app code (`bad_totp`, `bad_totp_locked`, `totp_reused`, `totp_locked`); a wrong e-mail code; a failed passkey |
 | `logout` | A session signed out |
+| `portal.login`, `portal.login_fail`, `portal.logout` | A family portal guest signed in (`details.method`: `password` or `link`), gave a wrong e-mail or password, or signed out |
 | `session.revoke`, `session.refresh_reuse`, `session.left_trusted_network` | A session ended by a user or admin; a reused refresh token ended it; a trusted session was downgraded |
 | `access.blocked` | Refused by the IP or country whitelist |
 | `password.change`, `password.reset.request`, `password.reset.apply` | Own password changed; «Glemt passordet?» asked for and used |
@@ -41,7 +42,7 @@ Security events go to `audit_log` through `utils/audit.js`.
 | `system.access.update`, `system.settings.update`, `system.smtp.update`, `system.tenant.*`, `system.password.reset` | System administration |
 | `api_token.read`, `api_token.write`, `api_token.denied` | Every API token request |
 
-**Not logged yet:** passkey register and remove, trusted-network changes, export, portal guest actions, signage access. See [todo.md](todo.md#technical).
+**Not logged yet:** passkey register and remove, trusted-network changes, export, portal guest actions other than signing in and out, signage access. See [todo.md](todo.md#technical).
 
 ## Public by design and accepted risks
 

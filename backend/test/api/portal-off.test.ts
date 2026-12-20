@@ -28,9 +28,18 @@ beforeAll(async () => {
   await db('portal_guests')
     .where({ id: row.id })
     .update({ email: `bestemor-${row.id}@test.local`, notifications_enabled: true });
+  // A portal token belongs to a live session (middleware/portal-auth.js).
+  const sid = `off-${row.id}`;
+  await db('portal_sessions').insert({
+    uuid: sid,
+    portal_guest_id: row.id,
+    refresh_token_hash: 'x'.repeat(64),
+    is_active: true,
+    expires_at: new Date(Date.now() + 3600_000)
+  });
   guest = {
     id: row.id,
-    token: jwt.sign({ portalGuestId: row.id, tenantId: family.tenantId, type: 'portal' }, config.jwt.secret, {
+    token: jwt.sign({ portalGuestId: row.id, tenantId: family.tenantId, type: 'portal', sid }, config.jwt.secret, {
       expiresIn: '15m'
     })
   };

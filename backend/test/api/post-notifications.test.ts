@@ -197,8 +197,17 @@ async function portalGuest(name: string, contactUuid: string) {
     .send({ display_name: name, contact_uuids: [contactUuid] });
   expect(res.status).toBe(201);
   const guest = await db('portal_guests').where({ uuid: res.body.uuid }).first();
+  // A portal token belongs to a live session (middleware/portal-auth.js).
+  const sid = `test-${guest.id}`;
+  await db('portal_sessions').insert({
+    uuid: sid,
+    portal_guest_id: guest.id,
+    refresh_token_hash: 'x'.repeat(64),
+    is_active: true,
+    expires_at: new Date(Date.now() + 3600_000)
+  });
   const token = jwt.sign(
-    { portalGuestId: guest.id, tenantId: fam.tenantId, type: 'portal' },
+    { portalGuestId: guest.id, tenantId: fam.tenantId, type: 'portal', sid },
     config.jwt.secret,
     { expiresIn: '15m' }
   );

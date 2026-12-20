@@ -94,6 +94,47 @@ export function setMediaCookie(req: Request, res: Response, { userId, sid }: Med
   res.cookie(MEDIA_COOKIE, token, { ...options(req, MEDIA_PATH), maxAge: MEDIA_TOKEN_MS });
 }
 
+// ── The family portal's cookies (docs/security-public.md, «Family portal») ──
+// The same rules as the app's two, under other names and paths: a guest's refresh token is
+// sent only to /api/portal/auth, and its media token opens /uploads for the guest's people
+// only (`purpose: 'portal-media'`, middleware/portal-auth.js portalAuthenticateMedia).
+
+export const PORTAL_COOKIE = 'way_portal';
+const PORTAL_PATH = '/api/portal/auth';
+export const PORTAL_MEDIA_COOKIE = 'way_portal_media';
+
+/** The portal's refresh cookie, or null. */
+export function readPortalCookie(req: Request): string | null {
+  return readCookie(req, PORTAL_COOKIE);
+}
+
+/** The portal's media cookie, or null. */
+export function readPortalMediaCookie(req: Request): string | null {
+  return readCookie(req, PORTAL_MEDIA_COOKIE);
+}
+
+/** A guest's session: its refresh token until `expiresAt`, and a media token for the guest. */
+export function setPortalCookies(
+  req: Request,
+  res: Response,
+  s: { refreshToken?: string; expiresAt?: Date | string; guestId: number; sid: string }
+): void {
+  if (s.refreshToken && s.expiresAt) {
+    const maxAge = Math.max(0, new Date(s.expiresAt).getTime() - Date.now());
+    res.cookie(PORTAL_COOKIE, s.refreshToken, { ...options(req, PORTAL_PATH), maxAge });
+  }
+  const media = jwt.sign({ portalGuestId: s.guestId, sid: s.sid, purpose: 'portal-media' }, config.jwt.secret, {
+    expiresIn: Math.floor(MEDIA_TOKEN_MS / 1000),
+  });
+  res.cookie(PORTAL_MEDIA_COOKIE, media, { ...options(req, MEDIA_PATH), maxAge: MEDIA_TOKEN_MS });
+}
+
+/** Clears both of the portal's cookies. */
+export function clearPortalCookies(req: Request, res: Response): void {
+  res.clearCookie(PORTAL_COOKIE, options(req, PORTAL_PATH));
+  res.clearCookie(PORTAL_MEDIA_COOKIE, options(req, MEDIA_PATH));
+}
+
 const parse = (value: string) => {
   try {
     return new URL(value);

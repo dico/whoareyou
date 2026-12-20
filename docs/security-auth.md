@@ -58,7 +58,7 @@ The refresh token is the cookie `way_refresh` (`http/refresh-cookie.ts`), never 
   - It holds a JWT with `purpose: 'media'`, which `authenticate` refuses, so it opens files and nothing else.
   - `authenticateMedia` checks on every file that the session is live, and uses the session's active household.
   - `?token=` in a file address is never read.
-- **Not cookies:** API tokens (`way_…`), portal tokens, `/w/` links and signage tokens (the token is in the path).
+- **Not cookies:** API tokens (`way_…`), `/w/` links and signage tokens (the token is in the path). The family portal has cookies of its own (`way_portal`, `way_portal_media`): [security-public.md](security-public.md#family-portal).
 
 ## Sessions
 

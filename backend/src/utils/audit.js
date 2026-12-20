@@ -19,6 +19,9 @@ import { getClientIp } from './ip.js';
  *                            used from outside and downgraded to a normal one
  *   session.refresh_reuse  — a refresh token that was already swapped out came back (a
  *                            copy): the whole session was ended (domain/auth/sessions.ts)
+ *   portal.login           — a family portal guest signed in (details.method: password, link)
+ *   portal.login_fail      — a portal guest's e-mail or password was wrong
+ *   portal.logout          — a portal guest signed out
  *   tenant.switch          — user switched active tenant
  *   member.invite          — admin invited a new tenant member
  *   member.update          — admin changed another member's role / flags

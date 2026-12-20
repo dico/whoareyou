@@ -50,6 +50,9 @@ The data and `/api/portal-admin` stay. Architecture: [portal.md](portal.md).
   - The JWT has `type: 'portal'`, which the main `authenticate` refuses.
   - `contactIds` are loaded from `portal_guest_contacts` on every request, never baked into the token.
 - **Tokens:** the access token lasts 15 minutes. The refresh token lasts 365 days, stored as SHA-256 in `portal_sessions`.
+  - The refresh token is the cookie `way_portal` (`http/refresh-cookie.ts`), never in a JSON body or the page: `HttpOnly`, `SameSite=Strict`, `Path=/api/portal/auth`, `Secure` as the app's `way_refresh`. Set by `/auth/login` and `/auth/link`; read by `/auth/refresh` and `/auth/logout`, which need `X-Requested-With` and a same-site `Origin` (the sign-ins refuse another site's `Origin` too). It is not swapped on refresh (the app's is).
+  - Files: the cookie `way_portal_media` (`Path=/uploads`, 12 hours, set with every access token) holds a JWT with `purpose: 'portal-media'`. `portalAuthenticate` refuses it, and `portalAuthenticateMedia` checks the guest, the session and the people on every file. `?token=` is never read.
+  - A wrong e-mail takes as long as a wrong password (a dummy bcrypt compare), and a guest made for a share link (no password) cannot sign in with one.
 - **Access:**
   - Every portal query filters by `contactIds`, and only `shared`, non-sensitive posts.
   - Tagged and subject contacts are filtered to the accessible ones.
@@ -59,7 +62,6 @@ The data and `/api/portal-admin` stay. Architecture: [portal.md](portal.md).
 - **Sessions** are visible to admins and revocable. Deactivating a guest revokes all of their sessions.
 - **Rate limits:** 200 / 15 min for the API, 20 / 15 min for login.
 - **Accepted:** 365-day sessions (made for grandparents; admins can revoke).
-- **When the portal gets pages:** keep its refresh token out of the page, as the main app does.
 
 ## Web Push
 
