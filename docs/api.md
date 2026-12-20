@@ -323,7 +323,12 @@ MomentGarden ZIP import, loves/comments sync with user mapping. **Admin only**, 
 Guest auth (login, share link), timeline, comments, reactions. See [portal.md](portal.md). The portal has no pages yet (phase 8), and is off in code until then (`PORTAL_ENABLED`): every route answers 404.
 
 ### Portal Admin (`/api/portal-admin`)
-Guest CRUD, share link management, session oversight.
+Household admins only (403 for others). Contracts in [portal-admin.ts](../shared/contracts/src/portal-admin.ts); what the page does is in [portal.md](portal.md#admin).
+
+- `GET /settings` — the household's switch (`enabled`) and whether the portal is on in code and for the system (`available`). The switch is saved with `PUT /api/auth/tenant/security` `{ portal_enabled }`.
+- `GET /guests`, `POST /guests`, `PUT /guests/:uuid` (only what is sent; `is_active: false` signs out every device), `DELETE /guests/:uuid`, `PUT /guests/:uuid/contacts`.
+- `GET /links` (not revoked), `POST /links` → `{ uuid, url }` with the token after `#` (`<origin>/portal/s#<token>`), shown only in this answer; `DELETE /links/:uuid`.
+- `GET /sessions` (live, with country), `DELETE /sessions/:uuid`.
 
 ### Live updates (`/api/events`)
 Server-Sent Events for the app. Each message is a `RealtimeMessage` ([realtime.ts](../shared/contracts/src/realtime.ts)) that names the query keys that changed; it carries no data. The first message is `{ type: "hello", keys: [] }`, and a comment line every 25 s keeps proxies from closing the stream. The server closes the stream when the access token expires; the app renews the token and connects again.
