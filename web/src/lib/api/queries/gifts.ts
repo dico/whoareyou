@@ -105,6 +105,15 @@ export const productsQuery = (search = '') =>
     staleTime: 60_000
   });
 
+/** The amounts (money, gift cards): offered when a number alone is typed as a gift. */
+export const amountProductsQuery = () =>
+  queryOptions({
+    queryKey: ['gifts', 'products', '+amounts'] as const,
+    queryFn: ({ signal }) =>
+      apiGet('/gifts/products?amount=1&limit=20', GiftProductList, { signal }),
+    staleTime: 60_000
+  });
+
 /** The products with this shop address (their own or one of their links): «finnes allerede». */
 export const productsByUrlQuery = (url: string) =>
   queryOptions({

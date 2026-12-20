@@ -42,6 +42,7 @@ router.get('/products', async (req, res) => {
     await listProducts(ctx(req), {
       search: text(req.query.search),
       url: text(req.query.url),
+      amount: text(req.query.amount),
       limit: text(req.query.limit)
     })
   );

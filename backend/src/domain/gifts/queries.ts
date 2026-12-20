@@ -175,14 +175,14 @@ export async function findWishlist(ctx: MemberCtx, uuid: string): Promise<Row & 
 // ── Products ────────────────────────────────────────────────────────────────
 
 /**
- * GET /api/gifts/products?search&url&limit. gift_count: the gifts (that you may see) that are it,
+ * GET /api/gifts/products?search&url&amount&limit. gift_count: the gifts (that you may see) that are it,
  * not the suggestions (outgoing with no recipient).
  * `url`: the products with this shop address, as their own or as one of their links (with or
  * without a trailing slash), so «Legg til fra nettbutikk» can say it is already there.
  */
 export async function listProducts(
   anyCtx: Ctx,
-  q: { search?: string; url?: string; limit?: string }
+  q: { search?: string; url?: string; amount?: string; limit?: string }
 ): Promise<{ products: GiftProduct[] }> {
   const ctx = requireMember(anyCtx);
   const limit = Math.min(Number.parseInt(q.limit ?? '') || 50, 200);
@@ -193,6 +193,8 @@ export async function listProducts(
     .orderBy('name')
     .limit(limit);
   if (q.search) query.where('name', 'like', `%${q.search}%`);
+  // ?amount=1: the amounts only (money, gift cards), offered when a number is typed as a gift
+  if (q.amount === '1') query.where('is_amount', true);
   if (q.url) {
     const bare = q.url.trim().replace(/\/+$/, '');
     const urls = [bare, `${bare}/`];

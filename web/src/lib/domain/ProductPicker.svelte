@@ -19,7 +19,7 @@
   import X from '@lucide/svelte/icons/x';
   import type { GiftProduct } from '#contracts';
   import { mediaUrl } from '#lib/api/media.ts';
-  import { productsQuery, saveProduct } from '#lib/api/queries/gifts.ts';
+  import { amountProductsQuery, productsQuery, saveProduct } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Combobox from '#lib/ui/Combobox.svelte';
   import { formatKroner } from '#lib/ui/format.ts';
@@ -83,6 +83,17 @@
     enabled: settled.length >= 2 && !isUrl(settled),
     placeholderData: keepPreviousData
   }));
+  // A number alone («300», «1 500 kr») in the quick field is an amount: money and the gift
+  // cards come first with it, «Penger (300 kr)», saved as «Penger 300» (the server's
+  // splitAmount gives the product and the price). The owner types the amount first (20 Dec).
+  const amountTyped = $derived.by(() => {
+    const m = /^(\d{1,3}(?:[\s.]\d{3})+|\d+)(?:\s*kr\.?)?$/i.exec(trimmed);
+    return m ? Number(m[1].replace(/[\s.]/g, '')) : null;
+  });
+  const amounts = createQuery(() => ({
+    ...amountProductsQuery(),
+    enabled: Boolean(onpick) && amountTyped !== null
+  }));
   const create = createMutation(() => saveProduct);
   let fetching = $state(false);
   /** The extension is reading the page (it opens it in a tab in the background). */
@@ -91,8 +102,15 @@
 
   type Option =
     | { kind: 'product'; product: GiftProduct }
+    | { kind: 'amount'; product: GiftProduct; amount: number }
     | { kind: 'link'; url: string }
     | { kind: 'title'; title: string };
+
+  const amountOptions = $derived.by((): Option[] => {
+    const amount = amountTyped;
+    if (!onpick || amount === null) return [];
+    return (amounts.data?.products ?? []).map((product) => ({ kind: 'amount', product, amount }));
+  });
 
   const options = $derived.by((): Option[] => {
     if (!trimmed) return [];
@@ -104,17 +122,25 @@
             .slice(0, 8)
             .map((product) => ({ kind: 'product', product }))
         : [];
-    return [...found, { kind: 'title', title: trimmed }];
+    return [...amountOptions, ...found, { kind: 'title', title: trimmed }];
   });
 
   const keyOf = (o: Option) =>
-    o.kind === 'product' ? o.product.uuid : o.kind === 'link' ? '+link' : '+title';
+    o.kind === 'product'
+      ? o.product.uuid
+      : o.kind === 'amount'
+        ? `+amount:${o.product.uuid}`
+        : o.kind === 'link'
+          ? '+link'
+          : '+title';
   const textOf = (o: Option) =>
     o.kind === 'product'
       ? o.product.name
-      : o.kind === 'link'
-        ? t('gifts.pick.fromLink')
-        : newText(o.title);
+      : o.kind === 'amount'
+        ? `${o.product.name} (${formatKroner(o.amount)})`
+        : o.kind === 'link'
+          ? t('gifts.pick.fromLink')
+          : newText(o.title);
 
   // Without a price of its own, what it cost last time (the list's last_price), so a new
   // gift or idea of it has a price
@@ -183,6 +209,10 @@
       void fromLink(o.url);
       return;
     }
+    if (o.kind === 'amount') {
+      onpick?.({ title: `${o.product.name} ${o.amount}` });
+      return;
+    }
     const thing = o.kind === 'product' ? { product: refOf(o.product) } : { title: o.title };
     if (onpick) onpick(thing);
     else {
@@ -196,7 +226,10 @@
 </script>
 
 {#snippet option(o: Option)}
-  {#if o.kind === 'product'}
+  {#if o.kind === 'amount'}
+    <Thumb size="xs" src={mediaUrl(o.product.image_url)} />
+    <span class="option-text"><span>{textOf(o)}</span></span>
+  {:else if o.kind === 'product'}
     <Thumb size="xs" src={mediaUrl(o.product.image_url)} />
     <span class="option-text">
       <span>{o.product.name}</span>
@@ -223,7 +256,7 @@
     text={textOf}
     onselect={pick}
     onadd={link ? undefined : (title: string) => onpick({ title })}
-    addFirst
+    addFirst={!amountOptions.length}
     addIcon={PencilLine}
     addText={newText}
     loading={fetching}

@@ -316,6 +316,10 @@ describe('Fått', () => {
     const listed = (await as(ola).get('/api/gifts/products?search=Penger').expect(200)).body.products;
     expect(listed.find((p: { uuid: string }) => p.uuid === money)).toMatchObject({ is_amount: true });
     expect(listed.find((p: { uuid: string }) => p.uuid === money)).not.toHaveProperty('last_price');
+    // ?amount=1: only the amounts, offered when «300» is typed
+    const amounts = (await as(ola).get('/api/gifts/products?amount=1').expect(200)).body.products as { name: string; is_amount: boolean }[];
+    expect(amounts.map((p) => p.name)).toEqual(expect.arrayContaining(['Penger', 'Gavekort sport']));
+    expect(amounts.every((p) => p.is_amount)).toBe(true);
   });
 
   it('needs a title list and checks the giver uuids', async () => {
