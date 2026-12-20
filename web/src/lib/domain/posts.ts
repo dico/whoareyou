@@ -111,13 +111,18 @@ export function suggestPeople(
   max = 6,
   now = Date.now()
 ): DirectoryPerson[] {
-  const q = fold(query.trim());
-  const words = (name: string | null) => fold(name ?? '').split(/[\s-]+/);
+  const words = (name: string | null) =>
+    fold(name ?? '')
+      .split(/[\s-]+/)
+      .filter(Boolean);
+  // «roger k» finds Roger Karlsen: each word typed starts one of the names.
+  const terms = words(query);
   /** 0 the first name starts with it, 1 another name does, null no match. */
   const match = (p: DirectoryPerson): number | null => {
-    if (!q || fold(p.first_name).startsWith(q)) return 0;
-    const others = [...words(p.first_name).slice(1), ...words(p.last_name), ...words(p.nickname)];
-    return others.some((w) => w && w.startsWith(q)) ? 1 : null;
+    if (!terms.length) return 0;
+    const names = [...words(p.first_name), ...words(p.last_name), ...words(p.nickname)];
+    if (!terms.every((term) => names.some((w) => w.startsWith(term)))) return null;
+    return fold(p.first_name).startsWith(terms[0]) ? 0 : 1;
   };
   return people
     .filter((p) => !p.deceased_date)

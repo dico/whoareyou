@@ -10,15 +10,19 @@ const MARGIN = 8;
  * Below the anchor, aligned to its start or end edge; above it when there is more room
  * there; always kept MARGIN px inside the viewport.
  */
+export type Side = 'below' | 'above';
+
 export function placeBelow(
   anchor: Box,
   floating: { width: number; height: number },
   viewport: Viewport,
-  align: 'start' | 'end' = 'start'
+  align: 'start' | 'end' = 'start',
+  /** Keep to this side (a list that grows and shrinks as you type must not jump). */
+  side?: Side
 ): { top: number; left: number; maxHeight: number } {
   const below = viewport.height - (anchor.top + anchor.height) - GAP - MARGIN;
   const above = anchor.top - GAP - MARGIN;
-  const flip = floating.height > below && above > below;
+  const flip = side ? side === 'above' : floating.height > below && above > below;
   const room = flip ? above : below;
   const height = Math.min(floating.height, room);
   const top = flip ? anchor.top - GAP - height : anchor.top + anchor.height + GAP;
@@ -49,7 +53,8 @@ export function visibleArea(): Box {
 export function placeInView(
   anchor: Box,
   floating: { width: number; height: number },
-  area: Box = visibleArea()
+  area: Box = visibleArea(),
+  side?: Side
 ): { top: number; left: number; maxHeight: number } {
   // Field by field: a DOMRect's fields are getters, and `{ ...rect }` copies none of them.
   const at = placeBelow(
@@ -60,7 +65,9 @@ export function placeInView(
       height: anchor.height
     },
     floating,
-    area
+    area,
+    'start',
+    side
   );
   return { ...at, top: at.top + area.top, left: at.left + area.left };
 }

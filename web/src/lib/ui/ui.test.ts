@@ -94,6 +94,14 @@ describe('placeInView', () => {
     expect(at.top).toBeGreaterThanOrEqual(view.top);
   });
 
+  it('keeps to the side it is given, even when the list would fit on the other', () => {
+    const caret = { top: 450, left: 40, width: 0, height: 24 };
+    const short = { width: 300, height: 60 };
+    // 60 fits under the caret, but a list opened above stays above as it shrinks.
+    expect(placeInView(caret, short, view).top).toBe(478);
+    expect(placeInView(caret, short, view, 'above').top).toBe(450 - 4 - 60);
+  });
+
   it('reads an anchor whose fields are getters, as a DOMRect', () => {
     class Rect {
       get top() {

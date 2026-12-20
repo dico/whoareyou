@@ -9,7 +9,9 @@
   last one away (WhoPicker: recipients and givers). `oneLine` keeps the chips on one line, as
   tall as the other fields in a row: they shrink, and the full name is in their `title`.
   On a phone the list stands in what can be seen, above the keyboard (placeInView), and a
-  press in it keeps it open even when iOS takes the focus from the field first.
+  press in it keeps it open even when iOS takes the focus from the field first. It opens under
+  the field, or over it when there is not room for a full list under; that side is kept while
+  it is open, so it does not jump as the matches change (the owner's note, 20 Dec).
 -->
 <script lang="ts" generics="T">
   import type { Component, Snippet } from 'svelte';
@@ -18,7 +20,7 @@
   import Chip from './Chip.svelte';
   import type { ComboChip } from './combobox.ts';
   import Field, { type ControlProps } from './Field.svelte';
-  import { placeInView } from './position.ts';
+  import { placeInView, visibleArea, type Side } from './position.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
 
   let {
@@ -89,6 +91,9 @@
   let open = $state(false);
   let active = $state(-1);
   let style = $state('');
+  const MAX_HEIGHT = 320;
+  /** Over or under the field, chosen as the list opens (not state: only place() reads it). */
+  let side: Side | null = null;
 
   const showList = $derived(open && query.trim() !== '');
   const adding = $derived(Boolean(onadd && query.trim()));
@@ -114,16 +119,24 @@
     if (!input) return;
     const frame = input.parentElement ?? input;
     const rect = frame.getBoundingClientRect();
-    const height = Math.min(list.scrollHeight, 320);
+    const height = Math.min(list.scrollHeight, MAX_HEIGHT);
+    const area = visibleArea();
+    // The side is chosen once as the list opens, for the tallest it gets, and kept while it is
+    // open: it must not jump over and under the field as the matches change while typing.
+    side ??=
+      placeInView(rect, { width: rect.width, height: MAX_HEIGHT }, area).top < rect.top
+        ? 'above'
+        : 'below';
     // Inside what can be seen: on a phone with the keyboard up the list must stand above it
     // (innerHeight still counts what is behind the keyboard).
-    const at = placeInView(rect, { width: rect.width, height });
-    style = `top:${at.top}px;left:${rect.left}px;width:${rect.width}px;max-height:${Math.min(320, at.maxHeight)}px`;
+    const at = placeInView(rect, { width: rect.width, height }, area, side);
+    style = `top:${at.top}px;left:${rect.left}px;width:${rect.width}px;max-height:${Math.min(MAX_HEIGHT, at.maxHeight)}px`;
   }
 
   $effect(() => {
     if (!showList) {
       if (list.matches(':popover-open')) list.hidePopover();
+      side = null;
       return;
     }
     if (!list.matches(':popover-open')) list.showPopover();

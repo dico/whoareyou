@@ -102,6 +102,31 @@ describe('mentions', () => {
     expect(suggestPeople(people, 'ber', 2)).toHaveLength(2);
   });
 
+  it('finds someone by first and last name together, each word starting a name', () => {
+    const p = (first_name: string, last_name: string) =>
+      ({
+        uuid: `${first_name} ${last_name}`,
+        first_name,
+        last_name,
+        nickname: null,
+        family: false,
+        followed: false,
+        deceased_date: null
+      }) as DirectoryPerson;
+    const people = [
+      p('Roger', 'Karlsen'),
+      p('Roger', 'Andresen'),
+      p('Vigdis', 'Karlsen'),
+      p('Siv-Anita', 'Strudshavn')
+    ];
+    const names = (q: string) => suggestPeople(people, q).map((x) => x.uuid);
+    expect(names('roger k')).toEqual(['Roger Karlsen']);
+    expect(names('roger karlsen')).toEqual(['Roger Karlsen']);
+    expect(names('karlsen roger')).toEqual(['Roger Karlsen']);
+    expect(names('siv-a')).toEqual(['Siv-Anita Strudshavn']);
+    expect(names('roger x')).toEqual([]);
+  });
+
   it('suggests whom you tag first, then home and closest family, then «Nære» and «Følg»', () => {
     const now = Date.parse('2026-12-05T12:00:00Z');
     const p = (first_name: string, extra: Partial<DirectoryPerson> = {}) =>
