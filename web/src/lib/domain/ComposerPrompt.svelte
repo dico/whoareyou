@@ -1,7 +1,8 @@
 <!--
   The box above a timeline that opens the composer (draft 01 ".composer"): your face, «Hva har
   skjedd?», and shortcuts for photos and place. On Hjem and a person's and a group's
-  Tidslinje tab.
+  Tidslinje tab. In the family portal `who` is the guest (no member is signed in there), and
+  there is no place.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -16,27 +17,35 @@
 
   let {
     onopen,
-    text
+    text,
+    who
   }: {
     /** Opens the composer at the text, the photos or the place. */
     onopen: (start: ComposerStart) => void;
     text?: string;
+    /** Who writes, when it is not the signed-in member (the portal's guest): no place either. */
+    who?: { name: string; avatar: string | null };
   } = $props();
 
-  const me = createQuery(meQuery);
+  const me = createQuery(() => ({ ...meQuery(), enabled: !who }));
   const user = $derived(me.data?.user);
-  const name = $derived(user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '?');
+  const name = $derived(
+    who?.name || (user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '?')
+  );
+  const avatar = $derived(who ? who.avatar : user?.avatar);
 </script>
 
 <div class="composer">
-  <Avatar {name} src={mediaUrl(user?.avatar)} />
+  <Avatar {name} src={mediaUrl(avatar)} />
   <button type="button" class="prompt" onclick={() => onopen('text')}>
     {text ?? t('timeline.prompt')}
   </button>
   <IconButton icon={ImageIcon} label={t('timeline.addPhotos')} onclick={() => onopen('photos')} />
-  <span class="wide">
-    <IconButton icon={MapPin} label={t('timeline.addPlace')} onclick={() => onopen('place')} />
-  </span>
+  {#if !who}
+    <span class="wide">
+      <IconButton icon={MapPin} label={t('timeline.addPlace')} onclick={() => onopen('place')} />
+    </span>
+  {/if}
 </div>
 
 <style>

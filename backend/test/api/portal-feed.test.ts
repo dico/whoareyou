@@ -109,7 +109,11 @@ describe('the portal pages and the contracts', () => {
       (await guest.post('/api/portal/posts').send({ body: 'Hilsen fra farmor', contact_uuid: ella }).expect(201)).body
     );
     const timeline = strictTimeline.parse((await guest.get(`/api/portal/contacts/${ella}/timeline`)).body);
-    expect(timeline.posts.find((p) => p.uuid === created.post.uuid)).toMatchObject({ is_own: true });
+    // A guest without a contact of their own is the writer by their display name
+    expect(timeline.posts.find((p) => p.uuid === created.post.uuid)).toMatchObject({
+      is_own: true,
+      author: { name: 'Farmor', avatar: null }
+    });
     await guest.put(`/api/portal/posts/${created.post.uuid}`).send({ body: 'Hilsen fra farmor!' }).expect(200);
     await guest.delete(`/api/portal/posts/${created.post.uuid}`).expect(200);
   });

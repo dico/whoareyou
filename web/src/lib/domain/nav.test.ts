@@ -67,9 +67,13 @@ describe('v2Href', () => {
 });
 
 describe('isPublicPath', () => {
-  it('is a shared wishlist or the TV screen, and nothing else', () => {
+  it('is a shared wishlist, the TV screen or the family portal, and nothing else', () => {
     expect(isPublicPath('/w/ab12')).toBe(true);
     expect(isPublicPath('/signage/abc123')).toBe(true);
+    expect(isPublicPath('/portal')).toBe(true);
+    expect(isPublicPath('/portal/login')).toBe(true);
+    expect(isPublicPath('/portals')).toBe(false);
+    expect(isPublicPath('/settings/portal')).toBe(false);
     expect(isPublicPath('/settings/signage')).toBe(false);
     expect(isPublicPath('/w')).toBe(false);
     expect(isPublicPath('/gifts/wishlists')).toBe(false);

@@ -2165,7 +2165,62 @@
     "logoutHint": "Du kan logge inn igjen med lenken eller passordet ditt.",
     "installIOS": "Trykk del-knappen og velg «Legg til på Hjem-skjerm» for enkel tilgang.",
     "installAndroid": "Legg til denne siden på hjemskjermen for enkel tilgang.",
-    "install": "Installer"
+    "install": "Installer",
+    "pitch": "Bilder og hilsener\nfra familien.",
+    "login": {
+      "title": "Familieportalen",
+      "text": "Logg inn med e-posten og passordet du har fått fra familien.",
+      "email": "E-post",
+      "password": "Passord",
+      "submit": "Logg inn",
+      "missing": "Skriv inn e-post og passord.",
+      "wrong": "Feil e-post eller passord.",
+      "off": "Familieportalen er ikke slått på. Spør familien.",
+      "tooMany": "For mange forsøk. Vent et kvarter og prøv igjen.",
+      "failed": "Kunne ikke logge inn: {reason}",
+      "linkHint": "Har du fått en lenke? Åpne den, så kommer du rett inn."
+    },
+    "link": {
+      "opening": "Åpner lenken …",
+      "invalidText": "Be familien om en ny lenke, eller logg inn med e-post og passord.",
+      "failed": "Kunne ikke åpne lenken: {reason}",
+      "toLogin": "Logg inn med e-post"
+    },
+    "feed": {
+      "people": "Hvem vil du se?",
+      "view": "Vis",
+      "posts": "Innlegg",
+      "photos": "Bilder",
+      "logout": "Logg ut",
+      "photosOf": "Bilder av {name}",
+      "noPeople": "Ingen å vise ennå",
+      "noPeopleText": "Familien har ikke valgt hvem du kan se ennå.",
+      "noPosts": "Ingen innlegg ennå",
+      "noPostsText": "Når familien deler noe om {name}, kommer det her.",
+      "noPhotos": "Ingen bilder ennå",
+      "prompt": "Skriv en hilsen til {name}",
+      "about": "om {name}"
+    },
+    "post": {
+      "new": "Nytt innlegg om {name}",
+      "edit": "Endre innlegget",
+      "text": "Tekst",
+      "placeholder": "Hva vil du si?",
+      "photos": "Bilder",
+      "photosHint": "Opptil 10 bilder eller videoer.",
+      "share": "Del",
+      "save": "Lagre",
+      "empty": "Skriv noe eller legg til et bilde.",
+      "shared": "Innlegget er delt",
+      "saved": "Lagret",
+      "failed": "Kunne ikke lagre innlegget: {reason}",
+      "deleteText": "Innlegget og kommentarene forsvinner for familien også.",
+      "deleted": "Innlegget er slettet"
+    },
+    "prefs": {
+      "open": "Varsler på e-post",
+      "saved": "Lagret"
+    }
   },
   "portalAdmin": {
     "title": "Gjesteportal",

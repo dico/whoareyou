@@ -58,8 +58,8 @@ export function isNetworkError(error: unknown): boolean {
   return error instanceof TypeError;
 }
 
-/** Runs a request, with the browser's network failures as NetworkError. */
-async function reach<T>(request: () => Promise<T>): Promise<T> {
+/** Runs a request, with the browser's network failures as NetworkError (also ./portal.ts). */
+export async function reach<T>(request: () => Promise<T>): Promise<T> {
   try {
     return await request();
   } catch (error) {
@@ -116,7 +116,8 @@ async function authorized(path: string, init: Init): Promise<Response> {
   }
 }
 
-async function bodyOf(res: Response): Promise<unknown> {
+/** The JSON body of an answer, or undefined when there is none (also ./portal.ts). */
+export async function bodyOf(res: Response): Promise<unknown> {
   const text = await res.text();
   if (!text) return undefined;
   try {

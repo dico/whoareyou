@@ -2165,7 +2165,62 @@
     "logoutHint": "You can log back in with your link or password.",
     "installIOS": "Tap the share button and choose \"Add to Home Screen\" for easy access.",
     "installAndroid": "Add this page to your home screen for easy access.",
-    "install": "Install"
+    "install": "Install",
+    "pitch": "Photos and news\nfrom the family.",
+    "login": {
+      "title": "Family portal",
+      "text": "Sign in with the e-mail and password the family gave you.",
+      "email": "E-mail",
+      "password": "Password",
+      "submit": "Sign in",
+      "missing": "Enter your e-mail and password.",
+      "wrong": "Wrong e-mail or password.",
+      "off": "The family portal is not turned on. Ask the family.",
+      "tooMany": "Too many attempts. Wait a quarter of an hour and try again.",
+      "failed": "Could not sign in: {reason}",
+      "linkHint": "Got a link? Open it and you are straight in."
+    },
+    "link": {
+      "opening": "Opening the link …",
+      "invalidText": "Ask the family for a new link, or sign in with e-mail and password.",
+      "failed": "Could not open the link: {reason}",
+      "toLogin": "Sign in with e-mail"
+    },
+    "feed": {
+      "people": "Who do you want to see?",
+      "view": "Show",
+      "posts": "Posts",
+      "photos": "Photos",
+      "logout": "Sign out",
+      "photosOf": "Photos of {name}",
+      "noPeople": "Nobody to show yet",
+      "noPeopleText": "The family has not chosen who you can see yet.",
+      "noPosts": "No posts yet",
+      "noPostsText": "When the family shares something about {name}, it shows up here.",
+      "noPhotos": "No photos yet",
+      "prompt": "Write a greeting to {name}",
+      "about": "about {name}"
+    },
+    "post": {
+      "new": "New post about {name}",
+      "edit": "Edit the post",
+      "text": "Text",
+      "placeholder": "What would you like to say?",
+      "photos": "Photos",
+      "photosHint": "Up to 10 photos or videos.",
+      "share": "Share",
+      "save": "Save",
+      "empty": "Write something or add a photo.",
+      "shared": "The post is shared",
+      "saved": "Saved",
+      "failed": "Could not save the post: {reason}",
+      "deleteText": "The post and its comments disappear for the family too.",
+      "deleted": "The post is deleted"
+    },
+    "prefs": {
+      "open": "E-mail notifications",
+      "saved": "Saved"
+    }
   },
   "portalAdmin": {
     "title": "Guest portal",

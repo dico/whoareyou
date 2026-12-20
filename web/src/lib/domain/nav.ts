@@ -72,10 +72,16 @@ export const BARE_PATHS: readonly string[] = [SIGN_IN_PATH, INVITE_PATH, RESET_P
 
 /**
  * Pages for anyone with a link, without a login and without the app around them: a shared
- * wishlist (/w/<token>, routes/(public)) and the TV screen of Infoskjerm (/signage/<token>).
+ * wishlist (/w/<token>, routes/(public)), the TV screen of Infoskjerm (/signage/<token>), and
+ * the family portal (/portal, routes/portal), which has a guest login of its own.
  */
 export function isPublicPath(path: string): boolean {
-  return path.startsWith('/w/') || path.startsWith('/signage/');
+  return (
+    path.startsWith('/w/') ||
+    path.startsWith('/signage/') ||
+    path === '/portal' ||
+    path.startsWith('/portal/')
+  );
 }
 
 /** A sheet the + sheet opens where you are (QuickAdd), instead of going to a page. */

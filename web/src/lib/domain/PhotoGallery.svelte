@@ -13,24 +13,28 @@
   import Photo from '#lib/ui/Photo.svelte';
   import PhotoViewer from '#lib/ui/PhotoViewer.svelte';
 
+  /** A photo from the app's gallery, or the portal's (which has only the files). */
+  type Item = Pick<GalleryImage, 'file_path' | 'thumbnail_path'> &
+    Partial<Pick<GalleryImage, 'file_type' | 'post_uuid' | 'post_body' | 'comment_count'>>;
+
   let {
     images,
     title,
     postHref
   }: {
-    images: readonly GalleryImage[];
+    images: readonly Item[];
     title: string;
     /** Where the post a photo is on opens (its timeline with `?post=`). */
     postHref?: (postUuid: string) => string;
   } = $props();
 
-  const isVideo = (image: GalleryImage) => Boolean(image.file_type?.startsWith('video/'));
+  const isVideo = (image: Item) => Boolean(image.file_type?.startsWith('video/'));
   /** The still in the grid: a video's poster, otherwise the small picture. */
-  const still = (image: GalleryImage) =>
+  const still = (image: Item) =>
     isVideo(image)
       ? mediaUrl(image.thumbnail_path)
       : mediaUrl(image.thumbnail_path ?? image.file_path);
-  const textOf = (image: GalleryImage, max: number) =>
+  const textOf = (image: Item, max: number) =>
     image.post_body ? image.post_body.slice(0, max) : '';
 
   let open = $state(false);
@@ -72,7 +76,7 @@
 <PhotoViewer bind:open bind:index={at} {title} {photos}>
   {#snippet actions(index: number)}
     {@const image = images[index]}
-    {#if image && postHref}
+    {#if image?.post_uuid && postHref}
       <Button icon={MessageCircle} href={postHref(image.post_uuid)} onclick={() => (open = false)}>
         {image.comment_count ? t('timeline.post.openWithComments') : t('timeline.post.open')}
       </Button>

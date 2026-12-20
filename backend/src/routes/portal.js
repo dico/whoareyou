@@ -406,6 +406,16 @@ router.get('/contacts/:uuid/timeline', portalAuthenticate, async (req, res, next
         });
       }
     }
+    // A guest's post without a contact for the guest: their display name, as on comments
+    const guestIds = [...new Set(posts.filter(p => !p.author_contact_id && p.portal_guest_id).map(p => p.portal_guest_id))];
+    const guestNames = new Map(guestIds.length
+      ? (await db('portal_guests').whereIn('id', guestIds).select('id', 'display_name')).map(g => [g.id, g.display_name])
+      : []);
+    const authorOf = (p) => {
+      if (p.author_contact_id) return authorMap.get(p.author_contact_id) || null;
+      const guest = guestNames.get(p.portal_guest_id);
+      return guest ? { name: guest, avatar: null } : null;
+    };
 
     res.json({
       posts: posts.map(p => ({
@@ -414,7 +424,7 @@ router.get('/contacts/:uuid/timeline', portalAuthenticate, async (req, res, next
         reaction_count: p.reaction_count, reacted: p.reacted,
         reaction_names: p.reaction_names || [],
         comment_count: p.comment_count,
-        author: p.author_contact_id ? authorMap.get(p.author_contact_id) || null : null,
+        author: authorOf(p),
         is_own: p.portal_guest_id === req.portal.guestId,
       })),
       hasMore: posts.length === limit,

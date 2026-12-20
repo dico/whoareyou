@@ -50,6 +50,19 @@ export function plainText(body: string): string {
 
 export type Mention = { uuid: string; name: string };
 
+/** One comment as CommentThread shows it (a member's under a post, or the portal's). */
+export type CommentView = {
+  id: number;
+  body: string;
+  created_at: string;
+  /** The name shown. */
+  name: string;
+  avatar: string | null;
+  /** Where the name links (the person's page), when it is someone. */
+  href?: string | null;
+  canDelete: boolean;
+};
+
 /**
  * The composer's text with v1's markup: every «@Name» of someone picked becomes
  * @[uuid:Name]. Longer names first, so «@Ella Marie» wins over «@Ella».
