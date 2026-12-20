@@ -23,6 +23,7 @@ import {
   parseDay
 } from '#lib/ui/format.ts';
 import { fold, fullName } from './people.ts';
+import { nameMatch, nameWords, nearness } from './people-search.ts';
 
 // ── Mentions ────────────────────────────────────────────────────────────────
 
@@ -109,10 +110,6 @@ function tagWeight(p: DirectoryPerson, now: number): number {
   return count * 0.5 ** (days / TAG_HALF_LIFE);
 }
 
-/** 0 whom you have tagged, 1 your household and closest family, 2 «Nære» and «Følg», 3 the rest. */
-const nearness = (p: DirectoryPerson) =>
-  p.tagged_by_me ? 0 : p.inner ? 1 : p.family || p.followed ? 2 : 3;
-
 /**
  * People to suggest for «@query». Whose first name starts with it comes before whose other
  * names do (a last name, a nickname, «Lisbeth» in «Anne Lisbeth»). Then whom you tag most and
@@ -124,23 +121,12 @@ export function suggestPeople(
   max = 6,
   now = Date.now()
 ): DirectoryPerson[] {
-  const words = (name: string | null) =>
-    fold(name ?? '')
-      .split(/[\s-]+/)
-      .filter(Boolean);
-  // «roger k» finds Roger Karlsen: each word typed starts one of the names.
-  const terms = words(query);
-  /** 0 the first name starts with it, 1 another name does, null no match. */
-  const match = (p: DirectoryPerson): number | null => {
-    if (!terms.length) return 0;
-    const names = [...words(p.first_name), ...words(p.last_name), ...words(p.nickname)];
-    if (!terms.every((term) => names.some((w) => w.startsWith(term)))) return null;
-    return fold(p.first_name).startsWith(terms[0]) ? 0 : 1;
-  };
+  // «roger k» finds Roger Karlsen: each word typed starts one of the names (people-search.ts).
+  const terms = nameWords(query);
   return people
     .filter((p) => !p.deceased_date)
     .flatMap((p) => {
-      const how = match(p);
+      const how = nameMatch(p.first_name, [p.last_name, p.nickname], terms);
       return how === null ? [] : [{ p, how, near: nearness(p), weight: tagWeight(p, now) }];
     })
     .sort(

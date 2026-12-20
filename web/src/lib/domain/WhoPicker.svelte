@@ -5,7 +5,9 @@
   puts «Legg til «tekst»» last: a name that is nobody yet («Naboen», «Tante Berit»), kept as
   typed. Used for every recipient and giver on the gift pages, and for linking a typed giver.
   `first` is offered before the rest (the household, the occasion's list) and `names` are
-  names typed before. With `multiple` off a new pick takes the old one's place. `oneLine`
+  names typed before. The household, yourself included, is always there. A name is found and
+  ranked as everywhere (people-search.ts): each word typed starts a name, then ties to `near`
+  and to whoever is picked already (family, partner, a shared group), then how near you they are. With `multiple` off a new pick takes the old one's place. `oneLine`
   keeps the chips on one line, for a field in a row («Fra» beside «Gave» in «Fått»).
 -->
 <script lang="ts">
@@ -14,12 +16,15 @@
   import Users from '@lucide/svelte/icons/users';
   import { mediaUrl } from '#lib/api/media.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
+  import { familyQuery } from '#lib/api/queries/gifts.ts';
+  import { graphQuery } from '#lib/api/queries/relationships.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Avatar from '#lib/ui/Avatar.svelte';
   import Combobox from '#lib/ui/Combobox.svelte';
   import type { ComboChip } from '#lib/ui/combobox.ts';
   import type { Who } from './gift-plan.ts';
-  import { fold, fullName, shortName } from './people.ts';
+  import { fullName, shortName } from './people.ts';
+  import { nameMatch, nameWords, nearness, tiesTo } from './people-search.ts';
 
   let {
     label,
@@ -31,6 +36,7 @@
     allowNew = false,
     first = [],
     names = [],
+    near = [],
     exclude = [],
     hint,
     error,
@@ -51,6 +57,8 @@
     allowNew?: boolean;
     first?: readonly Who[];
     names?: readonly string[];
+    /** Contact uuids the pick is about (an occasion's honorees): their ties come first. */
+    near?: readonly string[];
     exclude?: readonly string[];
     hint?: string;
     error?: string;
@@ -65,20 +73,45 @@
   } = $props();
 
   const directory = createQuery(() => directoryQuery());
+  // The household, yourself too: the directory leaves you out, but you give and get gifts,
+  // and a guest may see you.
+  const family = createQuery(() => familyQuery());
 
-  const everyone = $derived.by((): Who[] => {
+  /** Someone to offer: their names to match, and how near they are to you (people-search.ts). */
+  type Entry = { w: Who; first: string; others: (string | null)[]; near: number };
+
+  const everyone = $derived.by((): Entry[] => {
     const d = directory.data;
     const seen: Record<string, true> = {};
-    const out: Who[] = [];
-    const push = (w: Who) => {
+    const out: Entry[] = [];
+    const push = (w: Who, first = w.name, others: (string | null)[] = [], near = 3) => {
       if (seen[w.uuid]) return;
       seen[w.uuid] = true;
-      out.push(w);
+      out.push({ w, first, others, near });
     };
-    for (const w of first) push(w);
-    for (const n of names) push({ type: 'name', uuid: `n:${n}`, name: n, avatar: null });
+    const byUuid = new Map((d?.people ?? []).map((p) => [p.uuid, p]));
+    for (const w of first) {
+      const p = byUuid.get(w.uuid);
+      push(w, p?.first_name ?? w.name, p ? [p.last_name, p.nickname] : [], 0);
+    }
+    for (const n of names) push({ type: 'name', uuid: `n:${n}`, name: n, avatar: null }, n, [], 0);
+    for (const m of family.data?.members ?? [])
+      if (m.linked_contact_uuid) {
+        const w: Who = {
+          type: 'contact',
+          uuid: m.linked_contact_uuid,
+          name: fullName(m),
+          avatar: m.avatar
+        };
+        push(w, m.first_name, [m.last_name], 1);
+      }
     for (const p of d?.people ?? [])
-      push({ type: 'contact', uuid: p.uuid, name: fullName(p), avatar: p.avatar });
+      push(
+        { type: 'contact', uuid: p.uuid, name: fullName(p), avatar: p.avatar },
+        p.first_name,
+        [p.last_name, p.nickname],
+        nearness(p)
+      );
     if (groups)
       for (const g of d?.groups ?? [])
         push({
@@ -91,17 +124,29 @@
     return out;
   });
 
+  // Whom the pick is about (the occasion's birthday child, who it is for, the givers picked
+  // already): their partner, family and classmates come first («Tor Magne Blix» after
+  // «Marianne Blix», before a Tor with no tie).
+  const anchors = $derived([
+    ...near,
+    ...value.flatMap((v) => (v.type === 'contact' ? [v.uuid] : []))
+  ]);
+  const graph = createQuery(() => ({ ...graphQuery(), enabled: anchors.length > 0 }));
+  const ties = $derived(tiesTo(anchors, graph.data, directory.data?.people ?? []));
+
   const options = $derived.by(() => {
-    const q = fold(query.trim());
-    if (!q) return [];
-    const words = q.split(/\s+/);
+    const terms = nameWords(query);
+    if (!terms.length) return [];
     const skip = new Set([...exclude, ...value.map((v) => v.uuid)]);
     return everyone
-      .filter((w) => !skip.has(w.uuid) && words.every((x) => fold(w.name).includes(x)))
-      .map((w, i) => ({ w, i, score: fold(w.name).startsWith(q) ? 0 : 1 }))
-      .sort((a, b) => a.score - b.score || a.i - b.i)
+      .flatMap((e, i) => {
+        if (skip.has(e.w.uuid)) return [];
+        const how = nameMatch(e.first, e.others, terms);
+        return how === null ? [] : [{ e, i, how, tie: ties.get(e.w.uuid) ?? 2 }];
+      })
+      .sort((a, b) => a.how - b.how || a.tie - b.tie || a.e.near - b.e.near || a.i - b.i)
       .slice(0, 8)
-      .map((o) => o.w);
+      .map((o) => o.e.w);
   });
 
   function pick(w: Who) {

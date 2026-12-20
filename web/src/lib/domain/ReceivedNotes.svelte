@@ -581,6 +581,7 @@
                 oneLine
                 first={listed}
                 names={typed}
+                near={[...s.to, ...honorees.map((h) => h.uuid)]}
                 bind:value={who}
                 bind:input={whoInput}
               />

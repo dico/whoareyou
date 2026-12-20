@@ -209,10 +209,12 @@
       allowNew={false}
       bind:value={linked}
     />
+    <!-- The linked person's family comes first: Teo's guest finds his father. -->
     <WhoPicker
       label={t('portalAdmin.fieldPeople')}
       hint={t('portalAdmin.fieldPeopleHint')}
       groups={false}
+      near={linked && 'person' in linked ? [linked.person.uuid] : []}
       bind:value={people}
     />
   </form>
