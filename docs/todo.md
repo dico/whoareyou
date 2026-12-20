@@ -37,6 +37,9 @@ The data and API are still there. Only the app pages are missing.
     - Phone: the bottom bar with the menu is missing, and the feed scrolls sideways (something is wider than the screen).
     - One feed for everyone the guest may see, instead of choosing a person with the chips at the top. Each post already says who it is about; the chips could stay as a filter.
   - **Wishlists and the portal belong together.** «Del ønskelister med lenke» (a plain link, no login) must stay, for those who only want the list. A guest's wishlists in the portal and those links should share one design, and one setting for whose lists someone may see, so the two don't drift apart.
+  - **Rights that let a guest take part (look into it, not decided).** A child like Teo may start with the portal only, not the whole app:
+    - **Own wishes:** a right to add and change their own wishlist from the portal. The gift secrecy must hold: the guest never sees who bought what.
+    - **Posts:** guests can already write posts and comments. Check that a photo a guest posts (Teo, or a grandparent) shows up on the info screen (`/settings/signage`, `domain/signage`, which picks posts by `visibility`), and decide whether it should.
 - **Photo book.** A print-ready PDF of timeline posts. The API (`/api/books`) and the saved books exist.
   - Next: the pages in v2, then server-side PDF (Puppeteer), then print profiles (Blurb, Bokfabrikken).
 - **MomentGarden import** (ZIP). The API (`/api/import`) exists, admin only. See [integrations.md](integrations.md).
