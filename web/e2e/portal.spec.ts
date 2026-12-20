@@ -96,6 +96,8 @@ async function fakePortal(page: Page, { signedIn }: { signedIn: boolean }) {
       if (path === `/contacts/${JONAS.uuid}/timeline`) {
         return route.fulfill({ json: { posts: [], hasMore: false } });
       }
+      if (path === `/contacts/${JONAS.uuid}/gallery`)
+        return route.fulfill({ json: { images: [] } });
       if (path === `/posts/${POST.uuid}/comments` && method === 'POST') {
         comments.push({
           id: comments.length + 1,
@@ -133,10 +135,15 @@ test.describe('the family portal', () => {
     await page.getByLabel('Passord').fill('hemmelig');
     await page.getByRole('button', { name: 'Logg inn' }).click();
     await expect(page).toHaveURL(/\/portal$/);
-    await expect(page.getByRole('heading', { name: 'Bestemor Vigdis' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Innlegg' })).toBeVisible();
     await expect(page.getByText('Første skoledag!')).toBeVisible();
-    // Nothing of the main app: no menus, and no member login asked for
-    await expect(page.getByRole('navigation')).toHaveCount(0);
+    // The app's frame with the portal's own menu: nothing of the main app, no search, no
+    // «Legg til», and no member login asked for
+    const menu = page.getByRole('navigation').first();
+    await expect(menu.getByRole('link')).toHaveText(['Innlegg', 'Bilder']);
+    await expect(page.getByRole('link', { name: 'Bestemor Vigdis' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Søk/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Legg til', exact: true })).toHaveCount(0);
     expect(state.sent.some((s) => s.path === '/auth/login')).toBe(true);
   });
 
@@ -192,6 +199,15 @@ test.describe('the family portal', () => {
     // Another person: their own (empty) timeline
     await people.getByRole('button', { name: 'Jonas' }).click();
     await expect(page.getByText('Ingen innlegg ennå')).toBeVisible();
+
+    // Bilder in the menu keeps the person chosen
+    await page.getByRole('navigation').first().getByRole('link', { name: 'Bilder' }).click();
+    await expect(page).toHaveURL(/\/portal\/photos$/);
+    await expect(people.getByRole('button', { name: 'Jonas' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.getByText('Ingen bilder ennå')).toBeVisible();
   });
 
   test('signs out after asking, and a signed-out guest lands on the sign-in', async ({ page }) => {
@@ -199,6 +215,10 @@ test.describe('the family portal', () => {
     await page.goto('/portal');
     await expect(page.getByText('Første skoledag!')).toBeVisible();
 
+    // «Logg ut» is on the guest's own page, behind their name
+    await page.getByRole('link', { name: 'Bestemor Vigdis' }).first().click();
+    await expect(page).toHaveURL(/\/portal\/me$/);
+    await expect(page.getByRole('button', { name: 'Varsler på e-post' })).toBeVisible();
     await page.getByRole('button', { name: 'Logg ut' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Logge ut?' });
     await dialog.getByRole('button', { name: 'Logg ut' }).click();

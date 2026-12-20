@@ -1,7 +1,8 @@
 <!--
   App frame: sidebar with labels (desktop), icon rail (tablet), top bar + bottom bar with + (phone).
   Holds search (Ctrl K and /), the «Legg til» sheet and the user. Generic: the app passes in the
-  links and actions, so this file knows nothing about whoareyou's menu.
+  links and actions, so this file knows nothing about whoareyou's menu. The family portal
+  (routes/portal) uses it too, without search and «Legg til».
   Design: _design/a-oversikt (proto.js + app.css "Shell").
 -->
 <script lang="ts">
@@ -23,7 +24,7 @@
     links,
     bottomLinks,
     secondaryLinks = [],
-    actions,
+    actions = [],
     user,
     title,
     back,
@@ -38,15 +39,16 @@
     bottomLinks: ShellLink[];
     /** Low in the sidebar (Varsler, Innstillinger). The first one is the bell in the phone's top bar. */
     secondaryLinks?: ShellLink[];
-    /** The «Legg til» sheet. */
-    actions: ShellAction[];
+    /** The «Legg til» sheet. None: no + in the menu or the bottom bar. */
+    actions?: ShellAction[];
     user?: ShellUser;
     /** Shown in the phone's top bar. */
     title: string;
     back?: BackLink | null;
     /** Fill the space beside the menu, without the page's width and margins (the tree). */
     bleed?: boolean;
-    onsearch: () => void;
+    /** Opens search. None: no search button and no Ctrl K. */
+    onsearch?: () => void;
     footer?: Snippet;
     children: Snippet;
   } = $props();
@@ -57,9 +59,12 @@
   let sideWidth = $state(SIDE_W);
   const bell = $derived(secondaryLinks[0]);
   const half = $derived(Math.ceil(bottomLinks.length / 2));
+  const canAdd = $derived(actions.length > 0);
+  const bottomCols = $derived(bottomLinks.length + (canAdd ? 1 : 0));
 
   // Ctrl K / ⌘K anywhere, and / when not typing, open search.
   function onkeydown(event: KeyboardEvent) {
+    if (!onsearch) return;
     const typing =
       event.target instanceof HTMLElement &&
       (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName));
@@ -104,21 +109,25 @@
       <img src={brand.logo} alt="" width="30" height="30" />
       <span>{brand.name}</span>
     </a>
-    <button type="button" class="side-search" onclick={onsearch}>
-      <Search />
-      <span class="text">{t('shell.search.open')}</span>
-      <kbd>Ctrl K</kbd>
-    </button>
+    {#if onsearch}
+      <button type="button" class="side-search" onclick={onsearch}>
+        <Search />
+        <span class="text">{t('shell.search.open')}</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+    {/if}
     <nav aria-label={t('shell.mainMenu')}>
       {#each links as link (link.href)}
         {@render navLink(link)}
       {/each}
     </nav>
-    <div class="nav-sep"></div>
-    <button type="button" class="nav-item" onclick={() => (adding = true)}>
-      <Plus />
-      <span class="text">{t('shell.add.title')}</span>
-    </button>
+    {#if canAdd}
+      <div class="nav-sep"></div>
+      <button type="button" class="nav-item" onclick={() => (adding = true)}>
+        <Plus />
+        <span class="text">{t('shell.add.title')}</span>
+      </button>
+    {/if}
     <div class="spacer"></div>
     {#each secondaryLinks as link (link.href)}
       {@render navLink(link)}
@@ -140,7 +149,9 @@
         <img class="logo" src={brand.logo} alt="" width="26" height="26" />
       {/if}
       <span class="title">{title}</span>
-      <IconButton icon={Search} label={t('shell.search.open')} onclick={onsearch} />
+      {#if onsearch}
+        <IconButton icon={Search} label={t('shell.search.open')} onclick={onsearch} />
+      {/if}
       {#if bell}
         <IconButton icon={bell.icon} label={bell.label} href={bell.href} badge={bell.count} />
       {/if}
@@ -155,18 +166,20 @@
     </main>
   </div>
 
-  <nav class="bottomnav" aria-label={t('shell.mainMenu')}>
+  <nav class="bottomnav" aria-label={t('shell.mainMenu')} style:--bottom-cols={bottomCols}>
     {#each bottomLinks.slice(0, half) as link (link.href)}
       {@render bottomLink(link)}
     {/each}
-    <button
-      type="button"
-      class="add"
-      aria-label={t('shell.add.title')}
-      onclick={() => (adding = true)}
-    >
-      <span class="fab"><Plus /></span>
-    </button>
+    {#if canAdd}
+      <button
+        type="button"
+        class="add"
+        aria-label={t('shell.add.title')}
+        onclick={() => (adding = true)}
+      >
+        <span class="fab"><Plus /></span>
+      </button>
+    {/if}
     {#each bottomLinks.slice(half) as link (link.href)}
       {@render bottomLink(link)}
     {/each}
@@ -491,7 +504,7 @@
       inset: auto 0 0;
       z-index: var(--z-bar);
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(var(--bottom-cols, 5), 1fr);
       align-items: center;
       height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom));
       padding-bottom: env(safe-area-inset-bottom);

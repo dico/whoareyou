@@ -82,16 +82,16 @@ Innstillinger → **Gjesteportal** (`/settings/portal`, household admins only; t
 
 ## Pages
 
-The guests' pages are in the SvelteKit app under `web/src/routes/portal/`, mobile-first. The root layout treats `/portal` as a public path (`nav.ts isPublicPath`): no menus, no member login, no realtime. The portal's own layout sends a guest whose login is gone to `/portal/login`.
+The guests' pages are in the SvelteKit app under `web/src/routes/portal/`, mobile-first. The root layout treats `/portal` as a public path (`nav.ts isPublicPath`): no app menus, no member login, no realtime. The portal's own layout sends a guest whose login is gone to `/portal/login`.
+
+**The frame:** the portal uses the app's own `AppShell`, with the portal's menu (`lib/domain/portal/portal-nav.ts`, `PORTAL_NAV`) and no search or «Legg til». Sign-in and share links (`PORTAL_BARE_PATHS`) have no frame. The guest's name sits where the member's does and leads to `/portal/me`. Why: guests get the look the family knows, and a new guest page (wishlists, the family tree) is one item in `PORTAL_NAV` plus one route. A page about one person wraps its content in `PortalPeople`: the chips (only with more than one person), loading, errors and «nobody yet», and the choice is kept between pages.
 
 - **Login** (`lib/api/portal.ts`): a client of its own, apart from the main app's (`lib/api/client.ts`, `auth.ts`). The access token is kept in memory only, never in storage. It is fetched with the `way_portal` cookie (`POST /auth/refresh`, header `X-Requested-With`) when a page loads and again on a 401, one request at a time. A 400, 401, 403 or 404 from refresh counts as signed out. Pictures need nothing: `<img src="/uploads/…">` sends `way_portal_media`. Reads and writes are in `lib/api/queries/portal.ts`, under the query key `['portal']`, which is cleared on sign-out.
 - **`/portal/login`:** e-mail and password (`SignInFrame` with the portal's own line). A browser that still has a login goes straight to `/portal`. Wrong details, a portal that is off (403 or 404) and too many tries (429) each have their own words.
 - **`/portal/s#<token>`:** a share link. The token is read from `location.hash` and taken out of the address at once (`replaceState`). It is sent in the body of `POST /auth/link`, then the guest goes on to `/portal`. A wrong or expired link says so and offers «Logg inn med e-post».
-- **`/portal`:** the feed.
-  - At the top: the guest's name, a bell for the e-mail digest choices (`PortalPrefsSheet`; only when the guest has an e-mail, and it says so when the admin has not turned e-mail on) and «Logg ut», which asks first.
-  - The people the guest may see, as chips (only with more than one), and «Innlegg | Bilder» for the chosen person.
-  - Innlegg: a box to write a greeting (`ComposerPrompt` with `who`). It opens `PortalPostSheet`: text and up to 10 photos or videos, about the person shown. Then the posts, 20 at a time with «Vis flere» (`PortalPost`: photos in `PhotoGrid`/`PhotoViewer`, hearts, comments through `PortalComments`, which draws them with the app's `CommentThread`). The guest's own posts have ⋯ with «Endre» (the text) and «Slett»; the guest may delete their own comments.
-  - Bilder: `PhotoGallery`.
+- **`/portal` (Innlegg, `PortalFeed`):** a box to write a greeting (`ComposerPrompt` with `who`). It opens `PortalPostSheet`: text and up to 10 photos or videos, about the person shown. Then the posts, 20 at a time with «Vis flere» (`PortalPost`: photos in `PhotoGrid`/`PhotoViewer`, hearts, comments through `PortalComments`, which draws them with the app's `CommentThread`). The guest's own posts have ⋯ with «Endre» (the text) and «Slett»; the guest may delete their own comments.
+- **`/portal/photos` (Bilder, `PortalPhotos`):** `PhotoGallery`.
+- **`/portal/me`:** the guest's name, «Varsler på e-post» (`PortalPrefsSheet`; only when the guest has an e-mail, and it says so when the admin has not turned e-mail on) and «Logg ut», which asks first.
 - A guest's post shows their display name as the writer when the guest has no contact of their own (the timeline's `author`).
 - Not built: the «add to home screen» banner v1 had.
 
