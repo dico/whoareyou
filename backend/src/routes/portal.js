@@ -20,7 +20,10 @@ import {
 import { storedExtension } from '../utils/upload-types.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
-import { CommentInput, PostPatch } from '../contracts.ts';
+import {
+  CommentInput, PortalLoginInput, PortalNotificationPrefsInput, PortalPostInput, PortalShareLinkInput,
+  PortalTimelineQuery, PostPatch,
+} from '../contracts.ts';
 import { findGuestPost, requireGuest } from '../domain/posts/access.ts';
 import {
   addComment, addMedia, createPost, deletePost, removeComment, toggleReaction, updatePost,
@@ -80,11 +83,8 @@ router.post('/auth/login', sameSite, async (req, res, next) => {
   try {
     await requirePortalOn();
 
-    const { email, password } = req.body ?? {};
-    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-      throw new AppError('Email and password required', 400);
-    }
-    const address = email.trim().toLowerCase();
+    const { email, password } = parse(PortalLoginInput, req.body);
+    const address = email.toLowerCase();
 
     const guest = await db('portal_guests').where({ email: address, is_active: true }).first();
     // A guest made for a share link has no password, and cannot sign in with one.
@@ -106,8 +106,7 @@ router.post('/auth/link', sameSite, async (req, res, next) => {
   try {
     await requirePortalOn();
 
-    const { token } = req.body ?? {};
-    if (typeof token !== 'string' || !token) throw new AppError('Token required', 400);
+    const { token } = parse(PortalShareLinkInput, req.body);
 
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const link = await db('portal_share_links')
@@ -245,9 +244,10 @@ router.get('/notification-prefs', portalAuthenticate, async (req, res, next) => 
 // switch is admin-controlled (portal-admin route).
 router.put('/notification-prefs', portalAuthenticate, async (req, res, next) => {
   try {
+    const input = parse(PortalNotificationPrefsInput, req.body);
     const updates = {};
-    if (req.body.new_post !== undefined) updates.notify_new_post = !!req.body.new_post;
-    if (req.body.new_comment !== undefined) updates.notify_new_comment = !!req.body.new_comment;
+    if (input.new_post !== undefined) updates.notify_new_post = input.new_post;
+    if (input.new_comment !== undefined) updates.notify_new_comment = input.new_comment;
     if (Object.keys(updates).length) {
       await db('portal_guests').where({ id: req.portal.guestId }).update(updates);
     }
@@ -326,8 +326,7 @@ router.get('/contacts/:uuid/timeline', portalAuthenticate, async (req, res, next
       throw new AppError('Contact not found', 404);
     }
 
-    const limit = Math.min(parseInt(req.query.limit) || 20, 50);
-    const offset = parseInt(req.query.offset) || 0;
+    const { limit, offset } = parse(PortalTimelineQuery, req.query);
 
     const posts = await db('posts')
       .where('posts.tenant_id', req.portal.tenantId)
@@ -352,7 +351,7 @@ router.get('/contacts/:uuid/timeline', portalAuthenticate, async (req, res, next
     // Enrich with media, contacts, reactions, comments
     for (const post of posts) {
       post.media = await db('post_media').where({ post_id: post.id })
-        .select('file_path', 'thumbnail_path', 'file_type', 'file_size')
+        .select('file_path', 'medium_path', 'thumbnail_path', 'file_type', 'file_size')
         .orderBy('sort_order');
 
       // Only return tagged contacts the guest has access to
@@ -428,9 +427,9 @@ router.get('/contacts/:uuid/timeline', portalAuthenticate, async (req, res, next
 // subscriber (source 'portal').
 router.post('/posts', portalAuthenticate, async (req, res, next) => {
   try {
-    const { body, contact_uuid } = req.body;
-    if (!body?.trim() && !req.body.has_media) throw new AppError('Post body is required', 400);
-    const post = await createPost(ctxFromRequest(req), { body: body || '', about_contact_uuid: contact_uuid });
+    const { body, contact_uuid, has_media } = parse(PortalPostInput, req.body);
+    if (!body.trim() && !has_media) throw new AppError('Post body is required', 400);
+    const post = await createPost(ctxFromRequest(req), { body, about_contact_uuid: contact_uuid });
     res.status(201).json({ post: { uuid: post.uuid, id: post.id } });
   } catch (err) { next(err); }
 });
