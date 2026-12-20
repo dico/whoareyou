@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { parse } from '../http/parse.ts';
+import { originAllowed } from '../http/refresh-cookie.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { ForbiddenError } from '../platform/errors.ts';
 import {
@@ -75,7 +76,9 @@ router.get('/links', wrap(async (ctx, req, res) => {
 
 // The answer's url holds the token after `#`, shown this once (docs/security.md principle 4)
 router.post('/links', wrap(async (ctx, req, res) => {
-  res.status(201).json(await createLink(ctx, parse(PortalAdminLinkInput, req.body)));
+  // The link points at the page the admin is on, when that is this site (dev has no CORS_ORIGIN).
+  const origin = req.headers.origin && originAllowed(req) ? req.headers.origin : undefined;
+  res.status(201).json(await createLink(ctx, parse(PortalAdminLinkInput, req.body), origin));
 }));
 
 router.delete('/links/:uuid', wrap(async (ctx, req, res) => {

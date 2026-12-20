@@ -28,14 +28,18 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** The guests' share-link page: the token is after `#`, so it never reaches a server log. */
 const LINK_PAGE = '/portal/s';
 
-/** The app's address: the first of CORS_ORIGIN's origins. */
-function appUrl(): string {
-  const first = (process.env.CORS_ORIGIN || 'http://whoareyou.local').split(',')[0] ?? '';
+/**
+ * The app's address: the page the admin is on (`origin`, when the route found it allowed:
+ * http/refresh-cookie.ts originAllowed), else the first of CORS_ORIGIN's origins (set in
+ * production). Dev has no CORS_ORIGIN, so there the admin's own address is what works.
+ */
+function appUrl(origin?: string): string {
+  const first = origin || (process.env.CORS_ORIGIN || 'http://whoareyou.local').split(',')[0] || '';
   return first.trim().replace(/\/$/, '');
 }
 
-export function portalLinkUrl(token: string): string {
-  return `${appUrl()}${LINK_PAGE}#${token}`;
+export function portalLinkUrl(token: string, origin?: string): string {
+  return `${appUrl(origin)}${LINK_PAGE}#${token}`;
 }
 
 type GuestRow = { id: number; uuid: string; email: string | null };
@@ -158,7 +162,8 @@ export async function updateGuest(anyCtx: Ctx, uuid: string, input: PortalAdminG
   await withTx(ctx, async (tx) => {
     if (Object.keys(changes).length) await tx('portal_guests').where({ id: guest.id }).update(changes);
     if (input.contact_uuids !== undefined) await setGuestContacts(ctx, tx, guest.id, input.contact_uuids);
-    if (input.is_active === false) await endSessions(tx, guest.id);
+    // Turned off, or a new password (as for members): every device signs in again.
+    if (input.is_active === false || input.password !== undefined) await endSessions(tx, guest.id);
   });
 }
 
@@ -188,7 +193,11 @@ export async function deleteGuest(anyCtx: Ctx, uuid: string): Promise<void> {
  * makes a guest named after the link). The token is in the answer's url, after `#`, and only
  * there: the table keeps its SHA-256.
  */
-export async function createLink(anyCtx: Ctx, input: PortalAdminLinkNew): Promise<PortalAdminLinkCreated> {
+export async function createLink(
+  anyCtx: Ctx,
+  input: PortalAdminLinkNew,
+  origin?: string
+): Promise<PortalAdminLinkCreated> {
   const ctx = await requireAdmin(anyCtx);
   const guest = input.portal_guest_uuid ? await findGuest(ctx, input.portal_guest_uuid) : null;
   const contactIds = guest ? null : await visibleIds(ctx, input.contact_uuids ?? [], 'contact_uuids');
@@ -207,7 +216,7 @@ export async function createLink(anyCtx: Ctx, input: PortalAdminLinkNew): Promis
       is_active: true
     });
   });
-  return { uuid, url: portalLinkUrl(token) };
+  return { uuid, url: portalLinkUrl(token, origin) };
 }
 
 /**

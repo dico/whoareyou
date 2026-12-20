@@ -166,6 +166,14 @@ describe('portal admin', () => {
     expect(link?.expires_at).not.toBeNull();
     expect(JSON.stringify(links)).not.toContain(token);
 
+    // The link points at the page the admin is on.
+    const here = await as(admin)
+      .post('/api/portal-admin/links')
+      .set('Origin', 'https://familien.example')
+      .send({ label: 'Her', contact_uuids: [ella] })
+      .expect(201);
+    expect(here.body.url).toMatch(/^https:\/\/familien\.example\/portal\/s#/);
+
     await as(admin).post('/api/portal-admin/links').send({ label: 'Tom' }).expect(400);
     await as(admin).delete(`/api/portal-admin/links/${created.uuid}`).expect(200);
     const after = (await as(admin).get('/api/portal-admin/links').expect(200)).body.links as { uuid: string }[];
@@ -207,5 +215,17 @@ describe('portal admin', () => {
 
     await as(admin).delete(`/api/portal-admin/guests/${uuid}`).expect(200);
     expect((await guestsOf(admin)).find((g) => g.uuid === uuid)).toBeUndefined();
+  });
+
+  it('a new password signs out all their devices', async () => {
+    const { uuid } = (
+      await as(admin)
+        .post('/api/portal-admin/guests')
+        .send({ display_name: 'Farmor', email: `farmor-${Date.now()}@test.local`, contact_uuids: [ella] })
+        .expect(201)
+    ).body;
+    await deviceFor(uuid);
+    await as(admin).put(`/api/portal-admin/guests/${uuid}`).send({ password: 'nytt-passord-123' }).expect(200);
+    expect((await guestsOf(admin)).find((g) => g.uuid === uuid)?.active_sessions).toBe(0);
   });
 });
