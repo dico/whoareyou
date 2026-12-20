@@ -9,7 +9,8 @@ Open work only. When something is done, delete it here and describe the result i
 - **Forms: errors for fields the form doesn't show.** When the server answers with `fields` for a field the form has no input for (e.g. `contact_uuid`), nothing is shown. About 12 forms. Fix it once, in `Field`/`FormError` handling, not per form.
 - **Cleanup → Relasjoner suggests a wrong «Snu» on some «Middels» rows.** Check the rule against the real data. The 20 «Høy» rows are right.
 - **Relationships: Agnes Andresen is stored as Robert's grandchild,** but is probably his grandmother. Check her, and whether others in the same branch are reversed (owner verifies in the browser).
-- **Browser extension: fill in contacts from LinkedIn and Facebook.** Built, and the owner is testing it. Next: more fields per site.
+- **Browser extension: fill in contacts from LinkedIn and Facebook.** Built, and the owner is testing it. Next: more fields per site, and the profile picture from Facebook in full size (it fetches a small one now; find out whether the page offers a larger URL).
+- **Person page: drop a photo straight on the profile picture.** Today the picture must be opened first (`ProfilePhotos`, which already takes a dropped file). Dropping on the large avatar in the page header should do the same: upload and make it the profile picture.
 - **Later:** a plain shopping list (groceries). Not discussed yet, and not the same as the gift list.
 
 ## Later (phase 8: pages that went with v1)
