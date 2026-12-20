@@ -277,14 +277,16 @@ export async function addReceived(anyCtx: Ctx, eventUuid: string, input: Receive
     const ids: number[] = [];
     for (const title of input.titles) {
       // Everything is a product: a typed title gets the product of that name.
-      const typed = product ? null : await productForTitle(ctx, tx, title);
+      // «Penger 1000» is the product Penger, with 1000 as the price.
+      const typed = product ? null : await productForTitle(ctx, tx, title, { amounts: true });
       if (typed?.made) emit('gift.product.changed', { uuid: typed.uuid });
       const uuid = uuidv4();
       const [id] = (await tx('gift_orders').insert({
         uuid,
         tenant_id: ctx.tenantId,
         event_id: event.id,
-        title,
+        title: typed?.amount?.title ?? title,
+        price: typed?.amount?.price ?? null,
         status: 'given',
         order_type: 'incoming',
         visibility: 'shared',

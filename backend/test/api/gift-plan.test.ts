@@ -79,8 +79,8 @@ describe('recipients', () => {
       {
         name: 'Jul i fjor',
         date: '2025-12-24',
-        gave: [{ title: 'Vinglass', price: '400.00', product_uuid: expect.any(String) }],
-        got: [{ title: 'Ullpledd', to: ['Ola'], product_uuid: expect.any(String) }]
+        gave: [{ title: 'Vinglass', price: '400.00', product_uuid: expect.any(String), amount: false }],
+        got: [{ title: 'Ullpledd', price: null, to: ['Ola'], product_uuid: expect.any(String), amount: false }]
       }
     ]);
   });
@@ -301,6 +301,21 @@ describe('Fått', () => {
     // v1's list still answers, with the new gift in it.
     const v1 = GiftOrderList.parse((await as(ola).get(`/api/gifts/orders?event_uuid=${event}`).expect(200)).body);
     expect(v1.orders.some((o) => o.uuid === uuid)).toBe(true);
+  });
+
+  it('«Penger 1000» is the amount product with its amount; «Lego 42100» stays a title', async () => {
+    const money = (await as(ola).post('/api/gifts/products').send({ name: 'Penger', is_amount: true }).expect(201)).body
+      .product.uuid as string;
+    const res = await received({ titles: ['penger 1 000', 'Gavekort sport 500 kr', 'Lego 42100'], recipient_uuids: [kari.contactUuid] }).expect(201);
+    const got = (await plan()).received.filter((g) => res.body.uuids.includes(g.uuid));
+    const byTitle = new Map(got.map((g) => [g.title, g]));
+    expect(byTitle.get('Penger')).toMatchObject({ product_uuid: money, price: '1000.00', amount: true });
+    expect(byTitle.get('Gavekort sport')).toMatchObject({ price: '500.00', amount: true });
+    expect(byTitle.get('Lego 42100')).toMatchObject({ price: null, amount: false });
+    // Each gift has its own amount: the product has no «last price».
+    const listed = (await as(ola).get('/api/gifts/products?search=Penger').expect(200)).body.products;
+    expect(listed.find((p: { uuid: string }) => p.uuid === money)).toMatchObject({ is_amount: true });
+    expect(listed.find((p: { uuid: string }) => p.uuid === money)).not.toHaveProperty('last_price');
   });
 
   it('needs a title list and checks the giver uuids', async () => {

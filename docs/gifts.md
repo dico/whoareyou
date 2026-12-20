@@ -24,6 +24,7 @@ How the gift part of the app works now. Who may see a gift is in [security-acces
 
 - **Gift** (`gift_orders`). `order_type` is `outgoing` («Vi gir», tab Gitt) or `incoming` («Vi får», tab Fått). Givers and receivers are people or groups (`gift_order_participants`).
 - **Everything is a product.** A typed title gets the product with that name, or a new one, when the gift or wish is saved. A product without its own price takes the last price paid («Sist betalt»).
+- **An amount** (`gift_products.is_amount`, «Gaven er et beløp» in «Endre produkt»): money or a gift card. Each gift has its own amount, so the product has no price and no «Sist betalt», and a gift's price never falls back to the product's. A list that shows no price beside the gift shows it in the name: «Penger (1 000 kr)» (`giftLabel`). A typed gift «Penger 1000» or «Gavekort 500 kr» is the amount product with that price (`splitAmount`, server side); without «kr» the name must already be an amount product, so «Lego 42100» stays a title. Why: most received gifts are money, and the amount was hidden in the gift's panel (the owner, 20 Dec 2026). Migration 126 marked the products called Penger, Kontanter or …gavekort….
 - **«Dere»** (us) are the household's members (`tenant_members`, also children without login). A gift is «fra dere» when it is outgoing or a member is a giver. A new outgoing gift is from all members until changed.
 - **Occasion** (`gift_events`): jul, a birthday and so on, with honorees and an optional `budget`. A received gift gets the occasion's date.
   - A birthday or a wedding must have its honorees («Hvem gjelder det?»); Christmas has none.
@@ -58,7 +59,8 @@ How the gift part of the app works now. Who may see a gift is in [security-acces
   - «Ta med fra tidligere år» lists everyone the household gave to in the last three years, latest first, with what they got. Add one with «Ta med», or all with «Ta med alle».
 - **Removing a recipient** deletes only the gifts and ideas you can see. The others stay without a row (`recipient_id` NULL), and you are not told they exist.
 - **Fått:**
-  - Incoming gifts. The product is optional, and a photo is enough.
+  - Incoming gifts. The product is optional, and a photo is enough. They have no status (they are «Gitt»), so the gift's panel shows none.
+  - The «Gave» field takes several gifts at once, separated by commas: «Penger 1000, Lego».
   - A card per household member (and the grown-ups together), each with «+ Legg til gave», and «Legg til mottaker» for someone else. An occasion with honorees (Teo's birthday) has only their card (one for a couple), first, and no «Legg til mottaker»: it is their day. Gifts someone else got there still show.
   - The giver is looked up among people and groups. An unknown name is stored as free text (`giver_name`) until it is linked.
   - Never secret.

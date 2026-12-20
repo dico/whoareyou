@@ -32,6 +32,7 @@ function gift(extra: Partial<GiftCard> = {}): GiftCard {
     price: null,
     image: null,
     product_uuid: null,
+    amount: false,
     event_uuid: null,
     from_wishlist: false,
     ours: false,

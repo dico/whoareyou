@@ -4,6 +4,7 @@ import {
   byGiver,
   byRecipient,
   familyFromText,
+  giftLabel,
   giftShop,
   giftTitle,
   giftValuesFor,
@@ -44,6 +45,7 @@ function got(uuid: string, title: string, extra: Partial<GiftCard> = {}): GiftCa
     price: null,
     image: null,
     product_uuid: null,
+    amount: false,
     event_uuid: 'e1',
     from_wishlist: false,
     ours: false,
@@ -184,5 +186,14 @@ describe('a shop link saved as the title', () => {
     expect(giftShop({ title: url, shop: null })).toBe('europris.no');
     expect(giftTitle({ title: 'Lego', image: null })).toBe('Lego');
     expect(giftShop({ title: 'Lego', shop: 'xxl.no' })).toBe('xxl.no');
+  });
+});
+
+describe('an amount (money, a gift card)', () => {
+  it('is shown with what it was, and other gifts as they are', () => {
+    const money = { title: 'Penger', image: null, amount: true, price: '1000.00' };
+    expect(giftLabel(money).replace(/\s/g, ' ')).toBe('Penger (1 000 kr)');
+    expect(giftLabel({ ...money, price: null })).toBe('Penger');
+    expect(giftLabel({ ...money, amount: false })).toBe('Penger');
   });
 });

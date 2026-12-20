@@ -93,7 +93,7 @@ export function suggestionLine(list: readonly { event_name: string | null }[]): 
 /** A gift in a product's history (its detail's `orders`) as a gift card, for the gift's panel. */
 export function orderGift(
   o: GiftProductDetail['orders'][number],
-  product: Pick<GiftProductDetail['product'], 'uuid' | 'image_url'>
+  product: Pick<GiftProductDetail['product'], 'uuid' | 'image_url' | 'is_amount'>
 ): GiftCard {
   return {
     uuid: o.uuid,
@@ -103,6 +103,7 @@ export function orderGift(
     price: o.price,
     image: product.image_url,
     product_uuid: product.uuid,
+    amount: product.is_amount,
     event_uuid: o.event_uuid,
     from_wishlist: false,
     ours: o.order_type === 'outgoing',

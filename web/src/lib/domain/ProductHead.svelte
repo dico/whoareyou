@@ -63,8 +63,9 @@
   const photos = $derived(picture ? [{ src: picture, alt: name }] : []);
   /** The gifts with it: a suggestion (no recipient yet) is not a gift. */
   const orders = $derived((detail?.orders ?? []).filter((o) => !isSuggestion(o)));
-  /** Without a price of its own: what the newest gift with a price cost. */
+  /** Without a price of its own: what the newest gift with a price cost. Not for an amount. */
   const lastPaid = $derived.by(() => {
+    if (product?.is_amount) return null;
     const o = orders.find((x) => x.price && Number(x.price) > 0);
     return o?.price ? { price: o.price, name: o.event_name ?? o.title } : null;
   });

@@ -115,7 +115,7 @@ Note: `post_media` includes `taken_at`, `latitude`, `longitude` for EXIF metadat
 |-------|---------|
 | `gift_events` | Events (Christmas, birthday, etc.) with auto-fill. `directions` enum (`both`/`incoming`/`outgoing`) controls which gift tabs the event shows — defaults to `incoming` for wedding/birthday and `both` for christmas/other. Legacy `honoree_contact_id` is kept in sync with the first row from `gift_event_honorees` for backwards compatibility. |
 | `gift_event_honorees` | Junction table mapping events to one or more honoree contacts. Used for weddings (bride+groom), joint birthdays, anniversaries. `position` controls display order. |
-| `gift_products` | Reusable product catalog with URL scraping |
+| `gift_products` | Reusable product catalog with URL scraping. `is_amount`: money or a gift card, each gift has its own amount ([gifts.md](gifts.md#concepts), migration 126) |
 | `gift_product_links` | Store links per product, after the product's own link (`gift_products.url`), in `position` order (migration 125) |
 | `gift_orders` | Gift registrations (from → to, status lifecycle) |
 | `gift_order_participants` | Multi-sender/receiver per gift. Each row has either `contact_id` OR `company_id` set (never both), so a gift can come from/go to a person or a group (e.g. "Fra jobben"). |

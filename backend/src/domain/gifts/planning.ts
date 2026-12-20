@@ -82,6 +82,7 @@ type OrderRow = {
   product_url: string | null;
   product_price: string | null;
   product_name: string | null;
+  product_amount: number | boolean | null;
 };
 
 /** A gift with its people and where it belongs. */
@@ -105,8 +106,15 @@ const ORDER_COLUMNS = [
   'gift_products.image_url as image',
   'gift_products.url as product_url',
   'gift_products.default_price as product_price',
-  'gift_products.name as product_name'
+  'gift_products.name as product_name',
+  'gift_products.is_amount as product_amount'
 ];
+
+/**
+ * What a gift cost: its own price, else its product's. An amount (money, a gift card) has only
+ * its own: the product's price is not what this one was.
+ */
+const priceOfGift = (g: OrderRow) => (g.product_amount ? g.price : (g.price ?? g.product_price));
 
 /** Imports wrote this when they had no name: not a title. */
 const NO_TITLE = /^(unknown gift|ukjent gave)$/i;
@@ -181,9 +189,10 @@ function toCard(g: Gift, family: ReadonlySet<number>): GiftCard {
     title: titleOf(g),
     status: g.status,
     order_type: g.order_type,
-    price: g.price ?? g.product_price,
+    price: priceOfGift(g),
     image: g.photo ?? g.image,
     product_uuid: g.product_uuid,
+    amount: Boolean(g.product_amount),
     event_uuid: g.event?.uuid ?? null,
     from_wishlist: g.fromWish,
     ours: g.order_type === 'outgoing' || g.people.giverIds.some((id) => family.has(id)),
@@ -445,7 +454,7 @@ const isBought = (status: GiftStatus) => stepOf(status) >= stepOf('reserved');
 const keysOf = (list: readonly GiftParticipant[]) =>
   list.map((p) => (p.type === 'contact' ? contactKey(p.uuid) : groupKey(p.uuid)));
 
-const priceOf = (g: Gift) => Number(g.price ?? g.product_price ?? 0);
+const priceOf = (g: Gift) => Number(priceOfGift(g) ?? 0);
 
 /**
  * GET /api/gifts/shopping: what is left to buy. The gifts at «Skal kjøpes» that the family gives,
@@ -741,12 +750,19 @@ async function pastWith(
     };
     for (const g of gifts) {
       if (g.order_type === 'outgoing' && keysOf(g.people.recipients).some((k) => keys.has(k))) {
-        entry(g)?.gave.push({ title: titleOf(g), price: g.price ?? g.product_price, product_uuid: g.product_uuid });
+        entry(g)?.gave.push({
+          title: titleOf(g),
+          price: priceOfGift(g),
+          product_uuid: g.product_uuid,
+          amount: Boolean(g.product_amount)
+        });
       } else if (g.order_type === 'incoming' && keysOf(g.people.givers).some((k) => keys.has(k))) {
         entry(g)?.got.push({
           title: titleOf(g),
+          price: priceOfGift(g),
           to: g.people.recipients.map(participantFirstName),
-          product_uuid: g.product_uuid
+          product_uuid: g.product_uuid,
+          amount: Boolean(g.product_amount)
         });
       }
     }

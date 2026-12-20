@@ -151,7 +151,7 @@ Each company/group includes:
 ### gifts.json
 Nested structure:
 - `events[]` — uuid, name, event_type, event_date, honoree_contact_uuid, notes
-- `products[]` — uuid, name, description, url, image_url, default_price, currency_code, links[]
+- `products[]` — uuid, name, description, url, image_url, default_price, currency_code, is_amount, links[]
 - `orders[]` — uuid, event_uuid, product_uuid, title, status, order_type, price, currency_code, notes, visibility, participants[]
 - `wishlists[]` — uuid, contact_uuid, name, is_default, visibility, items[]
 

@@ -332,6 +332,7 @@ export type ProductValues = {
   url?: string | null;
   image_url?: string | null;
   default_price?: number | null;
+  is_amount?: boolean;
 };
 
 /** A new product (no uuid) or a change to one. Answers with the uuid. */

@@ -2665,6 +2665,8 @@
       "notFound": "Product not found"
     },
     "lastPaid": "Last paid {price} ({name})",
+    "isAmount": "The gift is an amount (money, a gift card)",
+    "amount": "Amount",
     "plan": {
       "spentOf": "of {budget}",
       "budgetLeft": "{amount} left",

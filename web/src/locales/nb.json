@@ -2665,6 +2665,8 @@
       "notFound": "Fant ikke produktet"
     },
     "lastPaid": "Sist betalt {price} ({name})",
+    "isAmount": "Gaven er et beløp (penger, gavekort)",
+    "amount": "Beløp",
     "plan": {
       "spentOf": "av {budget}",
       "budgetLeft": "{amount} igjen",

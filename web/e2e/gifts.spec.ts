@@ -702,7 +702,14 @@ test('a new product with a picture from PhotoInput', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Lagre' }).click();
   await expect(sheet).toBeHidden();
   expect(sentTo('POST', '/api/gifts/products')).toEqual([
-    { name: 'Termokopp', default_price: null, url: null, description: null, image_url: null }
+    {
+      name: 'Termokopp',
+      default_price: null,
+      is_amount: false,
+      url: null,
+      description: null,
+      image_url: null
+    }
   ]);
   expect(sent.some((s) => s.path === '/api/gifts/products/pr-new/image')).toBe(true);
 });

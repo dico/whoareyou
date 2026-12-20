@@ -11,7 +11,7 @@ import type {
   RecipientMember
 } from '#contracts';
 import { intlLocale, t } from '#lib/i18n/i18n.svelte.ts';
-import { formatList } from '#lib/ui/format.ts';
+import { formatKroner, formatList } from '#lib/ui/format.ts';
 import { isUrl, nameFromUrl } from './gifts.ts';
 import { fold, fullName } from './people.ts';
 
@@ -467,6 +467,15 @@ export function giftTitle(g: Pick<GiftCard, 'title' | 'image'>): string {
   if (isUrl(g.title)) return nameFromUrl(g.title);
   return g.title || (g.image ? t('gifts.planner.got.photoOnly') : t('gifts.planner.untitled'));
 }
+
+/** An amount (money, a gift card) with what it was: «Penger (1 000 kr)». Others as they are. */
+export function withAmount(title: string, g: { amount: boolean; price: string | null }): string {
+  return g.amount && g.price ? `${title} (${formatKroner(g.price)})` : title;
+}
+
+/** A gift in a list that shows no price beside it: giftTitle, with the amount of an amount. */
+export const giftLabel = (g: Pick<GiftCard, 'title' | 'image' | 'amount' | 'price'>) =>
+  withAmount(giftTitle(g), g);
 
 /** The shop a gift is from («europris.no»): its product's link, or a link saved as the title. */
 export function giftShop(g: Pick<GiftCard, 'title' | 'shop'>): string | null {

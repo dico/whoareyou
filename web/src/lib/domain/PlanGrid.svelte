@@ -25,7 +25,7 @@
   import IconButton from '#lib/ui/IconButton.svelte';
   import Input from '#lib/ui/Input.svelte';
   import { giftVeil } from '#lib/ui/secret.svelte.ts';
-  import { STEPS, formatNumber, giftTitle, kroner, recipientName, stepLabel } from './gift-plan.ts';
+  import { STEPS, formatNumber, giftLabel, kroner, recipientName, stepLabel } from './gift-plan.ts';
   import { fold } from './people.ts';
 
   let {
@@ -131,7 +131,7 @@
     );
   });
 
-  const giftTitles = (r: PlanRecipient) => r.gifts.map(giftTitle).join(', ');
+  const giftTitles = (r: PlanRecipient) => r.gifts.map(giftLabel).join(', ');
   const lastGot = (r: PlanRecipient) =>
     r.past
       .find((o) => o.got.length)

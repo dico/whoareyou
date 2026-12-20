@@ -208,7 +208,9 @@ export const GiftProductInput = z.object({
   url: ShopUrl.optional(),
   image_url: OptionalText(2048).optional(),
   default_price: OptionalPrice.optional(),
-  currency_code: OptionalText(3).optional()
+  currency_code: OptionalText(3).optional(),
+  /** «Gaven er et beløp» (money, a gift card): each gift has its own amount. */
+  is_amount: z.boolean().optional()
 });
 export type GiftProductInput = z.infer<typeof GiftProductInput>;
 
@@ -407,6 +409,8 @@ export const GiftProduct = z.object({
   image_url: z.string().nullable(),
   default_price: Money.nullable(),
   currency_code: z.string(),
+  /** «Gaven er et beløp» (money, a gift card): shown with each gift's amount, no last_price. */
+  is_amount: Flag.default(false),
   created_at: Timestamp,
   /** In the list: how many gifts (that you may see) are this product. */
   gift_count: z.number().int().optional(),
@@ -639,6 +643,8 @@ export const GiftCard = z.object({
   /** The product's picture. */
   image: z.string().nullable(),
   product_uuid: z.string().nullable(),
+  /** The product is an amount (money, a gift card): the title is shown with the price. */
+  amount: z.boolean().default(false),
   event_uuid: z.string().nullable(),
   /** Chosen from the recipient's wishlist. */
   from_wishlist: z.boolean(),
@@ -689,10 +695,22 @@ export const PastOccasion = z.object({
   name: z.string(),
   date: z.string().nullable(),
   gave: z.array(
-    z.object({ title: z.string(), price: Money.nullable(), product_uuid: z.string().nullable() })
+    z.object({
+      title: z.string(),
+      price: Money.nullable(),
+      product_uuid: z.string().nullable(),
+      /** Money or a gift card: the price is shown with it. */
+      amount: z.boolean().default(false)
+    })
   ),
   got: z.array(
-    z.object({ title: z.string(), to: z.array(z.string()), product_uuid: z.string().nullable() })
+    z.object({
+      title: z.string(),
+      price: Money.nullable().default(null),
+      to: z.array(z.string()),
+      product_uuid: z.string().nullable(),
+      amount: z.boolean().default(false)
+    })
   )
 });
 export type PastOccasion = z.infer<typeof PastOccasion>;

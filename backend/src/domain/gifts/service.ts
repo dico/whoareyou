@@ -37,6 +37,7 @@ import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { secretWishIds, selfContactId, visibleOrders, visibleProducts } from './access.ts';
 import { findEvent, findProduct, findWishlist } from './queries.ts';
+import { splitAmount } from './amount.ts';
 import { isPastIdea } from './recipients.ts';
 
 type Tx = Knex.Transaction | typeof db;
@@ -137,23 +138,55 @@ export async function findVisibleOrder(ctx: MemberCtx, uuid: string): Promise<Or
 /**
  * The product named `title` that the caller can see (the same name, any case), or a new one.
  * Inside the gift's or the wish's transaction; says whether it was made.
+ *
+ * For a gift (`amounts`), «Penger 1000» is the amount product Penger with 1000 as the gift's
+ * price and «Penger» as its title (`splitAmount`); «Gavekort 500 kr» makes Gavekort an amount
+ * product if there is none.
  */
-export async function productForTitle(ctx: MemberCtx, tx: Tx, title: string) {
-  const found = (await tx('gift_products')
-    .modify(visibleProducts(ctx, await selfContactId(ctx)))
-    .whereRaw('LOWER(gift_products.name) = ?', [title.trim().toLowerCase()])
-    .orderBy('gift_products.id')
-    .first('gift_products.id', 'gift_products.uuid')) as { id: number; uuid: string } | undefined;
+export async function productForTitle(
+  ctx: MemberCtx,
+  tx: Tx,
+  title: string,
+  { amounts = false } = {}
+): Promise<{ id: number; uuid: string; made: boolean; amount?: { title: string; price: number } }> {
+  const selfId = await selfContactId(ctx);
+  const named = (name: string) =>
+    tx('gift_products')
+      .modify(visibleProducts(ctx, selfId))
+      .whereRaw('LOWER(gift_products.name) = ?', [name.trim().toLowerCase()])
+      .orderBy('gift_products.id');
+  const split = amounts ? splitAmount(title) : null;
+  if (split) {
+    const money = (await named(split.name)
+      .where('gift_products.is_amount', true)
+      .first('gift_products.id', 'gift_products.uuid', 'gift_products.name')) as
+      | { id: number; uuid: string; name: string }
+      | undefined;
+    // The gift is called what the product is («penger 500» → Penger).
+    if (money) return { id: money.id, uuid: money.uuid, made: false, amount: { title: money.name, price: split.price } };
+    if (split.kr) {
+      const amount = { title: split.name, price: split.price };
+      return { ...(await newProduct(ctx, tx, split.name, true)), made: true, amount };
+    }
+  }
+  const found = (await named(title).first('gift_products.id', 'gift_products.uuid')) as
+    | { id: number; uuid: string }
+    | undefined;
   if (found) return { ...found, made: false };
+  return { ...(await newProduct(ctx, tx, title, false)), made: true };
+}
+
+async function newProduct(ctx: MemberCtx, tx: Tx, name: string, isAmount: boolean) {
   const uuid = uuidv4();
   const [id] = (await tx('gift_products').insert({
     uuid,
     tenant_id: ctx.tenantId,
-    name: title.trim(),
+    name: name.trim(),
     currency_code: 'NOK',
+    is_amount: isAmount,
     created_by: ctx.userId
   })) as [number];
-  return { id, uuid, made: true };
+  return { id, uuid };
 }
 
 /** POST /api/gifts/products */
@@ -169,6 +202,7 @@ export async function createProduct(anyCtx: Ctx, input: GiftProductInput) {
     image_url: input.image_url ?? null,
     default_price: input.default_price ?? null,
     currency_code: input.currency_code ?? 'NOK',
+    is_amount: input.is_amount ?? false,
     created_by: ctx.userId
   };
   return withTx(ctx, async (tx, emit) => {
@@ -192,7 +226,7 @@ export async function updateProduct(anyCtx: Ctx, uuid: string, patch: GiftProduc
   const ctx = requireMember(anyCtx);
   const product = await findProduct(ctx, uuid);
   const changes: Record<string, unknown> = {};
-  for (const key of ['name', 'description', 'url', 'image_url', 'default_price', 'currency_code'] as const) {
+  for (const key of ['name', 'description', 'url', 'image_url', 'default_price', 'currency_code', 'is_amount'] as const) {
     if (patch[key] !== undefined) changes[key] = patch[key];
   }
   if (!Object.keys(changes).length) return;
@@ -434,17 +468,17 @@ export async function createOrder(anyCtx: Ctx, input: GiftOrderInput) {
   const status = input.status ?? 'idea';
   const uuid = uuidv4();
   return withTx(ctx, async (tx, emit) => {
-    const typed = product ? null : await productForTitle(ctx, tx, title);
+    const typed = product ? null : await productForTitle(ctx, tx, title, { amounts: true });
     if (typed?.made) emit('gift.product.changed', { uuid: typed.uuid });
     const [id] = (await tx('gift_orders').insert({
       uuid,
       tenant_id: ctx.tenantId,
       event_id: event?.id ?? null,
       product_id: product?.id ?? typed?.id ?? null,
-      title,
+      title: typed?.amount?.title ?? title,
       status,
       order_type: input.order_type ?? 'outgoing',
-      price: input.price ?? null,
+      price: input.price ?? typed?.amount?.price ?? null,
       currency_code: input.currency_code ?? 'NOK',
       notes: input.notes ?? null,
       // A given gift is history the family shares.

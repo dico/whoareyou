@@ -47,6 +47,7 @@
     byGiver,
     byRecipient,
     familyFromText,
+    giftLabel,
     giftTitle,
     giverLabel,
     normalName,
@@ -523,10 +524,10 @@
                     class="what"
                     href={resolve('/gifts/products/[uuid=uuid]', { uuid: g.product_uuid })}
                     onclick={giftPeekLink(g, at)}
-                    title={giftTitle(g)}
+                    title={giftLabel(g)}
                   >
                     <Thumb size="sm" src={mediaUrl(g.image)} />
-                    <span class="t">{giftTitle(g)}</span>
+                    <span class="t">{giftLabel(g)}</span>
                   </a>
                 {:else}
                   <button type="button" class="what" onclick={() => peekGift(g, at)}>

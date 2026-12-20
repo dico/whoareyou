@@ -117,6 +117,7 @@ describe('products', () => {
         image_url: null,
         default_price: null,
         currency_code: 'NOK',
+        is_amount: false,
         created_at: expect.any(String),
         gift_count: 0
       }

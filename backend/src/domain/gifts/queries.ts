@@ -189,7 +189,7 @@ export async function listProducts(
   const selfId = await selfContactId(ctx);
   const query = db('gift_products')
     .modify(visibleProducts(ctx, selfId))
-    .select('id', 'uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code', 'created_at')
+    .select('id', 'uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code', 'is_amount', 'created_at')
     .orderBy('name')
     .limit(limit);
   if (q.search) query.where('name', 'like', `%${q.search}%`);
@@ -231,8 +231,9 @@ export async function listProducts(
     .count({ n: 'gift_orders.id' })) as { product_id: number; n: number | string }[];
   const byId = new Map(counts.map((c) => [c.product_id, Number(c.n)]));
   // Without a price of its own: what the newest gift (that you may see) with a price cost, so a
-  // new idea of it is not «pris?» (ProductSheet says the same: «Sist betalt 119 kr»)
-  const unpriced = rows.filter((r) => r.default_price === null).map((r) => r.id);
+  // new idea of it is not «pris?» (ProductSheet says the same: «Sist betalt 119 kr»). Not an
+  // amount (money, a gift card): each gift has its own.
+  const unpriced = rows.filter((r) => r.default_price === null && !r.is_amount).map((r) => r.id);
   const paid = unpriced.length
     ? ((await db('gift_orders')
         .modify(visibleOrders(ctx, selfId))
@@ -247,6 +248,7 @@ export async function listProducts(
   return {
     products: rows.map(({ id, ...p }) => ({
       ...p,
+      is_amount: Boolean(p.is_amount),
       gift_count: byId.get(id) ?? 0,
       ...(lastPrice.has(id) ? { last_price: lastPrice.get(id) } : {})
     }))
@@ -331,7 +333,8 @@ export async function productDetail(anyCtx: Ctx, uuid: string): Promise<GiftProd
       url: product.url,
       image_url: product.image_url,
       default_price: product.default_price,
-      currency_code: product.currency_code
+      currency_code: product.currency_code,
+      is_amount: Boolean(product.is_amount)
     },
     links,
     orders: orders.map(({ id, ...o }) => {

@@ -2,8 +2,8 @@
   «Gaven» in a gift's panel (ProductPeek): the gift's own fields, changed in place under its
   product (the owner's note, 12 Dec: one place for the gift and the product), in a Fold that
   starts open. «Til» and «Fra» (WhoPicker, with «Hele husstanden» and each of them under
-  «Fra»), the status in the plan's steps (Idé → Skal kjøpes → Bestilt → Kjøpt → Pakket → Gitt), the
-  price and the notes. Opened on an occasion's page (`plan`: «Gitt» or «Fått»), the gift
+  «Fra»), the status in the plan's steps (Idé → Skal kjøpes → Bestilt → Kjøpt → Pakket → Gitt;
+  only for a gift the family gives), the price («Beløp» for money or a gift card) and the notes. Opened on an occasion's page (`plan`: «Gitt» or «Fått»), the gift
   belongs to that occasion and its side is known, so «Vi gir | Vi får» and «Anledning» are
   only there without one (a person page, a product's history). Sharing is not set by hand: a
   gift is shared with the household and hidden from a household recipient until it is given;
@@ -411,20 +411,23 @@
       />
     {/if}
 
-    <!-- Labelled like the fields around it; the steps are a group named «Status». -->
-    <div class="steps">
-      <span class="label" aria-hidden="true">{t('gifts.status')}</span>
-      <Segmented
-        label={t('gifts.status')}
-        value={step}
-        options={stepOptions}
-        onchange={setStep}
-        full
-      />
-    </div>
+    <!-- Labelled like the fields around it; the steps are a group named «Status». A gift the
+         family got has none: nothing is bought or wrapped (the owner, 20 Dec). -->
+    {#if form.direction === 'outgoing'}
+      <div class="steps">
+        <span class="label" aria-hidden="true">{t('gifts.status')}</span>
+        <Segmented
+          label={t('gifts.status')}
+          value={step}
+          options={stepOptions}
+          onchange={setStep}
+          full
+        />
+      </div>
+    {/if}
 
     <Input
-      label={t('gifts.price')}
+      label={gift.amount ? t('gifts.amount') : t('gifts.price')}
       bind:value={form.price}
       inputmode="decimal"
       optional

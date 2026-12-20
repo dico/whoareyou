@@ -431,7 +431,9 @@
                 <span class="faint">{t('gifts.planner.pastGot')}</span>
                 {#each o.got as g, i (i)}{#if i}{', '}{/if}{@render pastThing(
                     g
-                  )}{#if g.to.length}{' '}({t('gifts.planner.pastTo', {
+                  )}{#if g.amount && g.price}{' '}({formatNumber(
+                      Number(g.price)
+                    )}){/if}{#if g.to.length}{' '}({t('gifts.planner.pastTo', {
                       names: formatList(g.to)
                     })}){/if}{/each}
               {/if}

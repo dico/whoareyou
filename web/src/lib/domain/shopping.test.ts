@@ -10,6 +10,7 @@ const gift = (over: Partial<ShoppingGift>): ShoppingGift => ({
   price: '499.00',
   image: null,
   product_uuid: 'p1',
+  amount: false,
   event_uuid: null,
   from_wishlist: false,
   ours: true,

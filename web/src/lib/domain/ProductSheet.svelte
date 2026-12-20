@@ -9,7 +9,8 @@
   owner's Chrome extension instead (product-read.ts), with the page's pictures to choose from
   (ImageChoices). Only what is edited: who got it and who wishes for it are on the product's
   page (/gifts/products/<uuid>). Without a price of its own, the price is what the last gift
-  cost, and says so. The picture it has shows beside the name until a new one is picked.
+  cost, and says so. «Gaven er et beløp» (money, a gift card) has no price: each gift has its
+  own amount, shown with it («Penger (1 000 kr)»). The picture it has shows beside the name until a new one is picked.
   «Slett produkt» is the red button in the footer (Sheet `remove`).
 -->
 <script lang="ts">
@@ -28,6 +29,7 @@
   } from '#lib/api/queries/gifts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
+  import Checkbox from '#lib/ui/Checkbox.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import { formatKroner } from '#lib/ui/format.ts';
   import FormError from '#lib/ui/FormError.svelte';
@@ -75,6 +77,8 @@
 
   let name = $state('');
   let price = $state('');
+  /** «Gaven er et beløp» (money, a gift card): each gift has its own amount, so no price here. */
+  let isAmount = $state(false);
   let url = $state('');
   let description = $state('');
   let imageUrl = $state<string | null>(null);
@@ -100,6 +104,7 @@
   function reset() {
     name = '';
     price = '';
+    isAmount = false;
     url = '';
     description = '';
     imageUrl = null;
@@ -125,10 +130,11 @@
     if (!uuid || !p || filled === uuid) return;
     filled = uuid;
     name = p.name;
+    isAmount = p.is_amount;
     // Without a price of its own, what the last gift cost (said under the field).
     price = p.default_price
       ? String(Number(p.default_price))
-      : lastPaid
+      : lastPaid && !p.is_amount
         ? String(lastPaid.price)
         : '';
     url = p.url ?? '';
@@ -226,7 +232,8 @@
         uuid: uuid ?? undefined,
         values: {
           name: name.trim(),
-          default_price: priceOf(price),
+          default_price: isAmount ? null : priceOf(price),
+          is_amount: isAmount,
           // A product that is there changes its shops under «Butikklenker», at once
           ...(uuid ? {} : { url: url.trim() || null }),
           description: description.trim() || null,
@@ -237,7 +244,7 @@
         ? (await upload.mutateAsync({ uuid: saved, file: photo })).image_url
         : imageUrl;
       open = false;
-      const cost = priceOf(price);
+      const cost = isAmount ? null : priceOf(price);
       onsaved?.({
         uuid: saved,
         name: name.trim(),
@@ -310,19 +317,22 @@
           required
           autofocus={!uuid}
         />
-        <Input
-          label={t('gifts.price')}
-          bind:value={price}
-          inputmode="decimal"
-          optional
-          hint={lastPaid && priceOf(price) === lastPaid.price
-            ? t('gifts.lastPaid', {
-                price: formatKroner(String(lastPaid.price)),
-                name: lastPaid.name
-              })
-            : undefined}
-          error={errors.default_price}
-        />
+        {#if !isAmount}
+          <Input
+            label={t('gifts.price')}
+            bind:value={price}
+            inputmode="decimal"
+            optional
+            hint={lastPaid && priceOf(price) === lastPaid.price
+              ? t('gifts.lastPaid', {
+                  price: formatKroner(String(lastPaid.price)),
+                  name: lastPaid.name
+                })
+              : undefined}
+            error={errors.default_price}
+          />
+        {/if}
+        <Checkbox label={t('gifts.isAmount')} bind:checked={isAmount} />
       </div>
     </div>
     {#if choices.length > 1 && !photo}

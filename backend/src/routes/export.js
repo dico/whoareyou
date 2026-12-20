@@ -293,7 +293,7 @@ async function queryAllData(tenantId, surprises) {
     .select('id', 'uuid', 'name', 'event_type', 'event_date', 'honoree_contact_id', 'notes', 'budget');
   // Not the gifts that are a surprise for the one who exports (domain/gifts/access.ts)
   const giftProducts = (await db('gift_products').where({ tenant_id: tenantId })
-    .select('id', 'uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code'))
+    .select('id', 'uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code', 'is_amount'))
     .filter(p => !surprises.products.has(p.id));
   const giftProductLinks = await db('gift_product_links')
     .whereIn('product_id', giftProducts.map(p => p.id))
@@ -323,7 +323,7 @@ async function queryAllData(tenantId, surprises) {
     })),
     products: giftProducts.map(p => ({
       uuid: p.uuid, name: p.name, description: p.description, url: p.url, image_url: p.image_url,
-      default_price: p.default_price, currency_code: p.currency_code,
+      default_price: p.default_price, currency_code: p.currency_code, is_amount: Boolean(p.is_amount),
       links: giftProductLinks.filter(l => l.product_id === p.id).map(l => ({ store_name: l.store_name, url: l.url, price: l.price })),
     })),
     orders: giftOrders.map(o => ({
