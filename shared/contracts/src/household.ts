@@ -198,7 +198,7 @@ export type HouseholdSecurity = z.infer<typeof HouseholdSecurity>;
 /** PUT /api/auth/tenant/security (admins). Each address or range is checked. */
 export const HouseholdSecurityPatch = z.object({
   trusted_ip_ranges: z.string().max(2000).nullish(),
-  /** The family portal for this household (v1; v2 does not show it yet). */
+  /** The family portal for this household (Innstillinger → Gjesteportal, docs/portal.md). */
   portal_enabled: z.boolean().optional()
 });
 export type HouseholdSecurityPatch = z.infer<typeof HouseholdSecurityPatch>;

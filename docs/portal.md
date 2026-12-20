@@ -22,10 +22,10 @@ Grandparents receive a link (SMS/email), tap it, see their grandchildren growing
 3. JWT contains `portalGuestId` + `tenantId` + `contactIds`
 
 **Share Link** (no login):
-1. Admin creates a link (`/api/portal-admin`)
-2. Link format: `/portal/s/{48-byte-random-token}`
-3. Token validated → ephemeral session created → JWT issued
-4. Configurable expiry (7 days, 30 days, 1 year, permanent)
+1. Admin creates a link (`/api/portal-admin`), for a guest or for chosen people
+2. Link format: `/portal/s#{48-byte-random-token}` (after `#`, so the token never reaches a server log)
+3. Token validated → session created → JWT issued. A link for people makes its own guest (named after the link) on first use, and signs in as that guest from then on
+4. Expiry: 30 days, 90 days, 1 year or never
 
 ### Access Control
 ```
@@ -65,10 +65,20 @@ Portal middleware resolves:
 - `POST /posts/:uuid/comments` — add comment
 - `POST /posts/:uuid/reactions` — toggle reaction
 
-**Portal Admin** (`routes/portal-admin.js`):
-- Guest CRUD with contact access management
-- Share link CRUD with expiry options
-- Session oversight (view + revoke)
+**Portal Admin** (`routes/portal-admin.js` → `domain/portal/queries.ts` and `service.ts`): see «Admin» below.
+
+## Admin
+
+Innstillinger → **Gjesteportal** (`/settings/portal`, household admins only; the tile is hidden for others and the API answers 403). The API is `/api/portal-admin`, contracts in `shared/contracts/src/portal-admin.ts`; reads are in `domain/portal/queries.ts`, writes in `domain/portal/service.ts`, and both check the admin role again (`requireAdmin`).
+
+- **On/off for the household** (`tenants.portal_enabled`, saved through `PUT /api/auth/tenant/security`). `GET /settings` also says whether the portal is on in code and for the system (`available`); when it is not, the page says so and guests get nowhere whatever the household chooses.
+- **Guests:** name, linked person, who they see, last sign-in, and active or not. «Ny gjest» and «Endre» open one sheet (`PortalAdminGuestSheet`): Navn, E-post, Passord (optional; on edit, a new one replaces the old), «Kobles til person» (the guest as a person in the family) and «Hvem kan gjesten se». The ⋯ menu has Aktiver/Deaktiver, «Varsler på e-post» (the digest e-mail, on or off; needs an e-mail), «Lag delingslenke» and «Slett gjest».
+  - A password needs an e-mail. An e-mail belongs to one guest across all households, since the sign-in looks guests up by e-mail alone (409 otherwise).
+  - People the admin cannot see right now (sensitive, outside sensitive mode) are not shown and are kept when the guest is saved.
+  - **Deactivating or deleting a guest signs out all their devices.** Deleting also revokes their links; their comments and hearts go with them, posts they wrote stay.
+  - Guests a link made for itself show «Via delingslenke».
+- **Share links:** «Ny lenke» (label, people, expiry; from a guest's ⋯ the link is for that guest). The link is shown once, with «Kopier lenken»: the server keeps only the SHA-256 of the token. The list shows label, people, last used and expiry (expired ones are marked). «Trekk tilbake» stops the link; a link for people also deactivates the guest it made and signs out its devices, while a guest's own link leaves the guest and their devices alone (sign them out under «Tilkoblede enheter»).
+- **Tilkoblede enheter:** each live guest session with guest, device, IP address with country, and last active, and «Logg ut» per device.
 
 ## Pages
 

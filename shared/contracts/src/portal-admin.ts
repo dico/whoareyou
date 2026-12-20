@@ -13,7 +13,10 @@ export const PortalAdminPerson = z.object({
 export type PortalAdminPerson = z.infer<typeof PortalAdminPerson>;
 
 /** Who a link or a device belongs to. */
-export const PortalAdminGuestRef = z.object({ uuid: z.string(), name: z.string() });
+export const PortalAdminGuestRef = z.object({
+  uuid: z.string(),
+  name: z.string()
+});
 export type PortalAdminGuestRef = z.infer<typeof PortalAdminGuestRef>;
 
 /** GET /api/portal-admin/settings: whether guests get in. */
@@ -46,7 +49,9 @@ export const PortalAdminGuest = z.object({
 });
 export type PortalAdminGuest = z.infer<typeof PortalAdminGuest>;
 
-export const PortalAdminGuests = z.object({ guests: z.array(PortalAdminGuest) });
+export const PortalAdminGuests = z.object({
+  guests: z.array(PortalAdminGuest)
+});
 export type PortalAdminGuests = z.infer<typeof PortalAdminGuests>;
 
 const uuids = z.array(z.string().max(36)).max(500);
@@ -143,7 +148,10 @@ export type PortalAdminLinkInput = z.input<typeof PortalAdminLinkInput>;
 export type PortalAdminLinkNew = z.output<typeof PortalAdminLinkInput>;
 
 /** The new link. Its secret is after `#` and is shown only now: the server keeps a hash. */
-export const PortalAdminLinkCreated = z.object({ uuid: z.string(), url: z.string() });
+export const PortalAdminLinkCreated = z.object({
+  uuid: z.string(),
+  url: z.string()
+});
 export type PortalAdminLinkCreated = z.infer<typeof PortalAdminLinkCreated>;
 
 /** A device a guest is signed in on. */
@@ -161,5 +169,7 @@ export const PortalAdminSession = z.object({
 export type PortalAdminSession = z.infer<typeof PortalAdminSession>;
 
 /** GET /api/portal-admin/sessions: live sessions, the latest activity first. */
-export const PortalAdminSessions = z.object({ sessions: z.array(PortalAdminSession) });
+export const PortalAdminSessions = z.object({
+  sessions: z.array(PortalAdminSession)
+});
 export type PortalAdminSessions = z.infer<typeof PortalAdminSessions>;

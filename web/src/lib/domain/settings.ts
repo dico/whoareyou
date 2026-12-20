@@ -1,12 +1,13 @@
 // The settings sections: the hub shows them as tiles, each in its own colour, and on a
 // computer the settings pages show them as a menu beside the page. The household and its
-// members and AI access are for admins; circles, labels, the bin, clean-up (Opprydding) and export for whoever the
-// household's roles let (lib/domain/permissions.ts); system administration for system
-// admins. The family portal, the photo book and the MomentGarden import are still in v1
-// (phase 8).
+// members, the family portal (Gjesteportal) and AI access are for admins; circles, labels,
+// the bin, clean-up (Opprydding) and export for whoever the household's roles let
+// (lib/domain/permissions.ts); system administration for system admins. The photo book and
+// the MomentGarden import have no page yet (phase 8).
 import type { Component } from 'svelte';
 import Bell from '@lucide/svelte/icons/bell';
 import Bot from '@lucide/svelte/icons/bot';
+import DoorOpen from '@lucide/svelte/icons/door-open';
 import House from '@lucide/svelte/icons/house';
 import Puzzle from '@lucide/svelte/icons/puzzle';
 import Server from '@lucide/svelte/icons/server';
@@ -31,6 +32,7 @@ export type SettingsPath =
   | '/settings/extension'
   | '/settings/ai-access'
   | '/settings/household'
+  | '/settings/portal'
   | '/settings/circles'
   | '/settings/labels'
   | '/settings/trash'
@@ -103,6 +105,14 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     desc: 'household.pageDesc',
     icon: House,
     tone: 'teal',
+    admin: true
+  },
+  {
+    path: '/settings/portal',
+    label: 'portalAdmin.title',
+    desc: 'portalAdmin.desc',
+    icon: DoorOpen,
+    tone: 'blue',
     admin: true
   },
   {
