@@ -320,6 +320,10 @@ describe('Fått', () => {
     const amounts = (await as(ola).get('/api/gifts/products?amount=1').expect(200)).body.products as { name: string; is_amount: boolean }[];
     expect(amounts.map((p) => p.name)).toEqual(expect.arrayContaining(['Penger', 'Gavekort sport']));
     expect(amounts.every((p) => p.is_amount)).toBe(true);
+    // The most given amount comes first, ahead of the alphabet
+    await received({ titles: ['Penger 200'], recipient_uuids: [kari.contactUuid] }).expect(201);
+    const ranked = (await as(ola).get('/api/gifts/products?amount=1&limit=1').expect(200)).body.products as { name: string }[];
+    expect(ranked.map((p) => p.name)).toEqual(['Penger']);
   });
 
   it('needs a title list and checks the giver uuids', async () => {

@@ -186,15 +186,17 @@ export async function listProducts(
 ): Promise<{ products: GiftProduct[] }> {
   const ctx = requireMember(anyCtx);
   const limit = Math.min(Number.parseInt(q.limit ?? '') || 50, 200);
+  const amounts = q.amount === '1';
   const selfId = await selfContactId(ctx);
+  // The amounts are sorted by use below, so all of them are read before the limit applies
   const query = db('gift_products')
     .modify(visibleProducts(ctx, selfId))
     .select('id', 'uuid', 'name', 'description', 'url', 'image_url', 'default_price', 'currency_code', 'is_amount', 'created_at')
     .orderBy('name')
-    .limit(limit);
+    .limit(amounts ? 200 : limit);
   if (q.search) query.where('name', 'like', `%${q.search}%`);
   // ?amount=1: the amounts only (money, gift cards), offered when a number is typed as a gift
-  if (q.amount === '1') query.where('is_amount', true);
+  if (amounts) query.where('is_amount', true);
   if (q.url) {
     const bare = q.url.trim().replace(/\/+$/, '');
     const urls = [bare, `${bare}/`];
@@ -232,6 +234,11 @@ export async function listProducts(
     .select('gift_orders.product_id')
     .count({ n: 'gift_orders.id' })) as { product_id: number; n: number | string }[];
   const byId = new Map(counts.map((c) => [c.product_id, Number(c.n)]));
+  // The amounts the family gives most come first (Penger before thirty gift cards), then by name
+  if (amounts) {
+    rows.sort((a, b) => (byId.get(b.id) ?? 0) - (byId.get(a.id) ?? 0));
+    rows.splice(limit);
+  }
   // Without a price of its own: what the newest gift (that you may see) with a price cost, so a
   // new idea of it is not «pris?» (ProductSheet says the same: «Sist betalt 119 kr»). Not an
   // amount (money, a gift card): each gift has its own.

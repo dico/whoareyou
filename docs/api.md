@@ -260,7 +260,7 @@ Products (CRUD, URL scraping, images), events (CRUD, auto-fill), orders (CRUD, s
 
 Gift history is ordered by when the gift belongs, not when it was registered: `COALESCE(event date, created_at)` newest first. Imported history is registered years after the event, so `created_at` alone would put old Christmases on top.
 - `GET /api/gifts/orders?contact_uuid=&status=&type=&event_uuid=&limit=` — each order includes `event_uuid`, `event_name`, `event_date`. `limit` defaults to 50, max 1000 (a contact's full history).
-- `GET /api/gifts/products?search=&url=&amount=1&limit=` — `amount=1`: only the amounts (money, gift cards), for «300» typed as a gift.
+- `GET /api/gifts/products?search=&url=&amount=1&limit=` — `amount=1`: only the amounts (money, gift cards), for «300» typed as a gift, the most given first.
 - `GET /api/gifts/products/:uuid` → `{ product, links, orders, wishlist_items }` — `orders` (the product's gift history) include `notes`, `event_uuid`, `event_name`, `event_date`.
 - `PUT /api/gifts/orders/:uuid` `{ product_uuid, title, … }` — relinks that one gift to another product (used by «Bytt produkt»); other gifts with the old product are untouched.
 
