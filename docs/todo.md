@@ -5,6 +5,7 @@ Open work only. When something is done, delete it here and describe the result i
 ## From the owner (open)
 
 - **Gifts: a list to take to the shops (sketch first).** Planning works on a PC, but there is no compact view of all recipients and what to buy when out shopping.
+- **Gifts, Fått: «Legg til en gave til» from the same givers.** After a gift is saved, the next one needs «Fra» typed again before it groups with the first (e.g. Synnøve og Magne Stjern: Penger, then one more). Suggested: a «+ Gave» action on the giver group (or ⋯ on the gift) that opens the quick row with «Fra» filled in; alternatively keep «Fra» after saving (offered on 20 Dec, not decided). The quick row is in `ReceivedNotes`.
 - **Forms: errors for fields the form doesn't show.** When the server answers with `fields` for a field the form has no input for (e.g. `contact_uuid`), nothing is shown. About 12 forms. Fix it once, in `Field`/`FormError` handling, not per form.
 - **Cleanup → Relasjoner suggests a wrong «Snu» on some «Middels» rows.** Check the rule against the real data. The 20 «Høy» rows are right.
 - **Relationships: Agnes Andresen is stored as Robert's grandchild,** but is probably his grandmother. Check her, and whether others in the same branch are reversed (owner verifies in the browser).
