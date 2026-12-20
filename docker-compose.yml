@@ -37,6 +37,8 @@ services:
       # The reverse proxy in front (whoareyou.dev.krokenlab.no: Nginx Proxy Manager on KrokenProd, seen
       # from its LAN address, 192.168.1.230). Set it in .env; docs/security-network.md «Client IP».
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
+      # The family portal is on in dev; prod stays off until the owner says (docs/portal.md).
+      - PORTAL_ENABLED=${PORTAL_ENABLED:-true}
       - TZ=Europe/Oslo
     extra_hosts:
       - "host.docker.internal:host-gateway"

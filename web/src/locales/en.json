@@ -3380,7 +3380,7 @@
       "registration": "Open registration",
       "registrationHint": "Lets anyone make a new household through the API. The app has no page for it: new households are made under Households.",
       "portal": "Family portal",
-      "portalHint": "Guests such as grandparents, in households that turn it on. The portal's pages come later.",
+      "portalHint": "Guests such as grandparents, in households that turn it on under Settings → Guest portal.",
       "saved": "Saved"
     },
     "email": {

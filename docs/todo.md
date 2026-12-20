@@ -15,8 +15,8 @@ Open work only. When something is done, delete it here and describe the result i
 
 The data and API are still there. Only the app pages are missing.
 
-- **Family portal.** Guests (grandparents) see a shared timeline, through a login or a share link. It is switched off in code (`PORTAL_ENABLED`) until the pages exist. See [portal.md](portal.md).
-  - When built: guest e-mail digests exist (`services/portal-notification-email.js`). Admins turn them on per guest (Innstillinger → Gjesteportal). Add the guest's own preferences, then push (`portal_push_subscriptions`), and wishlists for the children a guest may see.
+- **Family portal.** The pages and the admin page exist ([portal.md](portal.md)); on in dev, off in prod (`PORTAL_ENABLED`) until the owner has tried it.
+  - Next, as the owner tries it with a guest (Teo): per-guest rights (timeline, wishlists, family tree), wishlists for the children a guest may see (with the gift secrecy of share links), a family tree of the guest's people only, push (`portal_push_subscriptions`), and the «add to home screen» banner v1 had.
 - **Photo book.** A print-ready PDF of timeline posts. The API (`/api/books`) and the saved books exist.
   - Next: the pages in v2, then server-side PDF (Puppeteer), then print profiles (Blurb, Bokfabrikken).
 - **MomentGarden import** (ZIP). The API (`/api/import`) exists, admin only. See [integrations.md](integrations.md).

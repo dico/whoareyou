@@ -3380,7 +3380,7 @@
       "registration": "Åpen registrering",
       "registrationHint": "Lar hvem som helst lage en ny husstand gjennom API-et. Appen har ingen side for det: nye husstander lages under Husstander.",
       "portal": "Familieportalen",
-      "portalHint": "Gjester som besteforeldre, i husstander som slår den på. Sidene for portalen kommer senere.",
+      "portalHint": "Gjester som besteforeldre, i husstander som slår den på under Innstillinger → Gjesteportal.",
       "saved": "Lagret"
     },
     "email": {

@@ -39,7 +39,7 @@ Portal middleware resolves:
 ```
 
 ### Controls
-- **Switch in code**: `PORTAL_ENABLED` (env, `config.portal.enabled`), **off by default**. See «Off until phase 8» below.
+- **Switch in code**: `PORTAL_ENABLED` (env, `config.portal.enabled`), **off by default**, on in dev. See «The switch in code» below.
 - **Global toggle**: `system_settings.portal_enabled` — system admin
 - **Tenant toggle**: `tenants.portal_enabled` — household admin
 - **Per-guest deactivation**
@@ -75,9 +75,9 @@ Innstillinger → **Gjesteportal** (`/settings/portal`, household admins only; t
 - **Guests:** name, linked person, who they see, last sign-in, and active or not. «Ny gjest» and «Endre» open one sheet (`PortalAdminGuestSheet`): Navn, E-post, Passord (optional; on edit, a new one replaces the old), «Kobles til person» (the guest as a person in the family) and «Hvem kan gjesten se». The ⋯ menu has Aktiver/Deaktiver, «Varsler på e-post» (the digest e-mail, on or off; needs an e-mail), «Lag delingslenke» and «Slett gjest».
   - A password needs an e-mail. An e-mail belongs to one guest across all households, since the sign-in looks guests up by e-mail alone (409 otherwise).
   - People the admin cannot see right now (sensitive, outside sensitive mode) are not shown and are kept when the guest is saved.
-  - **Deactivating or deleting a guest signs out all their devices.** Deleting also revokes their links; their comments and hearts go with them, posts they wrote stay.
+  - **Deactivating or deleting a guest, or giving them a new password, signs out all their devices** (as a new password does for members). Deleting also revokes their links; their comments and hearts go with them, posts they wrote stay.
   - Guests a link made for itself show «Via delingslenke».
-- **Share links:** «Ny lenke» (label, people, expiry; from a guest's ⋯ the link is for that guest). The link is shown once, with «Kopier lenken»: the server keeps only the SHA-256 of the token. The list shows label, people, last used and expiry (expired ones are marked). «Trekk tilbake» stops the link; a link for people also deactivates the guest it made and signs out its devices, while a guest's own link leaves the guest and their devices alone (sign them out under «Tilkoblede enheter»).
+- **Share links:** «Ny lenke» (label, people, expiry; from a guest's ⋯ the link is for that guest). The link points at the address the admin is on (the request's `Origin`, when it is this site), else the first of `CORS_ORIGIN`. It is shown once, with «Kopier lenken»: the server keeps only the SHA-256 of the token. The list shows label, people, last used and expiry (expired ones are marked). «Trekk tilbake» stops the link; a link for people also deactivates the guest it made and signs out its devices, while a guest's own link leaves the guest and their devices alone (sign them out under «Tilkoblede enheter»).
 - **Tilkoblede enheter:** each live guest session with guest, device, IP address with country, and last active, and «Logg ut» per device.
 
 ## Pages
@@ -95,16 +95,16 @@ The guests' pages are in the SvelteKit app under `web/src/routes/portal/`, mobil
 - A guest's post shows their display name as the writer when the guest has no contact of their own (the timeline's `author`).
 - Not built: the «add to home screen» banner v1 had.
 
-### Off until phase 8
+### The switch in code
 
-Until the pages are back, the portal is off in code: `config.portal.enabled` (`backend/src/config/index.js`), from the environment variable `PORTAL_ENABLED`, is off unless it is `true`. While it is off:
+`config.portal.enabled` (`backend/src/config/index.js`), from the environment variable `PORTAL_ENABLED`, is off unless it is `true`. Dev has it on (`docker-compose.yml`). Prod stays off until the owner has tried the portal on dev and says so; then `PORTAL_ENABLED=true` goes into prod's environment. While it is off:
 - Every route under `/api/portal` answers 404, the logins (`/auth/login`), share links (`/auth/link`) and `/auth/refresh` too (`routes/portal.js`).
 - `portalAuthenticate` (`middleware/portal-auth.js`) answers 404, so a portal token opens nothing, and the portal's fallback on `/uploads` (`app.js`) lets no guest in (401).
 - No digest e-mails go to guests (`services/portal-notification-email.js`), since they link to the portal.
 - The data (`portal_guests`, `portal_guest_contacts`, `portal_share_links`, `portal_sessions`, guests' posts, comments and hearts) is kept, and `/api/portal-admin` (household admins) still works.
-- Links already sent (`/portal`, `/portal/s/<token>`) open the app's sign-in screen, where guests cannot sign in («Fant ikke siden» for a member who is signed in).
+- The portal's pages load, but sign-in and share links answer that the portal is off.
 
-The system admin's toggle (Innstillinger → Systemadministrasjon → Innlogging) and the household's (`tenants.portal_enabled`) only count when the switch is on. Phase 8 turns it on (`PORTAL_ENABLED=true` in the compose file, or the default changed) together with the pages. Tests that use the portal set `config.portal.enabled = true` (`backend/test/api/post-notifications.test.ts`, `portal-off.test.ts`).
+The system admin's toggle (Innstillinger → Systemadministrasjon → Innlogging) and the household's (`tenants.portal_enabled`) only count when the switch is on. Tests that use the portal set `config.portal.enabled = true` (`backend/test/api/post-notifications.test.ts`, `portal-off.test.ts`).
 
 ## Database Tables
 

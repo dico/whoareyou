@@ -38,7 +38,7 @@ A token-based, read-only display for a TV (`/signage/<token>`), allowed in frame
 
 ## Family portal
 
-**Switched off in code** (`PORTAL_ENABLED`, `config.portal.enabled`, default off) until the app has portal pages ([todo.md](todo.md)). While it is off:
+**A switch in code** (`PORTAL_ENABLED`, `config.portal.enabled`, default off): on in dev, off in prod until the owner says ([portal.md](portal.md#the-switch-in-code)). While it is off:
 - Every `/api/portal` route and `portalAuthenticate` answer 404.
 - The `/uploads` fallback lets no guest in.
 - Guests get no digest e-mails.
