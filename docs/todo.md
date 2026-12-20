@@ -15,6 +15,12 @@ Open work only. When something is done, delete it here and describe the result i
   - **Profile pictures:** a couple's or family photo can be the profile picture of several people. Each person gets their own crop (their tag's box), and the photo is not uploaded again for each.
   - **Post photos:** the photos in a post (a birthday) can be tagged too, so they can be found from the person's page.
   - **On the person page:** keep the two apart. The profile pictures come first in the viewer, and the photos the person is tagged in come after them (or in a view of their own).
+- **Bug: «Bor» lists people who live elsewhere.** Elise Tetlimo's address is in Leksvik; ⌄ on it lists Bjørnar, Jøran, Frøya and Jesper, who all live at Bjørnar's address in Stadsbygd (where Elise shows up too). Check what the list is built from (same address, or the household/partner).
+- **Addresses: one place to manage a person's addresses (sketch first).** Today «Rediger» has no address, ⋯ has «Legg til adresse» (all typed again) and «Finn adresse og telefon», and a wrong address is hard to change or delete.
+  - **A large sheet:** the person's addresses on the left (current, then earlier ones), the chosen address on the right (fields, map) with its tools: change, delete, end it. «Finn adresse» (1881) lives here too.
+  - **History stays:** a move adds an address and keeps the old one, so you can see who lived where (v1 did this).
+  - **Quick pick:** «Samme adresse som …» a partner, spouse or someone else in the household.
+  - **Kind and dates are optional:** one primary home, plus e.g. a commuter flat or a second home (a tag). Move-in and move-out dates are rarely known, so neither is required.
 - **Person page: drop a photo straight on the profile picture.** Today the picture must be opened first (`ProfilePhotos`, which already takes a dropped file). Dropping on the large avatar in the page header should do the same: upload and make it the profile picture.
 - **Later:** a plain shopping list (groceries). Not discussed yet, and not the same as the gift list.
 
