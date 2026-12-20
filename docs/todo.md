@@ -10,6 +10,11 @@ Open work only. When something is done, delete it here and describe the result i
 - **Cleanup → Relasjoner suggests a wrong «Snu» on some «Middels» rows.** Check the rule against the real data. The 20 «Høy» rows are right.
 - **Relationships: Agnes Andresen is stored as Robert's grandchild,** but is probably his grandmother. Check her, and whether others in the same branch are reversed (owner verifies in the browser).
 - **Browser extension: fill in contacts from LinkedIn and Facebook.** Built, and the owner is testing it. Next: more fields per site, and the profile picture from Facebook in full size (it fetches a small one now; find out whether the page offers a larger URL).
+- **Photos: tag people in a photo (sketch first).** One photo, many people, stored once.
+  - **Tags:** click a spot on a photo and draw a box, as Facebook did. A tag is a contact, or free text for anything else. Found faces are not needed.
+  - **Profile pictures:** a couple's or family photo can be the profile picture of several people. Each person gets their own crop (their tag's box), and the photo is not uploaded again for each.
+  - **Post photos:** the photos in a post (a birthday) can be tagged too, so they can be found from the person's page.
+  - **On the person page:** keep the two apart. The profile pictures come first in the viewer, and the photos the person is tagged in come after them (or in a view of their own).
 - **Person page: drop a photo straight on the profile picture.** Today the picture must be opened first (`ProfilePhotos`, which already takes a dropped file). Dropping on the large avatar in the page header should do the same: upload and make it the profile picture.
 - **Later:** a plain shopping list (groceries). Not discussed yet, and not the same as the gift list.
 
