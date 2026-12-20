@@ -16,6 +16,7 @@ Open work only. When something is done, delete it here and describe the result i
   - **Post photos:** the photos in a post (a birthday) can be tagged too, so they can be found from the person's page.
   - **On the person page:** keep the two apart. The profile pictures come first in the viewer, and the photos the person is tagged in come after them (or in a view of their own).
 - **Bug: «Bor» lists people who live elsewhere.** Elise Tetlimo's address is in Leksvik; ⌄ on it lists Bjørnar, Jøran, Frøya and Jesper, who all live at Bjørnar's address in Stadsbygd (where Elise shows up too). Check what the list is built from (same address, or the household/partner).
+- **Bug: an Instagram link is labelled «Facebook».** Elise Tetlimo's contact info shows instagram.com/… with «Facebook» under it (and both have the plain @ icon). Find out whether the label is stored wrong (the browser extension, or an import) or drawn wrong, then name the site from the address (instagram.com → Instagram) and fix the stored rows.
 - **Addresses: one place to manage a person's addresses (sketch first).** Today «Rediger» has no address, ⋯ has «Legg til adresse» (all typed again) and «Finn adresse og telefon», and a wrong address is hard to change or delete.
   - **A large sheet:** the person's addresses on the left (current, then earlier ones), the chosen address on the right (fields, map) with its tools: change, delete, end it. «Finn adresse» (1881) lives here too.
   - **History stays:** a move adds an address and keeps the old one, so you can see who lived where (v1 did this).
