@@ -9,8 +9,10 @@
   «Fått» has the same shape: a card per family member with a row per gift (ReceivedNotes),
   and the bar says how many gifts from how many givers, with «Per mottaker | Per giver».
   «Forslag» (?modus=forslag; the old ?modus=ideer still works) is the products found for no one
-  yet (SharedIdeas: found in a shop, kept from year to year, given to someone later with «Gi til
-  …»), as a table to sort and search. «Gitt» does not mention them: its field finds any product.
+  yet (SharedIdeas: found in a shop, kept for this kind of occasion from year to year, given to
+  someone later with «Gi til …»), as a table to sort and search. «Gitt» does not mention them:
+  its field finds any product. The occasion's «Retning» decides which tabs there are: only
+  «Fått» for one that only receives (a birthday), «Gitt» and «Forslag» for one that only gives.
   The occasion's page under Gaver › Anledninger (/gifts/events/<uuid>; /gifts leads here for
   the next one). The occasion is the heading, and its ⌄ switches to another, with «Ny anledning»
   at the bottom; when it is over and nothing is coming, «Planlegg Jul 2026» stands by ⋯. ?modus=fatt opens
@@ -181,12 +183,24 @@
   const nothingComing = $derived(
     isPast && !(data?.occasions ?? []).some((o) => o.date && o.date.slice(0, 10) >= todayKey())
   );
+  /**
+   * The occasion's direction decides the tabs (the owner's decision, 20 Dec): «Kun mottatte
+   * gaver» (a birthday at home) has only «Fått»; «Kun gitte gaver» has «Gitt» and «Forslag».
+   */
+  const gives = $derived((occasion?.directions ?? 'both') !== 'incoming');
+  const gets = $derived((occasion?.directions ?? 'both') !== 'outgoing');
+  const allowed = $derived<Modus[]>([
+    ...(gives ? (['gitt'] as const) : []),
+    ...(gets ? (['fatt'] as const) : []),
+    ...(gives ? (['forslag'] as const) : [])
+  ]);
+  /** The tab without ?modus: «Fått» from the occasion's day on, or the only one there is. */
+  const firstModus = $derived<Modus>(!gives ? 'fatt' : !gets ? 'gitt' : isPast ? 'fatt' : 'gitt');
   const modus = $derived.by((): Modus => {
-    const param = page.url.searchParams.get('modus');
-    if (param === 'fatt' || param === 'gitt' || param === 'forslag') return param;
+    let param = page.url.searchParams.get('modus');
     // Links from before the tab was «Forslag».
-    if (param === 'ideer') return 'forslag';
-    return isPast ? 'fatt' : 'gitt';
+    if (param === 'ideer') param = 'forslag';
+    return allowed.find((m) => m === param) ?? firstModus;
   });
   /** At «Skjul» the private ideas are gone (and not counted); everyone's ideas stay. */
   const ideas = $derived(
@@ -194,14 +208,16 @@
       (i) => giftVeil(`idea:${i.uuid}`, i.visibility === 'private') !== 'hide'
     )
   );
-  const modes = $derived([
-    { value: 'gitt' as const, label: `${t('gifts.planner.given')} ${recipients.length}` },
-    {
-      value: 'fatt' as const,
-      label: `${t('gifts.planner.received')} ${data?.received.length ?? 0}`
-    },
-    { value: 'forslag' as const, label: `${t('gifts.planner.ideaTab.tab')} ${ideas.length}` }
-  ]);
+  const modes = $derived(
+    [
+      { value: 'gitt' as const, label: `${t('gifts.planner.given')} ${recipients.length}` },
+      {
+        value: 'fatt' as const,
+        label: `${t('gifts.planner.received')} ${data?.received.length ?? 0}`
+      },
+      { value: 'forslag' as const, label: `${t('gifts.planner.ideaTab.tab')} ${ideas.length}` }
+    ].filter((m) => allowed.includes(m.value))
+  );
   /**
    * «Forslag»: what they cost together, of those that show now (a blurred one's price is
    * hidden with it).
@@ -532,17 +548,22 @@
   ]);
 
   // «Ta med fra tidligere år»: the last three years, not only the same occasion last year.
+  // Only where the family gives: an occasion that only receives has no list and no budget.
   const moreItems: MenuItem[] = $derived([
-    {
-      label: t('gifts.planner.takeOverEarlier'),
-      icon: ListPlus,
-      onselect: () => (takeOpen = true)
-    },
-    {
-      label: cap === null ? t('gifts.planner.capSet') : t('gifts.planner.capEdit'),
-      icon: Wallet,
-      onselect: editEvent
-    },
+    ...(gives
+      ? [
+          {
+            label: t('gifts.planner.takeOverEarlier'),
+            icon: ListPlus,
+            onselect: () => (takeOpen = true)
+          },
+          {
+            label: cap === null ? t('gifts.planner.capSet') : t('gifts.planner.capEdit'),
+            icon: Wallet,
+            onselect: editEvent
+          }
+        ]
+      : []),
     { label: t('gifts.export.csv'), icon: Download, onselect: exportFile },
     { label: t('gifts.export.print'), icon: Printer, onselect: () => void printList() },
     { separator: true } as const,
@@ -633,12 +654,14 @@
   </Card>
 {:else}
   <div class="cbar">
-    <Segmented
-      label={t('gifts.title')}
-      options={modes}
-      value={modus}
-      onchange={(v: Modus) => void go({ modus: v === (isPast ? 'fatt' : 'gitt') ? null : v }, true)}
-    />
+    {#if modes.length > 1}
+      <Segmented
+        label={t('gifts.title')}
+        options={modes}
+        value={modus}
+        onchange={(v: Modus) => void go({ modus: v === firstModus ? null : v }, true)}
+      />
+    {/if}
     {#if modus === 'gitt'}
       <div class="sum" class:over={hasBudget && left < 0}>
         {#if hasBudget}
@@ -745,6 +768,7 @@
   {:else if modus === 'fatt'}
     <ReceivedNotes
       event={occasion.uuid}
+      honorees={occasion.honorees.map((h) => ({ uuid: h.uuid, name: fullName(h) }))}
       received={data.received}
       family={data.family}
       view={gotView}

@@ -26,6 +26,8 @@ How the gift part of the app works now. Who may see a gift is in [security-acces
 - **Everything is a product.** A typed title gets the product with that name, or a new one, when the gift or wish is saved. A product without its own price takes the last price paid («Sist betalt»).
 - **«Dere»** (us) are the household's members (`tenant_members`, also children without login). A gift is «fra dere» when it is outgoing or a member is a giver. A new outgoing gift is from all members until changed.
 - **Occasion** (`gift_events`): jul, a birthday and so on, with honorees and an optional `budget`. A received gift gets the occasion's date.
+  - A birthday or a wedding must have its honorees («Hvem gjelder det?»); Christmas has none.
+  - **Retning** (`directions`) decides the plan's tabs (the owner's decision): «Kun mottatte gaver» has only Fått (no list, no budget, no «Ta med fra tidligere år»), «Kun gitte gaver» has Gitt and Forslag, «Både gi og motta» all three. A birthday or a wedding starts as «Kun mottatte gaver».
 - **Recipient row** (`gift_event_recipients` + `_members`). One row per recipient on an occasion: one person, or a couple or group as one, with its own budget. An old gift without a row shows as a recipient from who the gift is for, and gets a row when something changes.
 - **Gift note** (`gift_notes`, «Gavenotat om Aud»). Sizes, likes, what they have. It is per person or group and kept from year to year, separate from the contact note.
   - It shows in the plan and on the person's gift card.
@@ -57,10 +59,13 @@ How the gift part of the app works now. Who may see a gift is in [security-acces
 - **Removing a recipient** deletes only the gifts and ideas you can see. The others stay without a row (`recipient_id` NULL), and you are not told they exist.
 - **Fått:**
   - Incoming gifts. The product is optional, and a photo is enough.
+  - A card per household member (and the grown-ups together), each with «+ Legg til gave», and «Legg til mottaker» for someone else. An occasion with honorees (Teo's birthday) has only their card (one for a couple), first, and no «Legg til mottaker»: it is their day. Gifts someone else got there still show.
   - The giver is looked up among people and groups. An unknown name is stored as free text (`giver_name`) until it is linked.
   - Never secret.
 - **Forslag** (the idea bank, `ideaBank` in `planning.ts`):
-  - Outgoing ideas with no recipient and no row. They show on every occasion's plan, from year to year, until deleted.
+  - Outgoing ideas with no recipient and no row, tied to the occasion they were made at (the owner's decision: «produkter knyttet til event», and «fra år til år»).
+  - They show at that occasion and at every other of the same kind (`sameKind`): Christmas to Christmas, a birthday to the same person's birthdays. Never at another kind: Christmas ideas are not on Teo's birthday.
+  - Ideas from before they had an occasion (`event_id` NULL) show at Christmas.
   - They are not gifts: they don't count in the budget, in «Brukt i N gaver» or in the product's history (the product says «Forslag til Jul 2026»).
   - «Gi til …» copies one to a recipient, and the idea stays.
   - «Skjul idéen» makes it private (only its maker sees it), and it is blurred with «Vis».

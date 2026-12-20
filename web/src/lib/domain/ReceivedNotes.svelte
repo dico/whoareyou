@@ -8,7 +8,9 @@
   «+ Legg til gave» on a card opens a row in it: «Fra» (WhoPicker; a name that is nobody yet
   is kept as typed and can be linked later, «Koble»), «Gave» (several with commas), a photo,
   Enter saves. With «Fra» empty, «Mormor: ullgenser» in «Gave» works too. «Legg til
-  mottaker» at the bottom adds someone outside the family. «Per giver» (`view`, switched in
+  mottaker» at the bottom adds someone outside the family. An occasion about someone
+  (`honorees`: Teo's birthday) has their card first and no empty household cards and no «Legg
+  til mottaker» (the owner's decision, 20 Dec). «Per giver» (`view`, switched in
   the page's bar) turns it around: a card per giver, a row per gift with who got it.
 -->
 <script lang="ts">
@@ -59,6 +61,7 @@
 
   let {
     event,
+    honorees = [],
     received,
     family,
     recipients,
@@ -69,6 +72,8 @@
     onlink
   }: {
     event: string;
+    /** Whom the occasion is about (Teo's birthday): then the card is theirs, not the household's. */
+    honorees?: readonly OtherRecipient[];
     received: readonly GiftCard[];
     family: readonly GiftFamilyPerson[];
     /** The occasion's list, offered first as givers. */
@@ -106,6 +111,16 @@
     ]);
   });
 
+  /** The honorees' card (one for a couple at their wedding), first and always there. */
+  const honoreeKey = $derived(
+    honorees.length
+      ? setKey(
+          honorees.map((h) => h.uuid),
+          family
+        )
+      : null
+  );
+
   const sections = $derived.by((): NoteSection[] => {
     if (view === 'to') {
       const extra = new Set(
@@ -116,9 +131,21 @@
           )
         )
       );
-      return byRecipient(received, family, otherRecipients).filter(
-        (s) => s.lines.length || familyKeys.has(s.key) || extra.has(s.key)
+      const all = byRecipient(received, family, [
+        ...(honorees.length ? [honorees] : []),
+        ...otherRecipients
+      ]);
+      // With honorees, the household's empty cards are not offered: it is their day.
+      const shown = all.filter(
+        (s) =>
+          s.lines.length ||
+          extra.has(s.key) ||
+          (honoreeKey ? s.key === honoreeKey : familyKeys.has(s.key))
       );
+      return [
+        ...shown.filter((s) => s.key === honoreeKey),
+        ...shown.filter((s) => s.key !== honoreeKey)
+      ];
     }
     const known = byGiver(received, family);
     const keys = new Set(known.map((s) => s.key));
@@ -632,7 +659,8 @@
       </Button>
       <IconButton icon={X} label={t('common.close')} onclick={() => (picking = false)} />
     </div>
-  {:else}
+  {:else if view === 'from' || !honoreeKey}
+    <!-- With honorees there is nobody else to add per recipient: the gifts are theirs. -->
     <button type="button" class="add-row" onclick={() => (picking = true)}>
       <Plus />{view === 'to' ? t('gifts.planner.addRecipient') : t('gifts.planner.got.addGiver')}
     </button>

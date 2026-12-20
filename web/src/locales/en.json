@@ -2780,6 +2780,7 @@
       "copyHint": "Choose who it is for, and save. The gift you copied stays as it is.",
       "honorees": "Who is it for?",
       "addHonoree": "Add person",
+      "needHonoree": "Pick whom it is for.",
       "birthdayOf": "{name}'s birthday",
       "wish": "Wish",
       "fulfilled": "Fulfilled",

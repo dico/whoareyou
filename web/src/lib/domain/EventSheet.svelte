@@ -1,7 +1,8 @@
 <!--
   Add or change an occasion (jul, a birthday, a wedding), in a Sheet. Christmas starts as
   «Jul <year>» on Christmas Eve and is for everyone, so it has no honorees; a birthday or a
-  wedding is about someone, and gifts there are mostly received. The budget is what the
+  wedding is about someone (they must be picked: «Fått» shows their card), and gifts there are
+  mostly received. «Retning» decides the plan's tabs (GiftPlanner). The budget is what the
   family means to spend on gifts there; the plan shows what is spent of it.
 -->
 <script lang="ts">
@@ -135,6 +136,11 @@
       errors.name = t('gifts.sheet.needName');
       return;
     }
+    // A birthday or a wedding is someone's: «Fått» shows their card.
+    if ((type === 'birthday' || type === 'wedding') && !honorees.length) {
+      errors.honorees = t('gifts.sheet.needHonoree');
+      return;
+    }
     // 0 or nothing means no budget; anything else must be an amount.
     const amount = priceOf(budget);
     const zero = Number(budget.replace(/\s/g, '').replace(',', '.')) === 0;
@@ -222,6 +228,7 @@
           label={t('gifts.sheet.addHonoree')}
           people={directory.data?.people ?? []}
           exclude={honorees.map((h) => h.uuid)}
+          error={honorees.length ? undefined : errors.honorees}
           allowNew={false}
           bind:value={addHonoree}
         />

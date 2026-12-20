@@ -145,24 +145,37 @@ describe('recipients', () => {
     expect((await plan()).shared_ideas.map((g) => g.uuid)).toEqual([shared]);
   });
 
-  it('ideas for no one are kept from year to year, on every plan, and on no one’s row', async () => {
-    const birthday = (
-      await as(ola).post('/api/gifts/events').send({ name: 'Bursdag', event_type: 'birthday', event_date: '2020-05-01' }).expect(201)
-    ).body.uuid as string;
+  it('ideas for no one belong to their occasion and go on to the next of the same kind, on no one’s row', async () => {
+    const newEvent = async (body: object) => (await as(ola).post('/api/gifts/events').send(body).expect(201)).body.uuid as string;
+    const birthday = (name: string, date: string, who: string) =>
+      newEvent({ name, event_type: 'birthday', event_date: date, honoree_contact_uuids: [who] });
+    const jonas7 = await birthday('Jonas 7 år', '2025-05-01', people.Jonas);
+    const jonas8 = await birthday('Jonas 8 år', '2026-05-01', people.Jonas);
+    const randi = await birthday('Randi 50 år', '2026-06-01', people.Randi);
+    const ids = async (at: string) => (await plan(ola, `?event=${at}`)).shared_ideas.map((g) => g.uuid);
+
+    // From before ideas had an occasion: at Christmas only.
     const bank = await gift({ title: 'Brettspill', price: 499, visibility: 'shared' });
-    const old = await gift({ title: 'Lommelykt', event_uuid: birthday, visibility: 'shared' });
+    // Made at last Christmas: this Christmas too, never at a birthday.
+    const christmas = await gift({ title: 'Lommelykt', event_uuid: lastYear, visibility: 'shared' });
+    // Made at Jonas's birthday: his next one too, not Randi's.
+    const lego = await gift({ title: 'Lego', event_uuid: jonas7, visibility: 'shared' });
     // An old gift whose recipient is gone is not an idea.
-    const given = await gift({ title: 'Gitt for lenge siden', event_uuid: birthday, status: 'given', visibility: 'shared' });
-    for (const query of [`?event=${event}`, `?event=${lastYear}`, `?event=${birthday}`]) {
-      const ids = (await plan(ola, query)).shared_ideas.map((g) => g.uuid);
-      expect(ids).toEqual(expect.arrayContaining([bank, old]));
-      expect(ids).not.toContain(given);
+    const given = await gift({ title: 'Gitt for lenge siden', event_uuid: lastYear, status: 'given', visibility: 'shared' });
+
+    for (const at of [event, lastYear]) {
+      expect(await ids(at)).toEqual(expect.arrayContaining([bank, christmas]));
+      expect(await ids(at)).not.toContain(lego);
+      expect(await ids(at)).not.toContain(given);
     }
+    for (const at of [jonas7, jonas8]) expect(await ids(at)).toEqual([lego]);
+    expect(await ids(randi)).toEqual([]);
+
     const now = await plan();
-    expect(now.recipients.flatMap((r) => r.gifts).some((g) => g.uuid === bank)).toBe(false);
+    expect(now.recipients.flatMap((r) => r.gifts).some((g) => g.uuid === bank || g.uuid === christmas)).toBe(false);
     expect(now.people.flatMap((p) => p.gifts).some((g) => g.uuid === bank)).toBe(false);
-    await as(ola).delete(`/api/gifts/orders/${bank}`).expect(200);
-    await as(ola).delete(`/api/gifts/orders/${old}`).expect(200);
+    for (const uuid of [bank, christmas, lego, given]) await as(ola).delete(`/api/gifts/orders/${uuid}`).expect(200);
+    for (const uuid of [jonas7, jonas8, randi]) await as(ola).delete(`/api/gifts/events/${uuid}`).expect(200);
     expect((await plan()).shared_ideas.map((g) => g.uuid)).not.toContain(bank);
   });
 

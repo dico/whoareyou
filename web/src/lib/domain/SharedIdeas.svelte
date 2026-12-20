@@ -1,11 +1,11 @@
 <!--
   «Forslag» (once «Idéer»): the plan's third tab (GiftPlanner, ?modus=forslag), the products for
-  no one yet, found
-  while looking at shops, kept from year to year until someone deletes them
-  (domain/gifts/planning.ts, ideaBank; newest first). The field on top is ProductPicker's
-  quick field («Nytt forslag eller lenke»), as on a recipient's row: a product from before, a shop's link
-  (its page is read: name, picture, price) or just words. A new idea has no occasion and no
-  recipient. «Gi til …» puts a copy on a recipient's row on «Gitt», as one of their gifts, from the
+  no one yet, found while looking at shops. They belong to the occasion they were made at and go
+  on to the next of the same kind until someone deletes them (Julen 2025's at Julen 2026; never
+  on Teo's birthday: domain/gifts/planning.ts, sameKind and ideaBank; newest first). The field
+  on top is ProductPicker's quick field («Nytt forslag eller lenke»), as on a recipient's row: a
+  product from before, a shop's link (its page is read: name, picture, price) or just words. A
+  new idea gets this occasion and no recipient. «Gi til …» puts a copy on a recipient's row on «Gitt», as one of their gifts, from the
   household (`family`), with the gift's usual visibility; the idea stays for the next.
   A table (the owner's note, 11 Dec: 13 ideas, mostly from one shop, were hard to scan): the
   idea with its picture (opens the product's panel), the shop, who has it already, the price,
@@ -101,11 +101,12 @@
             title: p.name,
             product_uuid: p.uuid,
             price: p.default_price ? priceOf(p.default_price) : null,
-            visibility
+            visibility,
+            event_uuid: event
           }
         });
       } else {
-        await save.mutateAsync({ values: { title: thing.title, visibility } });
+        await save.mutateAsync({ values: { title: thing.title, visibility, event_uuid: event } });
       }
       text = '';
       if (hideNew) toast(t('gifts.planner.ideaAddedHidden'), { tone: 'ok' });

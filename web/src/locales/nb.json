@@ -2780,6 +2780,7 @@
       "copyHint": "Velg hvem den er til, og lagre. Gaven du kopierte blir som den er.",
       "honorees": "Hvem gjelder det?",
       "addHonoree": "Legg til person",
+      "needHonoree": "Velg hvem det gjelder.",
       "birthdayOf": "{name} sin bursdag",
       "wish": "Ønske",
       "fulfilled": "Oppfylt",

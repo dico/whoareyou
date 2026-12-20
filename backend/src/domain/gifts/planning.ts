@@ -348,7 +348,7 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
       honorees: (honorees.get(event.id) ?? []).map((h) => ({ id: h.id, uuid: h.uuid })),
       upcoming: date >= now
     }),
-    ideaBank(ctx, byId)
+    ideaBank(ctx, byId, sameKind(event, events, honorees), event.event_type === 'christmas')
   ]);
   return {
     occasion,
@@ -381,7 +381,38 @@ export async function giftPlanning(anyCtx: Ctx, eventUuid?: string): Promise<Gif
  * ideas: an old gift whose recipient is gone is not one. A private idea is its maker's alone
  * (visibleOrders).
  */
-async function ideaBank(ctx: MemberCtx, byId: ReadonlyMap<number, EventRow>): Promise<Gift[]> {
+/**
+ * The occasions whose suggestions show at `event`: itself and the others of the same kind, so
+ * they go on from year to year (Julen 2025's to Julen 2026; a birthday's to the same person's
+ * next one). The owner's decision (11 and 20 Dec): suggestions belong to an occasion, and
+ * Christmas ideas do not show on Teo's birthday.
+ */
+export function sameKind(
+  event: Pick<EventRow, 'id' | 'event_type'>,
+  events: readonly Pick<EventRow, 'id' | 'event_type'>[],
+  honorees: ReadonlyMap<number, readonly { id: number }[]>
+): number[] {
+  const mine = new Set((honorees.get(event.id) ?? []).map((h) => h.id));
+  return events
+    .filter(
+      (e) =>
+        e.id === event.id ||
+        (e.event_type === event.event_type &&
+          (event.event_type === 'christmas' || (honorees.get(e.id) ?? []).some((h) => mine.has(h.id))))
+    )
+    .map((e) => e.id);
+}
+
+/**
+ * The suggestions at an occasion: outgoing ideas for no one, made at it or at one of the same
+ * kind (`kin`, sameKind). Ideas from before they had an occasion show at Christmas.
+ */
+async function ideaBank(
+  ctx: MemberCtx,
+  byId: ReadonlyMap<number, EventRow>,
+  kin: readonly number[],
+  christmas: boolean
+): Promise<Gift[]> {
   return loadGifts(ctx, byId, (q) =>
     q
       .where('gift_orders.order_type', 'outgoing')
@@ -392,6 +423,10 @@ async function ideaBank(ctx: MemberCtx, byId: ReadonlyMap<number, EventRow>): Pr
           .whereRaw('for_whom.order_id = gift_orders.id')
           .whereNot('for_whom.role', 'giver')
       )
+      .where((w) => {
+        w.whereIn('gift_orders.event_id', kin);
+        if (christmas) w.orWhereNull('gift_orders.event_id');
+      })
   );
 }
 

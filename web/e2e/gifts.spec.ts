@@ -932,7 +932,7 @@ test('the occasion’s budget is set from ⋯', async ({ page }) => {
 });
 
 test('an occasion without a budget offers to set one, and 0 means none', async ({ page }) => {
-  await page.goto('/gifts/events/e-ella26');
+  await page.goto('/gifts/events/e-jul25');
   await page.getByRole('button', { name: 'Flere valg' }).click(FIRST);
   await page.getByRole('menuitem', { name: 'Sett budsjett' }).click();
   const sheet = page.getByRole('dialog', { name: 'Rediger hendelse' });
@@ -940,12 +940,27 @@ test('an occasion without a budget offers to set one, and 0 means none', async (
   await sheet.getByLabel('Budsjett').fill('mye');
   await sheet.getByRole('button', { name: 'Lagre' }).click();
   await expect(sheet.getByText('Skriv et beløp, for eksempel 9000.')).toBeVisible();
-  expect(sentTo('PUT', '/api/gifts/events/e-ella26')).toEqual([]);
+  expect(sentTo('PUT', '/api/gifts/events/e-jul25')).toEqual([]);
   // 0 means no budget, as an empty field does.
   await sheet.getByLabel('Budsjett').fill('0');
   await sheet.getByRole('button', { name: 'Lagre' }).click();
   await expect(sheet).toBeHidden();
-  expect(sentTo('PUT', '/api/gifts/events/e-ella26')).toEqual([
+  expect(sentTo('PUT', '/api/gifts/events/e-jul25')).toEqual([
     expect.objectContaining({ budget: null })
   ]);
+});
+
+test('an occasion that only receives has only «Fått», with the honoree’s card first', async ({
+  page
+}) => {
+  await page.goto('/gifts/events/e-ella26');
+  // «Kun mottatte gaver»: no Gitt or Forslag, no list to fill, no budget.
+  await expect(page.getByRole('button', { name: /^Per mottaker/ })).toBeVisible(FIRST);
+  await expect(page.getByRole('button', { name: /^Gitt/ })).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Forslag/ })).toBeHidden();
+  await expect(page.getByText('Ella Nordby').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Legg til mottaker' })).toBeHidden();
+  await page.getByRole('button', { name: 'Flere valg' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Sett budsjett' })).toBeHidden();
+  await expect(page.getByRole('menuitem', { name: 'Endre anledningen' })).toBeVisible();
 });
