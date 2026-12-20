@@ -32,6 +32,11 @@ The data and API are still there. Only the app pages are missing.
 
 - **Family portal.** The pages and the admin page exist ([portal.md](portal.md)); on in dev, off in prod (`PORTAL_ENABLED`) until the owner has tried it.
   - Next, as the owner tries it with a guest (Teo): per-guest rights (timeline, wishlists, family tree), wishlists for the children a guest may see (with the gift secrecy of share links), a family tree of the guest's people only, push (`portal_push_subscriptions`), and the «add to home screen» banner v1 had.
+  - **Polish (owner, 21 Dec):**
+    - Narrower posts on desktop; the feed now fills the page's full width.
+    - Phone: the bottom bar with the menu is missing, and the feed scrolls sideways (something is wider than the screen).
+    - One feed for everyone the guest may see, instead of choosing a person with the chips at the top. Each post already says who it is about; the chips could stay as a filter.
+  - **Wishlists and the portal belong together.** «Del ønskelister med lenke» (a plain link, no login) must stay, for those who only want the list. A guest's wishlists in the portal and those links should share one design, and one setting for whose lists someone may see, so the two don't drift apart.
 - **Photo book.** A print-ready PDF of timeline posts. The API (`/api/books`) and the saved books exist.
   - Next: the pages in v2, then server-side PDF (Puppeteer), then print profiles (Blurb, Bokfabrikken).
 - **MomentGarden import** (ZIP). The API (`/api/import`) exists, admin only. See [integrations.md](integrations.md).
