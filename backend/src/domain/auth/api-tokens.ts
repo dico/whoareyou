@@ -18,6 +18,7 @@ import {
   hashApiToken
 } from '../../utils/api-token-policy.js';
 import { requireUser } from './account.ts';
+import { checkTrustedRanges } from './household.ts';
 
 type Row = {
   id: number;
@@ -30,6 +31,7 @@ type Row = {
   last_used_at: Date | string | null;
   last_used_ip: string | null;
   request_count: number;
+  allowed_ips: string | null;
   created_at: Date | string;
 };
 
@@ -50,6 +52,7 @@ function serialize(row: Row, now = new Date()): ApiToken {
     last_used_at: isoOrNull(row.last_used_at),
     last_used_ip: row.last_used_ip,
     request_count: row.request_count,
+    allowed_ips: row.allowed_ips || null,
     created_at: iso(row.created_at)
   };
 }
@@ -58,11 +61,19 @@ function mine(ctx: { tenantId: number; userId: number }) {
   return db('api_tokens').where({ tenant_id: ctx.tenantId, user_id: ctx.userId });
 }
 
-/** GET /api/api-tokens: the user's 50 newest in this tenant, and what a new one may be. */
-export async function listApiTokens(anyCtx: Ctx) {
+/**
+ * GET /api/api-tokens: the user's 50 newest in this tenant, what a new one may be, and the
+ * request's own address (`clientIp`), as a hint for locking a key to addresses.
+ */
+export async function listApiTokens(anyCtx: Ctx, clientIp: string) {
   const ctx = requireUser(anyCtx);
   const rows: Row[] = await mine(ctx).orderBy('created_at', 'desc').limit(50);
-  return { tokens: rows.map((r) => serialize(r)), lifetimes: API_TOKEN_LIFETIMES, scopes: API_TOKEN_SCOPES };
+  return {
+    tokens: rows.map((r) => serialize(r)),
+    lifetimes: API_TOKEN_LIFETIMES,
+    scopes: API_TOKEN_SCOPES,
+    client_ip: clientIp
+  };
 }
 
 /** POST /api/api-tokens: a new token, returned with its id (for the audit log) and the token once. */
@@ -70,6 +81,9 @@ export async function createApiToken(anyCtx: Ctx, input: ApiTokenInput) {
   const ctx = requireUser(anyCtx);
   if (!API_TOKEN_SCOPES.includes(input.scope)) throw new AppError('Invalid scope', 400);
   if (!API_TOKEN_LIFETIMES.includes(input.hours)) throw new AppError('Invalid lifetime', 400);
+  // The same addresses and ranges trusted networks take, matched by the same code
+  // (utils/ip.js, in middleware/auth.js). Empty: the key works from anywhere.
+  const allowedIps = input.allowed_ips ? checkTrustedRanges(input.allowed_ips, 'allowed_ips') || null : null;
 
   const token = generateApiToken();
   const row = await withTx(ctx, async (tx, emit) => {
@@ -81,6 +95,7 @@ export async function createApiToken(anyCtx: Ctx, input: ApiTokenInput) {
       token_hash: hashApiToken(token),
       token_prefix: token.slice(0, API_TOKEN_PREFIX.length + 6),
       scope: input.scope,
+      allowed_ips: allowedIps,
       expires_at: new Date(Date.now() + input.hours * 3600 * 1000)
     });
     emit('account.changed', { userId: ctx.userId });

@@ -21,17 +21,21 @@
 
   let {
     open = $bindable(false),
-    lifetimes
+    lifetimes,
+    clientIp
   }: {
     open: boolean;
     /** Allowed lifetimes in hours, from the server. */
     lifetimes: readonly number[];
+    /** The address this browser comes from, as a hint for the address lock. */
+    clientIp: string;
   } = $props();
 
   const create = createMutation(() => createApiToken);
   let name = $state('');
   let scope = $state<ApiTokenScope>('read');
   let hours = $state(4);
+  let allowedIps = $state('');
   let created = $state<ApiTokenCreated | null>(null);
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
@@ -45,6 +49,7 @@
     }
     name = '';
     scope = 'read';
+    allowedIps = '';
     hours = lifetimes.includes(4) ? 4 : (lifetimes[0] ?? 1);
     errors = {};
     failure = '';
@@ -71,7 +76,7 @@
       return;
     }
     create.mutate(
-      { name, scope, hours },
+      { name, scope, hours, allowed_ips: allowedIps },
       {
         onSuccess: (result) => (created = result),
         onError: (error) => {
@@ -115,6 +120,18 @@
         <Segmented options={scopes} bind:value={scope} label={t('apiTokens.scope')} />
       </div>
       <Select label={t('apiTokens.lifetime')} bind:value={hours} options={lifetimeOptions} />
+      <Input
+        label={t('apiTokens.allowedIps')}
+        bind:value={allowedIps}
+        error={errors.allowed_ips}
+        hint={clientIp
+          ? t('apiTokens.allowedIpsHintIp', { ip: clientIp })
+          : t('apiTokens.allowedIpsHint')}
+        placeholder="203.0.113.7, 192.168.1.0/24"
+        optional
+        maxlength={1000}
+        autocomplete="off"
+      />
       <p class="text">{t('apiTokens.limits')}</p>
     </form>
   {/if}

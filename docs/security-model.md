@@ -37,7 +37,7 @@
 
 ## Service-to-service and tokens
 
-- **API tokens for AI agents** (`way_…`): made by an admin, 1 h–7 days, read or write, never DELETE, only seven areas, logged per request ([security-auth.md](security-auth.md#api-tokens-ai-agents)).
+- **API tokens for AI agents** (`way_…`): made by an admin, 1 h–7 days, read or write, never DELETE, only seven areas, optionally locked to IP addresses, logged per request ([security-auth.md](security-auth.md#api-tokens-ai-agents)).
 - **Web Push**: VAPID keys in `system_settings`; payloads encrypted per subscription ([security-public.md](security-public.md#web-push)).
 - **Outgoing fetches** (link previews, shop pages, remote pictures) only to public addresses, checked on every connection ([security-network.md](security-network.md#fetching-remote-pages-and-pictures-ssrf)).
 - **ipgeolocation.io** (country whitelist) and **SMTP**: keys and passwords in `system_settings`, never sent back to the client.
@@ -51,7 +51,7 @@ Suspected break-in: follow the shared runbook, `Z:\homelab\app-standard\security
 - **Portal guests and shared links:** turned off per guest, wishlist link or info screen ([security-public.md](security-public.md)).
 - **Logs:** `audit_log` (logins, failures, blocks, token calls; system admins read it through `GET /api/system/audit`), `export_log`, and the container's stdout (rate-limit refusals) through Pulse.
 - **Lock everyone out:** set `login_ip_whitelist` in `system_settings` ([security-network.md](security-network.md#ip-and-country-whitelists)).
-- **Last restore test:** not done yet ([security-checklist.md](security-checklist.md), S-17).
+- **Backups and restore tests** are Pulse's job, not the app's (S-17).
 
 ### Changing a secret
 
@@ -75,5 +75,6 @@ Secrets are never in git. Environment values live in the stack's settings in Pul
 | The wish «oracle»: a recipient can tell a wish is taken from their own list or link | Hiding it would make the list lie to its owner | Robert, 2026-12-08 | 2027-12 |
 | Sensitive mode only guards against people near the screen | It is meant for guests and projectors, not a compromised browser | Robert, 2026-12 (design) | 2027-12 |
 | The e-mail login code is weaker than TOTP or a passkey | Usability for family members; a passkey is offered after login | Robert, 2026-12 | 2027-12 |
+| No second factor on a trusted (home) network, admins and system admins included | Being on the home network is the second factor; 2FA is required everywhere else, and a session that leaves the network is capped at 30 days | Robert, 2026-12-22 | 2027-12 |
 | Portal sessions last 365 days (when the portal is back) | Made for grandparents; admins can revoke | Robert (v1) | When the portal is rebuilt |
 | TOTP lockout and passkey challenges are kept in memory | One API process; a restart only resets counters | Robert, 2026-12-08 | 2027-12 |

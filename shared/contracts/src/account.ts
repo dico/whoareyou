@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Timestamp } from './common.ts';
 import { HouseholdRole } from './permissions.ts';
+import { AuditPlace } from './system-admin.ts';
 
 // The signed-in user's own account: profile, language, sensitive mode, security
 // (password, two-factor, passkeys, sessions), households and API tokens for AI agents.
@@ -75,6 +76,28 @@ export type AccountSession = z.infer<typeof AccountSession>;
 
 export const AccountSessions = z.object({ sessions: z.array(AccountSession) });
 export type AccountSessions = z.infer<typeof AccountSessions>;
+
+/**
+ * GET /api/auth/login-history: the user's own recent sign-ins and failed attempts, newest
+ * first, from audit_log (login.success, login.fail). Only rows with their own user id.
+ */
+export const LoginAttempt = z.object({
+  at: Timestamp,
+  ok: z.boolean(),
+  /** For a sign-in: password, password+totp, password+backup_code, password+email_code, passkey. */
+  method: z.string().nullable(),
+  /** For a failure: bad_password, bad_totp, locked, bad_passkey … (the log's reasons). */
+  reason: z.string().nullable(),
+  ip_address: z.string().nullable(),
+  /** The local network, or a country (ISO code, null when not known). */
+  place: AuditPlace.nullable(),
+  /** «Chrome 131 on Windows 10», or the client's own name. */
+  device: z.string().nullable()
+});
+export type LoginAttempt = z.infer<typeof LoginAttempt>;
+
+export const LoginHistory = z.object({ attempts: z.array(LoginAttempt) });
+export type LoginHistory = z.infer<typeof LoginHistory>;
 
 /** GET /api/auth/2fa/status */
 export const TwoFactorStatus = z.object({ enabled: z.boolean() });
@@ -162,6 +185,8 @@ export const ApiToken = z.object({
   last_used_at: Timestamp.nullable(),
   last_used_ip: z.string().nullable(),
   request_count: z.number().int(),
+  /** The addresses the key works from (comma-separated IPv4, IPv4 CIDR, IPv6); null: anywhere. */
+  allowed_ips: z.string().nullable(),
   created_at: Timestamp
 });
 export type ApiToken = z.infer<typeof ApiToken>;
@@ -171,7 +196,9 @@ export const ApiTokens = z.object({
   tokens: z.array(ApiToken),
   /** Allowed lifetimes in hours. */
   lifetimes: z.array(z.number().int()),
-  scopes: z.array(ApiTokenScope)
+  scopes: z.array(ApiTokenScope),
+  /** The address this request came from, as a hint for `allowed_ips`. */
+  client_ip: z.string()
 });
 export type ApiTokens = z.infer<typeof ApiTokens>;
 
@@ -184,7 +211,9 @@ export const ApiTokenInput = z.object({
     .min(1)
     .transform((name) => name.slice(0, 100)),
   scope: ApiTokenScope,
-  hours: z.coerce.number().int().positive()
+  hours: z.coerce.number().int().positive(),
+  /** Lock the key to these addresses (comma-separated); empty or left out: anywhere. */
+  allowed_ips: z.string().trim().max(1000).optional()
 });
 export type ApiTokenInput = z.infer<typeof ApiTokenInput>;
 

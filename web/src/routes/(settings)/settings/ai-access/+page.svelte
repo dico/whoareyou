@@ -55,6 +55,7 @@
     if (token.status === 'active') {
       parts.push(t('apiTokens.expires', { date: formatDateTime(token.expires_at) }));
     }
+    if (token.allowed_ips) parts.push(t('apiTokens.onlyFrom', { ips: token.allowed_ips }));
     parts.push(
       token.last_used_at
         ? t('apiTokens.lastUsed', {
@@ -152,7 +153,11 @@
 </div>
 
 {#if tokens.data}
-  <ApiTokenSheet bind:open={creating} lifetimes={tokens.data.lifetimes} />
+  <ApiTokenSheet
+    bind:open={creating}
+    lifetimes={tokens.data.lifetimes}
+    clientIp={tokens.data.client_ip}
+  />
 {/if}
 
 <Sheet bind:open={logOpen} title={t('account.ai.logTitle', { name: logFor?.name ?? '' })} size="lg">

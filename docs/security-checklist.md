@@ -13,27 +13,35 @@ Gjelder for WhoareYou: `alle`, `innlogging`, `flere kunder` (husstander), `nøkl
 | Punkt | Status | Merknad eller oppgave |
 |---|---|---|
 | S-01 Innloggingssvar sjekkes av et bibliotek | gjelder ikke | Ingen SSO. Passord, TOTP, e-postkode og passnøkler (WebAuthn via bibliotek) |
-| S-02 To-faktor for lokale kontoer | delvis | Kreves utenfor betrodde nett; e-postkode som reserve er en godtatt risiko ([security-model.md](security-model.md#accepted-risks)). Ikke alltid for administratorer → todo |
+| S-02 To-faktor for lokale kontoer | ok | Kreves utenfor betrodde nett, også for administratorer. Hjemme og e-postkode som reserve er godtatte unntak ([security-model.md](security-model.md#accepted-risks)) |
 | S-03 Grense på innloggingsforsøk | ok | 20 / 15 min per IP; 10 feil passord låser adressen i 15 min fra alle IP-er, også adresser uten konto; TOTP-lås per konto ([security-network.md](security-network.md#rate-limits)) |
 | S-04 Økter kan ses og trekkes tilbake | delvis | Egne økter med enhet og IP, logg ut andre; admin kan avslutte en medlems økt. Ingen «logg ut alle» for husstanden eller installasjonen → todo |
 | S-05 Hver rute krever innlogging og sjekker objektet | delvis | Deny by default og tester per område (`permissions`, `uploads-access`, `portal-*`). Ingen test som går gjennom alle ruter → todo |
 | S-06 Kundene er skilt i databasen | delvis | Hver spørring filtrerer på `tenant_id` ([security-access.md](security-access.md)); ingen RLS, og ingen samlet test som leser husstand B som A → todo |
-| S-07 Nøkler er hashet, begrenset og kan utløpe | delvis | `way_`-prefiks, SHA-256, vises én gang, 1 t–7 d, sju områder, aldri DELETE. Kan ikke låses til IP → todo |
+| S-07 Nøkler er hashet, begrenset og kan utløpe | ok | `way_`-prefiks, SHA-256, vises én gang, 1 t–7 d, sju områder, aldri DELETE, kan låses til IP-adresser og -nett ([security-auth.md](security-auth.md#api-tokens-ai-agents)) |
 | S-08 Nye nøkler, webhooks og integrasjoner varsles | mangler | Nye AI-tokens og nye administratorer logges, men varsles ikke → todo |
 | S-09 Endringslogg | delvis | `audit_log` har sikkerhetshendelser, ikke alle endringer med før og etter → todo |
 | S-10 Tilgangslogg | delvis | Bare AI-tokens logges per kall. Vanlige økter har ingen logg over hva som ble lest → todo |
 | S-11 Innloggingslogg | delvis | `login.success` / `login.fail` / `login.blocked` i `audit_log`, synlig for systemadmin. Personen ser ikke sine egne forsøk → todo |
 | S-12 Varsler på det som ser galt ut | delvis | Pulse varsles når noen nektes av en rate limit (`/api/health/limits`). Ingen varsel om nytt land, store uttrekk eller mange feil → todo |
-| S-13 Administrasjon er stengt for omverdenen | delvis | Databasen har ingen publisert port i `docker-compose.prod.yml`; bare appens port 80, bak proxyen. Systemadmin bak innlogging og rolle, ikke bak IP eller VPN. Ikke skannet utenfra → todo |
+| S-13 Administrasjon er stengt for omverdenen | ok | Databasen har ingen publisert port i `docker-compose.prod.yml`; bare appens port 80, bak proxyen. Systemadmin krever to-faktor utenfor hjemmenettet (S-02). Portskann utenfra hører til Pulse, ikke appen |
 | S-14 Kunden kan begrense hvor det logges inn fra | delvis | IP- og landsliste for installasjonen, sjekket på hvert kall, kan ikke stenge seg selv ute. Land slås opp hos ipgeolocation.io, ikke lokalt → todo |
 | S-15 Sikkerhetshoder | ok | HSTS nøyaktig én gang på sider og API, CSP uten `unsafe-eval`, `frame-ancestors 'none'` (unntatt infoskjermen, med vilje), `nosniff`. Cookies `HttpOnly`, `SameSite=Strict`, `Secure` over https |
 | S-16 Hemmeligheter kan byttes | delvis | Ingen hemmeligheter i git. Fremgangsmåte per hemmelighet i [security-model.md](security-model.md#changing-a-secret), ikke prøvd ennå → todo |
-| S-17 Backup, og gjenoppretting som er prøvd | delvis | Backup gjennom Pulse. Ingen dato for en prøvd gjenoppretting → todo |
+| S-17 Backup, og gjenoppretting som er prøvd | gjelder ikke | Backup og prøvd gjenoppretting hører til Pulse, ikke appen. Appen har full backup med filer for husstandens egne data ([export.md](export.md)) |
 | S-18 Avhengigheter følges med | ok | Dependabot-varsler på i GitHub, og [.github/dependabot.yml](../.github/dependabot.yml) for npm (backend, web, contracts) og Docker |
 | S-19 Sikkerhetssjekk før hver versjon | ok | `/security-review` før en push til `main` (appen har ikke versjonstagger), se [CLAUDE.md](../CLAUDE.md) |
 | S-20 Hendelsesrutinen er kjent | ok | [security-model.md](security-model.md#incidents) |
 | S-21 Utgående kall går gjennom en sperre | ok | Bare offentlige adresser, sjekket på hver tilkobling, med tester (`scrape-ssrf.test.ts`, `remote-image.test.ts`) |
 | S-22 Opplastede filer kan ikke kjøre | ok | Lagres under filtypen til en tillatt type, aldri klientens navn; bilder går gjennom `sharp`; `nosniff`; Word, Excel, CSV og ukjent som nedlasting ([security-network.md](security-network.md)) |
+| S-23 E-post fra SSO stoles bare på når den er bekreftet | gjelder ikke | Ingen SSO |
+| S-24 Videresendte IP-adresser stoles bare på fra proxyen | ok | Bare adressen den ytre proxyen så teller; klientens egen `X-Forwarded-For` leses aldri (`http/client-ip.ts`, `TRUSTED_PROXIES`, [security-network.md](security-network.md#client-ip)) |
+| S-25 Innloggingsmegleren sier hvordan brukeren logget inn | gjelder ikke | Ingen megler |
+| S-26 Tjenestekontoer og API-er kan ikke ta over brukerkontoer | ok | AI-tokens når bare sju dataområder, aldri `/api/auth`, medlemmer eller invitasjoner ([security-auth.md](security-auth.md#api-tokens-ai-agents)) |
+| S-27 Endringer gjort med en nøkkel logges med nøkkelen som aktør | ok | Hvert kall med et AI-token står i `audit_log` som `api_token.read`/`write`/`denied` med tokenet |
+| S-28 To-faktor settes ikke opp med bare passordet | ok | Svaret etter bare passord (`2fa_setup_required`) slipper ikke inn på noen rute; oppsettet krever en ekte økt (`middleware/auth.js`) |
+| S-29 Kode som kjøres på andre maskiner, er signert utenfor serveren | delvis | Chrome-utvidelsen lastes ned som zip fra appen og installeres for hånd; ingen automatisk oppdatering, men zip-en er ikke signert → todo |
+| S-30 Apper bak en innloggingsmegler kobler på fast ID | gjelder ikke | Ingen megler |
 
 Status: `ok`, `delvis`, `mangler` (med oppgave i [todo.md](todo.md)) eller `gjelder ikke` (med grunnen, eller
 lenke til «Accepted risks» i security-model.md).

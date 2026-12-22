@@ -11,6 +11,8 @@ The user creates it under **Innstillinger → AI-tilgang** (`/settings/ai-access
 - **Name** — shown in the log (e.g. "Claude").
 - **Access** — `write` (read + create/update) or `read`.
 - **Lifetime** — 1 h, 4 h, 24 h or 7 days. Revocable at any time.
+- **Only from these addresses** (optional) — IP addresses or IPv4 ranges. From
+  anywhere else every call gets 403.
 
 The plaintext token (`way_…`) is shown once. The user pastes it to the agent
 together with the task. Send it as:

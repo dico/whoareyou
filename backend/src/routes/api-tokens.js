@@ -5,6 +5,7 @@ import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { AppError } from '../utils/errors.js';
 import { logAuditFromReq } from '../utils/audit.js';
+import { getClientIp } from '../utils/ip.js';
 
 /**
  * Manage API tokens for AI agents / scripts. Admin only, and only from a
@@ -24,7 +25,7 @@ router.use((req, res, next) => {
 // GET /api/api-tokens — the user's tokens in this tenant (newest first)
 router.get('/', async (req, res, next) => {
   try {
-    res.json(await listApiTokens(ctxFromRequest(req)));
+    res.json(await listApiTokens(ctxFromRequest(req), getClientIp(req)));
   } catch (err) { next(err); }
 });
 
@@ -36,7 +37,7 @@ router.post('/', async (req, res, next) => {
     logAuditFromReq(req, {
       tenantId: req.tenantId, userId: req.user.id,
       action: 'api_token.create', entityType: 'api_token', entityId: id,
-      details: { name: input.name, scope: input.scope, hours: input.hours },
+      details: { name: input.name, scope: input.scope, hours: input.hours, allowed_ips: created.allowed_ips },
     });
     res.status(201).json(created);
   } catch (err) { next(err); }

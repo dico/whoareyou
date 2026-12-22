@@ -186,6 +186,7 @@ Temporary access for an AI agent. How an agent uses it is in [ai-agent.md](ai-ag
 
 - **Creation:** admin only, from a normal session, under Innstillinger → AI-tilgang. The token is `way_` + 32 random bytes. Only its SHA-256 hash is stored, and the plaintext is shown once.
 - **Lifetime:** 1 h, 4 h, 24 h or 7 days, revocable. A token is bound to its user and household, and stops if the user is deactivated or leaves.
+- **Address lock (optional):** on creation the admin may list addresses (`api_tokens.allowed_ips`): IPv4 addresses, IPv4 ranges (CIDR) and single IPv6 addresses, comma-separated, checked with `checkTrustedRanges` and matched with `ipInRanges` (`utils/ip.js`), the same code as trusted networks. A call from any other `req.ip` gets 403 and is logged as `api_token.denied`. Empty: any address. The form shows the admin's own address (`client_ip` in `GET /api/api-tokens`) as a hint.
 - **Deny by default** (`utils/api-token-policy.js`), checked in `authenticate` before any route:
   - **Areas:** only `/api/contacts`, `/companies`, `/addresses`, `/relationships`, `/life-events`, `/labels` and `/gifts`.
   - **Methods:** `read` allows GET; `write` allows GET, POST, PUT and PATCH. DELETE is never allowed.
