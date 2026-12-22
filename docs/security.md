@@ -48,6 +48,8 @@ Security events go to `audit_log` through `utils/audit.js`.
 
 What is open on purpose, who decided it, and the risks the owner has accepted: [security-model.md](security-model.md). Read it before acting on a security finding.
 
+Status against the shared homelab checklist (S-01, S-02 …), and what is missing: [security-checklist.md](security-checklist.md).
+
 ## Reviews
 
 The reviews were rounds 1–12, and on 8 Dec 2026 two rounds with 24 findings, all fixed with tests. What they found is in git history: `git show 570a991:docs/security.md`. A new review describes the rules as they now are in the files above, not as a log.

@@ -20,6 +20,7 @@ A relationship manager for a family: people, family tree, timeline with photos, 
 
 - **Dev is the main checkout.** Work on `main`; the owner tries it on dev (hot reload) before anything goes further. Say where to look (the page's URL). A test count is not verification.
 - **Push only when the owner says, or at the end of a working day, and ask first.** A push to `main` builds the Docker Hub image that prod runs. Prod is deployed through Pulse, and only when the owner says so.
+- **Before a push to `main`, run `/security-review`** on the commits since `origin/main` (S-19 in [docs/security-checklist.md](docs/security-checklist.md); the app has no version tags). A finding that isn't fixed goes in [docs/todo.md](docs/todo.md) under «Security checklist».
 - **Exception, prod down or critical** (the family locked out, the API hammered, a loop or leak): commit only the fix, run one quick targeted check, back up through Pulse, push a sha that holds only approved work plus the fix (cherry-pick onto `origin/main`), deploy, verify, then tell the owner. Docker Hub's build runs `npm run check` itself.
 - **Agents write straight into the main checkout,** no worktrees or merges (a long rewrite that would leave dev broken may get a worktree; say so). Each brief says:
   - change files only with Edit and Write, never sed or scripts (Edit's "modified since read" check keeps agents apart);

@@ -42,6 +42,17 @@
 - **Outgoing fetches** (link previews, shop pages, remote pictures) only to public addresses, checked on every connection ([security-network.md](security-network.md#fetching-remote-pages-and-pictures-ssrf)).
 - **ipgeolocation.io** (country whitelist) and **SMTP**: keys and passwords in `system_settings`, never sent back to the client.
 
+## Incidents
+
+Suspected break-in: follow the shared runbook, `Z:\homelab\app-standard\security\incident-runbook.md`, and tell the owner at once. In this app:
+
+- **Sessions:** a user ends their other devices on their account page; a household admin ends a member's session or turns their login off; a new password ends all of a user's sessions ([security-auth.md](security-auth.md#sessions)).
+- **AI tokens:** revoked under Innstillinger → AI-tilgang ([security-auth.md](security-auth.md#api-tokens-ai-agents)).
+- **Portal guests and shared links:** turned off per guest, wishlist link or info screen ([security-public.md](security-public.md)).
+- **Logs:** `audit_log` (logins, failures, blocks, token calls; system admins read it through `GET /api/system/audit`), `export_log`, and the container's stdout (rate-limit refusals) through Pulse.
+- **Lock everyone out:** set `login_ip_whitelist` in `system_settings` ([security-network.md](security-network.md#ip-and-country-whitelists)).
+- **Last restore test:** not done yet ([security-checklist.md](security-checklist.md), S-17).
+
 ## Accepted risks
 
 | Risk | Reason | Accepted by / date | Review by |

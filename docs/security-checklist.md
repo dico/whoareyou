@@ -1,0 +1,39 @@
+# Sikkerhetssjekklisten for denne appen
+
+<!-- Copied from app-standard/templates/security-checklist.md. One line per item in the master checklist
+     (Z:\homelab\app-standard\security\checklist.md). Keep the item ids; add new items when the master grows. -->
+
+**Sjekket mot sjekklisten av:** 2026-12-22 (datoen øverst i masterens `checklist.md`).
+**Hendelsesrutinen:** `app-standard/security/incident-runbook.md` i homelab. Hvor knappene og loggene er i denne
+appen: [security-model.md](security-model.md#incidents).
+
+Gjelder for WhoareYou: `alle`, `innlogging`, `flere kunder` (husstander), `nøkler` (AI-tokens), `opplasting` og
+`utgående kall`. Ingen SSO. Det som mangler, står under «Security checklist» i [todo.md](todo.md).
+
+| Punkt | Status | Merknad eller oppgave |
+|---|---|---|
+| S-01 Innloggingssvar sjekkes av et bibliotek | gjelder ikke | Ingen SSO. Passord, TOTP, e-postkode og passnøkler (WebAuthn via bibliotek) |
+| S-02 To-faktor for lokale kontoer | delvis | Kreves utenfor betrodde nett; e-postkode som reserve er en godtatt risiko ([security-model.md](security-model.md#accepted-risks)). Ikke alltid for administratorer → todo |
+| S-03 Grense på innloggingsforsøk | delvis | 20 / 15 min per IP, og TOTP-lås per konto. Ingen grense per konto på passord → todo |
+| S-04 Økter kan ses og trekkes tilbake | delvis | Egne økter med enhet og IP, logg ut andre; admin kan avslutte en medlems økt. Ingen «logg ut alle» for husstanden eller installasjonen → todo |
+| S-05 Hver rute krever innlogging og sjekker objektet | delvis | Deny by default og tester per område (`permissions`, `uploads-access`, `portal-*`). Ingen test som går gjennom alle ruter → todo |
+| S-06 Kundene er skilt i databasen | delvis | Hver spørring filtrerer på `tenant_id` ([security-access.md](security-access.md)); ingen RLS, og ingen samlet test som leser husstand B som A → todo |
+| S-07 Nøkler er hashet, begrenset og kan utløpe | delvis | `way_`-prefiks, SHA-256, vises én gang, 1 t–7 d, sju områder, aldri DELETE. Kan ikke låses til IP → todo |
+| S-08 Nye nøkler, webhooks og integrasjoner varsles | mangler | Nye AI-tokens og nye administratorer logges, men varsles ikke → todo |
+| S-09 Endringslogg | delvis | `audit_log` har sikkerhetshendelser, ikke alle endringer med før og etter → todo |
+| S-10 Tilgangslogg | delvis | Bare AI-tokens logges per kall. Vanlige økter har ingen logg over hva som ble lest → todo |
+| S-11 Innloggingslogg | delvis | `login.success` / `login.fail` / `login.blocked` i `audit_log`, synlig for systemadmin. Personen ser ikke sine egne forsøk → todo |
+| S-12 Varsler på det som ser galt ut | delvis | Pulse varsles når noen nektes av en rate limit (`/api/health/limits`). Ingen varsel om nytt land, store uttrekk eller mange feil → todo |
+| S-13 Administrasjon er stengt for omverdenen | delvis | Systemadmin bak innlogging og rolle, ikke bak IP eller VPN. Portene er ikke skannet → todo |
+| S-14 Kunden kan begrense hvor det logges inn fra | delvis | IP- og landsliste for installasjonen, sjekket på hvert kall, kan ikke stenge seg selv ute. Land slås opp hos ipgeolocation.io, ikke lokalt → todo |
+| S-15 Sikkerhetshoder | delvis | API og `/uploads` har HSTS og CSP; sidene har `nosniff`, `frame-ancestors 'none'` og CSP, men ikke HSTS. Cookies `HttpOnly`, `SameSite=Strict`, `Secure` over https → todo |
+| S-16 Hemmeligheter kan byttes | mangler | Ingen hemmeligheter i git. Ingen skrevet fremgangsmåte for å bytte JWT-nøkkel, databasepassord, SMTP og VAPID → todo |
+| S-17 Backup, og gjenoppretting som er prøvd | delvis | Backup gjennom Pulse. Ingen dato for en prøvd gjenoppretting → todo |
+| S-18 Avhengigheter følges med | mangler | Ingen Dependabot-oppsett i repoet → todo |
+| S-19 Sikkerhetssjekk før hver versjon | ok | `/security-review` før en push til `main` (appen har ikke versjonstagger), se [CLAUDE.md](../CLAUDE.md) |
+| S-20 Hendelsesrutinen er kjent | ok | [security-model.md](security-model.md#incidents) |
+| S-21 Utgående kall går gjennom en sperre | ok | Bare offentlige adresser, sjekket på hver tilkobling, med tester (`scrape-ssrf.test.ts`, `remote-image.test.ts`) |
+| S-22 Opplastede filer kan ikke kjøre | ok | Lagres under filtypen til en tillatt type, aldri klientens navn; bilder går gjennom `sharp`; `nosniff`; Word, Excel, CSV og ukjent som nedlasting ([security-network.md](security-network.md)) |
+
+Status: `ok`, `delvis`, `mangler` (med oppgave i [todo.md](todo.md)) eller `gjelder ikke` (med grunnen, eller
+lenke til «Accepted risks» i security-model.md).
