@@ -430,6 +430,33 @@
       "movedOut": "{name} flyttet ut",
       "movedBack": "{name} bor her igjen",
       "livesAgain": "Bor her igjen"
+    },
+    "sheet": {
+      "title": "Adresser for {name}",
+      "now": "Bor nå",
+      "earlier": "Tidligere",
+      "new": "Ny adresse",
+      "back": "Alle adresser",
+      "primary": "Hovedadresse",
+      "makePrimary": "Gjør til hovedadresse",
+      "madePrimary": "{street} er hovedadressen nå",
+      "primaryHint": "Der {name} bor til vanlig. De andre adressene blir ikke hovedadresse.",
+      "kind": "Type",
+      "kindHint": "Valgfritt, for et sted ved siden av hjemmet",
+      "kindCabin": "Hytte",
+      "kindCommuter": "Pendlerbolig",
+      "kindSecond": "Sekundærbolig",
+      "sameAs": "Samme adresse som",
+      "endWhen": "Når flyttet {name} herfra?",
+      "endHint": "Tomt: i dag",
+      "ended": "{name} flyttet fra {street}",
+      "others": "Bor her også",
+      "nobodyElse": "Ingen andre bor her",
+      "openPage": "Åpne adressesiden",
+      "delete": "Slett adressen",
+      "deleteText": "For en adresse som var feil. Har {name} flyttet, velg «Flyttet herfra» i stedet, så historikken blir værende.",
+      "empty": "Ingen adresser ennå",
+      "edit": "Endre adresser"
     }
   },
   "permissions": {
@@ -2226,7 +2253,34 @@
     "prefs": {
       "open": "Varsler på e-post",
       "saved": "Lagret"
-    }
+    },
+    "wishes": {
+      "title": "Ønskelister",
+      "add": "Legg til ønske",
+      "editOne": "Endre «{title}»",
+      "ownEmpty": "Ingen ønsker ennå",
+      "none": "Ingen ønskelister ennå",
+      "noneText": "Når familien legger inn ønsker, kommer de her.",
+      "new": "Nytt ønske",
+      "edit": "Endre ønsket",
+      "what": "Hva ønsker du deg?",
+      "needTitle": "Skriv hva du ønsker deg.",
+      "notes": "Mer om ønsket",
+      "notesPlaceholder": "Størrelse, farge, hvorfor du vil ha det …",
+      "link": "Lenke til butikken",
+      "badLink": "Skriv en nettadresse, for eksempel lego.com/42100.",
+      "saved": "Ønsket er lagret",
+      "failed": "Kunne ikke lagre ønsket: {reason}",
+      "deleted": "Ønsket er slettet"
+    },
+    "tree": {
+      "title": "Slektstre",
+      "label": "Slektstreet rundt {name}",
+      "none": "Ingen slekt å vise ennå",
+      "noneText": "Familien har ikke lagt inn foreldre, søsken eller barn for {name}."
+    },
+    "noAccess": "Denne siden er ikke slått på for deg",
+    "noAccessText": "Spør familien om du skal ha tilgang."
   },
   "portalAdmin": {
     "title": "Gjesteportal",
@@ -2271,6 +2325,16 @@
     "fieldLinkedHint": "Gjesten som person i familien.",
     "fieldPeople": "Hvem kan gjesten se",
     "fieldPeopleHint": "Innlegg som er «Delt» om disse.",
+    "rights": "Hva kan gjesten gjøre",
+    "rightCanPost": "Skrive innlegg og kommentarer",
+    "rightCanPostHint": "Av: gjesten kan bare lese og gi hjerter.",
+    "rightSeeWishlists": "Se ønskelistene",
+    "rightSeeWishlistsHint": "Ønskene til dem gjesten ser, som på en delt ønskeliste.",
+    "rightEditOwnWishes": "Skrive sine egne ønsker",
+    "rightEditOwnWishesHint": "Legge til, endre og slette ønsker på sin egen ønskeliste.",
+    "rightEditOwnWishesNeedsPerson": "Koble gjesten til en person først.",
+    "rightSeeTree": "Se slektstreet",
+    "rightSeeTreeHint": "Foreldre, besteforeldre, søsken, partnere og barn til dem gjesten ser. Bare navn og bilde.",
     "needName": "Skriv et navn",
     "needEmail": "Et passord trenger en e-postadresse",
     "badEmail": "Ikke en gyldig e-postadresse",

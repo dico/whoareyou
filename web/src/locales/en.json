@@ -430,6 +430,33 @@
       "movedOut": "{name} moved out",
       "movedBack": "{name} lives here again",
       "livesAgain": "Lives here again"
+    },
+    "sheet": {
+      "title": "Addresses for {name}",
+      "now": "Lives at",
+      "earlier": "Earlier",
+      "new": "New address",
+      "back": "All addresses",
+      "primary": "Main address",
+      "makePrimary": "Make main address",
+      "madePrimary": "{street} is the main address now",
+      "primaryHint": "Where {name} usually lives. The other addresses stop being the main one.",
+      "kind": "Kind",
+      "kindHint": "Optional, for a place besides the home",
+      "kindCabin": "Cabin",
+      "kindCommuter": "Commuter flat",
+      "kindSecond": "Second home",
+      "sameAs": "Same address as",
+      "endWhen": "When did {name} move out?",
+      "endHint": "Empty: today",
+      "ended": "{name} moved out of {street}",
+      "others": "Also lives here",
+      "nobodyElse": "Nobody else lives here",
+      "openPage": "Open the address page",
+      "delete": "Delete the address",
+      "deleteText": "For an address that was wrong. If {name} has moved, choose «Moved away» instead, so the history stays.",
+      "empty": "No addresses yet",
+      "edit": "Change addresses"
     }
   },
   "permissions": {
@@ -2226,7 +2253,34 @@
     "prefs": {
       "open": "E-mail notifications",
       "saved": "Saved"
-    }
+    },
+    "wishes": {
+      "title": "Wishlists",
+      "add": "Add a wish",
+      "editOne": "Change «{title}»",
+      "ownEmpty": "No wishes yet",
+      "none": "No wishlists yet",
+      "noneText": "When the family adds wishes, they show up here.",
+      "new": "New wish",
+      "edit": "Change the wish",
+      "what": "What would you like?",
+      "needTitle": "Write what you would like.",
+      "notes": "More about the wish",
+      "notesPlaceholder": "Size, colour, why you want it …",
+      "link": "Link to the shop",
+      "badLink": "Write a web address, for example lego.com/42100.",
+      "saved": "The wish is saved",
+      "failed": "Could not save the wish: {reason}",
+      "deleted": "The wish is deleted"
+    },
+    "tree": {
+      "title": "Family tree",
+      "label": "The family tree around {name}",
+      "none": "No family to show yet",
+      "noneText": "The family has not added parents, siblings or children for {name}."
+    },
+    "noAccess": "This page is not turned on for you",
+    "noAccessText": "Ask the family if you should have access."
   },
   "portalAdmin": {
     "title": "Guest portal",
@@ -2271,6 +2325,16 @@
     "fieldLinkedHint": "The guest as a person in the family.",
     "fieldPeople": "Who the guest can see",
     "fieldPeopleHint": "Posts that are «Shared» about these.",
+    "rights": "What the guest can do",
+    "rightCanPost": "Write posts and comments",
+    "rightCanPostHint": "Off: the guest can only read and give hearts.",
+    "rightSeeWishlists": "See the wishlists",
+    "rightSeeWishlistsHint": "The wishes of those the guest sees, as on a shared wishlist.",
+    "rightEditOwnWishes": "Write their own wishes",
+    "rightEditOwnWishesHint": "Add, change and delete wishes on their own wishlist.",
+    "rightEditOwnWishesNeedsPerson": "Link the guest to a person first.",
+    "rightSeeTree": "See the family tree",
+    "rightSeeTreeHint": "Parents, grandparents, siblings, partners and children of those the guest sees. Name and picture only.",
     "needName": "Write a name",
     "needEmail": "A password needs an e-mail address",
     "badEmail": "Not a valid e-mail address",

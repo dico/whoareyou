@@ -14,12 +14,6 @@ Open work only. When something is done, delete it here and describe the result i
   - **Profile pictures:** a couple's or family photo can be the profile picture of several people. Each person gets their own crop (their tag's box), and the photo is not uploaded again for each.
   - **Post photos:** the photos in a post (a birthday) can be tagged too, so they can be found from the person's page.
   - **On the person page:** keep the two apart. The profile pictures come first in the viewer, and the photos the person is tagged in come after them (or in a view of their own).
-- **Addresses: one place to manage a person's addresses (sketch first).** Today «Rediger» has no address, ⋯ has «Legg til adresse» (all typed again) and «Finn adresse og telefon», and a wrong address is hard to change or delete.
-  - **A large sheet:** the person's addresses on the left (current, then earlier ones), the chosen address on the right (fields, map) with its tools: change, delete, end it. «Finn adresse» (1881) lives here too.
-  - **History stays:** a move adds an address and keeps the old one, so you can see who lived where (v1 did this).
-  - **Quick pick:** «Samme adresse som …» a partner, spouse or someone else in the household.
-  - **Kind and dates are optional:** one primary home, plus e.g. a commuter flat or a second home (a tag). Move-in and move-out dates are rarely known, so neither is required.
-  - Elise Tetlimo has two current primary addresses (Leksvik, sold, and Stadsbygd); ending the old one is the first thing this sheet should make easy.
 - **Later:** a plain shopping list (groceries). Not discussed yet, and not the same as the gift list.
 
 ## Later (phase 8: pages that went with v1)
@@ -27,11 +21,9 @@ Open work only. When something is done, delete it here and describe the result i
 The data and API are still there. Only the app pages are missing.
 
 - **Family portal.** The pages and the admin page exist ([portal.md](portal.md)); on in dev, off in prod (`PORTAL_ENABLED`) until the owner has tried it.
-  - Next, as the owner tries it with a guest (Teo): per-guest rights (timeline, wishlists, family tree), wishlists for the children a guest may see (with the gift secrecy of share links), a family tree of the guest's people only, push (`portal_push_subscriptions`), and the «add to home screen» banner v1 had.
-  - **Wishlists and the portal belong together.** «Del ønskelister med lenke» (a plain link, no login) must stay, for those who only want the list. A guest's wishlists in the portal and those links should share one design, and one setting for whose lists someone may see, so the two don't drift apart.
-  - **Rights that let a guest take part (look into it, not decided).** A child like Teo may start with the portal only, not the whole app:
-    - **Own wishes:** a right to add and change their own wishlist from the portal. The gift secrecy must hold: the guest never sees who bought what.
-    - **Posts:** guests can already write posts and comments, and they show on the info screen with the guest's name (features.md, Signage). Left to decide: whether a screen should be able to leave guests' posts out.
+  - Next: push (`portal_push_subscriptions`), and the «add to home screen» banner v1 had.
+  - **Wishlists and the portal belong together.** «Del ønskelister med lenke» (a plain link, no login) must stay, for those who only want the list. The portal's Ønskelister draw the lists as the link's page does (`PublicWishlist`, [portal.md](portal.md#rights-per-guest)). Left: one setting for whose lists someone may see, so a guest's lists and the links don't drift apart.
+  - **Guests' posts on the info screen:** they show with the guest's name (features.md, Signage). Left to decide: whether a screen should be able to leave guests' posts out.
 - **Photo book.** A print-ready PDF of timeline posts. The API (`/api/books`) and the saved books exist.
   - Next: the pages in v2, then server-side PDF (Puppeteer), then print profiles (Blurb, Bokfabrikken).
 - **MomentGarden import** (ZIP). The API (`/api/import`) exists, admin only. See [integrations.md](integrations.md).
