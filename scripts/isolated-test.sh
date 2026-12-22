@@ -89,12 +89,14 @@ case $mode in
   e2e)
     docker rm -f "$p-web" >/dev/null 2>&1 || true
     # shellcheck disable=SC2086
-    docker run -d --name "$p-web" --network "$p" --network-alias web $web_mounts \
+    # The alias is «vite», not «web»: from Chromium 161 (Playwright 1.66) a bare «web» is always
+    # sent to https, and the dev server only speaks http.
+    docker run -d --name "$p-web" --network "$p" --network-alias vite $web_mounts \
       -v "$p-web-nm:/src/web/node_modules" -v "$p-contracts-nm:/src/shared/contracts/node_modules" \
-      -e DEV_ALLOWED_HOSTS=web -e TZ=Europe/Oslo -w /src/web $node_image \
+      -e DEV_ALLOWED_HOSTS=vite -e TZ=Europe/Oslo -w /src/web $node_image \
       sh -c "$install_web && exec npx vite dev --host 0.0.0.0 --port 5173 --strictPort" >/dev/null
     i=0
-    until docker run --rm --network "$p" alpine wget -q -O /dev/null http://web:5173/ >/dev/null 2>&1; do
+    until docker run --rm --network "$p" alpine wget -q -O /dev/null http://vite:5173/ >/dev/null 2>&1; do
       i=$((i + 1))
       if [ $i -gt 90 ] || [ "$(docker inspect -f '{{.State.Running}}' "$p-web" 2>/dev/null)" != true ]; then
         echo "Vite did not start:" >&2; docker logs --tail 30 "$p-web" >&2 || true
@@ -102,7 +104,7 @@ case $mode in
       fi
       sleep 2
     done
-    playwright http://web:5173 "$@"
+    playwright http://vite:5173 "$@"
     docker rm -f "$p-web" >/dev/null 2>&1 || true
     give_back
     exit $status
