@@ -131,7 +131,7 @@ services:
   # docker compose --profile test run --rm web-e2e npx playwright test --update-snapshots
   # The image version must match @playwright/test in web/package.json.
   web-e2e:
-    image: mcr.microsoft.com/playwright:v1.65.2-noble
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
     profiles: [test]
     working_dir: /src/web
     entrypoint: ["sh", "/src/web/e2e/docker-entrypoint.sh"]

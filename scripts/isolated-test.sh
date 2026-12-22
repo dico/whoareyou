@@ -46,7 +46,7 @@ playwright() {
   docker run --rm --network "$p" --ipc host $web_mounts \
     -v "$p-e2e-nm:/src/web/node_modules" -v "$p-e2e-contracts-nm:/src/shared/contracts/node_modules" \
     -e E2E_BASE_URL="$base" -e E2E_BUILT="${E2E_BUILT:-}" -e TZ=Europe/Oslo -w /src/web \
-    --entrypoint sh mcr.microsoft.com/playwright:v1.65.2-noble /src/web/e2e/docker-entrypoint.sh \
+    --entrypoint sh mcr.microsoft.com/playwright:v1.66.1-noble /src/web/e2e/docker-entrypoint.sh \
     npx playwright test "$@" || status=$?
 }
 

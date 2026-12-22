@@ -124,7 +124,7 @@ Chromium (vanlig Chrome laster ikke upakkede utvidelser fra kommandolinjen lenge
 kjøres i Playwright-bildet på dev-serveren (etter en `e2e`-kjøring med navnet `ext`):
 
 ```sh
-docker run --rm -v $PWD/web:/src/web:ro -v $PWD/extension:/src/extension:ro   -v way-ext-e2e-nm:/src/web/node_modules:ro -w /src mcr.microsoft.com/playwright:v1.65.2-noble   node --test extension/test/extract.test.mjs extension/test/extract-profile.test.mjs extension/test/bridge.test.mjs
+docker run --rm -v $PWD/web:/src/web:ro -v $PWD/extension:/src/extension:ro   -v way-ext-e2e-nm:/src/web/node_modules:ro -w /src mcr.microsoft.com/playwright:v1.66.1-noble   node --test extension/test/extract.test.mjs extension/test/extract-profile.test.mjs extension/test/bridge.test.mjs
 ```
 
 ## Senere
