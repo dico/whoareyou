@@ -1,8 +1,9 @@
 // Infoskjerm through v1's routes, as v2 uses them (web/src/lib/api/queries/signage.ts): a
 // screen is made from the contract's input, listed, turned off and on, given a new link and
 // deleted, each write telling open screens (signage.changed); the feed is read by
-// its token without a login, and stops when the screen is off or the link is replaced.
-// Strict contracts, so a field the API adds but the contract lacks fails here.
+// its token without a login, and stops when the screen is off or the link is replaced. Only
+// admins manage screens; a screen locked to addresses or countries answers others as if it
+// did not exist. Strict contracts, so a field the API adds but the contract lacks fails here.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import request from 'supertest';
@@ -314,5 +315,129 @@ describe('Infoskjerm', () => {
     await as(ola).delete(`/api/signage/${screen.uuid}`).expect(200);
     expect(strictList.parse((await as(ola).get('/api/signage').expect(200)).body).screens).toEqual([]);
     await feedOf(current?.token ?? '').expect(404);
+  });
+});
+
+describe('Infoskjerm: only admins, and only from where the screen allows', () => {
+  let place: SignageScreen;
+  const from = (token: string, ip: string) => feedOf(token).set('X-Forwarded-For', ip);
+  const detailsOf = (row: { details: unknown } | undefined) =>
+    (typeof row?.details === 'string' ? JSON.parse(row.details) : row?.details) as Record<string, unknown>;
+  /** The screen's refused feed fetches in the log, oldest first. */
+  const blocked = async (uuid: string) =>
+    ((await db('audit_log')
+      .where({ action: 'signage.blocked', tenant_id: tenantId })
+      .orderBy('id')
+      .select('details', 'ip_address')) as { details: unknown; ip_address: string }[]).filter(
+      (r) => detailsOf(r).screen_uuid === uuid
+    );
+
+  it('refuses a member and a limited member everything about screens, but not the screen itself', async () => {
+    const family = await createFamily(['Mor', 'Kari', 'Lise']);
+    const [mor, kari, lise] = family.members as [Member, Member, Member];
+    await as(mor).put(`/api/auth/members/${lise.uuid}`).send({ role: 'limited' }).expect(200);
+    const person = (await as(mor).post('/api/contacts').send({ first_name: 'Barn' }).expect(201)).body.contact.uuid as string;
+    const made = strictSaved.parse(
+      (await as(mor).post('/api/signage').send({ name: 'Stua', contact_uuids: [person] }).expect(201)).body
+    ).screen;
+    for (const who of [kari, lise]) {
+      await as(who).get('/api/signage').expect(403);
+      await as(who).post('/api/signage').send({ name: 'Min', contact_uuids: [person] }).expect(403);
+      await as(who).patch(`/api/signage/${made.uuid}`).send({ is_active: false }).expect(403);
+      await as(who).post(`/api/signage/${made.uuid}/regenerate-token`).send({}).expect(403);
+      await as(who).delete(`/api/signage/${made.uuid}`).expect(403);
+    }
+    expect(strictList.parse((await as(mor).get('/api/signage').expect(200)).body).screens[0]).toMatchObject({
+      uuid: made.uuid,
+      is_active: true
+    });
+    await feedOf(made.token ?? '').expect(200);
+  });
+
+  it('shows a screen locked to addresses only to them, and answers others as an unknown link', async () => {
+    const res = await as(ola)
+      .post('/api/signage')
+      .send({ ...input, name: 'Hytta', allowed_ips: ' 203.0.113.0/24 ,198.51.100.7' })
+      .expect(201);
+    place = strictSaved.parse(res.body).screen;
+    expect(place).toMatchObject({ allowed_ips: '203.0.113.0/24, 198.51.100.7', allowed_countries: null });
+    const token = place.token ?? '';
+    strictFeed.parse((await from(token, '203.0.113.42').expect(200)).body);
+    await from(token, '198.51.100.7').expect(200);
+
+    const refused = await from(token, '198.51.100.8').expect(404);
+    const unknown = await from('no-such-token', '198.51.100.8').expect(404);
+    expect(refused.body).toEqual(unknown.body);
+    // Without X-Forwarded-For the tests come from loopback, which is not in the list either
+    await feedOf(token).expect(404);
+    await settle(50);
+    const rows = await blocked(place.uuid);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.ip_address).toBe('198.51.100.8');
+    expect(detailsOf(rows[0])).toMatchObject({ name: 'Hytta', reason: 'ip_blocked' });
+
+    // Its pictures too, and a refused picture is not logged (one per picture would fill the log)
+    const feed = strictFeed.parse((await from(token, '203.0.113.42').expect(200)).body);
+    const rel = (feed.posts.find((p) => p.images.length)?.images[0]?.file_path ?? '').replace(/^\/uploads\//, '');
+    const abs = path.join(config.uploads.dir, rel);
+    await fs.mkdir(path.dirname(abs), { recursive: true });
+    await fs.writeFile(abs, 'webp');
+    const media = (ip: string) =>
+      request(app)
+        .get(`/api/signage/media/${encodeURIComponent(token)}?path=${encodeURIComponent(rel)}`)
+        .set('X-Forwarded-For', ip);
+    await media('203.0.113.42').expect(200);
+    await media('198.51.100.8').expect(404);
+    await settle(50);
+    expect(await blocked(place.uuid)).toHaveLength(2);
+  });
+
+  it('shows a screen locked to countries on the local network, and refuses an address it can’t place', async () => {
+    const res = await as(ola)
+      .patch(`/api/signage/${place.uuid}`)
+      .send({ ...input, name: 'Hytta', allowed_ips: '', allowed_countries: 'no, se ,NO' })
+      .expect(200);
+    expect(strictSaved.parse(res.body).screen).toMatchObject({ allowed_ips: null, allowed_countries: 'NO, SE' });
+    const token = place.token ?? '';
+    await feedOf(token).expect(200);
+    await from(token, '192.168.1.20').expect(200);
+    // A documentation address is in no country
+    await from(token, '203.0.113.42').expect(404);
+    await settle(50);
+    const last = (await blocked(place.uuid)).at(-1);
+    expect(last?.ip_address).toBe('203.0.113.42');
+
+    // Changing where it may be shown from is in the log, with the lists
+    const changes = (await db('audit_log')
+      .where({ action: 'signage.places', tenant_id: tenantId })
+      .select('details')) as { details: unknown }[];
+    expect(changes.map(detailsOf)).toContainEqual(
+      expect.objectContaining({ screen_uuid: place.uuid, allowed_ips: null, allowed_countries: 'NO, SE' })
+    );
+
+    // Emptied: from anywhere again
+    const open = await as(ola)
+      .patch(`/api/signage/${place.uuid}`)
+      .send({ allowed_ips: null, allowed_countries: '' })
+      .expect(200);
+    expect(strictSaved.parse(open.body).screen).toMatchObject({ allowed_ips: null, allowed_countries: null });
+    await from(token, '203.0.113.42').expect(200);
+  });
+
+  it('refuses lists it can’t read, and says which', async () => {
+    for (const [field, value] of [
+      ['allowed_ips', 'not-an-ip'],
+      ['allowed_ips', '2001:db8::/32'],
+      ['allowed_ips', '10.0.0.0/33'],
+      ['allowed_ips', ['10.0.0.1']],
+      ['allowed_countries', 'Norge'],
+      ['allowed_countries', 'N1']
+    ] as const) {
+      const res = await as(ola).patch(`/api/signage/${place.uuid}`).send({ [field]: value });
+      expect(res.status).toBe(400);
+      expect(res.body.fields).toHaveProperty(field);
+    }
+    expect(strictList.parse((await as(ola).get('/api/signage').set('X-Forwarded-For', '203.0.113.99').expect(200)).body))
+      .toMatchObject({ client_ip: '203.0.113.99', geo_ready: expect.any(Boolean) });
   });
 });

@@ -1,6 +1,6 @@
 // Links from users are http(s) only (docs/security-network.md «Links from users»): a post's link card
 // and a product's shop links are refused with any other scheme, and an old link card that
-// holds one is not sent to v1 or v2.
+// holds one is not sent to v1 or v2. Also what a new post needs at all (PostInput).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { as, createFamily, db, type Family, type Member } from './helpers.ts';
 
@@ -22,6 +22,20 @@ const card = (url: string, image_url: string | null = null) => ({
   description: null,
   image_url,
   site_name: null
+});
+
+describe('a new post with nothing in it', () => {
+  it('is refused; text, a link card or photos to follow (has_media) are enough', async () => {
+    const before = await db('posts').where({ tenant_id: fam.tenantId }).count({ n: '*' }).first();
+    const empty = await as(ola).post('/api/posts').send({}).expect(400);
+    expect(empty.body.fields).toHaveProperty('body');
+    await as(ola).post('/api/posts').send({ body: '  \n ', visibility: 'family', place: 'Hjemme' }).expect(400);
+    await as(ola).post('/api/posts').send({ body: '', has_media: false }).expect(400);
+    expect(await db('posts').where({ tenant_id: fam.tenantId }).count({ n: '*' }).first()).toEqual(before);
+
+    await as(ola).post('/api/posts').send({ body: '', has_media: true }).expect(201);
+    await as(ola).post('/api/posts').send({ link_preview: card('https://example.com/c') }).expect(201);
+  });
 });
 
 describe('a link card on a post', () => {

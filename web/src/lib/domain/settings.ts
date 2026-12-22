@@ -82,7 +82,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     label: 'signage.settingsCardLabel',
     desc: 'signage.desc',
     icon: Tv,
-    tone: 'teal'
+    tone: 'teal',
+    admin: true
   },
   {
     path: '/settings/extension',

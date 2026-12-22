@@ -26,8 +26,14 @@ Read-only links (`/w/<token>`) so relatives without an account can see what peop
 
 A token-based, read-only display for a TV (`/signage/<token>`), allowed in frames on other sites ([security-network.md](security-network.md#http-headers-on-the-pages)).
 
+- **Only the household's admins manage screens:** list, make, change, turn off, new token, delete (`requireAdmin` in `domain/signage/service.ts`, and in the list route). Everyone else gets 403, a limited member too. Why: a screen is a public link to the family's pictures (owner, 2026-12-22).
 - **The token** is 48 random bytes, stored as SHA-256 (`signage_screens.token_hash`). The token is the authentication: no cookies, no headers.
   - `POST /:uuid/regenerate-token` makes the old URL stop working.
+- **Where it may be shown from (optional).** `allowed_ips` (IPv4 addresses and ranges, single IPv6 addresses) and `allowed_countries` (two-letter codes) per screen, checked on feed and media by `screenAllows` (`domain/signage/access.ts`). It is the rule of the system's IP and country whitelists (`decideAccess` in `utils/ip.js`, the lists checked by the same `tidyRanges` / `checkCountries`):
+  - An address list, when set, decides alone; the country list is then not used.
+  - Under a country list the local network (`countryOf` → `LOCAL`) always passes, so a TV at home keeps working if the lookup breaks. An address whose country is unknown (no country database, or not in it) is refused, as the system's list does.
+  - A refused request gets the same 404 as an unknown token, so it learns nothing. A refused feed is logged as `signage.blocked` (the household, `details.reason`); a refused picture is not, as a screen asks for one per picture.
+  - The system whitelist applies first, to every request.
 - **Data.** The feed returns only posts that match the screen's people, visibility, sensitive filter (default: exclude) and days back.
   - It contains only the configured fields, image paths, reaction counts and the last 3 comments. No UUIDs or user ids.
   - Sent with `Cache-Control: private`.

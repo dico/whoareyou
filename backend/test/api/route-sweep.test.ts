@@ -91,7 +91,6 @@ const LOGIN_ONLY: Record<string, string> = {
   'GET /api/companies/brreg/:orgNumber': 'Public company register lookup (not called: goes out to Brønnøysund)',
   'GET /api/companies/brreg/units/:orgNumber': 'Public company register lookup (not called: goes out to Brønnøysund)',
   'GET /api/addresses/map': 'Addresses of visible people',
-  'GET /api/addresses/duplicates': 'Addresses in the household that look alike (merging needs cleanup)',
   'GET /api/relationships/graph': 'Family graph of visible people',
   'GET /api/relationships/types': 'The fixed relationship types',
   'GET /api/relationships/consistency': 'Relationship checks over visible people',
@@ -104,7 +103,6 @@ const LOGIN_ONLY: Record<string, string> = {
   'GET /api/circles/mine': 'Circles the user is in',
   'GET /api/books': 'Photo books of the household',
   'POST /api/books/preview': 'Photo book preview (visiblePosts, shared/family only)',
-  'GET /api/signage': 'Info screens of the household (no tokens, only hashes are stored)',
   'GET /api/gifts/events': 'Occasions (gift secrecy in domain/gifts/access.ts)',
   'GET /api/gifts/orders': 'Gifts (visibleOrders, hideOwnSurprises)',
   'GET /api/gifts/planning': 'Gift planning (gift secrecy)',
@@ -233,11 +231,16 @@ function concrete(path: string): string {
 let seq = 0;
 const freshAddress = () => `10.77.${Math.floor(++seq / 200)}.${(seq % 200) + 1}`;
 
+/** A body for the LOGIN_ONLY routes that refuse an empty one; the rest get {}. */
+const BODIES: Record<string, object> = {
+  'POST /api/posts': { body: 'Sveip' }
+};
+
 function call(key: string, token?: string) {
   const { verb, path } = split(key);
   let req = request(app)[verb](concrete(path)).set('X-Forwarded-For', freshAddress());
   if (token) req = req.set('Authorization', `Bearer ${token}`);
-  if (verb !== 'get' && verb !== 'delete') req = req.send({});
+  if (verb !== 'get' && verb !== 'delete') req = req.send(BODIES[key] ?? {});
   return req;
 }
 

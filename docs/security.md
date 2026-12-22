@@ -46,7 +46,8 @@ Security events go to `audit_log` through `utils/audit.js`.
 | `household.security` | Trusted networks or the household's portal switch changed |
 | `export.start`, `export.download`, `export.encryption` | A full export started; an export file downloaded (`details.type`: `data` or `full`, `encrypted`); the export password set or removed |
 | `portal.guest.create`, `portal.guest.update`, `portal.guest.delete`, `portal.link.create`, `portal.link.revoke`, `portal.session.revoke` | An admin changed a portal guest (what changed, never the password), made or revoked a share link (never its url), or signed a guest out of a device |
-| `signage.create`, `signage.update`, `signage.token`, `signage.delete` | An info screen made, turned off or on, given a new link, deleted (never the token) |
+| `signage.create`, `signage.update`, `signage.token`, `signage.delete`, `signage.places` | An info screen made, turned off or on, given a new link, deleted (never the token), or its address or country list changed |
+| `signage.blocked` | An info screen's feed refused by its address or country list (`details.reason`; no user) |
 | `system.access.update`, `system.settings.update`, `system.smtp.update`, `system.tenant.*`, `system.password.reset` | System administration |
 | `api_token.create`, `api_token.revoke`, `api_token.read`, `api_token.write`, `api_token.denied` | AI tokens, and every API token request |
 | `activity.write`, `request.denied` | Every write by a signed-in person (method, path shape, status), and every 403 |

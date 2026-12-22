@@ -210,7 +210,7 @@ The rules per area that are owner decisions or not obvious from the code. Gifts 
 
 ## Signage (Infoskjerm)
 
-- **Setup.** Screens are made under Innstillinger → Infoskjerm, by everyone in the household.
+- **Setup.** Screens are made under Innstillinger → Infoskjerm, by the household's admins only. A screen can be limited to some addresses or countries ([security-public.md](security-public.md#signage-info-screen)).
 - **The screen itself** is `/signage/<token>`: outside the app frame, with no login, menu or realtime, and it may be shown in a frame.
   - It shows a photo carousel or a feed of 1–6 cards.
   - A screen that is turned off, deleted or given a new link stops showing photos at the next fetch.

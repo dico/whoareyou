@@ -729,6 +729,7 @@
     if (day && day !== today) post.post_date = day;
     if (sensitive) post.is_sensitive = true;
     if (link) post.link_preview = link;
+    if (!body) post.has_media = true;
     const withDocuments = documents.length > 0;
     shareKey ??= newKey();
     const key = shareKey;

@@ -206,8 +206,11 @@ export async function accessSettings(ctx: Ctx, clientIp: string): Promise<Access
   };
 }
 
-/** «no, se ,NO» → «NO, SE». Refuses what is not a two-letter code. */
-function checkCountries(value: string): string {
+/**
+ * «no, se ,NO» → «NO, SE». Refuses what is not a two-letter code (the error on `field`).
+ * Also an info screen's country list (domain/signage/service.ts).
+ */
+export function checkCountries(value: string, field = 'login_country_whitelist'): string {
   const codes = value
     .split(',')
     .map((c) => c.trim().toUpperCase())
@@ -215,15 +218,18 @@ function checkCountries(value: string): string {
   for (const code of codes) {
     if (!/^[A-Z]{2}$/.test(code)) {
       const message = `Not a two-letter country code: ${code}`;
-      throw new ValidationError(message, { login_country_whitelist: message });
+      throw new ValidationError(message, { [field]: message });
     }
   }
   return [...new Set(codes)].join(', ');
 }
 
-/** An address or IPv4 range list, as the access check reads it: «a, b». */
-function tidyRanges(value: string): string {
-  return checkTrustedRanges(value, 'login_ip_whitelist')
+/**
+ * An address or IPv4 range list, as the access check reads it: «a, b» (the error on
+ * `field`). Also an info screen's address list (domain/signage/service.ts).
+ */
+export function tidyRanges(value: string, field = 'login_ip_whitelist'): string {
+  return checkTrustedRanges(value, field)
     .split(',')
     .map((r) => r.trim())
     .filter(Boolean)

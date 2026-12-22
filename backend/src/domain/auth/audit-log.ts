@@ -111,7 +111,14 @@ const ACTIONS_OF: Record<AuditKind, (q: Knex.QueryBuilder) => void> = {
     )
 };
 
-const BAD = new Set(['login.fail', 'access.blocked', 'session.refresh_reuse', 'api_token.denied', 'request.denied']);
+const BAD = new Set([
+  'login.fail',
+  'access.blocked',
+  'signage.blocked',
+  'session.refresh_reuse',
+  'api_token.denied',
+  'request.denied'
+]);
 const WARN = new Set([
   'twofa.disable',
   'passkey.remove',

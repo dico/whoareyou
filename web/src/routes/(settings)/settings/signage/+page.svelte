@@ -1,7 +1,7 @@
 <!--
-  Infoskjerm: screens that show the photos and posts about the people you choose on a TV,
-  through a secret link (/signage/<token>, outside the app). Make and change them, open or
-  copy the link, turn one off, give it a new link, or delete it, as in v1's admin page.
+  Infoskjerm (admins): screens that show the photos and posts about the people you choose on
+  a TV, through a secret link (/signage/<token>, outside the app). Make and change them, open
+  or copy the link, turn one off, give it a new link, or delete it, as in v1's admin page.
 -->
 <script lang="ts">
   import { createMutation, createQuery } from '@tanstack/svelte-query';
@@ -22,7 +22,9 @@
     setScreenActive,
     signageScreensQuery
   } from '#lib/api/queries/signage.ts';
+  import { meQuery } from '#lib/api/queries/auth.ts';
   import { v2Path } from '#lib/domain/nav.ts';
+  import { isAdmin } from '#lib/domain/settings.ts';
   import { screenLink, screenSummary } from '#lib/domain/signage.ts';
   import SignageSheet from '#lib/domain/SignageSheet.svelte';
   import { errorText } from '#lib/domain/error-text.ts';
@@ -40,7 +42,9 @@
   import Status from '#lib/ui/Status.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
 
-  const screens = createQuery(() => signageScreensQuery());
+  const me = createQuery(() => meQuery());
+  const admin = $derived(isAdmin(me.data?.user));
+  const screens = createQuery(() => ({ ...signageScreensQuery(), enabled: admin }));
   const toggle = createMutation(() => setScreenActive);
   const relink = createMutation(() => newScreenLink);
   const remove = createMutation(() => deleteScreen);
@@ -141,52 +145,66 @@
 
 <PageHeader title={t('signage.settingsCardLabel')} {back}>
   {#snippet actions()}
-    <Button variant="primary" icon={Plus} onclick={create}>{t('signage.newScreen')}</Button>
+    {#if admin}
+      <Button variant="primary" icon={Plus} onclick={create}>{t('signage.newScreen')}</Button>
+    {/if}
   {/snippet}
 </PageHeader>
 
 <div class="cards">
-  <Card pad>
-    <div class="intro">
-      <p>{t('signage.intro')}</p>
-      <div class="phone-create">
-        <Button variant="primary" icon={Plus} onclick={create}>{t('signage.newScreen')}</Button>
+  {#if me.data && !admin}
+    <Card>
+      <EmptyState icon={Tv} title={t('signage.adminOnly')} text={t('signage.adminOnlyText')} />
+    </Card>
+  {:else}
+    <Card pad>
+      <div class="intro">
+        <p>{t('signage.intro')}</p>
+        <div class="phone-create">
+          <Button variant="primary" icon={Plus} onclick={create}>{t('signage.newScreen')}</Button>
+        </div>
       </div>
-    </div>
-  </Card>
+    </Card>
 
-  <Card title={t('signage.list')}>
-    {#if screens.data}
-      {#each screens.data.screens as screen (screen.uuid)}
-        <SettingRow label={screen.name} hint={screenSummary(screen)} icon={Tv}>
-          {#snippet control()}
-            <Status tone={screen.is_active ? 'ok' : 'none'}>
-              {screen.is_active ? t('signage.active') : t('signage.off')}
-            </Status>
-            <Button size="sm" onclick={() => edit(screen)}>{t('signage.editScreen')}</Button>
-            <Menu label={t('signage.more', { name: screen.name })} items={menuFor(screen)}>
-              {#snippet trigger(props)}
-                <IconButton
-                  icon={Ellipsis}
-                  label={t('signage.more', { name: screen.name })}
-                  {...props}
-                />
-              {/snippet}
-            </Menu>
-          {/snippet}
-        </SettingRow>
+    <Card title={t('signage.list')}>
+      {#if screens.data}
+        {#each screens.data.screens as screen (screen.uuid)}
+          <SettingRow label={screen.name} hint={screenSummary(screen)} icon={Tv}>
+            {#snippet control()}
+              <Status tone={screen.is_active ? 'ok' : 'none'}>
+                {screen.is_active ? t('signage.active') : t('signage.off')}
+              </Status>
+              <Button size="sm" onclick={() => edit(screen)}>{t('signage.editScreen')}</Button>
+              <Menu label={t('signage.more', { name: screen.name })} items={menuFor(screen)}>
+                {#snippet trigger(props)}
+                  <IconButton
+                    icon={Ellipsis}
+                    label={t('signage.more', { name: screen.name })}
+                    {...props}
+                  />
+                {/snippet}
+              </Menu>
+            {/snippet}
+          </SettingRow>
+        {:else}
+          <EmptyState compact icon={Tv} title={t('signage.none')} />
+        {/each}
+      {:else if screens.isError}
+        <EmptyState compact title={errorText(screens.error)} />
       {:else}
-        <EmptyState compact icon={Tv} title={t('signage.none')} />
-      {/each}
-    {:else if screens.isError}
-      <EmptyState compact title={errorText(screens.error)} />
-    {:else}
-      <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
-    {/if}
-  </Card>
+        <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
+      {/if}
+    </Card>
+  {/if}
 </div>
 
-<SignageSheet bind:open={sheetOpen} screen={editing} onopen={openToken} />
+<SignageSheet
+  bind:open={sheetOpen}
+  screen={editing}
+  clientIp={screens.data?.client_ip}
+  geoReady={screens.data?.geo_ready}
+  onopen={openToken}
+/>
 
 <style>
   .cards {

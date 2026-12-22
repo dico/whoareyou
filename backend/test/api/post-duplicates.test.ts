@@ -76,8 +76,8 @@ beforeAll(async () => {
   // Not the same: another second, another text, no text
   await post('later', { body: MOMENT, post_date: '2021-12-11 10:40:18', about_contact_uuid: ids.Ailo });
   await post('other', { body: 'Noe annet', post_date: AT, about_contact_uuid: ids.Ailo });
-  await post('empty1', { body: '', post_date: '2021-12-12 09:00:00' });
-  await post('empty2', { body: '', post_date: '2021-12-12 09:00:00' });
+  await post('empty1', { body: '', has_media: true, post_date: '2021-12-12 09:00:00' });
+  await post('empty2', { body: '', has_media: true, post_date: '2021-12-12 09:00:00' });
 
   await photo('teo', 'a', 1000);
   await photo('ailo', 'a-copy', 1000);

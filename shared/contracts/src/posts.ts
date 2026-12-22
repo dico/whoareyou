@@ -276,23 +276,34 @@ export const LinkPreviewInput = z
   })
   .nullable();
 
-/** POST /api/posts */
-export const PostInput = z.object({
-  body: z.preprocess((v) => v ?? '', z.string().max(60_000)),
-  post_date: PostDate.nullish(),
-  /** The person the post is about. */
-  about_contact_uuid: z.string().trim().nullish(),
-  /** The group the post is about (instead of a person). */
-  company_uuid: z.string().trim().nullish(),
-  contact_uuids: UuidList.optional(),
-  /** Groups to tag: the group itself, not its members. */
-  group_uuids: UuidList.optional(),
-  visibility: PostVisibility.optional().catch('shared'),
-  circle_uuid: z.string().trim().nullish(),
-  is_sensitive: Yes.optional(),
-  link_preview: LinkPreviewInput.optional(),
-  place: OptionalText(200).optional()
-});
+/**
+ * POST /api/posts. A post needs something in it: text, a link card, or `has_media` when
+ * photos or files follow (POST /api/posts/:uuid/media; the composer takes the post back if
+ * none get through). Otherwise 400 with `fields.body`.
+ */
+export const PostInput = z
+  .object({
+    body: z.preprocess((v) => v ?? '', z.string().max(60_000)),
+    post_date: PostDate.nullish(),
+    /** The person the post is about. */
+    about_contact_uuid: z.string().trim().nullish(),
+    /** The group the post is about (instead of a person). */
+    company_uuid: z.string().trim().nullish(),
+    contact_uuids: UuidList.optional(),
+    /** Groups to tag: the group itself, not its members. */
+    group_uuids: UuidList.optional(),
+    visibility: PostVisibility.optional().catch('shared'),
+    circle_uuid: z.string().trim().nullish(),
+    is_sensitive: Yes.optional(),
+    link_preview: LinkPreviewInput.optional(),
+    place: OptionalText(200).optional(),
+    /** Photos or files follow, so the text may be empty. */
+    has_media: Yes.optional()
+  })
+  .refine((p) => Boolean(p.body.trim() || p.link_preview?.url || p.has_media), {
+    path: ['body'],
+    message: 'A post needs text, a link or photos'
+  });
 export type PostInput = z.infer<typeof PostInput>;
 
 /** PUT /api/posts/:uuid: only what is sent changes; null clears about, group and link. */

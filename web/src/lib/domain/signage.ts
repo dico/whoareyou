@@ -7,9 +7,10 @@ import type {
   SignagePost,
   SignageScreen
 } from '#contracts';
-import { hasMessage, t } from '#lib/i18n/i18n.svelte.ts';
-import { formatAgoInline } from '#lib/ui/format.ts';
+import { hasMessage, intlLocale, t } from '#lib/i18n/i18n.svelte.ts';
+import { formatAgoInline, formatList } from '#lib/ui/format.ts';
 import { plainText } from './posts.ts';
+import { countryName, splitList } from './system.ts';
 
 /** Milliseconds per picture (slideshow) or between card swaps (feed). */
 export function intervalMs(config: Pick<SignageConfig, 'slide_interval'>): number {
@@ -113,7 +114,22 @@ export function periodLabel(days: number | null): string {
   return hasMessage(key) ? t(key) : t('signage.daysBack', { n: days });
 }
 
-/** «Bildekarusell · 3 personer · Siste 30 dager · Sist vist i går». */
+/**
+ * Where a screen may be shown from, when it is locked: «Bare fra 192.168.1.0/24», or
+ * «Bare fra Norge og Sverige» (the address list decides alone when both are set).
+ */
+export function placesLabel(screen: SignageScreen): string | null {
+  if (screen.allowed_ips) {
+    return t('signage.onlyFrom', { places: formatList(splitList(screen.allowed_ips)) });
+  }
+  if (screen.allowed_countries) {
+    const names = splitList(screen.allowed_countries).map((c) => countryName(c, intlLocale()));
+    return t('signage.onlyFrom', { places: formatList(names) });
+  }
+  return null;
+}
+
+/** «Bildekarusell · 3 personer · Siste 30 dager · Bare fra Norge · Sist vist i går». */
 export function screenSummary(screen: SignageScreen, now = new Date()): string {
   const count = screen.contact_uuids.length;
   const parts = [
@@ -121,6 +137,8 @@ export function screenSummary(screen: SignageScreen, now = new Date()): string {
     count === 1 ? t('signage.personOne') : t('signage.persons', { count }),
     screen.days_back ? periodLabel(screen.days_back) : t('signage.allPosts')
   ];
+  const places = placesLabel(screen);
+  if (places) parts.push(places);
   if (screen.last_accessed_at) {
     parts.push(t('signage.lastSeenAt', { when: formatAgoInline(screen.last_accessed_at, now) }));
   }

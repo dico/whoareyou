@@ -15,7 +15,7 @@ import { mutation } from '../mutations.ts';
 
 const at = (uuid: string) => `/signage/${encodeURIComponent(uuid)}`;
 
-/** The family's screens, newest first. */
+/** The family's screens, newest first (admins only: the server refuses others). */
 export const signageScreensQuery = () =>
   queryOptions({
     queryKey: ['signage'] as const,
@@ -41,6 +41,7 @@ export const setScreenActive = mutation({
     key: ['signage'],
     update: (data: SignageScreens | undefined, v) =>
       data && {
+        ...data,
         screens: data.screens.map((s) => (s.uuid === v.uuid ? { ...s, is_active: v.active } : s))
       }
   }

@@ -104,6 +104,8 @@ const ACTIONS: Record<string, MessageKey> = {
   'signage.update': 'system.log.actions.signageUpdate',
   'signage.token': 'system.log.actions.signageToken',
   'signage.delete': 'system.log.actions.signageDelete',
+  'signage.places': 'system.log.actions.signagePlaces',
+  'signage.blocked': 'system.log.actions.signageBlocked',
   'api_token.read': 'system.log.actions.tokenRead',
   'api_token.write': 'system.log.actions.tokenWrite',
   'api_token.denied': 'system.log.actions.tokenDenied',

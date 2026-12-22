@@ -1,7 +1,8 @@
 // Infoskjerm (signage): a screen on a TV or a tablet shows the photos and posts about the
 // people you choose, through a secret link and without a login. The API is v1's
-// (backend/src/routes/signage.js): the screens under /api/signage, and the feed and its
-// pictures by token under /api/signage/feed/:token and /api/signage/media/:token.
+// (backend/src/routes/signage.js): the screens under /api/signage (the household's admins
+// only), and the feed and its pictures by token under /api/signage/feed/:token and
+// /api/signage/media/:token (optionally only from some addresses or countries).
 import { z } from 'zod';
 import { Timestamp } from './common.ts';
 
@@ -56,13 +57,27 @@ export const SignageScreen = SignageConfig.extend({
   days_back: z.number().int().nullable(),
   shuffle: z.boolean(),
   include_sensitive: z.boolean(),
+  /**
+   * Only from these addresses and IPv4 ranges («192.168.1.0/24, 203.0.113.7»); null: from
+   * anywhere. When set, the country list is not used.
+   */
+  allowed_ips: z.string().nullable(),
+  /** Only from these countries («NO, SE»; the local network always passes); null: any. */
+  allowed_countries: z.string().nullable(),
   /** When the screen last fetched its posts. */
   last_accessed_at: Timestamp.nullable(),
   created_at: Timestamp
 });
 export type SignageScreen = z.infer<typeof SignageScreen>;
 
-export const SignageScreens = z.object({ screens: z.array(SignageScreen) });
+/** The household's screens (admins only). */
+export const SignageScreens = z.object({
+  screens: z.array(SignageScreen),
+  /** The address this request came from, as a hint for a screen's address list. */
+  client_ip: z.string(),
+  /** Whether the server has its country database: without it a country list lets only the local network in. */
+  geo_ready: z.boolean()
+});
 export type SignageScreens = z.infer<typeof SignageScreens>;
 
 /** The answer to a new or changed screen. */
@@ -79,7 +94,10 @@ export const SignageInput = SignageConfig.extend({
   contact_uuids: z.array(z.string()).min(1),
   visibility_filter: SignageVisibility,
   days_back: z.number().int().positive().nullable(),
-  shuffle: z.boolean()
+  shuffle: z.boolean(),
+  /** Comma-separated; empty or left out: from anywhere. The server refuses what it can't read. */
+  allowed_ips: z.string().max(1000).optional(),
+  allowed_countries: z.string().max(1000).optional()
 });
 export type SignageInput = z.infer<typeof SignageInput>;
 

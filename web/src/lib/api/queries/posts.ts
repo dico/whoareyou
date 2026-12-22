@@ -120,6 +120,8 @@ export type NewPost = {
   is_sensitive?: boolean;
   /** The card for the first link in the text, as the composer showed it. */
   link_preview?: LinkPreview;
+  /** Photos or files follow: sent when there is no text, which the server refuses otherwise. */
+  has_media?: boolean;
 };
 
 /**

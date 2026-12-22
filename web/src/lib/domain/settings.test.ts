@@ -16,19 +16,18 @@ describe('sectionsFor', () => {
     p?: Permissions
   ) => sectionsFor(user, p).map((s) => s.path);
 
-  it('shows AI access and the household to admins only, never to a system admin who is not one', () => {
-    expect(paths(member, DEFAULT_PERMISSIONS.member)).not.toContain('/settings/ai-access');
-    expect(paths(member, DEFAULT_PERMISSIONS.member)).not.toContain('/settings/household');
-    expect(paths(admin, ADMIN_PERMISSIONS)).toEqual(
-      expect.arrayContaining(['/settings/ai-access', '/settings/household'])
-    );
+  it('shows AI access, the household and info screens to admins only, never to a system admin who is not one', () => {
+    const adminOnly = ['/settings/ai-access', '/settings/household', '/settings/signage'] as const;
+    for (const path of adminOnly) {
+      expect(paths(member, DEFAULT_PERMISSIONS.member)).not.toContain(path);
+    }
+    expect(paths(admin, ADMIN_PERMISSIONS)).toEqual(expect.arrayContaining([...adminOnly]));
     // Households are watertight: being a system admin gives nothing in the household
     expect(paths({ ...member, is_system_admin: true })).not.toContain('/settings/ai-access');
     expect(paths(undefined)).toEqual([
       '/profile',
       '/settings/notifications',
       '/settings/security',
-      '/settings/signage',
       '/settings/extension'
     ]);
   });

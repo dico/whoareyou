@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
+import { geoDbInfo } from '../platform/geoip.ts';
 import { logAuditFromReq } from '../utils/audit.js';
+import { getClientIp } from '../utils/ip.js';
+import { requireAdmin } from '../domain/auth/household.ts';
+import { screenAllows } from '../domain/signage/access.ts';
 import {
   createScreen,
   deleteScreen,
@@ -11,11 +15,14 @@ import {
   updateScreen,
 } from '../domain/signage/service.ts';
 
-// Reads here; every write goes through domain/signage/service.ts.
+// Reads here; every write goes through domain/signage/service.ts. Only the household's admins
+// manage screens; the feed and its pictures need only the token (and the screen's own
+// address or country list, domain/signage/access.ts).
 const router = Router();
 
-// A screen is a public link to the household's pictures: making one, turning it off or on, a
-// new token and deleting it go to the security log (docs/security.md «Audit log»).
+// A screen is a public link to the household's pictures: making one, turning it off or on,
+// changing where it may be shown from, a new token, deleting it and a refused feed go to the
+// security log (docs/security.md «Audit log»).
 function audit(req, action, details) {
   logAuditFromReq(req, { action, userId: req.user.id, tenantId: req.tenantId, details });
 }
@@ -42,6 +49,8 @@ function serializeScreen(row, includeToken) {
     feed_layout: row.feed_layout,
     multi_image: row.multi_image,
     image_fit: row.image_fit || 'contain',
+    allowed_ips: row.allowed_ips || null,
+    allowed_countries: row.allowed_countries || null,
     last_accessed_at: row.last_accessed_at,
     created_at: row.created_at,
   };
@@ -56,15 +65,22 @@ function parseJson(raw, fallback) {
   } catch { return fallback; }
 }
 
-// ── Admin endpoints (require auth) ──
+// ── Admin endpoints (require auth, and an admin of the household) ──
 
-// GET /api/signage — list screens for this tenant
+// GET /api/signage — list screens for this tenant, with the caller's own address (a hint for
+// the address list) and whether the server has its country database (a country list without
+// it lets only the local network in).
 router.get('/', async (req, res, next) => {
   try {
+    await requireAdmin(ctxFromRequest(req));
     const rows = await db('signage_screens')
       .where({ tenant_id: req.tenantId })
       .orderBy('created_at', 'desc');
-    res.json({ screens: rows.map(r => serializeScreen(r)) });
+    res.json({
+      screens: rows.map(r => serializeScreen(r)),
+      client_ip: getClientIp(req),
+      geo_ready: geoDbInfo().ready,
+    });
   } catch (err) { next(err); }
 });
 
@@ -73,7 +89,12 @@ router.post('/', async (req, res, next) => {
   try {
     const id = await createScreen(ctxFromRequest(req), req.body || {});
     const row = await db('signage_screens').where({ id }).first();
-    audit(req, 'signage.create', { screen_uuid: row.uuid, name: row.name });
+    audit(req, 'signage.create', {
+      screen_uuid: row.uuid,
+      name: row.name,
+      allowed_ips: row.allowed_ips || null,
+      allowed_countries: row.allowed_countries || null,
+    });
     res.status(201).json({ screen: serializeScreen(row) });
   } catch (err) { next(err); }
 });
@@ -81,11 +102,23 @@ router.post('/', async (req, res, next) => {
 // PATCH /api/signage/:uuid — update screen config
 router.patch('/:uuid', async (req, res, next) => {
   try {
+    const before = await db('signage_screens')
+      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
+      .first('allowed_ips', 'allowed_countries');
     const id = await updateScreen(ctxFromRequest(req), req.params.uuid, req.body || {});
     const fresh = await db('signage_screens').where({ id }).first();
-    // Turned off or on (the rest is how the screen looks).
+    // Turned off or on, or where it may be shown from changed (the rest is how it looks).
     if (req.body?.is_active !== undefined) {
       audit(req, 'signage.update', { screen_uuid: fresh.uuid, name: fresh.name, enabled: !!fresh.is_active });
+    }
+    if ((before?.allowed_ips || null) !== (fresh.allowed_ips || null)
+      || (before?.allowed_countries || null) !== (fresh.allowed_countries || null)) {
+      audit(req, 'signage.places', {
+        screen_uuid: fresh.uuid,
+        name: fresh.name,
+        allowed_ips: fresh.allowed_ips || null,
+        allowed_countries: fresh.allowed_countries || null,
+      });
     }
     res.json({ screen: serializeScreen(fresh) });
   } catch (err) { next(err); }
@@ -111,6 +144,33 @@ router.post('/:uuid/regenerate-token', async (req, res, next) => {
 });
 
 // ── Public endpoint (token-based, no auth) ──
+
+/**
+ * The active screen behind a token, if this request may see it: else null, and the caller
+ * answers 404 as for an unknown token, so a refused device learns nothing. A refused feed
+ * fetch is logged (`signage.blocked`); a refused picture is not, as a screen asks for one per
+ * picture and would fill the log.
+ */
+async function openScreen(req, logRefusal) {
+  const screen = await db('signage_screens')
+    .where({ token_hash: hashToken(req.params.token), is_active: true })
+    .first();
+  if (!screen) return null;
+  const ip = getClientIp(req);
+  const decision = await screenAllows(screen, ip);
+  if (decision.allowed) return screen;
+  if (logRefusal) {
+    logAuditFromReq(req, {
+      action: 'signage.blocked',
+      tenantId: screen.tenant_id,
+      entityType: 'signage_screen',
+      entityId: screen.id,
+      details: { screen_uuid: screen.uuid, name: screen.name, reason: decision.reason },
+      ip,
+    });
+  }
+  return null;
+}
 
 /** The people a screen shows (its household's, and sensitive ones only if the screen says so). */
 async function screenContacts(screen) {
@@ -199,10 +259,7 @@ function screenPosts(screen, contactIds) {
 // GET /api/signage/feed/:token — returns posts for the signage display
 router.get('/feed/:token', async (req, res, next) => {
   try {
-    const token_hash = hashToken(req.params.token);
-    const screen = await db('signage_screens')
-      .where({ token_hash, is_active: true })
-      .first();
+    const screen = await openScreen(req, true);
     if (!screen) {
       return res.status(404).json({ error: 'Screen not found or inactive' });
     }
@@ -373,10 +430,7 @@ import { createReadStream, existsSync } from 'fs';
 
 router.get('/media/:token', async (req, res, next) => {
   try {
-    const token_hash = hashToken(req.params.token);
-    const screen = await db('signage_screens')
-      .where({ token_hash, is_active: true })
-      .first();
+    const screen = await openScreen(req, false);
     if (!screen) return res.status(404).json({ error: 'Not found' });
 
     const relPath = req.query.path;

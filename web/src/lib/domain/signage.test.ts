@@ -144,6 +144,8 @@ describe('the screens in Innstillinger', () => {
     days_back: 90,
     shuffle: false,
     include_sensitive: false,
+    allowed_ips: null,
+    allowed_countries: null,
     last_accessed_at: '2026-12-07T18:00:00.000Z',
     created_at: '2026-11-01T10:00:00.000Z'
   };

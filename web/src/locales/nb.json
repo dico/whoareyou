@@ -3182,7 +3182,20 @@
     "noImages": "Ingen bilder å vise",
     "gone": "Skjermen finnes ikke, eller den er slått av.",
     "postedBy": "Publisert av {name}",
-    "linkHint": "Åpne lenken i nettleseren på TV-en. Den som har lenken, ser bildene, så del den bare med dem som skal se skjermen."
+    "linkHint": "Åpne lenken i nettleseren på TV-en. Den som har lenken, ser bildene, så del den bare med dem som skal se skjermen.",
+    "adminOnly": "Bare for administratorer",
+    "adminOnlyText": "Infoskjermer lages og endres av husstandens administratorer.",
+    "fieldPlaces": "Hvor skjermen kan vises",
+    "placesHint": "La feltene stå tomme, så virker lenken fra alle steder.",
+    "allowedIps": "Bare fra disse adressene",
+    "allowedIpsHint": "IP-adresser eller nett, skilt med komma.",
+    "addIp": "Legg til {ip}",
+    "allowedCountries": "Bare fra disse landene",
+    "allowedCountriesHint": "Lokalnettet slipper alltid til. Kan landet ikke slås opp, vises ingenting.",
+    "countrySearch": "Søk etter land",
+    "countriesIgnored": "Når adresser er fylt inn, brukes ikke landene.",
+    "geoMissing": "Serveren har ikke landsdatabasen ennå, så bare lokalnettet slipper til.",
+    "onlyFrom": "Bare fra {places}"
   },
   "book": {
     "settingsCardLabel": "Lag bok",
@@ -3646,7 +3659,9 @@
         "signageCreate": "Laget en infoskjerm",
         "signageUpdate": "Slo en infoskjerm av eller på",
         "signageToken": "Ga en infoskjerm ny lenke",
-        "signageDelete": "Slettet en infoskjerm"
+        "signageDelete": "Slettet en infoskjerm",
+        "signagePlaces": "Endret hvor en infoskjerm kan vises",
+        "signageBlocked": "Infoskjerm avvist (adresse eller land)"
       },
       "reasons": {
         "no_user": "ukjent e-post",

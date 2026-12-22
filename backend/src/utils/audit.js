@@ -43,6 +43,9 @@ import { getClientIp } from './ip.js';
  *   portal.session.revoke  — an admin signed a guest out of one device
  *   signage.create / signage.update / signage.token / signage.delete — an info screen made,
  *                            turned off or on, given a new token, deleted (never the token)
+ *   signage.places         — where an info screen may be shown from changed (its lists)
+ *   signage.blocked        — an info screen's feed refused by its address or country list
+ *                            (the household's row, no user; details.reason)
  *   circle.create / circle.update / circle.delete — visibility circle changes
  *   system.tenant.create / system.tenant.delete — a system admin made or deleted a household
  *   system.password.reset  — a system admin gave an account a new password

@@ -1,14 +1,18 @@
 // Infoskjerm: the only code that writes signage_screens (domain/ownership.ts). A screen shows
 // the posts about chosen people on a TV through a secret link; the link's hash is what the
 // feed looks up. v1's routes (routes/signage.js) read and call here, cleaning the settings as
-// they always have: a value it does not know falls back to the default. Changes reach the
-// family's other screens through 'signage.changed'; the feed's «last seen» sends nothing.
+// they always have: a value it does not know falls back to the default (but a bad address or
+// country list is refused). Only the household's admins manage screens (requireAdmin). Changes
+// reach the family's other screens through 'signage.changed'; the feed's «last seen» sends
+// nothing.
 import crypto from 'node:crypto';
 import { db } from '../../db.js';
 import type { Ctx } from '../../platform/ctx.ts';
-import { AppError, NotFoundError } from '../../platform/errors.ts';
+import { AppError, NotFoundError, ValidationError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
-import { requireMember, type MemberCtx } from '../contacts/access.ts';
+import { requireAdmin } from '../auth/household.ts';
+import { checkCountries, tidyRanges } from '../auth/system-settings.ts';
+import type { MemberCtx } from '../contacts/access.ts';
 
 type Body = Record<string, unknown>;
 
@@ -55,7 +59,23 @@ function settingsFrom(body: Body, partial: boolean): Record<string, unknown> {
     out.multi_image = multi === 'collage' || multi === 'first' || multi === 'rotate' ? multi : 'rotate';
   }
   if (sent('image_fit')) out.image_fit = body.image_fit === 'cover' ? 'cover' : 'contain';
+  // Where it may be shown from: the same lists, checked the same way, as the system's IP and
+  // country whitelists. Empty or missing: from anywhere.
+  if (sent('allowed_ips')) out.allowed_ips = placeList(body.allowed_ips, 'allowed_ips', tidyRanges);
+  if (sent('allowed_countries')) {
+    out.allowed_countries = placeList(body.allowed_countries, 'allowed_countries', checkCountries);
+  }
   return out;
+}
+
+/** A comma-separated list, tidied by `check`; null when empty. Anything else is refused. */
+function placeList(value: unknown, field: string, check: (value: string, field: string) => string): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || value.length > 1000) {
+    const message = 'Must be a comma-separated list of at most 1000 characters';
+    throw new ValidationError(message, { [field]: message });
+  }
+  return check(value, field) || null;
 }
 
 /** The people on a screen: all in the family and not deleted, or a 404. */
@@ -79,7 +99,7 @@ async function findScreen(ctx: MemberCtx, uuid: string): Promise<{ id: number; u
 
 /** POST /api/signage: a new screen, with its link. Returns its id. */
 export async function createScreen(anyCtx: Ctx, body: Body): Promise<number> {
-  const ctx = requireMember(anyCtx);
+  const ctx = await requireAdmin(anyCtx);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name) throw new AppError('Name is required', 400);
   const people = body.contact_uuids;
@@ -104,7 +124,7 @@ export async function createScreen(anyCtx: Ctx, body: Body): Promise<number> {
 
 /** PATCH /api/signage/:uuid: what is sent changes (an empty name or people list is ignored). */
 export async function updateScreen(anyCtx: Ctx, uuid: string, body: Body): Promise<number> {
-  const ctx = requireMember(anyCtx);
+  const ctx = await requireAdmin(anyCtx);
   const screen = await findScreen(ctx, uuid);
   const updates: Record<string, unknown> = settingsFrom(body, true);
   if (typeof body.name === 'string' && body.name.trim()) updates.name = body.name.trim().slice(0, 255);
@@ -124,7 +144,7 @@ export async function updateScreen(anyCtx: Ctx, uuid: string, body: Body): Promi
 
 /** DELETE /api/signage/:uuid: the link stops working at once. */
 export async function deleteScreen(anyCtx: Ctx, uuid: string): Promise<void> {
-  const ctx = requireMember(anyCtx);
+  const ctx = await requireAdmin(anyCtx);
   const screen = await findScreen(ctx, uuid);
   await withTx(ctx, async (tx, emit) => {
     await tx('signage_screens').where({ id: screen.id }).delete();
@@ -134,7 +154,7 @@ export async function deleteScreen(anyCtx: Ctx, uuid: string): Promise<void> {
 
 /** POST /api/signage/:uuid/regenerate-token: a new link; the old one stops working. */
 export async function newScreenToken(anyCtx: Ctx, uuid: string): Promise<string> {
-  const ctx = requireMember(anyCtx);
+  const ctx = await requireAdmin(anyCtx);
   const screen = await findScreen(ctx, uuid);
   const fresh = newToken();
   await withTx(ctx, async (tx, emit) => {

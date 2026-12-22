@@ -24,7 +24,7 @@
 | Login routes under `/api/auth` (`/login`, `/2fa/*`, `/passkey/login*`, `/forgot-password`, `/reset-password`, `/invitation*`, `/refresh`, `/logout`) | Signing in | Login rate limit (20/15 min), TOTP lockout, same answer and timing for unknown accounts, cookie with `SameSite=Strict` + `X-Requested-With` + `Origin` check ([security-auth.md](security-auth.md)) | 2026-12-08, Robert |
 | `POST /api/auth/register`, `GET /api/system/registration-status` | First user of a fresh install | Registration off unless a system admin turns it on; only the first user may always register | 2026-12-05, Robert |
 | `/w/<token>` and `/api/public/wishlists/<token>[/image]` | Grandparents without an account see the children's wishlists | 24-byte token (hash stored), explicit people per link, only open wishes not marked «Bare hjemme», only the product's own picture, revocable by any member, 120/min, `noindex`/`no-referrer` ([security-public.md](security-public.md#wishlist-share-links)) | 2026-12-07/08, Robert |
-| `/signage/<token>`, `/api/signage/feed/<token>`, `/api/signage/media/<token>` | Info screens on a TV, also framed on other sites | 48-byte token (hash stored), only posts matching the screen's filters, media only from its own feed, can be turned off or given a new token, 60 and 600/min ([security-public.md](security-public.md#signage-info-screen)) | 2026-12-08, Robert |
+| `/signage/<token>`, `/api/signage/feed/<token>`, `/api/signage/media/<token>` | Info screens on a TV, also framed on other sites | 48-byte token (hash stored), made and managed only by the household's admins, optionally only from chosen addresses or countries (else a 404 like an unknown token), only posts matching the screen's filters, media only from its own feed, can be turned off or given a new token, 60 and 600/min ([security-public.md](security-public.md#signage-info-screen)) | 2026-12-08 and 2026-12-22 (admins only, address and country lists), Robert |
 | `/api/portal/*` (family portal) | Guests (grandparents) with their own login or a share link | **Switched off in code** (`PORTAL_ENABLED`, 404 everywhere) until the app has portal pages | 2026-12-08, Robert |
 | `GET /api/extension`, `GET /api/extension/<zip>` | The browser extension for the family to download from Innstillinger | Only the extension's own files (no tests, config, data or secrets); the same code is public on GitHub, and the extension reaches nothing until the user signs in to WhoareYou; public API rate limit and IP whitelist | 2026-12-22, Robert |
 | The app's static files (`/`, `/_app/*`, `/sw.js`, `manifest.json`, icons) | It's an SPA: the sign-in screen must load | Holds no data; every data call needs a login | 2026-12-08, Robert |
@@ -33,7 +33,7 @@
 
 - Every other `/api` route needs `authenticate` + `tenantScope` (`backend/src/app.js`), and files under `/uploads` need the media cookie or a header, with a check per folder ([security-network.md](security-network.md#uploads)).
 - What each role may do: [security-access.md](security-access.md#roles-and-permissions). The check lives in `can()` / `requirePermission()` in `domain/auth/permissions.ts`; visibility in `domain/*/access.ts` (and, for the older routers, `utils/visibility.js` with the same rules).
-- Admin-only: members, invitations, roles, trusted networks, sessions, AI access, import, the portal, export.
+- Admin-only: members, invitations, roles, trusted networks, sessions, AI access, import, the portal, export, info screens.
 
 ## Service-to-service and tokens
 

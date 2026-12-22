@@ -71,7 +71,7 @@ A second axis, separate from visibility. A post or contact can be marked sensiti
   - `posts.delete`, `gifts.delete`, `groups.delete`
   - `labels.manage`, `circles.manage`
   - `cleanup`
-- **Admin only, and not in the list:** members, invitations, roles, trusted networks, sessions, AI access, import, the family portal, and export.
+- **Admin only, and not in the list:** members, invitations, roles, trusted networks, sessions, AI access, import, the family portal, info screens, and export.
   - Export holds every member's private and circle posts. `PUT /api/auth/permissions` refuses it (400).
   - `audit_log` is not in the backup (`LEFT_OUT`).
 - **«own»** means the row's `created_by`. A row without it is nobody's own. Adding people, export and cleanup are all or nothing.

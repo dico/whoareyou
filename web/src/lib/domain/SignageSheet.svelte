@@ -1,6 +1,7 @@
 <!--
   A screen for Infoskjerm, new or changed: its name, whose posts it shows, and how (the same
-  choices as v1's form). A new screen then shows its link, to copy or open on the TV.
+  choices as v1's form), and where it may be shown from (addresses, or else countries; empty:
+  anywhere). A new screen then shows its link, to copy or open on the TV.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -15,12 +16,15 @@
     SignageScreen,
     SignageVisibility
   } from '#contracts';
+  import Plus from '@lucide/svelte/icons/plus';
+  import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { saveScreen } from '#lib/api/queries/signage.ts';
-  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import { intlLocale, t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Chip from '#lib/ui/Chip.svelte';
+  import Combobox from '#lib/ui/Combobox.svelte';
   import FormError from '#lib/ui/FormError.svelte';
   import Input from '#lib/ui/Input.svelte';
   import Segmented from '#lib/ui/Segmented.svelte';
@@ -31,16 +35,30 @@
   import PersonPicker from './PersonPicker.svelte';
   import { fullName, type Picked } from './people.ts';
   import { INTERVALS, PERIODS, periodLabel, screenLink } from './signage.ts';
-  import { errorText } from './error-text.ts';
+  import {
+    addToList,
+    countryName,
+    type Country,
+    matchCountries,
+    networkOf,
+    splitList
+  } from './system.ts';
+  import { errorText, fieldErrors } from './error-text.ts';
 
   let {
     open = $bindable(false),
     screen = null,
+    clientIp = '',
+    geoReady = true,
     onopen
   }: {
     open: boolean;
     /** Missing: a new screen. */
     screen?: SignageScreen | null;
+    /** The address this browser comes from, to add to the address list. */
+    clientIp?: string;
+    /** Whether the server has its country database (without it a country list lets only the local network in). */
+    geoReady?: boolean;
     /** Opens the screen in a new window, by its token. */
     onopen: (token: string) => void;
   } = $props();
@@ -66,6 +84,9 @@
   let showReactions = $state(false);
   let showComments = $state(false);
   let shuffle = $state(false);
+  let ips = $state('');
+  let countries = $state<string[]>([]);
+  let countryQuery = $state('');
   let created = $state<SignageScreen | null>(null);
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
@@ -94,6 +115,9 @@
     showReactions = s?.show_reactions ?? false;
     showComments = s?.show_comments ?? false;
     shuffle = s?.shuffle ?? false;
+    ips = s?.allowed_ips ?? '';
+    countries = splitList(s?.allowed_countries ?? '');
+    countryQuery = '';
     created = null;
     errors = {};
     failure = '';
@@ -142,6 +166,21 @@
 
   const link = $derived(created?.token ? screenLink(location.origin, created.token) : '');
 
+  const locale = $derived(intlLocale());
+  const net = $derived(networkOf(clientIp));
+  const countryChips = $derived(
+    countries.map((code) => ({ key: code, label: countryName(code, locale) }))
+  );
+  const countryMatches = $derived(matchCountries(countryQuery, countries, locale));
+  /** The address list decides alone (as the system's whitelists). */
+  const countriesIgnored = $derived(countries.length > 0 && splitList(ips).length > 0);
+
+  function pickCountry(code: string) {
+    countries = [...countries, code];
+    countryQuery = '';
+    if (errors.allowed_countries) errors = { ...errors, allowed_countries: '' };
+  }
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
     failure = '';
@@ -170,7 +209,9 @@
           show_date: showDate,
           show_reactions: showReactions,
           show_comments: showComments,
-          shuffle
+          shuffle,
+          allowed_ips: splitList(ips).join(', '),
+          allowed_countries: countries.join(', ')
         }
       },
       {
@@ -179,7 +220,8 @@
           else created = result.screen;
         },
         onError: (error) => {
-          failure = t('ui.failed', { reason: errorText(error) });
+          if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
+          else failure = t('ui.failed', { reason: errorText(error) });
         }
       }
     );
@@ -279,6 +321,65 @@
         <Toggle label={t('signage.showComments')} bind:checked={showComments} />
       </fieldset>
       <Toggle label={t('signage.shuffle')} bind:checked={shuffle} />
+      <fieldset class="places">
+        <legend>{t('signage.fieldPlaces')}</legend>
+        <p class="text">{t('signage.placesHint')}</p>
+        <Input
+          label={t('signage.allowedIps')}
+          bind:value={ips}
+          error={errors.allowed_ips}
+          hint={t('signage.allowedIpsHint')}
+          placeholder="192.168.1.0/24, 203.0.113.7"
+          optional
+          maxlength={1000}
+          autocomplete="off"
+          spellcheck={false}
+        />
+        {#if clientIp}
+          <div class="add">
+            <Button
+              size="sm"
+              icon={Plus}
+              disabled={splitList(ips).includes(clientIp)}
+              onclick={() => (ips = addToList(ips, clientIp))}
+            >
+              {t('signage.addIp', { ip: clientIp })}
+            </Button>
+            {#if net}
+              <Button
+                size="sm"
+                icon={Plus}
+                disabled={splitList(ips).includes(net)}
+                onclick={() => (ips = addToList(ips, net))}
+              >
+                {t('signage.addIp', { ip: net })}
+              </Button>
+            {/if}
+          </div>
+        {/if}
+        <Combobox
+          label={t('signage.allowedCountries')}
+          bind:query={countryQuery}
+          items={countryMatches}
+          key={(c: Country) => c.code}
+          text={(c: Country) => c.name}
+          onselect={(c: Country) => pickCountry(c.code)}
+          chips={countryChips}
+          onremove={(code) => (countries = countries.filter((c) => c !== code))}
+          placeholder={t('signage.countrySearch')}
+          hint={t('signage.allowedCountriesHint')}
+          error={errors.allowed_countries || undefined}
+        >
+          {#snippet item(c: Country)}
+            <span class="country">{c.name} <span class="code">{c.code}</span></span>
+          {/snippet}
+        </Combobox>
+        {#if countriesIgnored}
+          <p class="text">{t('signage.countriesIgnored')}</p>
+        {:else if countries.length && !geoReady}
+          <p class="warn">{t('signage.geoMissing')}</p>
+        {/if}
+      </fieldset>
     </form>
   {/if}
   {#snippet footer()}
@@ -311,7 +412,8 @@
   }
 
   .people,
-  .toggles {
+  .toggles,
+  .places {
     display: grid;
     gap: var(--s2);
     min-width: 0;
@@ -333,6 +435,30 @@
 
   .text {
     color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+
+  .places {
+    gap: var(--s3);
+  }
+
+  .add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+
+  .country {
+    display: flex;
+    gap: var(--s2);
+  }
+
+  .code {
+    color: var(--text-3);
+  }
+
+  .warn {
+    color: var(--warn);
     font-size: var(--t-sm);
   }
 

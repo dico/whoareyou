@@ -114,7 +114,7 @@ Writing posts:
 
 | Method | Endpoint              | Description                                                                                                                                                                                             |
 | ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/`                   | Create post. `visibility` ∈ shared/family/circle/private; `circle_uuid` required for `circle` (must be a circle the user belongs to). Optional `post_date` (backdated post, validated; defaults to now) |
+| POST   | `/`                   | Create post. `visibility` ∈ shared/family/circle/private; `circle_uuid` required for `circle` (must be a circle the user belongs to). Optional `post_date` (backdated post, validated; defaults to now). Needs text, a `link_preview`, or `has_media: true` when photos follow (`/:uuid/media`); else 400 |
 | PUT    | `/:uuid`              | Update post (supports `about_contact_uuid` and `company_uuid` for moving between walls — mutually exclusive, setting one clears the other)                                                              |
 | DELETE | `/:uuid`              | Delete post (to the bin)                                                                                                                                                                                |
 | POST   | `/:uuid/comments`     | Add comment                                                                                                                                                                                             |
@@ -317,15 +317,15 @@ Photo books (no pages in the app yet). Endpoints and `layout_options`: [books.md
 
 Token-based, read-only display of timeline posts on TVs / digital signage.
 
-**Admin (authenticated):**
+**Admin (an admin of the household, signed in; others get 403):**
 
-| Method | Endpoint                  | Description                             |
-| ------ | ------------------------- | --------------------------------------- |
-| GET    | `/`                       | List screens for this tenant            |
-| POST   | `/`                       | Create screen (returns URL with token)  |
-| PATCH  | `/:uuid`                  | Update screen configuration             |
-| DELETE | `/:uuid`                  | Delete screen                           |
-| POST   | `/:uuid/regenerate-token` | Issue a new token (invalidates old URL) |
+| Method | Endpoint                  | Description                                                                    |
+| ------ | ------------------------- | ------------------------------------------------------------------------------ |
+| GET    | `/`                       | List screens for this tenant, with `client_ip` (a hint) and `geo_ready`        |
+| POST   | `/`                       | Create screen (returns URL with token)                                         |
+| PATCH  | `/:uuid`                  | Update screen configuration (only what is sent)                                |
+| DELETE | `/:uuid`                  | Delete screen                                                                  |
+| POST   | `/:uuid/regenerate-token` | Issue a new token (invalidates old URL)                                        |
 
 Every write goes through `domain/signage/service.ts` and sends `signage.changed` (the app refreshes `['signage']`). The app manages screens at `/settings/signage` and shows them at `/signage/:token`.
 
@@ -336,7 +336,9 @@ Every write goes through `domain/signage/service.ts` and sends `signage.changed`
 | GET    | `/feed/:token`           | Fetch posts for display, respects all screen config (contacts, visibility, days_back, sensitive, display_mode). Rate limited 60 req/min/IP. |
 | GET    | `/media/:token?path=...` | Serve an image file. Path traversal hardened (reject `..`, absolute paths, null bytes; `path.join` + trailing-sep `startsWith` guard).      |
 
-Screen configuration options: `display_mode` (slideshow/feed), `slide_interval`, `visibility_filter`, `days_back`, `shuffle`, `show_body/contact_name/date/reactions/comments`, `max_posts`, `feed_layout` (horizontal/vertical), `multi_image` (collage/first), `image_fit` (contain/cover), `include_sensitive`.
+Both answer 404, as for an unknown token, to a request the screen's `allowed_ips` / `allowed_countries` refuse ([security-public.md](security-public.md#signage-info-screen)).
+
+Screen configuration options: `display_mode` (slideshow/feed), `slide_interval`, `visibility_filter`, `days_back`, `shuffle`, `show_body/contact_name/date/reactions/comments`, `max_posts`, `feed_layout` (horizontal/vertical), `multi_image` (collage/first), `image_fit` (contain/cover), `include_sensitive`, `allowed_ips` and `allowed_countries` (comma-separated; empty or null: anywhere; a list it can't read is a 400 with `fields`).
 
 ### Export (`/api/export`)
 

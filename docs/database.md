@@ -131,7 +131,7 @@ Note: `post_media` includes `taken_at`, `latitude`, `longitude` for EXIF metadat
 
 | Table | Purpose |
 |-------|---------|
-| `signage_screens` | Token-based TV display configs. `token_hash` (SHA-256), `contact_uuids` (JSON), `display_mode` (slideshow/feed), `image_fit` (contain/cover), overlay toggles (`show_body/contact_name/date/reactions/comments`), `shuffle`, `include_sensitive`, `feed_layout`, `multi_image`, `slide_interval`, `days_back`. `last_accessed_at` updated on every feed fetch. |
+| `signage_screens` | Token-based TV display configs. `token_hash` (SHA-256), `contact_uuids` (JSON), `display_mode` (slideshow/feed), `image_fit` (contain/cover), overlay toggles (`show_body/contact_name/date/reactions/comments`), `shuffle`, `include_sensitive`, `feed_layout`, `multi_image`, `slide_interval`, `days_back`, `allowed_ips` and `allowed_countries` (text, comma-separated, NULL: from anywhere). `last_accessed_at` updated on every feed fetch. |
 
 ## Portal Tables
 

@@ -3182,7 +3182,20 @@
     "noImages": "No photos to show",
     "gone": "This screen does not exist, or it is turned off.",
     "postedBy": "Posted by {name}",
-    "linkHint": "Open the link in the TV's browser. Anyone with the link sees the photos, so share it only with those who should see the screen."
+    "linkHint": "Open the link in the TV's browser. Anyone with the link sees the photos, so share it only with those who should see the screen.",
+    "adminOnly": "Admins only",
+    "adminOnlyText": "Info screens are made and changed by the household's admins.",
+    "fieldPlaces": "Where the screen can be shown",
+    "placesHint": "Leave these empty and the link works from anywhere.",
+    "allowedIps": "Only from these addresses",
+    "allowedIpsHint": "IP addresses or networks, separated by commas.",
+    "addIp": "Add {ip}",
+    "allowedCountries": "Only from these countries",
+    "allowedCountriesHint": "The local network always gets in. If the country can't be looked up, nothing is shown.",
+    "countrySearch": "Search for a country",
+    "countriesIgnored": "With addresses filled in, the countries are not used.",
+    "geoMissing": "The server does not have the country database yet, so only the local network gets in.",
+    "onlyFrom": "Only from {places}"
   },
   "book": {
     "settingsCardLabel": "Generate book",
@@ -3646,7 +3659,9 @@
         "signageCreate": "Made an info screen",
         "signageUpdate": "Turned an info screen off or on",
         "signageToken": "Gave an info screen a new link",
-        "signageDelete": "Deleted an info screen"
+        "signageDelete": "Deleted an info screen",
+        "signagePlaces": "Changed where an info screen can be shown",
+        "signageBlocked": "Info screen refused (address or country)"
       },
       "reasons": {
         "no_user": "unknown e-mail",
