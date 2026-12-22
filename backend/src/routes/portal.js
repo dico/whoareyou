@@ -292,18 +292,11 @@ router.get('/contacts/:uuid/gallery', portalAuthenticate, async (req, res, next)
     const postIds = await db('posts')
       .where('posts.tenant_id', req.portal.tenantId)
       .whereNull('posts.deleted_at')
-      .where('posts.visibility', 'shared')
-      .where('posts.is_sensitive', false)
+      .modify(guestSafePosts)
       .where(function () {
         this.where('posts.contact_id', contact.id)
           .orWhereIn('posts.id', db('post_contacts').where('contact_id', contact.id).select('post_id'));
       })
-      .whereNotExists(
-        db('post_contacts')
-          .join('contacts as sc', 'post_contacts.contact_id', 'sc.id')
-          .whereRaw('post_contacts.post_id = posts.id')
-          .where('sc.is_sensitive', true),
-      )
       .select('posts.id');
 
     const images = await db('post_media')
@@ -344,6 +337,28 @@ router.get('/contacts/:uuid/timeline', portalAuthenticate, async (req, res, next
 });
 
 /**
+ * What a guest may ever see of a post: shared, not sensitive, and no sensitive person in it,
+ * neither the one it is about nor anyone tagged. Sensitive content is for the family, and only
+ * in sensitive mode; never in the portal (the owner, 2026-12-22).
+ */
+function guestSafePosts(query) {
+  return query
+    .where('posts.visibility', 'shared')
+    .where('posts.is_sensitive', false)
+    .whereNotExists(
+      db('contacts as subj')
+        .whereRaw('subj.id = posts.contact_id')
+        .where('subj.is_sensitive', true),
+    )
+    .whereNotExists(
+      db('post_contacts')
+        .join('contacts as sc', 'post_contacts.contact_id', 'sc.id')
+        .whereRaw('post_contacts.post_id = posts.id')
+        .where('sc.is_sensitive', true),
+    );
+}
+
+/**
  * One page of the shared posts about any of `contactIds` (about them, or with them tagged),
  * newest first, each post once. Both timelines above use it, so their rules are one.
  */
@@ -353,18 +368,11 @@ async function timelinePage(req, contactIds, { limit, offset }) {
   const posts = await db('posts')
     .where('posts.tenant_id', req.portal.tenantId)
     .whereNull('posts.deleted_at')
-    .where('posts.visibility', 'shared') // Portal ONLY sees shared posts
-    .where('posts.is_sensitive', false) // and never sensitive ones
+    .modify(guestSafePosts)
     .where(function () {
       this.whereIn('posts.contact_id', contactIds)
         .orWhereIn('posts.id', db('post_contacts').whereIn('contact_id', contactIds).select('post_id'));
     })
-    .whereNotExists(
-      db('post_contacts')
-        .join('contacts as sc', 'post_contacts.contact_id', 'sc.id')
-        .whereRaw('post_contacts.post_id = posts.id')
-        .where('sc.is_sensitive', true),
-    )
     .select('posts.*')
     .orderBy('posts.post_date', 'desc')
     .orderBy('posts.id', 'desc') // a stable order, so paging neither skips nor repeats

@@ -54,6 +54,7 @@ A second axis, separate from visibility. A post or contact can be marked sensiti
   - This covers search, birthdays, the family graph, `birth-years`, `mg-imported` and photo books.
   - `GET /contacts/:uuid` answers 404.
 - **UI cue.** When the mode is on, sensitive items are marked with an eye with a line through it.
+- **Never in the family portal.** A guest never sees a sensitive post, nor a post about or tagging a sensitive person, whatever else is in it (`guestSafePosts` in `routes/portal.js`, used by the feeds and the photos). Sensitive content is for the household, in sensitive mode (the owner, 22 Dec 2026).
 - **Threat model:** physical proximity for a short time (a guest holding the phone, a projector). It is not a boundary against a compromised browser or network.
 - **Not covered:**
   - Field-level sensitivity.

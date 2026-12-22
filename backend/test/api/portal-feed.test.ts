@@ -119,6 +119,23 @@ describe('the portal pages and the contracts', () => {
     expect([...first.posts, ...second.posts].map((p) => p.uuid)).toEqual(uuids.slice(0, 2));
   });
 
+  it('never a sensitive post, nor one about or tagging a sensitive person', async () => {
+    const post = async (body: string, fields: Record<string, unknown>) =>
+      (await as(admin).post('/api/posts').send({ body, ...fields }).expect(201)).body.post.uuid as string;
+    const about = await post('Om pappa, med Ella', { about_contact_uuid: max, contact_uuids: [ella] });
+    const tagging = await post('Ella og pappa', { about_contact_uuid: ella, contact_uuids: [max] });
+    const marked = await post('Sensitivt om Ella', { about_contact_uuid: ella, is_sensitive: true });
+    await db('contacts').where({ uuid: max }).update({ is_sensitive: true });
+
+    for (const url of ['/api/portal/timeline', `/api/portal/contacts/${ella}/timeline`]) {
+      const uuids = strictTimeline.parse((await guest.get(url).expect(200)).body).posts.map((p) => p.uuid);
+      expect(uuids).not.toContain(about);
+      expect(uuids).not.toContain(tagging);
+      expect(uuids).not.toContain(marked);
+    }
+    await guest.get(`/api/portal/posts/${about}/comments`).expect(404);
+  });
+
   it('a heart, a comment of their own, and a post about Ella', async () => {
     const heart = PortalReaction.strict().parse(
       (await guest.post(`/api/portal/posts/${postUuid}/reactions`).expect(200)).body
