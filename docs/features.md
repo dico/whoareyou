@@ -34,7 +34,7 @@ The rules per area that are owner decisions or not obvious from the code. Gifts 
   - Below 980 px there are the tabs Tidslinje, Om and Bilder (`?tab=about|photos`). Bilder shows only when posts have photos.
 - **«Om»:**
   - **Contact info** has a quick field. Paste or type, and the type is guessed (`lib/domain/contact-info.ts`: e-mail, phone, social links by host, else Nettside). It can be changed before and after saving.
-  - **«Bor»** joins address, mini map and household. «Vis husstand og adresser» unfolds the rest.
+  - **«Bor»** joins address, mini map and household. The faces are those at the address shown; someone at the person's other current address (a second home) is only in the unfolded list, with that address under the name. «Vis husstand og adresser» unfolds the rest, where each address has ✎ to change it.
   - **Groups are lines named by kind:** company → «Jobb», school/class → «Skole», the rest on one «Grupper» line. An ended membership gets «til <år>».
   - **Labels and interests** are small chips, edited in a sheet.
   - Also: nickname under the name, «Bare meg» and «Sensitiv» badges, «Kjenner» for non-family relations, «Slik møttes dere», the note, notifications about the person (⋯), and «Slett personen» (to the bin) for everyone but yourself.
@@ -43,6 +43,7 @@ The rules per area that are owner decisions or not obvious from the code. Gifts 
   - Active means from 7 days before the date to 30 days after, until done.
   - Birthday reminders are not shown, since the birthday is already there.
 - **The profile picture** opens `PhotoViewer` with all the person's profile photos (`contact_photos`).
+  - A picture file dropped straight on the big avatar (for those who may change the person) is fitted in `CropSheet`, uploaded and made the profile picture (`ProfilePhotos.replace`), without opening the viewer.
 - **A picture dragged from another site** is fetched by the server (`GET /api/media/remote-image`, SSRF-safe).
 - **Contact overview** (`/contacts/overview`) is a `DataTable` work surface.
   - The view is in `?v=<json>` (`filters`, `columns`, `sort`, `picks`).

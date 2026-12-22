@@ -44,7 +44,8 @@
     person: { uuid: string; first_name: string };
     /** Current first, as the profile sends them. */
     addresses: readonly ContactAddress[];
-    household: readonly (PersonRef & { avatar: string | null })[];
+    /** Others at the current addresses, each with the address they share. */
+    household: readonly (PersonRef & { avatar: string | null; address_id: number })[];
     /** The closest family and where they live (the profile's family_homes). */
     family?: readonly FamilyHome[];
     /** False when the role may not change this person: no shortcuts. */
@@ -59,6 +60,13 @@
   const earlier = $derived(addresses.filter((a) => a.moved_out_at));
   const home = $derived(current.find((a) => a.is_primary) ?? current[0]);
   const others = $derived(current.filter((a) => a !== home));
+  // The faces are those at the address shown; someone at another current address (a second
+  // home) is listed under «Vis mer» with that address, not under this one.
+  const atHome = $derived(household.filter((h) => h.address_id === home?.address_id));
+  const whereElse = (id: number) => {
+    const at = current.find((a) => a.address_id === id);
+    return at && at !== home ? addressText(at) : undefined;
+  };
   const point = $derived(home ? pointOf(home) : null);
   const onMap = $derived(
     home ? resolve('/map') + `?at=${addressPlaceId(home.address_id)}` : resolve('/map')
@@ -171,9 +179,9 @@
       {/each}
     </div>
   {/if}
-  {#if household.length && !more}
+  {#if atHome.length && !more}
     <ul class="faces" aria-label={t('people.profile.livesWith')}>
-      {#each household as other (other.uuid)}
+      {#each atHome as other (other.uuid)}
         <li>
           <a href={resolve('/contacts/[uuid=uuid]', { uuid: other.uuid })} title={fullName(other)}>
             <Avatar name={fullName(other)} src={mediaUrl(other.avatar)} size="sm" />
@@ -187,8 +195,13 @@
     <div class="more">
       {#if household.length}
         <List label={t('people.profile.livesWith')}>
-          {#each household as other (other.uuid)}
-            <Row title={fullName(other)} href={toPerson(other.uuid)} compact>
+          {#each household as other (`${other.uuid}-${other.address_id}`)}
+            <Row
+              title={fullName(other)}
+              sub={whereElse(other.address_id)}
+              href={toPerson(other.uuid)}
+              compact
+            >
               {#snippet start()}
                 <Avatar name={fullName(other)} src={mediaUrl(other.avatar)} size="sm" />
               {/snippet}

@@ -133,8 +133,8 @@ export const PROFILES: Record<
       relation('p-ella', 7, 'cousin', 'p-mia', 'Mia')
     ],
     household: [
-      { uuid: 'p-ola', first_name: 'Ola', last_name: 'Nordby', avatar: null },
-      { uuid: 'p-jakob', first_name: 'Jakob', last_name: 'Nordby', avatar: null }
+      { uuid: 'p-ola', first_name: 'Ola', last_name: 'Nordby', avatar: null, address_id: 1 },
+      { uuid: 'p-jakob', first_name: 'Jakob', last_name: 'Nordby', avatar: null, address_id: 1 }
     ],
     recent_posts: [
       {

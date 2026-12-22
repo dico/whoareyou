@@ -418,7 +418,8 @@ export const ContactProfile = z.object({
   addresses: z.array(ContactAddress),
   groups: z.array(ContactGroupLink),
   relations: z.array(ProfileRelation),
-  household: z.array(PersonRef.extend({ avatar: z.string().nullable() })),
+  /** Others at the person's current addresses; `address_id` says at which. */
+  household: z.array(PersonRef.extend({ avatar: z.string().nullable(), address_id: z.number().int() })),
   /**
    * The closest family (partner, parents, children) and where they live now, or null: the
    * «Bor» shortcuts (the same address as the parents, the children living here too).

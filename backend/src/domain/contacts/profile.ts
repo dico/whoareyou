@@ -369,7 +369,8 @@ export async function contactProfile(anyCtx: Ctx, uuid: string): Promise<{ id: n
       uuid: String(h.uuid),
       first_name: String(h.first_name),
       last_name: (h.last_name as string | null) ?? null,
-      avatar: (h.avatar as string | null) ?? null
+      avatar: (h.avatar as string | null) ?? null,
+      address_id: Number(h.address_id)
     })),
     family_homes: familyHomes,
     recent_posts: posts.recent,
