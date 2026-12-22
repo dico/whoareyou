@@ -63,6 +63,7 @@ How the gift part of the app works now. Who may see a gift is in [security-acces
   - The «Gave» field takes several gifts at once, separated by commas: «Penger 1000, Lego».
   - A card per household member (and the grown-ups together), each with «+ Legg til gave», and «Legg til mottaker» for someone else. An occasion with honorees (Teo's birthday) has only their card (one for a couple), first, and no «Legg til mottaker»: it is their day. Gifts someone else got there still show.
   - The giver is looked up among people and groups. An unknown name is stored as free text (`giver_name`) until it is linked.
+  - A gift's ⋯ starts with «Legg til en gave til»: the card's row opens with the same givers (per giver: the same recipients) filled in, so the next gift groups with it. «Fra» is cleared after each save on purpose, so a new giver is never mixed up with the last one.
   - Never secret.
 - **Forslag** (the idea bank, `ideaBank` in `planning.ts`):
   - Outgoing ideas with no recipient and no row, tied to the occasion they were made at (the owner's decision: «produkter knyttet til event», and «fra år til år»).

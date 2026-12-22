@@ -421,9 +421,32 @@
   const unlinked = (g: GiftCard | null) =>
     g && !g.givers.length && g.giver_name ? g.giver_name : null;
 
-  function giftMenu(g: GiftCard): MenuItem[] {
+  /**
+   * «Én gave til»: the card's row, with the gift's other side filled in (its givers, or per
+   * giver who got it), so the next gift groups with this one without typing «Fra» again.
+   */
+  function oneMore(s: NoteSection, g: GiftCard) {
+    const people = view === 'to' ? g.givers : g.recipients;
+    const list: Who[] = people.map((p) => ({
+      type: p.type,
+      uuid: p.uuid,
+      name: p.type === 'contact' ? [p.first_name, p.last_name].filter(Boolean).join(' ') : p.name,
+      avatar: p.avatar
+    }));
+    const name = view === 'to' ? unlinked(g) : null;
+    if (name) list.push({ type: 'name', uuid: `n:${name}`, name, avatar: null });
+    adding = s.key;
+    who = list;
+    text = '';
+    requestAnimationFrame(() => textInput?.focus());
+  }
+
+  function giftMenu(g: GiftCard, s: NoteSection): MenuItem[] {
     const name = unlinked(g);
     return [
+      ...(view === 'from' || s.to.length > 0
+        ? [{ label: t('gifts.planner.got.oneMore'), icon: Plus, onselect: () => oneMore(s, g) }]
+        : []),
       { label: t('gifts.planner.got.edit'), icon: PenLine, onselect: () => peekGift(g, at) },
       { label: t('gifts.sheet.copy'), icon: Copy, onselect: () => oncopy(g) },
       {
@@ -538,7 +561,7 @@
                 <span class="menu">
                   <Menu
                     label={t('gifts.planner.got.more', { title: giftTitle(g) })}
-                    items={giftMenu(g)}
+                    items={giftMenu(g, s)}
                   >
                     {#snippet trigger(props)}
                       <IconButton
