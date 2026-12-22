@@ -31,12 +31,12 @@
     "jsonwebtoken": "^9.0.2",
     "knex": "^3.1.0",
     "multer": "^2.5.0",
-    "mysql2": "^3.24.6",
-    "nodemailer": "^10.6.1",
+    "mysql2": "^3.27.0",
+    "nodemailer": "^10.6.8",
     "otpauth": "^9.5.0",
     "qrcode": "^1.5.4",
-    "sharp": "^0.35.5",
-    "ua-parser-js": "^2.0.10",
+    "sharp": "^0.35.6",
+    "ua-parser-js": "^2.0.11",
     "uuid": "^11.1.1",
     "web-push": "^3.6.7"
   },
@@ -46,11 +46,11 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.19.4",
     "@types/supertest": "^7.2.1",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "supertest": "^7.3.2",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   }
 }
