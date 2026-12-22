@@ -3,7 +3,12 @@
 // (system admin for /api/system, the household's admin for /api/auth/tenant).
 import type { RequestHandler } from 'express';
 import { AccessLogQuery } from '../../contracts.ts';
-import { accessLogActors, accessLogExport, type AccessLogScope } from '../../domain/auth/access-log.ts';
+import {
+  accessLogActors,
+  accessLogExport,
+  accessLogHousehold,
+  type AccessLogScope
+} from '../../domain/auth/access-log.ts';
 import { ctxFromRequest } from '../../platform/ctx.ts';
 import { parse } from '../parse.ts';
 
@@ -23,7 +28,10 @@ export const accessLogRoute =
   (scope: AccessLogScope): RequestHandler =>
   async (req, res, next) => {
     try {
-      res.json(await accessLogExport(ctxFromRequest(req), scope, parse(AccessLogQuery, req.query)));
+      // The role before the query: someone else gets 403, not a 400 about the query
+      const ctx = ctxFromRequest(req);
+      await accessLogHousehold(ctx, scope);
+      res.json(await accessLogExport(ctx, scope, parse(AccessLogQuery, req.query)));
     } catch (err) {
       next(err);
     }

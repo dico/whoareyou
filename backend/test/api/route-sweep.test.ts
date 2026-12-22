@@ -236,6 +236,18 @@ const BODIES: Record<string, object> = {
   'POST /api/posts': { body: 'Sveip' }
 };
 
+/** Admin-only routes that read a body or a query: anyone else gets 403 before it is read. */
+const ADMIN_INPUT = [
+  'PUT /api/auth/tenant',
+  'PUT /api/auth/tenant/security',
+  'POST /api/auth/invite',
+  'PUT /api/auth/members/:uuid',
+  'PUT /api/auth/permissions',
+  'POST /api/auth/members/:uuid/invitation',
+  'GET /api/auth/tenant/access-log',
+  'GET /api/system/access-log'
+];
+
 function call(key: string, token?: string) {
   const { verb, path } = split(key);
   let req = request(app)[verb](concrete(path)).set('X-Forwarded-For', freshAddress());
@@ -301,6 +313,17 @@ describe('route lists', () => {
     }
     expect(open).toEqual([]);
   }, 120_000);
+
+  it('refuses a member on admin-only routes with 403, before a 400 about the body', async () => {
+    expect(ADMIN_INPUT.filter((key) => !all.includes(key))).toEqual([]);
+    const answers: string[] = [];
+    for (const key of ADMIN_INPUT) {
+      // An empty body or query: most of these routes would answer 400 to an admin
+      const res = await call(key, await sessionToken(limitedUser));
+      answers.push(`${key} → ${res.status}`);
+    }
+    expect(answers).toEqual(ADMIN_INPUT.map((key) => `${key} → 403`));
+  });
 
   it('lets an AI token reach only TOKEN', () => {
     const reachable = all.filter((key) => {

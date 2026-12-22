@@ -26,7 +26,7 @@ import {
 import { setLanguage, setSensitiveMode, updateProfile } from '../domain/auth/account.ts';
 import { isFreshInstall, registrationOpen } from '../domain/auth/registration.ts';
 import {
-  endHouseholdSession, householdSecurity, householdSessions, renameHousehold, saveHouseholdSecurity,
+  endHouseholdSession, householdSecurity, householdSessions, renameHousehold, requireAdmin, saveHouseholdSecurity,
 } from '../domain/auth/household.ts';
 import { inviteMember, listMembers, updateMember } from '../domain/auth/members.ts';
 import { listHouseholds } from '../domain/auth/system.ts';
@@ -1073,6 +1073,10 @@ router.post('/switch-tenant', authenticate, async (req, res, next) => {
 // ── The household (domain/auth/household.ts and members.ts) ──
 // Admins only, checked in the services. Audit entries are written here, where the request is.
 
+// A route that reads a body checks the role first too, so a member gets 403, never a 400
+// about the body (requireAdmin; the service checks it again).
+const householdAdmin = (req, res, next) => requireAdmin(ctxOf(req)).then(() => next(), next);
+
 // GET /api/auth/tenant/security — get tenant security settings
 router.get('/tenant/security', authenticate, async (req, res, next) => {
   try {
@@ -1083,7 +1087,7 @@ router.get('/tenant/security', authenticate, async (req, res, next) => {
 });
 
 // PUT /api/auth/tenant — update tenant name
-router.put('/tenant', authenticate, async (req, res, next) => {
+router.put('/tenant', authenticate, householdAdmin, async (req, res, next) => {
   try {
     await renameHousehold(ctxOf(req), parse(HouseholdRename, req.body));
     res.json({ message: 'Tenant updated' });
@@ -1091,7 +1095,7 @@ router.put('/tenant', authenticate, async (req, res, next) => {
 });
 
 // PUT /api/auth/tenant/security — update tenant security settings
-router.put('/tenant/security', authenticate, async (req, res, next) => {
+router.put('/tenant/security', authenticate, householdAdmin, async (req, res, next) => {
   try {
     const patch = parse(HouseholdSecurityPatch, req.body);
     await saveHouseholdSecurity(ctxOf(req), patch);
@@ -1186,7 +1190,7 @@ router.get('/members', authenticate, async (req, res, next) => {
 });
 
 // POST /api/auth/invite — invite new member to tenant
-router.post('/invite', authenticate, async (req, res, next) => {
+router.post('/invite', authenticate, householdAdmin, async (req, res, next) => {
   try {
     const { member, audit, ...link } = await inviteMember(ctxOf(req), parse(HouseholdInvite, req.body));
     logAuditFromReq(req, {
@@ -1210,7 +1214,7 @@ router.post('/invite', authenticate, async (req, res, next) => {
 });
 
 // PUT /api/auth/members/:uuid — update member (role, active, linked contact)
-router.put('/members/:uuid', authenticate, async (req, res, next) => {
+router.put('/members/:uuid', authenticate, householdAdmin, async (req, res, next) => {
   try {
     const result = await updateMember(ctxOf(req), req.params.uuid, parse(HouseholdMemberPatch, req.body));
     // Record what changed — useful when an incident traces back to an unexpected role
@@ -1239,7 +1243,7 @@ router.get('/permissions', authenticate, async (req, res, next) => {
 });
 
 // PUT /api/auth/permissions — one cell of the matrix (admins)
-router.put('/permissions', authenticate, async (req, res, next) => {
+router.put('/permissions', authenticate, householdAdmin, async (req, res, next) => {
   try {
     const change = parse(PermissionChange, req.body);
     await setPermission(ctxOf(req), change);
@@ -1273,7 +1277,7 @@ router.delete('/permissions', authenticate, async (req, res, next) => {
 // ── Invitations by link (domain/auth/invitations.ts) ──
 
 // POST /api/auth/members/:uuid/invitation — a new link (admins)
-router.post('/members/:uuid/invitation', authenticate, async (req, res, next) => {
+router.post('/members/:uuid/invitation', authenticate, householdAdmin, async (req, res, next) => {
   try {
     const { userId, ...sent } = await resendInvitation(ctxOf(req), req.params.uuid, parse(InvitationResend, req.body ?? {}));
     logAuditFromReq(req, {

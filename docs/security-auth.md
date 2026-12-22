@@ -174,6 +174,7 @@ Admins add members in Innstillinger → Husstand og medlemmer (`POST /api/auth/i
 - **Checked on every request.** `authenticate` checks membership for a non-home household, so a revoked membership blocks access at once (403).
 - **`homeTenantId`** in the JWT is the user's own household. `linked_contact_id` is per household in `tenant_members`.
 - **The role is per household.** At home it is `users.role`; elsewhere `tenant_members.role`. The middleware puts the active household's role on `req.user.role`, and `roleIn` / `requireAdmin` in `domain/auth/household.ts` check the same.
+  - An admin-only route that reads a body or query checks the role before it reads it, so anyone else gets 403, never a 400 that tells what the route takes. The service checks it again. `ADMIN_INPUT` in `route-sweep.test.ts` holds these routes.
   - An admin may change the role and linked person of a member whose home is elsewhere, but not their name, e-mail, password or sign-in (403).
 - **The last admin** is counted per household, with the rows locked in the transaction.
 

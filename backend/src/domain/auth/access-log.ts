@@ -26,8 +26,11 @@ export type AccessLogScope = 'system' | 'household';
 /** At most this many rows in one export; `truncated` says when there were more. */
 export const MAX_ROWS = 50_000;
 
-/** The household the caller may read, or null for every household (a system admin). */
-async function householdOf(anyCtx: Ctx, scope: AccessLogScope): Promise<number | null> {
+/**
+ * The household the caller may read, or null for every household (a system admin); 403 for
+ * anyone else. The route calls it before it reads the query, and each function here again.
+ */
+export async function accessLogHousehold(anyCtx: Ctx, scope: AccessLogScope): Promise<number | null> {
   if (scope === 'system') {
     await requireSystemAdmin(anyCtx);
     return null;
@@ -42,7 +45,7 @@ const byName = (a: AccessLogActor, b: AccessLogActor) => a.name.localeCompare(b.
 
 /** GET /api/system/access-log/actors, GET /api/auth/tenant/access-log/actors */
 export async function accessLogActors(anyCtx: Ctx, scope: AccessLogScope): Promise<AccessLogActors> {
-  const tenantId = await householdOf(anyCtx, scope);
+  const tenantId = await accessLogHousehold(anyCtx, scope);
   const inHousehold = (q: Knex.QueryBuilder, column: string) => {
     if (tenantId !== null) q.where(column, tenantId);
     return q;
@@ -154,7 +157,7 @@ export async function accessLogExport(
   scope: AccessLogScope,
   query: AccessLogQuery
 ): Promise<AccessLogExport> {
-  const tenantId = await householdOf(anyCtx, scope);
+  const tenantId = await accessLogHousehold(anyCtx, scope);
   const reader = await readerOf(query, tenantId);
   await flushAccessLog();
 
