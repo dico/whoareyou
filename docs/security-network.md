@@ -46,6 +46,7 @@ All in `backend/src/app.js`. A refusal is logged as `[rate-limit] <limiter>: ref
 
 - **The whole API:** 5000 requests / 15 min **per login** (the verified access token, otherwise the IP), `/api/auth` included. It is per login so one looping client can't lock the whole household out.
 - **Login routes:** 20 / 15 min per IP. That covers login, register, 2FA, forgot and reset password, invite, the invitation routes, `/2fa/disable` and `/change-password`.
+- **Passwords per address:** after 10 wrong passwords for one e-mail address, `/login` answers 429 for that address for 15 minutes, from any IP, even with the right password (`utils/login-guard.js`). Addresses without an account count the same, so the 429 doesn't tell whether an account exists. Passkeys still work. Audited as `login.fail` with `reason: 'locked'`.
 - **TOTP codes** also have a per-account lockout ([security-auth.md](security-auth.md#two-factor-authentication)).
 - **Export:** 10 / hour.
 - **Portal API:** 200 / 15 min; portal login 20 / 15 min.

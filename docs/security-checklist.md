@@ -14,7 +14,7 @@ Gjelder for WhoareYou: `alle`, `innlogging`, `flere kunder` (husstander), `nøkl
 |---|---|---|
 | S-01 Innloggingssvar sjekkes av et bibliotek | gjelder ikke | Ingen SSO. Passord, TOTP, e-postkode og passnøkler (WebAuthn via bibliotek) |
 | S-02 To-faktor for lokale kontoer | delvis | Kreves utenfor betrodde nett; e-postkode som reserve er en godtatt risiko ([security-model.md](security-model.md#accepted-risks)). Ikke alltid for administratorer → todo |
-| S-03 Grense på innloggingsforsøk | delvis | 20 / 15 min per IP, og TOTP-lås per konto. Ingen grense per konto på passord → todo |
+| S-03 Grense på innloggingsforsøk | ok | 20 / 15 min per IP; 10 feil passord låser adressen i 15 min fra alle IP-er, også adresser uten konto; TOTP-lås per konto ([security-network.md](security-network.md#rate-limits)) |
 | S-04 Økter kan ses og trekkes tilbake | delvis | Egne økter med enhet og IP, logg ut andre; admin kan avslutte en medlems økt. Ingen «logg ut alle» for husstanden eller installasjonen → todo |
 | S-05 Hver rute krever innlogging og sjekker objektet | delvis | Deny by default og tester per område (`permissions`, `uploads-access`, `portal-*`). Ingen test som går gjennom alle ruter → todo |
 | S-06 Kundene er skilt i databasen | delvis | Hver spørring filtrerer på `tenant_id` ([security-access.md](security-access.md)); ingen RLS, og ingen samlet test som leser husstand B som A → todo |
@@ -24,10 +24,10 @@ Gjelder for WhoareYou: `alle`, `innlogging`, `flere kunder` (husstander), `nøkl
 | S-10 Tilgangslogg | delvis | Bare AI-tokens logges per kall. Vanlige økter har ingen logg over hva som ble lest → todo |
 | S-11 Innloggingslogg | delvis | `login.success` / `login.fail` / `login.blocked` i `audit_log`, synlig for systemadmin. Personen ser ikke sine egne forsøk → todo |
 | S-12 Varsler på det som ser galt ut | delvis | Pulse varsles når noen nektes av en rate limit (`/api/health/limits`). Ingen varsel om nytt land, store uttrekk eller mange feil → todo |
-| S-13 Administrasjon er stengt for omverdenen | delvis | Systemadmin bak innlogging og rolle, ikke bak IP eller VPN. Portene er ikke skannet → todo |
+| S-13 Administrasjon er stengt for omverdenen | delvis | Databasen har ingen publisert port i `docker-compose.prod.yml`; bare appens port 80, bak proxyen. Systemadmin bak innlogging og rolle, ikke bak IP eller VPN. Ikke skannet utenfra → todo |
 | S-14 Kunden kan begrense hvor det logges inn fra | delvis | IP- og landsliste for installasjonen, sjekket på hvert kall, kan ikke stenge seg selv ute. Land slås opp hos ipgeolocation.io, ikke lokalt → todo |
 | S-15 Sikkerhetshoder | ok | HSTS nøyaktig én gang på sider og API, CSP uten `unsafe-eval`, `frame-ancestors 'none'` (unntatt infoskjermen, med vilje), `nosniff`. Cookies `HttpOnly`, `SameSite=Strict`, `Secure` over https |
-| S-16 Hemmeligheter kan byttes | mangler | Ingen hemmeligheter i git. Ingen skrevet fremgangsmåte for å bytte JWT-nøkkel, databasepassord, SMTP og VAPID → todo |
+| S-16 Hemmeligheter kan byttes | delvis | Ingen hemmeligheter i git. Fremgangsmåte per hemmelighet i [security-model.md](security-model.md#changing-a-secret), ikke prøvd ennå → todo |
 | S-17 Backup, og gjenoppretting som er prøvd | delvis | Backup gjennom Pulse. Ingen dato for en prøvd gjenoppretting → todo |
 | S-18 Avhengigheter følges med | ok | Dependabot-varsler på i GitHub, og [.github/dependabot.yml](../.github/dependabot.yml) for npm (backend, web, contracts) og Docker |
 | S-19 Sikkerhetssjekk før hver versjon | ok | `/security-review` før en push til `main` (appen har ikke versjonstagger), se [CLAUDE.md](../CLAUDE.md) |

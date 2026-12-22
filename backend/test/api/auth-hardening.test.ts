@@ -113,6 +113,25 @@ describe('routes that check your password', () => {
   });
 });
 
+describe('wrong passwords for one address', () => {
+  it('lock it after ten, from any IP, and the same for an address with no account', async () => {
+    const email = await emailOf(per);
+    for (let i = 0; i < 10; i++) expect((await login(email, 'feil-passord')).status).toBe(401);
+    expect((await login(email, PASSWORD)).status).toBe(429);
+
+    const nobody = 'ingen-konto@example.com';
+    for (let i = 0; i < 10; i++) expect((await login(nobody, 'feil-passord')).status).toBe(401);
+    expect((await login(nobody, 'feil-passord')).status).toBe(429);
+  });
+
+  it('start over after the right password', async () => {
+    const email = await emailOf(kari);
+    for (let i = 0; i < 9; i++) await login(email, 'feil-passord');
+    expect((await login(email, PASSWORD)).status).toBe(200);
+    for (let i = 0; i < 9; i++) expect((await login(email, 'feil-passord')).status).toBe(401);
+  });
+});
+
 describe('codes from the authenticator app', () => {
   const secret = new OTPAuth.Secret();
   const totp = new OTPAuth.TOTP({ secret, digits: 6, period: 30 });

@@ -53,6 +53,19 @@ Suspected break-in: follow the shared runbook, `Z:\homelab\app-standard\security
 - **Lock everyone out:** set `login_ip_whitelist` in `system_settings` ([security-network.md](security-network.md#ip-and-country-whitelists)).
 - **Last restore test:** not done yet ([security-checklist.md](security-checklist.md), S-17).
 
+### Changing a secret
+
+Secrets are never in git. Environment values live in the stack's settings in Pulse; the rest in `system_settings`. Not tried yet (S-16).
+
+| Secret | Where | How to change | What happens |
+|---|---|---|---|
+| `JWT_SECRET` | Pulse env | Generate a new one in Pulse (hex:32), deploy | Access tokens (15 min), media cookies and half-done 2FA steps stop. Refresh tokens are random values hashed in `sessions`, so devices get a new access token on their own. To throw everyone out as well: `UPDATE sessions SET is_active = 0` and the same in `portal_sessions` |
+| `DB_PASSWORD` (and `DB_ROOT_PASSWORD` with `with-db`) | Pulse env | Set the new password in MySQL first (`ALTER USER`), then in Pulse, deploy | The app is down between the two steps |
+| SMTP password, ipgeolocation key | `system_settings` | System admin → Innstillinger, after changing it at the provider | None |
+| VAPID keys | `system_settings` (`vapid_*`) | Delete both rows and all `push_subscriptions`; the app makes new keys | Every device must turn push on again |
+| AI tokens, share links, portal and signage tokens | Database, as hashes | Revoke and make new ones in the app | The old link or token stops at once |
+| `PULSE_EVENTS_KEY` | Pulse env | New key in Pulse, deploy | None |
+
 ## Accepted risks
 
 | Risk | Reason | Accepted by / date | Review by |

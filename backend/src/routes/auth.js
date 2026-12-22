@@ -16,6 +16,7 @@ import { isTrustedIp, hasTrustedIpConfig, getClientIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
 import { totpAccepted, totpBackupUsed, totpLocked, totpWrong } from '../utils/totp-guard.js';
+import { loginAccepted, loginLocked, loginWrong } from '../utils/login-guard.js';
 import {
   HouseholdInvite, HouseholdMemberPatch, HouseholdRename, HouseholdSecurityPatch, InvitationAccept, InvitationLookup,
   InvitationResend, LanguageInput, PasswordResetInput, PasswordResetRequest, PermissionChange, ProfilePatch,
@@ -186,17 +187,25 @@ router.post('/login', sameSite, async (req, res, next) => {
   try {
     validateRequired(['email', 'password'], req.body);
     const email = validateEmail(req.body.email);
+    const guardKey = email.toLowerCase();
+
+    if (loginLocked(guardKey)) {
+      logAuditFromReq(req, { action: 'login.fail', details: { email, reason: 'locked' } });
+      throw new AppError('Too many attempts, try again later', 429);
+    }
 
     const user = await db('users').where({ email, is_active: true }).first();
     if (!user) {
       // Compare all the same, so an unknown address takes as long as a wrong password.
       await bcrypt.compare(String(req.body.password), await DUMMY_HASH);
+      loginWrong(guardKey);
       logAuditFromReq(req, { action: 'login.fail', details: { email, reason: 'no_user' } });
       throw new AppError('Invalid email or password', 401);
     }
 
     const valid = await bcrypt.compare(req.body.password, user.password_hash);
     if (!valid) {
+      loginWrong(guardKey);
       logAuditFromReq(req, {
         action: 'login.fail',
         userId: user.id,
@@ -205,6 +214,7 @@ router.post('/login', sameSite, async (req, res, next) => {
       });
       throw new AppError('Invalid email or password', 401);
     }
+    loginAccepted(guardKey);
 
     // Check if 2FA is required
     const clientIp = getClientIp(req);

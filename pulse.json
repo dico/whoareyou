@@ -10,7 +10,7 @@
   "env": {
     "CORS_ORIGIN": { "label": "Adresse", "help": "Der folk åpner appen (https://…). Flere med komma.", "address": true },
     "VIRTUAL_HOST": { "label": "Vertsnavn", "help": "Vertsnavnet i lenker i e-post (innloggingsvarsler, nytt passord), uten https://" },
-    "JWT_SECRET": { "label": "Innloggingsnøkkel", "help": "Signerer innlogginger. Byttes den, må alle logge inn igjen.", "secret": true, "generate": "hex:32" },
+    "JWT_SECRET": { "label": "Innloggingsnøkkel", "help": "Signerer innlogginger. Byttes den, fortsetter enheter som er logget inn; for å kaste alle ut, se docs/security-model.md.", "secret": true, "generate": "hex:32" },
     "DB_HOST": { "label": "Server", "group": "Database", "help": "MySQL-serveren (db med profilen with-db)" },
     "DB_PORT": { "label": "Port", "group": "Database", "advanced": true },
     "DB_NAME": { "label": "Database", "group": "Database" },

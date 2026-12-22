@@ -55,15 +55,15 @@ The data and API are still there. Only the app pages are missing.
 - **Security checklist** (open items from [security-checklist.md](security-checklist.md), by id):
   - S-05: deny-by-default routing (auth unless a route is explicitly public), with a test that sweeps every route. A central resource loader per type.
   - S-06: one test that signs in to household A and asks for rows from household B on every area.
-  - S-02, S-03: TOTP always for admins; a failure limit per account on passwords, not just per IP.
+  - S-02: TOTP always for admins (the owner decides: it also applies on the home network).
   - S-04: «Log out everyone» for a household admin and for the installation.
   - S-07: tokens can be locked to IP addresses.
   - S-08, S-12: alert the household's admins (in the app and by e-mail) on a new AI token or admin, a login from a new country, a large export, and many failed logins. Also to Pulse.
   - S-09, S-11: audit actions for passkeys, export, security settings, portal guest actions and signage access; an admin page to query `audit_log`; a user's own login history.
   - S-10: an access log for sessions: one row per call (who, route pattern, ids, status, row count, IP, country), kept 12 months, exported per account and period as CSV.
-  - S-13: scan prod's open ports; decide whether system admin needs IP/VPN or a fresh 2FA.
+  - S-13: scan prod's open ports from outside; decide whether system admin needs IP/VPN or a fresh 2FA.
   - S-14: country lookups in a local database (DB-IP Lite) instead of ipgeolocation.io.
-  - S-16: a written procedure for changing each secret (JWT key, database password, SMTP, VAPID, ipgeolocation key), tried once.
+  - S-16: try the procedure in [security-model.md](security-model.md#changing-a-secret) once (on dev), and note the date there.
   - S-17: try a restore from the Pulse backup and write the date in [security-model.md](security-model.md#incidents).
 - **Signage access log.** Who fetched a screen's feed (IP, country, device), an online dot from `last_accessed_at`, and an alert on a new IP.
 - **Remove `users.linked_contact_id`.** Use `tenant_members.linked_contact_id` everywhere, then drop the column.
