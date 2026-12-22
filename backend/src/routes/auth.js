@@ -41,9 +41,10 @@ import {
   clearRefreshCookie, cookieRequest, readRefreshCookie, sameSite, setMediaCookie, setRefreshCookie,
 } from '../http/refresh-cookie.ts';
 import {
-  endReusedSession, endSessionById, endSessionOfRefreshToken, householdOf, leaveTrustedNetwork, noteActivity,
-  rotateRefreshToken, sessionOfRefreshToken, setSessionHousehold,
+  endHouseholdSessions, endReusedSession, endSessionById, endSessionOfRefreshToken, householdOf, leaveTrustedNetwork,
+  noteActivity, rotateRefreshToken, sessionOfRefreshToken, setSessionHousehold,
 } from '../domain/auth/sessions.ts';
+import { loginHistory } from '../domain/auth/audit-log.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { ChallengeStore } from '../http/challenge-store.ts';
 import {
@@ -190,7 +191,14 @@ router.post('/login', sameSite, async (req, res, next) => {
     const guardKey = email.toLowerCase();
 
     if (loginLocked(guardKey)) {
-      logAuditFromReq(req, { action: 'login.fail', details: { email, reason: 'locked' } });
+      // With the account's id when there is one, so its owner sees the attempts (login history).
+      const owner = await db('users').where({ email }).first('id', 'tenant_id');
+      logAuditFromReq(req, {
+        action: 'login.fail',
+        userId: owner?.id ?? null,
+        tenantId: owner?.tenant_id ?? null,
+        details: { email, reason: 'locked' },
+      });
       throw new AppError('Too many attempts, try again later', 429);
     }
 
@@ -635,13 +643,22 @@ router.post('/passkey/register', authenticate, async (req, res, next) => {
 
     const { credential, credentialDeviceType } = verification.registrationInfo;
 
-    await db('passkeys').insert({
+    const deviceName = String(req.body.deviceName || credentialDeviceType || 'Passkey').slice(0, 100);
+    const [passkeyId] = await db('passkeys').insert({
       user_id: req.user.id,
       credential_id: credential.id,
       public_key: Buffer.from(credential.publicKey).toString('base64url'),
       counter: credential.counter,
       transports: JSON.stringify(credential.transports || []),
-      device_name: String(req.body.deviceName || credentialDeviceType || 'Passkey').slice(0, 100),
+      device_name: deviceName,
+    });
+    logAuditFromReq(req, {
+      action: 'passkey.register',
+      userId: req.user.id,
+      tenantId: req.user.tenantId,
+      entityType: 'passkey',
+      entityId: passkeyId,
+      details: { name: deviceName },
     });
 
     res.json({ registered: true });
@@ -668,11 +685,19 @@ router.get('/passkeys', authenticate, async (req, res, next) => {
 // DELETE /api/auth/passkeys/:id — remove a passkey
 router.delete('/passkeys/:id', authenticate, async (req, res, next) => {
   try {
-    const deleted = await db('passkeys')
+    const passkey = await db('passkeys')
       .where({ id: req.params.id, user_id: req.user.id })
-      .del();
-
-    if (!deleted) throw new AppError('Passkey not found', 404);
+      .first('id', 'device_name');
+    if (!passkey) throw new AppError('Passkey not found', 404);
+    await db('passkeys').where({ id: passkey.id }).del();
+    logAuditFromReq(req, {
+      action: 'passkey.remove',
+      userId: req.user.id,
+      tenantId: req.user.tenantId,
+      entityType: 'passkey',
+      entityId: passkey.id,
+      details: { name: passkey.device_name },
+    });
     res.json({ deleted: true });
   } catch (err) {
     next(err);
@@ -922,6 +947,15 @@ router.get('/sessions', authenticate, async (req, res, next) => {
   }
 });
 
+// GET /api/auth/login-history — own recent sign-ins and failed attempts (domain/auth/audit-log.ts)
+router.get('/login-history', authenticate, async (req, res, next) => {
+  try {
+    res.json(await loginHistory(ctxOf(req)));
+  } catch (err) {
+    next(err);
+  }
+});
+
 // DELETE /api/auth/sessions/:uuid — revoke a specific session
 router.delete('/sessions/:uuid', authenticate, async (req, res, next) => {
   try {
@@ -1065,7 +1099,14 @@ router.put('/tenant', authenticate, async (req, res, next) => {
 // PUT /api/auth/tenant/security — update tenant security settings
 router.put('/tenant/security', authenticate, async (req, res, next) => {
   try {
-    await saveHouseholdSecurity(ctxOf(req), parse(HouseholdSecurityPatch, req.body));
+    const patch = parse(HouseholdSecurityPatch, req.body);
+    await saveHouseholdSecurity(ctxOf(req), patch);
+    logAuditFromReq(req, {
+      action: 'household.security',
+      userId: req.user.id,
+      tenantId: req.user.tenantId,
+      details: { trusted_ip_ranges: patch.trusted_ip_ranges, portal_enabled: patch.portal_enabled },
+    });
     res.json({ message: 'Settings updated' });
   } catch (err) {
     next(err);
@@ -1076,6 +1117,22 @@ router.put('/tenant/security', authenticate, async (req, res, next) => {
 router.get('/tenant-sessions', authenticate, async (req, res, next) => {
   try {
     res.json(await householdSessions(ctxOf(req), req.user.sessionId ?? null));
+  } catch (err) { next(err); }
+});
+
+// DELETE /api/auth/tenant-sessions — «Logg ut alle»: everyone in the household and its portal
+// guests, except this session (admin only; domain/auth/sessions.ts)
+router.delete('/tenant-sessions', authenticate, async (req, res, next) => {
+  try {
+    const ended = await endHouseholdSessions(ctxOf(req), req.user.sessionId ?? null);
+    logAuditFromReq(req, {
+      action: 'session.revoke_all',
+      userId: req.user.id,
+      tenantId: req.user.tenantId,
+      entityType: 'session',
+      details: { scope: 'household', count: ended.sessions, guests: ended.guests },
+    });
+    res.json(ended);
   } catch (err) { next(err); }
 });
 

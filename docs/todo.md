@@ -55,9 +55,8 @@ The data and API are still there. Only the app pages are missing.
 - **Security checklist** (open items from [security-checklist.md](security-checklist.md), by id):
   - S-05: deny-by-default routing (auth unless a route is explicitly public), with a test that sweeps every route. A central resource loader per type.
   - S-06: one test that signs in to household A and asks for rows from household B on every area.
-  - S-04: «Log out everyone» for a household admin and for the installation.
   - S-08, S-12: alert the household's admins (in the app and by e-mail) on a new AI token or admin, a login from a new country, a large export, and many failed logins. Also to Pulse.
-  - S-09, S-11: audit actions for passkeys, export, security settings, portal guest actions and signage access; an admin page to query `audit_log`; a user's own login history.
+  - S-09: before and after for content changes (`activity.write` has only method, path shape and status).
   - S-10: an access log for sessions: one row per call (who, route pattern, ids, status, row count, IP, country), kept 12 months, exported per account and period as CSV.
   - S-14: country lookups in a local database (DB-IP Lite) instead of ipgeolocation.io.
   - S-16: try the procedure in [security-model.md](security-model.md#changing-a-secret) once (on dev), and note the date there.

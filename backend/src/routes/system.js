@@ -23,6 +23,7 @@ import {
   testPulse,
 } from '../domain/auth/system-settings.ts';
 import { auditLog } from '../domain/auth/audit-log.ts';
+import { endAllSessions } from '../domain/auth/sessions.ts';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import {
@@ -95,6 +96,16 @@ router.put('/smtp', async (req, res, next) => {
 router.post('/smtp/test', async (req, res, next) => {
   try {
     res.json(await testMail(ctxOf(req)));
+  } catch (err) { next(err); }
+});
+
+// ── «Logg ut alle» in the installation, except this session (domain/auth/sessions.ts) ──
+
+router.delete('/sessions', async (req, res, next) => {
+  try {
+    const ended = await endAllSessions(ctxOf(req), req.user.sessionId ?? null);
+    audit(req, 'session.revoke_all', { scope: 'system', count: ended.sessions, guests: ended.guests });
+    res.json(ended);
   } catch (err) { next(err); }
 });
 

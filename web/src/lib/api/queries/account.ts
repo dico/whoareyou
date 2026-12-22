@@ -4,6 +4,7 @@ import {
   ApiTokenActivity,
   ApiTokenCreated,
   ApiTokens,
+  LoginHistory,
   MyTenants,
   Passkeys,
   ProfileSaved,
@@ -89,6 +90,13 @@ export const revokeOtherSessions = mutation({
   fn: () => apiSend('DELETE', '/auth/sessions'),
   invalidates: () => [['account', 'sessions']]
 });
+
+/** The user's own recent sign-ins and failed attempts, newest first. */
+export const loginHistoryQuery = () =>
+  queryOptions({
+    queryKey: ['account', 'login-history'] as const,
+    queryFn: ({ signal }) => apiGet('/auth/login-history', LoginHistory, { signal })
+  });
 
 export const twoFactorQuery = () =>
   queryOptions({

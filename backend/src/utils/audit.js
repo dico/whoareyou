@@ -10,11 +10,13 @@ import { getClientIp } from './ip.js';
  * vocabulary so queries can filter reliably):
  *
  *   login.success          — user completed authentication (any method)
- *   login.fail             — credentials rejected (email/password, 2FA, passkey)
- *   login.blocked          — IP or country whitelist blocked the request
- *   access.blocked         — accessControl middleware rejected a non-login request
+ *   login.fail             — credentials rejected (email/password, 2FA, passkey), or the
+ *                            address locked after too many (reason: locked); with the
+ *                            account's user_id when there is one (the owner's login history)
+ *   access.blocked         — the IP or country whitelist refused a request (before login too)
  *   logout                 — a session was signed out with its refresh token
  *   session.revoke         — admin or user killed a session (or all their others)
+ *   session.revoke_all     — «Logg ut alle»: details.scope household or system, count, guests
  *   session.left_trusted_network — a session made on the trusted network was
  *                            used from outside and downgraded to a normal one
  *   session.refresh_reuse  — a refresh token that was already swapped out came back (a
@@ -29,9 +31,18 @@ import { getClientIp } from './ip.js';
  *   password.reset.request — forgot-password email requested
  *   password.reset.apply   — password reset token redeemed
  *   password.change        — user changed their own password
- *   export.start           — full/data export started
+ *   export.start           — a full export (with media) started (details.type)
+ *   export.download        — an export file left the server (details.type data or full, encrypted)
+ *   export.encryption      — the export's encryption password set or removed (details.enabled)
  *   twofa.enable / twofa.disable — 2FA state change
- *   passkey.register / passkey.remove — passkey state change
+ *   passkey.register / passkey.remove — passkey state change (details.name)
+ *   household.security     — trusted networks or the household's portal switch changed
+ *   portal.guest.create / portal.guest.update / portal.guest.delete — an admin changed a
+ *                            portal guest (details.guest_uuid, what changed; never the password)
+ *   portal.link.create / portal.link.revoke — a portal share link (never the url or token)
+ *   portal.session.revoke  — an admin signed a guest out of one device
+ *   signage.create / signage.update / signage.token / signage.delete — an info screen made,
+ *                            turned off or on, given a new token, deleted (never the token)
  *   circle.create / circle.update / circle.delete — visibility circle changes
  *   system.tenant.create / system.tenant.delete — a system admin made or deleted a household
  *   system.password.reset  — a system admin gave an account a new password
@@ -45,7 +56,9 @@ import { getClientIp } from './ip.js';
  * Systemadministrasjon → Logg shows them (domain/auth/audit-log.ts).
  *
  * Pre-auth events (blocked IPs, failed logins) may have null tenant_id and
- * null user_id — migration 081 made both nullable for this reason.
+ * null user_id — migration 081 made both nullable for this reason. Deleting a
+ * household or account sets them to NULL and keeps the row (migration 132,
+ * keepWhoInAudit below).
  */
 export async function logAudit(entry) {
   try {
@@ -65,6 +78,28 @@ export async function logAudit(entry) {
     // But do write to stderr so silent audit-log breakage is detectable.
     console.error('[audit]', entry.action, 'failed to log:', err.message);
   }
+}
+
+/**
+ * Before a household and its accounts are deleted (domain/auth/system.ts deleteHousehold):
+ * the rows keep who and where in `details` (`email`, unless the row has one, and
+ * `household`), since the delete sets their user_id and tenant_id to NULL (migration 132)
+ * and the log must still say who. Inside the caller's transaction.
+ */
+export async function keepWhoInAudit(tx, tenantId) {
+  await tx.raw(
+    `UPDATE audit_log a JOIN users u ON u.id = a.user_id
+        SET a.details = JSON_INSERT(COALESCE(a.details, JSON_OBJECT()), '$.email',
+                                    COALESCE(u.email, TRIM(CONCAT(u.first_name, ' ', COALESCE(u.last_name, '')))))
+      WHERE u.tenant_id = ?`,
+    [tenantId]
+  );
+  await tx.raw(
+    `UPDATE audit_log a JOIN tenants t ON t.id = a.tenant_id
+        SET a.details = JSON_INSERT(COALESCE(a.details, JSON_OBJECT()), '$.household', t.name)
+      WHERE t.id = ?`,
+    [tenantId]
+  );
 }
 
 /**

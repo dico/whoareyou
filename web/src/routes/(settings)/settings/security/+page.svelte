@@ -1,6 +1,7 @@
 <!--
-  Sikkerhet: password, two-factor sign-in, passkeys (this device is marked) and the devices
-  you are signed in on. Everything the server allows in v1, with the same checks. A new passkey
+  Sikkerhet: password, two-factor sign-in, passkeys (this device is marked), your own recent
+  sign-ins and failed attempts (Innlogginger, from the audit log) and the devices you are
+  signed in on. Everything the server allows in v1, with the same checks. A new passkey
   is named after the browser and device («Chrome på Windows»), and the card says in short that
   a passkey stays on its device or password manager, and how a phone's signs in on a PC.
 -->
@@ -8,6 +9,7 @@
   import { onMount } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import Fingerprint from '@lucide/svelte/icons/fingerprint';
+  import History from '@lucide/svelte/icons/history';
   import KeyRound from '@lucide/svelte/icons/key-round';
   import LogOut from '@lucide/svelte/icons/log-out';
   import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
@@ -21,8 +23,10 @@
     passkeysSupported,
     rememberPasskeyHere
   } from '#lib/api/passkey.ts';
+  import type { AuditPlace } from '#contracts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import {
+    loginHistoryQuery,
     passkeysQuery,
     removePasskey,
     revokeOtherSessions,
@@ -31,11 +35,13 @@
     twoFactorQuery
   } from '#lib/api/queries/account.ts';
   import { queryClient } from '#lib/api/query-client.ts';
+  import { methodText, reasonText } from '#lib/domain/audit-log.ts';
   import { v2Path } from '#lib/domain/nav.ts';
   import { passkeyName } from '#lib/domain/passkey-offer.ts';
   import PasswordSheet from '#lib/domain/PasswordSheet.svelte';
+  import { countryName } from '#lib/domain/system.ts';
   import TwoFactorSheet from '#lib/domain/TwoFactorSheet.svelte';
-  import { t } from '#lib/i18n/i18n.svelte.ts';
+  import { intlLocale, t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
@@ -44,6 +50,7 @@
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import SettingRow from '#lib/ui/SettingRow.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
+  import Status from '#lib/ui/Status.svelte';
   import Tag from '#lib/ui/Tag.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
 
@@ -51,6 +58,7 @@
   const twoFactor = createQuery(() => twoFactorQuery());
   const passkeys = createQuery(() => passkeysQuery());
   const sessions = createQuery(() => sessionsQuery());
+  const history = createQuery(() => loginHistoryQuery());
   const removeKey = createMutation(() => removePasskey);
   const revoke = createMutation(() => revokeSession);
   const revokeOthers = createMutation(() => revokeOtherSessions);
@@ -124,6 +132,19 @@
 
   function where(s: { ip_address: string | null; country_code: string | null }): string {
     return [s.ip_address, s.country_code].filter(Boolean).join(' · ');
+  }
+
+  // Innlogginger: the newest few, the rest on request.
+  const SHOWN = 8;
+  let showAll = $state(false);
+  const shownAttempts = $derived(
+    showAll ? (history.data?.attempts ?? []) : (history.data?.attempts ?? []).slice(0, SHOWN)
+  );
+  const locale = $derived(intlLocale());
+  function placeText(place: AuditPlace | null): string {
+    if (!place) return '';
+    if (place.local) return t('system.log.local');
+    return place.country ? countryName(place.country, locale) : '';
   }
 </script>
 
@@ -207,6 +228,48 @@
     {/if}
   </Card>
 
+  <Card title={t('account.security.history')} icon={History}>
+    <p class="hint">{t('account.security.historyDesc')}</p>
+    {#if history.data}
+      {#each shownAttempts as attempt, i (i)}
+        <SettingRow
+          label={attempt.ok
+            ? t('account.security.signedInWith', {
+                method: attempt.method ? methodText(attempt.method) : '—'
+              })
+            : t('account.security.notSignedIn', {
+                reason: attempt.reason ? reasonText(attempt.reason) : '—'
+              })}
+          hint={[
+            formatAgoInline(attempt.at),
+            attempt.ip_address,
+            placeText(attempt.place),
+            attempt.device
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        >
+          {#snippet control()}
+            <Status tone={attempt.ok ? 'ok' : 'bad'}>
+              {attempt.ok ? t('account.security.loginOk') : t('account.security.loginFailed')}
+            </Status>
+          {/snippet}
+        </SettingRow>
+      {:else}
+        <p class="hint">{t('account.security.noHistory')}</p>
+      {/each}
+      {#if history.data.attempts.length > SHOWN && !showAll}
+        <div class="more">
+          <Button size="sm" variant="ghost" onclick={() => (showAll = true)}>
+            {t('account.security.showAll', { count: history.data.attempts.length })}
+          </Button>
+        </div>
+      {/if}
+    {:else if history.isPending}
+      <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
+    {/if}
+  </Card>
+
   <Card title={t('settings.activeSessions')} icon={MonitorSmartphone}>
     {#snippet action()}
       {#if others.length}
@@ -267,5 +330,9 @@
 
   .loading {
     padding: var(--s3) var(--card-pad);
+  }
+
+  .more {
+    padding: var(--s2) var(--card-pad) var(--s3);
   }
 </style>

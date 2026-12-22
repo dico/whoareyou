@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
+import { logAuditFromReq } from '../utils/audit.js';
 import {
   createScreen,
   deleteScreen,
@@ -12,6 +13,12 @@ import {
 
 // Reads here; every write goes through domain/signage/service.ts.
 const router = Router();
+
+// A screen is a public link to the household's pictures: making one, turning it off or on, a
+// new token and deleting it go to the security log (docs/security.md «Audit log»).
+function audit(req, action, details) {
+  logAuditFromReq(req, { action, userId: req.user.id, tenantId: req.tenantId, details });
+}
 
 function serializeScreen(row, includeToken) {
   const out = {
@@ -66,6 +73,7 @@ router.post('/', async (req, res, next) => {
   try {
     const id = await createScreen(ctxFromRequest(req), req.body || {});
     const row = await db('signage_screens').where({ id }).first();
+    audit(req, 'signage.create', { screen_uuid: row.uuid, name: row.name });
     res.status(201).json({ screen: serializeScreen(row) });
   } catch (err) { next(err); }
 });
@@ -75,6 +83,10 @@ router.patch('/:uuid', async (req, res, next) => {
   try {
     const id = await updateScreen(ctxFromRequest(req), req.params.uuid, req.body || {});
     const fresh = await db('signage_screens').where({ id }).first();
+    // Turned off or on (the rest is how the screen looks).
+    if (req.body?.is_active !== undefined) {
+      audit(req, 'signage.update', { screen_uuid: fresh.uuid, name: fresh.name, enabled: !!fresh.is_active });
+    }
     res.json({ screen: serializeScreen(fresh) });
   } catch (err) { next(err); }
 });
@@ -83,6 +95,7 @@ router.patch('/:uuid', async (req, res, next) => {
 router.delete('/:uuid', async (req, res, next) => {
   try {
     await deleteScreen(ctxFromRequest(req), req.params.uuid);
+    audit(req, 'signage.delete', { screen_uuid: req.params.uuid });
     res.json({ success: true });
   } catch (err) { next(err); }
 });
@@ -91,6 +104,8 @@ router.delete('/:uuid', async (req, res, next) => {
 router.post('/:uuid/regenerate-token', async (req, res, next) => {
   try {
     const token = await newScreenToken(ctxFromRequest(req), req.params.uuid);
+    // Never the token.
+    audit(req, 'signage.token', { screen_uuid: req.params.uuid });
     res.json({ token });
   } catch (err) { next(err); }
 });

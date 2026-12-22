@@ -46,10 +46,10 @@
 
 Suspected break-in: follow the shared runbook, `Z:\homelab\app-standard\security\incident-runbook.md`, and tell the owner at once. In this app:
 
-- **Sessions:** a user ends their other devices on their account page; a household admin ends a member's session or turns their login off; a new password ends all of a user's sessions ([security-auth.md](security-auth.md#sessions)).
+- **Sessions:** a user ends their other devices on their account page; a household admin ends a member's session, turns their login off, or signs out everyone in the household with its portal guests (Husstand → Sikkerhet i husstanden → «Logg ut alle»); a system admin signs out the whole installation (Systemadministrasjon → Innlogging → «Logg ut alle»); a new password ends all of a user's sessions ([security-auth.md](security-auth.md#sessions)).
 - **AI tokens:** revoked under Innstillinger → AI-tilgang ([security-auth.md](security-auth.md#api-tokens-ai-agents)).
 - **Portal guests and shared links:** turned off per guest, wishlist link or info screen ([security-public.md](security-public.md)).
-- **Logs:** `audit_log` (logins, failures, blocks, token calls; system admins read it through `GET /api/system/audit`), `export_log`, and the container's stdout (rate-limit refusals) through Pulse.
+- **Logs:** `audit_log` (logins, failures, blocks, token calls, writes, admin changes; system admins read it under Systemadministrasjon → Logg, each user their own sign-ins under Sikkerhet → Innlogginger), `export_log`, and the container's stdout (rate-limit refusals) through Pulse.
 - **Lock everyone out:** set `login_ip_whitelist` in `system_settings` ([security-network.md](security-network.md#ip-and-country-whitelists)).
 - **Backups and restore tests** are Pulse's job, not the app's (S-17).
 
@@ -59,7 +59,7 @@ Secrets are never in git. Environment values live in the stack's settings in Pul
 
 | Secret | Where | How to change | What happens |
 |---|---|---|---|
-| `JWT_SECRET` | Pulse env | Generate a new one in Pulse (hex:32), deploy | Access tokens (15 min), media cookies and half-done 2FA steps stop. Refresh tokens are random values hashed in `sessions`, so devices get a new access token on their own. To throw everyone out as well: `UPDATE sessions SET is_active = 0` and the same in `portal_sessions` |
+| `JWT_SECRET` | Pulse env | Generate a new one in Pulse (hex:32), deploy | Access tokens (15 min), media cookies and half-done 2FA steps stop. Refresh tokens are random values hashed in `sessions`, so devices get a new access token on their own. To throw everyone out as well: Systemadministrasjon → Innlogging → «Logg ut alle» |
 | `DB_PASSWORD` (and `DB_ROOT_PASSWORD` with `with-db`) | Pulse env | Set the new password in MySQL first (`ALTER USER`), then in Pulse, deploy | The app is down between the two steps |
 | SMTP password, ipgeolocation key | `system_settings` | System admin → Innstillinger, after changing it at the provider | None |
 | VAPID keys | `system_settings` (`vapid_*`) | Delete both rows and all `push_subscriptions`; the app makes new keys | Every device must turn push on again |

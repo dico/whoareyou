@@ -4,7 +4,7 @@ The index. Read only the file for what you touch. For reporting a vulnerability,
 
 | File | Sections |
 | --- | --- |
-| [security-auth.md](security-auth.md) | Login, JWT, Session cookie (`way_refresh`, `way_media`), Sessions, Two-factor, E-mail login code, Passkeys, Forgotten password, Who can sign in, Member invitation, Several households, System administration, API tokens |
+| [security-auth.md](security-auth.md) | Login, JWT, Session cookie (`way_refresh`, `way_media`), Sessions (incl. «Logg ut alle»), Login history, Two-factor, E-mail login code, Passkeys, Forgotten password, Who can sign in, Member invitation, Several households, System administration, API tokens |
 | [security-access.md](security-access.md) | Tenant isolation, Visibility, Visibility circles, Sensitive content mode, Roles and permissions (incl. changing a post), The bin, Gifts are secret from their recipients |
 | [security-network.md](security-network.md) | Client IP, IP and country whitelists, Trusted networks, Rate limits, HTTP headers and CSP, Uploads, Fetching remote pages (SSRF), Links from users (and CSV) |
 | [security-public.md](security-public.md) | Wishlist share links, Signage, Family portal, Web Push |
@@ -25,24 +25,33 @@ Security events go to `audit_log` through `utils/audit.js`.
 - **Fire and forget.** The call is never awaited, so a failing audit write never breaks the user's action. Errors go to stderr.
 - **Use the vocabulary.** Call `logAuditFromReq(req, { action, … })` where the event completes, and extend the names in `utils/audit.js` instead of inventing strings.
 - **Rows** have `tenant_id`, `user_id`, `portal_guest_id`, `action`, `entity_type`, `entity_id`, `details` (JSON), `ip_address` and `user_agent`. Events before login have null `tenant_id` and `user_id`.
+- **The history outlives what it is about.** Deleting a household or an account sets `tenant_id` and `user_id` to NULL (migration 132, no `ON DELETE CASCADE`); `deleteHousehold` first writes the account's e-mail and the household's name into `details` (`keepWhoInAudit`), so the row still says who. The app never deletes rows, and that note is the only change it makes to one.
+- **Who reads it:** system admins under Systemadministrasjon → Logg (`GET /api/system/audit`); each user their own sign-ins ([security-auth.md](security-auth.md#login-history)); a user their AI token's calls.
+- **Never in `details`:** passwords, tokens, share or portal link URLs.
 
 | Action | When |
 |--------|------|
 | `login.success` | Signed in; `details.method` is `password`, `password+totp`, `password+backup_code`, `password+email_code` or `passkey` |
-| `login.fail` | Wrong e-mail or password; a wrong, reused or locked app code (`bad_totp`, `bad_totp_locked`, `totp_reused`, `totp_locked`); a wrong e-mail code; a failed passkey |
+| `login.fail` | Wrong e-mail or password; the address locked after ten wrong passwords (`locked`); a wrong, reused or locked app code (`bad_totp`, `bad_totp_locked`, `totp_reused`, `totp_locked`); a wrong e-mail code; a failed passkey. With the account's `user_id` when the address has one |
 | `logout` | A session signed out |
 | `portal.login`, `portal.login_fail`, `portal.logout` | A family portal guest signed in (`details.method`: `password` or `link`), gave a wrong e-mail or password, or signed out |
-| `session.revoke`, `session.refresh_reuse`, `session.left_trusted_network` | A session ended by a user or admin; a reused refresh token ended it; a trusted session was downgraded |
+| `session.revoke`, `session.revoke_all`, `session.refresh_reuse`, `session.left_trusted_network` | A session ended by a user or admin; «Logg ut alle» (`details.scope`: `household` or `system`, `count`, `guests`); a reused refresh token ended a session; a trusted session was downgraded |
 | `access.blocked` | Refused by the IP or country whitelist |
 | `password.change`, `password.reset.request`, `password.reset.apply` | Own password changed; «Glemt passordet?» asked for and used |
-| `twofa.enable`, `twofa.disable` | Own 2FA on or off |
+| `twofa.enable`, `twofa.disable` | Own 2FA on or off (an admin turning a member's off is `member.update`) |
+| `passkey.register`, `passkey.remove` | Own passkey added or removed (`details.name`) |
 | `tenant.switch` | Switched household |
 | `member.invite`, `member.update`, `member.invite_resend`, `member.invite_revoke`, `member.invite_accept` | Members and invitations (never the new password) |
 | `household.permission`, `household.permission_reset` | The role matrix changed |
+| `household.security` | Trusted networks or the household's portal switch changed |
+| `export.start`, `export.download`, `export.encryption` | A full export started; an export file downloaded (`details.type`: `data` or `full`, `encrypted`); the export password set or removed |
+| `portal.guest.create`, `portal.guest.update`, `portal.guest.delete`, `portal.link.create`, `portal.link.revoke`, `portal.session.revoke` | An admin changed a portal guest (what changed, never the password), made or revoked a share link (never its url), or signed a guest out of a device |
+| `signage.create`, `signage.update`, `signage.token`, `signage.delete` | An info screen made, turned off or on, given a new link, deleted (never the token) |
 | `system.access.update`, `system.settings.update`, `system.smtp.update`, `system.tenant.*`, `system.password.reset` | System administration |
-| `api_token.read`, `api_token.write`, `api_token.denied` | Every API token request |
+| `api_token.create`, `api_token.revoke`, `api_token.read`, `api_token.write`, `api_token.denied` | AI tokens, and every API token request |
+| `activity.write`, `request.denied` | Every write by a signed-in person (method, path shape, status), and every 403 |
 
-**Not logged yet:** passkey register and remove, trusted-network changes, export, portal guest actions other than signing in and out, signage access. See [todo.md](todo.md#technical).
+**Not logged:** the content before and after a change (`activity.write` has the path, not the data), and who fetched an info screen's feed. See [todo.md](todo.md).
 
 ## Public by design and accepted risks
 

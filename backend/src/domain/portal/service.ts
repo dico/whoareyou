@@ -255,6 +255,18 @@ export async function revokeLink(anyCtx: Ctx, uuid: string): Promise<void> {
   });
 }
 
+/**
+ * «Logg ut alle» (domain/auth/sessions.ts): every guest of this household (null: of every
+ * household) is signed out on every device, inside the caller's transaction. Returns how many.
+ */
+export async function endGuestSessions(tx: Knex, tenantId: number | null): Promise<number> {
+  const q = tx('portal_sessions').where({ is_active: true }).where('expires_at', '>', tx.fn.now());
+  if (tenantId !== null) {
+    void q.whereIn('portal_guest_id', tx('portal_guests').where({ tenant_id: tenantId }).select('id'));
+  }
+  return (await q.update({ is_active: false })) as number;
+}
+
 /** DELETE /api/portal-admin/sessions/:uuid: signs a guest out of one device. */
 export async function endSession(anyCtx: Ctx, uuid: string): Promise<void> {
   const ctx = await requireAdmin(anyCtx);

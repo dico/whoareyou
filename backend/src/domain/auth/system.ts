@@ -19,6 +19,7 @@ import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { sendEmail } from '../../services/email.js';
+import { keepWhoInAudit } from '../../utils/audit.js';
 import { checkPassword, generatedPassword, hashPassword, unusablePasswordHash } from '../../utils/passwords.js';
 import { validateEmail, validatePassword } from '../../utils/validation.js';
 import { requireUser, type UserCtx } from './account.ts';
@@ -221,7 +222,9 @@ export async function deleteHousehold(anyCtx: Ctx, uuid: string, input: SystemHo
   const tenant = await householdByUuid(uuid);
   if ((await ownHouseholds(ctx)).has(tenant.id)) throw new AppError('Cannot delete your own tenant', 400);
   // The rest goes with the household (foreign keys); files under uploads stay, unreachable.
+  // The security log stays, saying who and where in its details (migration 132).
   await withTx(ctx, async (tx) => {
+    await keepWhoInAudit(tx, tenant.id);
     const homes = tx('users').where({ tenant_id: tenant.id }).select('id');
     await tx('sessions').whereIn('user_id', homes).del();
     await tx('users').where({ tenant_id: tenant.id }).del();

@@ -13,7 +13,7 @@
   import ChartColumn from '@lucide/svelte/icons/chart-column';
   import type { AuditEntry, AuditFlag, AuditKind, AuditPlace } from '#contracts';
   import { auditLogQuery } from '#lib/api/queries/system.ts';
-  import { hasMessage, intlLocale, t, type MessageKey } from '#lib/i18n/i18n.svelte.ts';
+  import { intlLocale, t, type MessageKey } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -22,7 +22,14 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Status from '#lib/ui/Status.svelte';
   import Toggle from '#lib/ui/Toggle.svelte';
-  import { actionKey, areaKey, groupEntries, verbKey } from './audit-log.ts';
+  import {
+    actionKey,
+    areaKey,
+    groupEntries,
+    methodText,
+    reasonText,
+    verbKey
+  } from './audit-log.ts';
   import { errorText } from './error-text.ts';
   import { countryName } from './system.ts';
 
@@ -90,14 +97,9 @@
     }
     const key = actionKey(e.action);
     const text = key ? t(key, { token: e.token ?? '' }) : e.action;
-    const reason = typeof d.reason === 'string' ? d.reason : null;
-    if (reason) {
-      const rk = `system.log.reasons.${reason}`;
-      return `${text}: ${hasMessage(rk) ? t(rk) : reason}`;
-    }
+    if (typeof d.reason === 'string') return `${text}: ${reasonText(d.reason)}`;
     if (e.action === 'login.success' && typeof d.method === 'string') {
-      const mk = `system.log.methods.${d.method.replace('+', '_')}`;
-      return `${text} (${hasMessage(mk) ? t(mk) : d.method})`;
+      return `${text} (${methodText(d.method)})`;
     }
     return text;
   }

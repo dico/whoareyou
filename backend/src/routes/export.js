@@ -10,6 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import { getCountryForIp } from '../services/geolocation.js';
 import { getClientIp } from '../utils/ip.js';
+import { logAuditFromReq } from '../utils/audit.js';
 import { backupManifest, backupMedia, readBackup, withoutSurprises } from '../domain/export/backup.ts';
 import { requirePermission } from '../domain/auth/permissions.ts';
 import { requireMember } from '../domain/contacts/access.ts';
@@ -440,6 +441,7 @@ router.put('/encryption', async (req, res, next) => {
       return res.status(400).json({ error: 'password must be a string of at most 200 characters' });
     }
     await setSetting(`${PASSWORD_KEY}:${req.tenantId}`, password);
+    exportAudit(req, 'export.encryption', { enabled: !!password });
     res.json({ configured: !!password, message: password ? 'Encryption password set' : 'Encryption disabled' });
   } catch (err) { next(err); }
 });
@@ -479,6 +481,12 @@ function requireExport(req, res, next) {
   requirePermission(ctxFromRequest(req), 'export').then(() => next(), next);
 }
 
+// The security log (audit_log) next to export_log: a full export started, a file downloaded,
+// the encryption password set or removed (docs/security.md «Audit log»).
+function exportAudit(req, action, details) {
+  logAuditFromReq(req, { action, userId: req.user.id, tenantId: req.tenantId, details });
+}
+
 // An export leaves out the gifts that are a surprise for whoever makes it, admins too
 // (docs/security-access.md «Gifts are secret from their recipients»).
 function surprisesFor(req) {
@@ -507,6 +515,7 @@ router.get('/data', requireExport, async (req, res, next) => {
       'Content-Length': buffer.length,
     });
     res.send(buffer);
+    exportAudit(req, 'export.download', { type: 'data', encrypted });
     updateExportLog(logId, { status: 'downloaded', encrypted: encrypted ? 1 : 0, filename: `whoareyou-export-${today}.${ext}`, file_size: buffer.length });
   } catch (err) {
     updateExportLog(logId, { status: 'failed' });
@@ -533,6 +542,7 @@ router.post('/full', requireExport, async (req, res, next) => {
     const logId = await createExportLog(req, 'full');
     const job = { userId: req.user.id, tenantId: req.tenantId, status: 'running', progress: 0, filePath: null, createdAt: Date.now(), skipEncryption, logId, surprises };
     exportJobs.set(jobId, job);
+    exportAudit(req, 'export.start', { type: 'full' });
 
     res.json({ jobId, status: 'running', progress: 0 });
 
@@ -619,7 +629,10 @@ router.get('/download/:jobId', (req, res) => {
   const filename = `whoareyou-full-export-${today}.${ext}`;
   const fileSize = fs.existsSync(job.filePath) ? fs.statSync(job.filePath).size : 0;
   res.download(job.filePath, filename, (err) => {
-    if (!err) updateExportLog(job.logId, { status: 'downloaded', filename });
+    if (!err) {
+      updateExportLog(job.logId, { status: 'downloaded', filename });
+      exportAudit(req, 'export.download', { type: 'full', encrypted: !!job.encrypted });
+    }
     // Clean up after download (or on error)
     try { fs.unlinkSync(job.filePath); } catch {}
     exportJobs.delete(req.params.jobId);

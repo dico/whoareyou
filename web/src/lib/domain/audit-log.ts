@@ -1,7 +1,7 @@
 // Systemadministrasjon → Logg: the small rules the page needs to read the log (the server,
 // backend domain/auth/audit-log.ts, decides what is in it and what is worth a look).
 import type { AuditEntry } from '#contracts';
-import type { MessageKey } from '#lib/i18n/i18n.svelte.ts';
+import { hasMessage, t, type MessageKey } from '#lib/i18n/i18n.svelte.ts';
 
 /** The part of the app a write was in: /api/<area>/…, by its name on the page. */
 const AREAS: Record<string, MessageKey> = {
@@ -41,6 +41,18 @@ export function verbKey(method: unknown): MessageKey {
   return 'system.log.verbs.add';
 }
 
+/** How someone signed in («passord og kode»), or the method as it is when there is no text. */
+export function methodText(method: string): string {
+  const key = `system.log.methods.${method.replaceAll('+', '_')}`;
+  return hasMessage(key) ? t(key) : method;
+}
+
+/** Why a sign-in failed («feil passord»), or the reason as it is when there is no text. */
+export function reasonText(reason: string): string {
+  const key = `system.log.reasons.${reason}`;
+  return hasMessage(key) ? t(key) : reason;
+}
+
 /** The text key for an action; null for one the page has no text for (shown as it is). */
 export function actionKey(action: string): MessageKey | null {
   const key = ACTIONS[action];
@@ -75,6 +87,23 @@ const ACTIONS: Record<string, MessageKey> = {
   'circle.update': 'system.log.actions.circleUpdate',
   'circle.delete': 'system.log.actions.circleDelete',
   'export.start': 'system.log.actions.exportStart',
+  'export.download': 'system.log.actions.exportDownload',
+  'export.encryption': 'system.log.actions.exportEncryption',
+  'session.revoke_all': 'system.log.actions.sessionRevokeAll',
+  'household.security': 'system.log.actions.householdSecurity',
+  'portal.login': 'system.log.actions.portalLogin',
+  'portal.login_fail': 'system.log.actions.portalLoginFail',
+  'portal.logout': 'system.log.actions.portalLogout',
+  'portal.guest.create': 'system.log.actions.portalGuestCreate',
+  'portal.guest.update': 'system.log.actions.portalGuestUpdate',
+  'portal.guest.delete': 'system.log.actions.portalGuestDelete',
+  'portal.link.create': 'system.log.actions.portalLinkCreate',
+  'portal.link.revoke': 'system.log.actions.portalLinkRevoke',
+  'portal.session.revoke': 'system.log.actions.portalSessionRevoke',
+  'signage.create': 'system.log.actions.signageCreate',
+  'signage.update': 'system.log.actions.signageUpdate',
+  'signage.token': 'system.log.actions.signageToken',
+  'signage.delete': 'system.log.actions.signageDelete',
   'api_token.read': 'system.log.actions.tokenRead',
   'api_token.write': 'system.log.actions.tokenWrite',
   'api_token.denied': 'system.log.actions.tokenDenied',

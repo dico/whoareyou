@@ -66,6 +66,17 @@ The refresh token is the cookie `way_refresh` (`http/refresh-cookie.ts`), never 
 - They are listed in Innstillinger → Sikkerhet (device, IP, country, last activity), and can be ended one by one or all at once.
 - Changing the password ends all other sessions. Expired sessions are cleaned up hourly.
 - An admin can end a member's session (`DELETE /api/auth/tenant-sessions/:uuid`), but only sessions of members of the active household.
+- **«Logg ut alle»** (`domain/auth/sessions.ts`), confirmed in a dialog, with the count in a toast, audited as `session.revoke_all`:
+  - A household admin, under Husstand → Sikkerhet i husstanden (`DELETE /api/auth/tenant-sessions`): every session of everyone in the household (members, and those whose home it is), and every session of the household's portal guests. A member of several households is signed out of all of them, since a session is the person's, not the household's.
+  - A system admin, under Systemadministrasjon → Innlogging (`DELETE /api/system/sessions`): every session and every portal guest session in the installation.
+  - The caller's own current session stays. Ended sessions stop at once (`authenticate` checks the session), and each user signed out gets `account.changed`.
+
+## Login history
+
+Innstillinger → Sikkerhet → Innlogginger shows the user's own sign-ins and failed attempts from the last 90 days, at most 30 (`GET /api/auth/login-history`, `loginHistory` in `domain/auth/audit-log.ts`, contract `LoginHistory`): time, method or reason, IP, country (or local network) and browser.
+
+- **Read from `audit_log`:** `login.success` and `login.fail` rows with the user's own `user_id`, nothing else.
+- **A failure counts as theirs** when the typed address has an account: a wrong password, a wrong code, a failed passkey, and the address lock after ten wrong passwords (`reason: 'locked'`). An attempt for an address without an account has no user and shows nowhere but the system log.
 
 ## Two-factor authentication
 
@@ -91,7 +102,7 @@ The fallback second factor for users without TOTP, logging in from outside the t
 ## Passkeys (WebAuthn)
 
 - **Basics.** Login without a password, and no 2FA step after it. Requires HTTPS.
-- **Registering.** Add one in Innstillinger → Sikkerhet, or from the offer after a password login.
+- **Registering.** Add one in Innstillinger → Sikkerhet, or from the offer after a password login. Adding and removing are audited (`passkey.register`, `passkey.remove`, with the name).
 - **Challenges** are kept in memory for five minutes (`http/challenge-store.ts`), at most 10 000. `/passkey/login-options` needs no login and is under the general API limit.
 - **The offer after login** (`web/src/lib/domain/SignIn.svelte`, `passkey-offer.ts`, `lib/api/passkey.ts`): «Logg inn raskere på denne enheten?» with «Lag passnøkkel» and «Ikke nå».
   - **When it shows:** only when the device has a built-in unlock (`isUserVerifyingPlatformAuthenticatorAvailable()`), no passkey is known in this browser, and no «Ikke nå» is waiting.
@@ -174,7 +185,7 @@ Only for users with `users.is_system_admin`, and never through an API token.
 - **Checked on every call.** The services read the flag from the database (`requireSystemAdmin`). Being system admin gives nothing inside a household.
 - **Households:**
   - List, create (with a first admin), and a new password for one account (signed out everywhere and told by e-mail, without the password).
-  - Delete with the system admin's own password. The admin's home household and the current one can't be deleted.
+  - Delete with the system admin's own password. The admin's home household and the current one can't be deleted. Its rows in `audit_log` stay, with the account's e-mail and the household's name written into `details` first ([security.md](security.md#audit-log)).
   - Audited as `system.tenant.create`, `system.password.reset` and `system.tenant.delete`.
 - **Settings:** open registration (API only), «Glemt passordet?» and the family portal (`system.settings.update`).
 - **E-mail (SMTP).** The password is never sent back (a mask). Sending the mask, or nothing, keeps it, and `host: ''` clears SMTP (`system.smtp.update`).

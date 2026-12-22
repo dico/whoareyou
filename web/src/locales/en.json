@@ -621,6 +621,10 @@
     "signOut": "Sign out",
     "signOutConfirm": "Sign out {name}?",
     "signOutText": "{device} is signed out. {name} can sign in again.",
+    "signOutAll": "Sign out everyone",
+    "signOutAllConfirm": "Sign out everyone in the household?",
+    "signOutAllText": "Every member is signed out on every device, the family portal's guests too. You stay signed in here. Everyone can sign in again.",
+    "signedOutAll": "{sessions} sessions and {guests} guest sessions ended",
     "thisDevice": "This device",
     "unknownDevice": "Unknown device",
     "lastActive": "active {when}",
@@ -1851,7 +1855,15 @@
       "passkeyCreated": "Added {created}",
       "passkeyUsed": "Added {created} · used {used}",
       "lastActive": "active {when}",
-      "signOutOthers": "Sign out others"
+      "signOutOthers": "Sign out others",
+      "history": "Sign-ins",
+      "historyDesc": "When and where your account signed in, and attempts that failed, in the last 90 days. If you don't recognise one, change your password and sign out other devices.",
+      "signedInWith": "Signed in with {method}",
+      "notSignedIn": "Not signed in: {reason}",
+      "loginOk": "OK",
+      "loginFailed": "Failed",
+      "noHistory": "No sign-ins yet.",
+      "showAll": "Show all ({count})"
     },
     "ai": {
       "adminOnly": "Administrators only",
@@ -3474,6 +3486,14 @@
       "portalHint": "Guests such as grandparents, in households that turn it on under Settings → Guest portal.",
       "saved": "Saved"
     },
+    "signOutAll": {
+      "title": "Sign out everyone",
+      "hint": "Ends every sign-in in every household, the family portal's guests too. Only this device stays signed in. Use it if you suspect a break-in.",
+      "button": "Sign out everyone",
+      "confirm": "Sign out everyone in the whole installation?",
+      "confirmText": "Every user and portal guest is signed out on every device. You stay signed in here. Everyone can sign in again.",
+      "done": "{sessions} sessions and {guests} guest sessions ended"
+    },
     "email": {
       "title": "E-mail (SMTP)",
       "configured": "Set up",
@@ -3605,7 +3625,24 @@
         "sysSettings": "Changed the sign-in options",
         "sysSmtp": "Changed the e-mail setup",
         "sysPulse": "Changed the Pulse setup",
-        "sysAccess": "Changed the IP and country lock"
+        "sysAccess": "Changed the IP and country lock",
+        "exportDownload": "Downloaded an export",
+        "exportEncryption": "Changed the export password",
+        "sessionRevokeAll": "Signed out everyone",
+        "householdSecurity": "Changed trusted networks or the family portal",
+        "portalLogin": "A guest signed in to the family portal",
+        "portalLoginFail": "A guest's sign-in failed",
+        "portalLogout": "A guest signed out of the family portal",
+        "portalGuestCreate": "Added a portal guest",
+        "portalGuestUpdate": "Changed a portal guest",
+        "portalGuestDelete": "Deleted a portal guest",
+        "portalLinkCreate": "Made a portal link",
+        "portalLinkRevoke": "Revoked a portal link",
+        "portalSessionRevoke": "Signed out a portal guest",
+        "signageCreate": "Made an info screen",
+        "signageUpdate": "Turned an info screen off or on",
+        "signageToken": "Gave an info screen a new link",
+        "signageDelete": "Deleted an info screen"
       },
       "reasons": {
         "no_user": "unknown e-mail",
@@ -3618,7 +3655,8 @@
         "bad_passkey": "passkey not accepted",
         "ip_blocked": "the address is not allowed",
         "country_blocked": "the country is not allowed",
-        "geo_lookup_failed": "country not found"
+        "geo_lookup_failed": "country not found",
+        "locked": "too many attempts, the address is locked for a while"
       },
       "methods": {
         "password": "password",

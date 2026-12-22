@@ -97,7 +97,7 @@ Note: `post_media` includes `taken_at`, `latitude`, `longitude` for EXIF metadat
 | `dismissed_suggestions` | Dismissed relationship suggestions (per tenant) |
 | `dismissed_duplicates` | Dismissed duplicate contact pairs (per tenant) |
 | `dismissed_group_duplicates` | Groups with the same name set aside as «not the same group» (per tenant, migration 116) |
-| `audit_log` | Sensitive operation logging |
+| `audit_log` | The security log ([security.md](security.md#audit-log)). `tenant_id` and `user_id` are FK `SET NULL` (migration 132): a row outlives the household or account it is about |
 | `export_log` | Export audit trail (user, IP, country, type, status, encryption) |
 | `ip_geo_cache` | IP → country cache (30-day TTL) |
 | `visibility_circles` | Admin-defined audience groups per tenant (e.g. "Foreldre"). `uuid`, `tenant_id`, `name` (unique per tenant). Migration 083. |

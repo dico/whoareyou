@@ -7,6 +7,7 @@ import {
   HouseholdSecurity,
   HouseholdSessions,
   InvitationSent,
+  SessionsEnded,
   TrashedContacts,
   TrashedPosts,
   type HouseholdInvite,
@@ -141,6 +142,12 @@ export const householdSessionsQuery = () =>
     queryKey: ['household', 'sessions'] as const,
     queryFn: ({ signal }) => apiGet('/auth/tenant-sessions', HouseholdSessions, { signal })
   });
+
+/** «Logg ut alle»: everyone in the household and its portal guests, except this device. */
+export const endAllHouseholdSessions = mutation({
+  fn: () => apiSend('DELETE', '/auth/tenant-sessions', undefined, SessionsEnded),
+  invalidates: () => [['household', 'sessions'], ['account', 'sessions'], ['portal-admin']]
+});
 
 /** Signs a member out of one device. */
 export const endHouseholdSession = mutation({

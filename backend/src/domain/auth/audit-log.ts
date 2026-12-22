@@ -1,6 +1,7 @@
 // Systemadministrasjon → Logg (system admins only): who signed in, from where and on what,
 // what people and AI keys did, what was refused, and what in the last 7 days is worth a
 // look. Read from audit_log (utils/audit.js; the writes come from http/activity-log.ts).
+// Also each user's own sign-ins (loginHistory), on their Sikkerhet page.
 //
 // - Countries come from ip_geo_cache, looked up (at most LOOKUPS per page) with the
 //   ipgeolocation.io key from «IP og land» when an address is not there yet. Without a key,
@@ -10,12 +11,21 @@
 // - Details are filtered to plain facts (DETAIL_KEYS); a session's refresh token, or anything
 //   else, never reaches the page.
 import type { Knex } from 'knex';
-import type { AuditEntry, AuditFlag, AuditKind, AuditLog, AuditQuery, AuditSummary } from '../../contracts.ts';
+import type {
+  AuditEntry,
+  AuditFlag,
+  AuditKind,
+  AuditLog,
+  AuditQuery,
+  AuditSummary,
+  LoginHistory
+} from '../../contracts.ts';
 import { db } from '../../db.js';
 import type { Ctx } from '../../platform/ctx.ts';
 import { getCountryForIp, isLocalIp } from '../../services/geolocation.js';
 import { parseDevice } from '../../utils/session.js';
 import { getSetting } from '../../utils/settings.js';
+import { requireUser } from './account.ts';
 import { requireSystemAdmin } from './system.ts';
 
 const PAGE = 50;
@@ -35,7 +45,12 @@ const DETAIL_KEYS = new Set([
   'configured',
   'login_notify',
   'enabled',
-  'area'
+  'area',
+  'count',
+  'guests',
+  'type',
+  'encrypted',
+  'household'
 ]);
 
 /** The kind of an action (the filter), by its first part or the whole. */
@@ -43,8 +58,11 @@ export function kindOf(action: string): AuditKind {
   if (action.startsWith('api_token.')) return 'ai';
   if (action.startsWith('system.')) return 'system';
   if (action === 'activity.write') return 'activity';
-  if (/^(member|household|circle|export)\./.test(action)) return 'household';
-  if (/^(login|password\.reset|tenant\.switch|session\.(left_trusted_network|refresh_reuse))/.test(action)) {
+  if (/^(member|household|circle|export|signage)\./.test(action)) return 'household';
+  if (/^portal\.(guest|link|session)\./.test(action)) return 'household';
+  if (
+    /^(login|portal\.log|password\.reset|tenant\.switch|session\.(left_trusted_network|refresh_reuse))/.test(action)
+  ) {
     return 'signin';
   }
   return 'security';
@@ -61,18 +79,35 @@ const ACTIONS_OF: Record<AuditKind, (q: Knex.QueryBuilder) => void> = {
         .orWhere('a.action', 'like', 'household.%')
         .orWhere('a.action', 'like', 'circle.%')
         .orWhere('a.action', 'like', 'export.%')
+        .orWhere('a.action', 'like', 'signage.%')
+        .orWhere('a.action', 'like', 'portal.guest.%')
+        .orWhere('a.action', 'like', 'portal.link.%')
+        .orWhere('a.action', 'like', 'portal.session.%')
     ),
   signin: (q) =>
     q.where((w: Knex.QueryBuilder) =>
       w
         .where('a.action', 'like', 'login.%')
         .orWhere('a.action', 'like', 'password.reset.%')
-        .orWhereIn('a.action', ['tenant.switch', 'session.left_trusted_network', 'session.refresh_reuse'])
+        .orWhereIn('a.action', [
+          'tenant.switch',
+          'session.left_trusted_network',
+          'session.refresh_reuse',
+          'portal.login',
+          'portal.login_fail',
+          'portal.logout'
+        ])
     ),
   security: (q) =>
     q.where((w: Knex.QueryBuilder) =>
       w
-        .whereIn('a.action', ['password.change', 'session.revoke', 'access.blocked', 'request.denied'])
+        .whereIn('a.action', [
+          'password.change',
+          'session.revoke',
+          'session.revoke_all',
+          'access.blocked',
+          'request.denied'
+        ])
         .orWhere('a.action', 'like', 'twofa.%')
         .orWhere('a.action', 'like', 'passkey.%')
     )
@@ -87,7 +122,9 @@ const WARN = new Set([
   'session.left_trusted_network',
   'system.access.update',
   'system.password.reset',
-  'export.start'
+  'export.start',
+  'export.download',
+  'session.revoke_all'
 ]);
 
 /** Shown as a problem with ?problems=1. */
@@ -350,6 +387,48 @@ async function summary(home: string[]): Promise<AuditSummary> {
   };
 }
 
+const HISTORY = 30;
+const HISTORY_DAYS = 90;
+const HISTORY_LOOKUPS = 5;
+
+/**
+ * GET /api/auth/login-history (Innstillinger → Sikkerhet): the user's own sign-ins and failed
+ * attempts in the last 90 days, newest first, at most 30. Only rows with their own user id;
+ * an attempt with an address that has no account has none, so nobody sees another's.
+ */
+export async function loginHistory(anyCtx: Ctx): Promise<LoginHistory> {
+  const ctx = requireUser(anyCtx);
+  const rows = (await db('audit_log')
+    .where({ user_id: ctx.userId })
+    .whereIn('action', ['login.success', 'login.fail'])
+    .where('created_at', '>=', new Date(Date.now() - HISTORY_DAYS * 86_400_000))
+    .orderBy('id', 'desc')
+    .limit(HISTORY)
+    .select('created_at', 'action', 'details', 'ip_address', 'user_agent')) as Pick<
+    Row,
+    'created_at' | 'action' | 'details' | 'ip_address' | 'user_agent'
+  >[];
+  const places = await placesFor(
+    rows.flatMap((r) => (r.ip_address ? [r.ip_address] : [])),
+    HISTORY_LOOKUPS
+  );
+  return {
+    attempts: rows.map((r) => {
+      const details = cleanDetails(r.details);
+      const ok = r.action === 'login.success';
+      return {
+        at: iso(r.created_at),
+        ok,
+        method: ok && typeof details.method === 'string' ? details.method : null,
+        reason: !ok && typeof details.reason === 'string' ? details.reason : null,
+        ip_address: r.ip_address,
+        place: r.ip_address ? (places.get(r.ip_address) ?? null) : null,
+        device: deviceOf(r.user_agent)
+      };
+    })
+  };
+}
+
 /** GET /api/system/audit */
 export async function auditLog(anyCtx: Ctx, query: AuditQuery): Promise<AuditLog> {
   await requireSystemAdmin(anyCtx);
@@ -407,7 +486,8 @@ export async function auditLog(anyCtx: Ctx, query: AuditQuery): Promise<AuditLog
       kind: kindOf(r.action),
       tone: toneOf(r.action, details, foreign),
       user: r.user_uuid ? { uuid: r.user_uuid, name: nameOf(r) || r.email || '—', email: r.email } : null,
-      household: r.household,
+      // A deleted household's name was kept in the row (utils/audit.js keepWhoInAudit).
+      household: r.household ?? (typeof details.household === 'string' ? details.household : null),
       ip: r.ip_address,
       place,
       device: deviceOf(r.user_agent),

@@ -12,10 +12,19 @@
 // the browser lost track): the whole session is ended (reuse detection), for the thief and the
 // owner alike, and the route writes `session.refresh_reuse` to the audit log. Every token a
 // session swaps out for good is kept (as a hash) so that it is recognised.
+//
+// «Logg ut alle» (endHouseholdSessions, endAllSessions) ends every session but the caller's
+// own, and the family portal's guest sessions with them (docs/security-auth.md «Sessions»).
 import crypto from 'node:crypto';
 import type { Knex } from 'knex';
+import type { SessionsEnded } from '../../contracts.ts';
 import { db } from '../../db.js';
+import type { Ctx } from '../../platform/ctx.ts';
+import { withTx } from '../../platform/tx.ts';
 import { hashToken, parseDevice } from '../../utils/session.js';
+import { endGuestSessions } from '../portal/service.ts';
+import { householdUserIds, requireAdmin } from './household.ts';
+import { requireSystemAdmin } from './system.ts';
 
 /** After a swap, the token before it is answered without a new cookie for this long. */
 export const ROTATION_GRACE_MS = 60_000;
@@ -189,4 +198,51 @@ export function endSessionById(sessionUuid: string, userId: number): Promise<End
   return end((q) => {
     void q.where({ 'sessions.uuid': sessionUuid, 'sessions.user_id': userId });
   });
+}
+
+/**
+ * Ends every live session of these users (null: of everyone) except `keep`, and the portal
+ * guests' sessions of `tenantId` (null: of every household), in one transaction. Each user
+ * signed out hears it (account.changed), so their open screens notice at once.
+ */
+async function endEveryone(
+  ctx: Ctx,
+  userIds: number[] | null,
+  tenantId: number | null,
+  keep: string | null
+): Promise<SessionsEnded> {
+  return withTx(ctx, async (tx, emit) => {
+    const live = (q: Knex.QueryBuilder) => {
+      void q.where({ is_active: true }).where('expires_at', '>', tx.fn.now());
+      if (userIds) void q.whereIn('user_id', userIds);
+      // Without a session id (a token from before sessions had one) there is nothing to keep.
+      if (keep) void q.whereNot({ uuid: keep });
+    };
+    const users = new Set((await tx('sessions').modify(live).pluck('user_id')) as number[]);
+    const sessions = (await tx('sessions').modify(live).update({ is_active: false })) as number;
+    const guests = await endGuestSessions(tx, tenantId);
+    emit('household.changed', {});
+    for (const userId of users) emit('account.changed', { userId });
+    return { sessions, guests };
+  });
+}
+
+/**
+ * DELETE /api/auth/tenant-sessions (the household's admins): everyone in the household
+ * (members, and those whose home it is) is signed out on every device, and so are the
+ * household's portal guests. Not the admin's own current session. A member of several
+ * households is signed out of all of them: a session is the person's, not the household's.
+ */
+export async function endHouseholdSessions(anyCtx: Ctx, currentSessionId: string | null): Promise<SessionsEnded> {
+  const ctx = await requireAdmin(anyCtx);
+  return endEveryone(ctx, await householdUserIds(ctx.tenantId), ctx.tenantId, currentSessionId);
+}
+
+/**
+ * DELETE /api/system/sessions (system admins): every session in the installation, and every
+ * portal guest's, except the system admin's own current session.
+ */
+export async function endAllSessions(anyCtx: Ctx, currentSessionId: string | null): Promise<SessionsEnded> {
+  const ctx = await requireSystemAdmin(anyCtx);
+  return endEveryone(ctx, null, null, currentSessionId);
 }

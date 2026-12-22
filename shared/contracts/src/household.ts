@@ -226,6 +226,17 @@ export type HouseholdSession = z.infer<typeof HouseholdSession>;
 export const HouseholdSessions = z.object({ sessions: z.array(HouseholdSession) });
 export type HouseholdSessions = z.infer<typeof HouseholdSessions>;
 
+/**
+ * DELETE /api/auth/tenant-sessions (the household's admins) and DELETE /api/system/sessions
+ * (system admins): «Logg ut alle». How many members' sessions and portal guests' sessions
+ * were ended; the caller's own session is not among them.
+ */
+export const SessionsEnded = z.object({
+  sessions: z.number().int(),
+  guests: z.number().int()
+});
+export type SessionsEnded = z.infer<typeof SessionsEnded>;
+
 /** A person in the bin. */
 export const TrashedContact = z.object({
   uuid: z.string(),

@@ -123,17 +123,22 @@ type SessionRow = {
 
 const iso = (d: Date | string) => new Date(d).toISOString();
 
+/** Who is in the household: its members, and the users whose home it is. */
+export async function householdUserIds(tenantId: number): Promise<number[]> {
+  const members = (await db('tenant_members').where({ tenant_id: tenantId }).select('user_id')) as {
+    user_id: number;
+  }[];
+  const homes = (await db('users').where({ tenant_id: tenantId }).select('id')) as { id: number }[];
+  return [...new Set([...members.map((m) => m.user_id), ...homes.map((u) => u.id)])];
+}
+
 /**
  * GET /api/auth/tenant-sessions: every active session of the household's members (and of
  * users whose home it is), the newest activity first. `currentSessionId` marks this device.
  */
 export async function householdSessions(anyCtx: Ctx, currentSessionId: string | null): Promise<HouseholdSessions> {
   const ctx = await requireAdmin(anyCtx);
-  const members = (await db('tenant_members').where({ tenant_id: ctx.tenantId }).select('user_id')) as {
-    user_id: number;
-  }[];
-  const homes = (await db('users').where({ tenant_id: ctx.tenantId }).select('id')) as { id: number }[];
-  const userIds = [...new Set([...members.map((m) => m.user_id), ...homes.map((u) => u.id)])];
+  const userIds = await householdUserIds(ctx.tenantId);
 
   const rows = (await db('sessions')
     .whereIn('sessions.user_id', userIds)

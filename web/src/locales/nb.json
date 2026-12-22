@@ -621,6 +621,10 @@
     "signOut": "Logg ut",
     "signOutConfirm": "Logge ut {name}?",
     "signOutText": "{device} blir logget ut. {name} kan logge inn igjen.",
+    "signOutAll": "Logg ut alle",
+    "signOutAllConfirm": "Logge ut alle i husstanden?",
+    "signOutAllText": "Alle medlemmer blir logget ut på alle enheter, også gjestene i familieportalen. Du forblir innlogget her. Alle kan logge inn igjen.",
+    "signedOutAll": "{sessions} økter og {guests} gjesteøkter er avsluttet",
     "thisDevice": "Denne enheten",
     "unknownDevice": "Ukjent enhet",
     "lastActive": "aktiv {when}",
@@ -1851,7 +1855,15 @@
       "passkeyCreated": "Lagt til {created}",
       "passkeyUsed": "Lagt til {created} · brukt {used}",
       "lastActive": "aktiv {when}",
-      "signOutOthers": "Logg ut andre"
+      "signOutOthers": "Logg ut andre",
+      "history": "Innlogginger",
+      "historyDesc": "Når og hvor kontoen din er logget inn, og forsøk som ikke lyktes, de siste 90 dagene. Kjenner du ikke igjen noe, bytt passord og logg ut andre enheter.",
+      "signedInWith": "Logget inn med {method}",
+      "notSignedIn": "Ikke logget inn: {reason}",
+      "loginOk": "Ok",
+      "loginFailed": "Feilet",
+      "noHistory": "Ingen innlogginger ennå.",
+      "showAll": "Vis alle ({count})"
     },
     "ai": {
       "adminOnly": "Bare for administratorer",
@@ -3474,6 +3486,14 @@
       "portalHint": "Gjester som besteforeldre, i husstander som slår den på under Innstillinger → Gjesteportal.",
       "saved": "Lagret"
     },
+    "signOutAll": {
+      "title": "Logg ut alle",
+      "hint": "Avslutter alle innlogginger i alle husstander, også gjestene i familieportalen. Bare denne enheten forblir innlogget. Brukes hvis du mistenker innbrudd.",
+      "button": "Logg ut alle",
+      "confirm": "Logge ut alle i hele installasjonen?",
+      "confirmText": "Alle brukere og portalgjester blir logget ut på alle enheter. Du forblir innlogget her. Alle kan logge inn igjen.",
+      "done": "{sessions} økter og {guests} gjesteøkter er avsluttet"
+    },
     "email": {
       "title": "E-post (SMTP)",
       "configured": "Satt opp",
@@ -3605,7 +3625,24 @@
         "sysSettings": "Endret innloggingsvalg",
         "sysSmtp": "Endret e-postoppsettet",
         "sysPulse": "Endret Pulse-oppsettet",
-        "sysAccess": "Endret IP- og landsperren"
+        "sysAccess": "Endret IP- og landsperren",
+        "exportDownload": "Lastet ned en eksport",
+        "exportEncryption": "Endret passordet for eksport",
+        "sessionRevokeAll": "Logget ut alle",
+        "householdSecurity": "Endret klarerte nettverk eller familieportalen",
+        "portalLogin": "Gjest logget inn i familieportalen",
+        "portalLoginFail": "Gjestens innlogging feilet",
+        "portalLogout": "Gjest logget ut av familieportalen",
+        "portalGuestCreate": "La til en portalgjest",
+        "portalGuestUpdate": "Endret en portalgjest",
+        "portalGuestDelete": "Slettet en portalgjest",
+        "portalLinkCreate": "Laget en portallenke",
+        "portalLinkRevoke": "Trakk tilbake en portallenke",
+        "portalSessionRevoke": "Logget ut en portalgjest",
+        "signageCreate": "Laget en infoskjerm",
+        "signageUpdate": "Slo en infoskjerm av eller på",
+        "signageToken": "Ga en infoskjerm ny lenke",
+        "signageDelete": "Slettet en infoskjerm"
       },
       "reasons": {
         "no_user": "ukjent e-post",
@@ -3618,7 +3655,8 @@
         "bad_passkey": "passkeyen ble ikke godtatt",
         "ip_blocked": "adressen er ikke tillatt",
         "country_blocked": "landet er ikke tillatt",
-        "geo_lookup_failed": "fant ikke landet"
+        "geo_lookup_failed": "fant ikke landet",
+        "locked": "for mange forsøk, adressen er låst en stund"
       },
       "methods": {
         "password": "passord",

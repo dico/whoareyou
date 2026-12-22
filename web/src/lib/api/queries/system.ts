@@ -9,6 +9,7 @@ import {
   MailTestResult,
   PulseSettings,
   PulseTestResult,
+  SessionsEnded,
   SystemHouseholdCreated,
   SystemHouseholdMembers,
   SystemHouseholds,
@@ -78,6 +79,16 @@ export const deleteSystemHousehold = mutation({
     ['account', 'tenants']
   ],
   silent: true
+});
+
+/** «Logg ut alle» in the installation: every session and portal guest, except this device. */
+export const endAllSessions = mutation({
+  fn: () => apiSend('DELETE', '/system/sessions', undefined, SessionsEnded),
+  invalidates: () => [
+    ['account', 'sessions'],
+    ['household', 'sessions'],
+    ['portal-admin']
+  ]
 });
 
 export const systemSettingsQuery = () =>

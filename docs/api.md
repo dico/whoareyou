@@ -41,6 +41,7 @@ The refresh token is never in a body. Every way in sets it as the httpOnly cooki
 | GET    | `/sessions`                 | Yes          | Active sessions (with country)                                                                                                                |
 | DELETE | `/sessions/:uuid`           | Yes          | Revoke session                                                                                                                                |
 | DELETE | `/sessions`                 | Yes          | Revoke all other sessions                                                                                                                     |
+| GET    | `/login-history`            | Yes          | Own sign-ins and failed attempts, last 90 days, at most 30 (`LoginHistory`)                                                                   |
 | GET    | `/my-tenants`               | Yes          | List user's tenant memberships                                                                                                                |
 | POST   | `/switch-tenant`            | Yes          | Switch active tenant (stored on the session)                                                                                                  |
 | GET    | `/household`                | Yes          | The household's members: name, avatar, linked contact                                                                                         |
@@ -56,6 +57,7 @@ The refresh token is never in a body. Every way in sets it as the httpOnly cooki
 | GET    | `/tenant/security`          | Admin        | Get trusted IP ranges                                                                                                                         |
 | PUT    | `/tenant/security`          | Admin        | Set trusted IP ranges                                                                                                                         |
 | GET    | `/tenant-sessions`          | Admin        | Active sessions of the household's members                                                                                                    |
+| DELETE | `/tenant-sessions`          | Admin        | «Logg ut alle»: every session in the household and its portal guests', except your own → `SessionsEnded`                                      |
 | DELETE | `/tenant-sessions/:uuid`    | Admin        | Revoke a member's session                                                                                                                     |
 | GET    | `/tenants`                  | System admin | Every household                                                                                                                               |
 
@@ -340,7 +342,7 @@ Data export with two modes: instant JSON ZIP (`GET /data`) and full backup with 
 
 ### System Admin (`/api/system`)
 
-System settings, SMTP config, tenant management, IP security.
+System settings, SMTP config, tenant management, IP security, the log (`GET /audit`). `DELETE /sessions`: «Logg ut alle» in the installation (every session and portal guest session, except your own) → `SessionsEnded`.
 
 ### Import (`/api/import`)
 

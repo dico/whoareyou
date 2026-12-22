@@ -1,10 +1,12 @@
 <!--
   Sikkerhet i husstanden (admins): the trusted networks (members sign in there without a
   second step, and stay signed in longer) and every device where someone in the household is
-  signed in, each of which an admin can sign out. The list flows with the page.
+  signed in, each of which an admin can sign out. «Logg ut alle» signs out everyone in the
+  household and its portal guests, except this device. The list flows with the page.
 -->
 <script lang="ts">
   import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import LogOut from '@lucide/svelte/icons/log-out';
   import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
   import Wifi from '@lucide/svelte/icons/wifi';
@@ -12,6 +14,7 @@
   import { ApiError } from '#lib/api/client.ts';
   import { meQuery } from '#lib/api/queries/auth.ts';
   import {
+    endAllHouseholdSessions,
     endHouseholdSession,
     householdSessionsQuery,
     saveSecurity,
@@ -41,6 +44,7 @@
   const sessions = createQuery(() => ({ ...householdSessionsQuery(), enabled: admin }));
   const save = createMutation(() => saveSecurity);
   const end = createMutation(() => endHouseholdSession);
+  const endAll = createMutation(() => endAllHouseholdSessions);
 
   const back = $derived({
     href: v2Path('/settings/household'),
@@ -109,6 +113,19 @@
     });
     if (ok) end.mutate({ uuid: s.uuid });
   }
+
+  async function signOutEveryone() {
+    const ok = await confirmDialog({
+      title: t('household.signOutAllConfirm'),
+      text: t('household.signOutAllText'),
+      confirmLabel: t('household.signOutAll'),
+      danger: true
+    });
+    if (!ok) return;
+    endAll.mutate(undefined, {
+      onSuccess: (ended) => toast(t('household.signedOutAll', ended), { tone: 'ok' })
+    });
+  }
 </script>
 
 <PageHeader title={t('household.securityTitle')} {back} />
@@ -149,6 +166,11 @@
         icon={MonitorSmartphone}
         count={sessions.data ? sessions.data.sessions.length : undefined}
       >
+        {#snippet action()}
+          <Button size="sm" icon={LogOut} loading={endAll.isPending} onclick={signOutEveryone}>
+            {t('household.signOutAll')}
+          </Button>
+        {/snippet}
         <p class="hint">{t('household.sessionsDesc')}</p>
         {#if sessions.data}
           {#each sessions.data.sessions as session (session.uuid)}
