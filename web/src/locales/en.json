@@ -2744,6 +2744,7 @@
         "linkPick": "Pick a person or group",
         "linkDone": "«{name}» is linked",
         "edit": "Edit the gift",
+        "oneMore": "Add one more gift",
         "sheetTitle": "Gift from {giver}",
         "title": "What",
         "giver": "From",

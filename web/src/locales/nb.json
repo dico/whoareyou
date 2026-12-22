@@ -2744,6 +2744,7 @@
         "linkPick": "Velg en person eller gruppe",
         "linkDone": "«{name}» er koblet",
         "edit": "Endre gaven",
+        "oneMore": "Legg til en gave til",
         "sheetTitle": "Gave fra {giver}",
         "title": "Hva",
         "giver": "Fra",
