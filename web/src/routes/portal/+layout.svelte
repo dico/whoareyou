@@ -15,7 +15,12 @@
   import { onPortalSignedOut } from '#lib/api/portal.ts';
   import { portalMeQuery } from '#lib/api/queries/portal.ts';
   import { v2Path, withoutBase } from '#lib/domain/nav.ts';
-  import { PORTAL_BARE_PATHS, PORTAL_ME_PATH, PORTAL_NAV } from '#lib/domain/portal/portal-nav.ts';
+  import {
+    PORTAL_BARE_PATHS,
+    PORTAL_ME_PATH,
+    PORTAL_NAV,
+    portalNav
+  } from '#lib/domain/portal/portal-nav.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import AppShell from '#lib/ui/AppShell.svelte';
   import type { ShellLink } from '#lib/ui/shell.ts';
@@ -30,7 +35,7 @@
   const guestName = $derived(me.data?.guest.display_name ?? '');
 
   const links: ShellLink[] = $derived(
-    PORTAL_NAV.map((item) => ({
+    portalNav(me.data?.rights).map((item) => ({
       href: v2Path(item.path),
       label: t(item.label),
       icon: item.icon,

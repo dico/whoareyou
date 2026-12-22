@@ -3,6 +3,7 @@ import type { GraphPerson, GraphRelationship } from '#contracts';
 import {
   NODE_W,
   NO_FILTER,
+  closestFamily,
   filterCount,
   filterGraph,
   indexGraph,
@@ -222,6 +223,36 @@ describe('layoutAround', () => {
     const y = (key: string) => siblings.nodes.find((n) => n.key === key)!.y;
     expect(y('ola')).toBe(y('sara'));
     expect(y('emma')).toBeGreaterThan(y('sara'));
+  });
+});
+
+describe('closestFamily', () => {
+  it('is the person, parents, grandparents, siblings, partners and children, nobody further', () => {
+    const index = indexGraph(graph);
+    expect(closestFamily(index, 'jonas')).toEqual(
+      expect.arrayContaining([
+        'jonas',
+        'per',
+        'line',
+        'leif',
+        'aud',
+        'tor',
+        'ingrid',
+        'sara',
+        'emma'
+      ])
+    );
+    expect(closestFamily(index, 'jonas')[0]).toBe('jonas');
+    // Not an aunt, a cousin or a friend
+    expect(closestFamily(index, 'jonas')).not.toContain('kari');
+    expect(closestFamily(index, 'jonas')).not.toContain('ella');
+    expect(closestFamily(index, 'jonas')).not.toContain('ola');
+    expect(closestFamily(index, 'nobody')).toEqual([]);
+  });
+
+  it('takes a grandparent stored as such', () => {
+    const index = indexGraph({ people, relationships: [rel('ella', 'grandparent', 'leif')] });
+    expect(closestFamily(index, 'ella')).toEqual(['ella', 'leif']);
   });
 });
 

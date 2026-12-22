@@ -1,8 +1,9 @@
 // The family portal for guests (/portal, docs/portal.md): signing in with e-mail and password,
 // a share link (the token after # is taken out of the address), everyone's feed and one
 // person's, a post from everyone's feed, a post and its comments, writing a comment, the
-// phone's bottom bar, and signing out. The portal's API is faked; nothing of the main app's
-// login is asked for.
+// phone's bottom bar, signing out, and what the guest's rights open or close (no writing,
+// Ønskelister with wishes of their own, Slektstre). The portal's API is faked; nothing of the
+// main app's login is asked for.
 import type { Page } from '@playwright/test';
 import { test, expect, FAKE_TOKEN } from './fixtures.ts';
 
@@ -41,9 +42,58 @@ const JONAS_POST = {
 
 type Sent = { method: string; path: string; body: unknown };
 
+type Rights = {
+  can_post: boolean;
+  see_wishlists: boolean;
+  edit_own_wishes: boolean;
+  see_tree: boolean;
+};
+/** A new guest's rights: posts and comments, nothing more. */
+const WRITER: Rights = {
+  can_post: true,
+  see_wishlists: false,
+  edit_own_wishes: false,
+  see_tree: false
+};
+const EVERYTHING: Rights = {
+  can_post: true,
+  see_wishlists: true,
+  edit_own_wishes: true,
+  see_tree: true
+};
+
+const VIGDIS = { uuid: 'p-vigdis', first_name: 'Vigdis', last_name: 'Nordby', avatar: null };
+const KARI = { uuid: 'p-kari', first_name: 'Kari', last_name: 'Nordby', avatar: null };
+const ARNFINN = { uuid: 'p-arnfinn', first_name: 'Arnfinn', last_name: 'Nordby', avatar: null };
+
+type Wish = {
+  id: number;
+  title: string;
+  description: string | null;
+  notes: string | null;
+  url: string | null;
+  price: string | null;
+  image: string | null;
+};
+
 /** The portal's API, answering like routes/portal.js and keeping what is sent. */
-async function fakePortal(page: Page, { signedIn }: { signedIn: boolean }) {
+async function fakePortal(
+  page: Page,
+  { signedIn, rights = WRITER }: { signedIn: boolean; rights?: Rights }
+) {
   const state = { signedIn, sent: [] as Sent[] };
+  const own: Wish[] = [];
+  const ellaWishes: Wish[] = [
+    {
+      id: 1,
+      title: 'Sykkel',
+      description: 'Rød',
+      notes: 'Rød',
+      url: null,
+      price: '2500',
+      image: null
+    }
+  ];
   const comments = [
     {
       id: 1,
@@ -92,7 +142,54 @@ async function fakePortal(page: Page, { signedIn }: { signedIn: boolean }) {
         return route.fulfill({ status: 204 });
       }
       if (!state.signedIn) return route.fulfill(notSignedIn);
-      if (path === '/me') return route.fulfill({ json: { guest: GUEST } });
+      if (path === '/me') return route.fulfill({ json: { guest: GUEST, rights } });
+      if (path === '/wishlists') {
+        if (!rights.see_wishlists && !rights.edit_own_wishes) {
+          return route.fulfill({ status: 403, json: { error: 'Not allowed', code: 'forbidden' } });
+        }
+        return route.fulfill({
+          json: {
+            people: [
+              { ...VIGDIS, own: true, editable: true, items: own },
+              { ...ELLA, own: false, editable: false, items: ellaWishes }
+            ]
+          }
+        });
+      }
+      if (path === '/wishes' && method === 'POST') {
+        const v = body as { title: string; notes: string | null; url: string | null };
+        own.push({
+          id: 10 + own.length,
+          title: v.title,
+          description: v.notes,
+          notes: v.notes,
+          url: v.url,
+          price: null,
+          image: null
+        });
+        return route.fulfill({ status: 201, json: { id: 9 + own.length } });
+      }
+      if (path.startsWith('/wishes/') && method === 'PUT') {
+        const wish = own.find((w) => `/wishes/${w.id}` === path);
+        if (wish) Object.assign(wish, body);
+        return route.fulfill({ json: { message: 'Wish updated' } });
+      }
+      if (path === '/tree') {
+        if (!rights.see_tree) {
+          return route.fulfill({ status: 403, json: { error: 'Not allowed', code: 'forbidden' } });
+        }
+        return route.fulfill({
+          json: {
+            center: [ELLA.uuid, JONAS.uuid],
+            people: [ARNFINN, ELLA, JONAS, KARI],
+            relationships: [
+              { a: ELLA.uuid, b: KARI.uuid, type: 'parent' },
+              { a: JONAS.uuid, b: KARI.uuid, type: 'parent' },
+              { a: KARI.uuid, b: ARNFINN.uuid, type: 'parent' }
+            ]
+          }
+        });
+      }
       if (path === '/contacts') return route.fulfill({ json: { contacts: [ELLA, JONAS] } });
       if (path === '/notification-prefs') {
         return route.fulfill({
@@ -289,5 +386,87 @@ test.describe('the family portal', () => {
 
     await page.goto('/portal');
     await expect(page).toHaveURL(/\/portal\/login$/);
+  });
+
+  test('a guest who may not write reads posts and comments, without a field', async ({ page }) => {
+    await fakePortal(page, { signedIn: true, rights: { ...WRITER, can_post: false } });
+    await page.goto('/portal');
+    const post = page.locator('[data-post="post-1"]');
+    await expect(post).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Skriv en hilsen' })).toHaveCount(0);
+    await post.getByRole('button', { name: '1 kommentar' }).click();
+    await expect(post.getByText('Så stor hun er blitt')).toBeVisible();
+    await expect(post.getByRole('textbox', { name: 'Skriv en kommentar' })).toHaveCount(0);
+    // A page the guest may not use is not in the menu, and says so when opened
+    await expect(page.getByRole('navigation').first().getByRole('link')).toHaveText([
+      'Innlegg',
+      'Bilder'
+    ]);
+    await page.goto('/portal/wishlists');
+    await expect(
+      page.getByRole('heading', { name: 'Denne siden er ikke slått på for deg' })
+    ).toBeVisible();
+  });
+
+  test('Ønskelister: the people’s lists, and wishes of their own', async ({ page }) => {
+    const state = await fakePortal(page, { signedIn: true, rights: EVERYTHING });
+    await page.goto('/portal');
+    const menu = page.getByRole('navigation').first();
+    await expect(menu.getByRole('link')).toHaveText([
+      'Innlegg',
+      'Bilder',
+      'Ønskelister',
+      'Slektstre'
+    ]);
+    await menu.getByRole('link', { name: 'Ønskelister' }).click();
+    await expect(page).toHaveURL(/\/portal\/wishlists$/);
+
+    const ella = page.getByRole('region', { name: 'Ella Nordby' });
+    await expect(ella.getByRole('heading', { name: 'Sykkel' })).toBeVisible();
+    await expect(ella.getByRole('button', { name: /Endre/ })).toHaveCount(0);
+
+    const mine = page.getByRole('region', { name: 'Vigdis Nordby' });
+    await expect(mine.getByText('Ingen ønsker ennå')).toBeVisible();
+    await mine.getByRole('button', { name: 'Legg til ønske' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Nytt ønske' });
+    await sheet.getByRole('button', { name: 'Lagre' }).click();
+    await expect(sheet.getByText('Skriv hva du ønsker deg.')).toBeVisible();
+    await sheet.getByLabel('Hva ønsker du deg?').fill('Strikkepinner');
+    await sheet.getByLabel('Mer om ønsket').fill('Nummer 4');
+    await sheet.getByLabel('Lenke til butikken').fill('garn.no/pinner');
+    await sheet.getByRole('button', { name: 'Lagre' }).click();
+    await expect(sheet).toBeHidden();
+    expect(state.sent.find((s) => s.method === 'POST' && s.path === '/wishes')?.body).toEqual({
+      title: 'Strikkepinner',
+      notes: 'Nummer 4',
+      url: 'garn.no/pinner',
+      list_name: 'Ønskeliste'
+    });
+    await expect(mine.getByRole('heading', { name: 'Strikkepinner' })).toBeVisible();
+
+    await mine.getByRole('button', { name: 'Endre «Strikkepinner»' }).click();
+    const edit = page.getByRole('dialog', { name: 'Endre ønsket' });
+    await expect(edit.getByLabel('Hva ønsker du deg?')).toHaveValue('Strikkepinner');
+    await edit.getByLabel('Hva ønsker du deg?').fill('Rundpinner');
+    await edit.getByRole('button', { name: 'Lagre' }).click();
+    await expect(edit).toBeHidden();
+    expect(state.sent.find((s) => s.method === 'PUT' && s.path === '/wishes/10')?.body).toEqual({
+      title: 'Rundpinner',
+      notes: 'Nummer 4',
+      url: 'garn.no/pinner'
+    });
+  });
+
+  test('Slektstre: the person and their closest family, to look at', async ({ page }) => {
+    await fakePortal(page, { signedIn: true, rights: EVERYTHING });
+    await page.goto('/portal/tree');
+    await expect(page.getByRole('heading', { name: 'Slektstre' })).toBeVisible();
+    const people = page.getByRole('group', { name: 'Hvem vil du se?' });
+    await expect(people.getByRole('button')).toHaveText(['Ella', 'Jonas']);
+    const tree = page.getByRole('group', { name: 'Slektstreet rundt Ella' });
+    await expect(tree).toBeVisible();
+    for (const name of ['Ella Nordby', 'Jonas Nordby', 'Kari Nordby', 'Arnfinn Nordby']) {
+      await expect(tree.getByText(name)).toBeVisible();
+    }
   });
 });

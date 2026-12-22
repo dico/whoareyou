@@ -3,7 +3,8 @@
   oldest first, each with face, name (a link when `href` is set), the text and when, and a
   bin on those `canDelete` allows (asked first). At the end a field to write one: Enter sends,
   Shift+Enter makes a new line. Plain text, as in v1. PostComments (a member's) and
-  PortalComments (a guest's) give it the comments and do the writing.
+  PortalComments (a guest's) give it the comments and do the writing; without `onsend` (a
+  portal guest who may not write) there is no field.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -40,7 +41,7 @@
     focus?: boolean;
     sending?: boolean;
     /** Sends a comment; the field is emptied when it resolves, and says why when it fails. */
-    onsend: (body: string) => Promise<unknown>;
+    onsend?: (body: string) => Promise<unknown>;
     /** Removes one, after asking. */
     ondelete: (comment: CommentView) => void;
   } = $props();
@@ -55,7 +56,7 @@
 
   async function send() {
     const body = text.trim();
-    if (!body || sending) return;
+    if (!body || sending || !onsend) return;
     failure = '';
     try {
       await onsend(body);
@@ -124,34 +125,36 @@
     </ol>
   {/if}
 
-  <form
-    class="write"
-    onsubmit={(event) => {
-      event.preventDefault();
-      void send();
-    }}
-  >
-    <Avatar name={me.name || '?'} src={mediaUrl(me.avatar)} size="sm" />
-    <div class="field">
-      <Textarea
-        label={t('timeline.comments.write')}
-        hideLabel
-        placeholder={t('timeline.comments.placeholder')}
-        bind:value={text}
-        bind:element={field}
-        rows={1}
-        maxlength={10000}
-        onkeydown={keys}
+  {#if onsend}
+    <form
+      class="write"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void send();
+      }}
+    >
+      <Avatar name={me.name || '?'} src={mediaUrl(me.avatar)} size="sm" />
+      <div class="field">
+        <Textarea
+          label={t('timeline.comments.write')}
+          hideLabel
+          placeholder={t('timeline.comments.placeholder')}
+          bind:value={text}
+          bind:element={field}
+          rows={1}
+          maxlength={10000}
+          onkeydown={keys}
+        />
+      </div>
+      <IconButton
+        icon={SendHorizontal}
+        variant={text.trim() ? 'primary' : 'ghost'}
+        label={t('timeline.comments.send')}
+        type="submit"
+        disabled={!text.trim() || sending}
       />
-    </div>
-    <IconButton
-      icon={SendHorizontal}
-      variant={text.trim() ? 'primary' : 'ghost'}
-      label={t('timeline.comments.send')}
-      type="submit"
-      disabled={!text.trim() || sending}
-    />
-  </form>
+    </form>
+  {/if}
   <FormError message={failure} />
 </section>
 

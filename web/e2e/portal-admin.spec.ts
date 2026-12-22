@@ -1,6 +1,6 @@
 // Gjesteportal in Innstillinger (household admins): pictures at phone and desktop width, a new
-// guest with the people they see, a share link shown once with its token after #, and signing
-// a guest's device out (docs/portal.md «Admin»).
+// guest with the people they see, a guest's rights, a share link shown once with its token
+// after #, and signing a guest's device out (docs/portal.md «Admin»).
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 
@@ -23,7 +23,8 @@ const GUESTS = [
     created_at: '2026-10-01T10:00:00.000Z',
     linked_contact: person('p-leif', 'Leif Nordby'),
     contacts: [person('p-ella', 'Ella Nordby'), person('p-ola', 'Ola Nordby')],
-    active_sessions: 1
+    active_sessions: 1,
+    rights: { can_post: true, see_wishlists: false, edit_own_wishes: false, see_tree: false }
   },
   {
     uuid: 'g-tante',
@@ -37,7 +38,8 @@ const GUESTS = [
     created_at: '2026-11-01T10:00:00.000Z',
     linked_contact: null,
     contacts: [person('p-ella', 'Ella Nordby')],
-    active_sessions: 0
+    active_sessions: 0,
+    rights: { can_post: false, see_wishlists: true, edit_own_wishes: false, see_tree: false }
   }
 ];
 
@@ -152,8 +154,33 @@ test.describe('Innstillinger → Gjesteportal', () => {
           email: 'mormor@example.com',
           password: 'lang-nok-1',
           linked_contact_uuid: null,
-          contact_uuids: ['p-ella']
+          contact_uuids: ['p-ella'],
+          rights: { can_post: true, see_wishlists: false, edit_own_wishes: false, see_tree: false }
         }
+      }
+    ]);
+  });
+
+  test('«Hva kan gjesten gjøre»: only the rights that changed are sent', async ({ page }) => {
+    const { sent } = await fakePortalAdmin(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/settings/portal');
+    await page.getByText('Besta', { exact: true }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Endre gjest' });
+    const rights = sheet.getByRole('group', { name: 'Hva kan gjesten gjøre' });
+    await expect(
+      rights.getByRole('switch', { name: 'Skrive innlegg og kommentarer' })
+    ).toBeChecked();
+    await expect(rights.getByRole('switch', { name: 'Se slektstreet' })).not.toBeChecked();
+    await rights.getByRole('switch', { name: 'Se ønskelistene' }).check();
+    await rights.getByRole('switch', { name: 'Skrive sine egne ønsker' }).check();
+    await sheet.getByRole('button', { name: 'Lagre' }).click();
+    await expect(sheet).toBeHidden();
+    expect(sent).toEqual([
+      {
+        method: 'PUT',
+        path: '/guests/g-besta',
+        body: { rights: { see_wishlists: true, edit_own_wishes: true } }
       }
     ]);
   });

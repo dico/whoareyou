@@ -9,7 +9,11 @@ import {
   PortalPostCreated,
   PortalReaction,
   PortalTimeline,
-  type PortalNotificationPrefsInput
+  PortalTree,
+  PortalWishCreated,
+  PortalWishlists,
+  type PortalNotificationPrefsInput,
+  type PortalWishInput
 } from '#contracts';
 import { mutation } from '../mutations.ts';
 import { portalGet, portalSend } from '../portal.ts';
@@ -24,13 +28,47 @@ const TIMELINES = ['portal', 'timeline'] as const;
 const person = (uuid: string) => `/contacts/${encodeURIComponent(uuid)}`;
 const post = (uuid: string) => `/posts/${encodeURIComponent(uuid)}`;
 
-/** The signed-in guest. */
+/**
+ * The signed-in guest and what they may do. Read again now and then (and on focus), so a
+ * right the admin turns on or off reaches the menu without a reload.
+ */
 export const portalMeQuery = () =>
   queryOptions({
     queryKey: ['portal', 'me'] as const,
     queryFn: ({ signal }) => portalGet('/me', PortalMe, { signal }),
-    staleTime: Infinity
+    staleTime: 60_000
   });
+
+/** The wishlists the guest may see, their own first (see_wishlists, edit_own_wishes). */
+export const portalWishlistsQuery = () =>
+  queryOptions({
+    queryKey: ['portal', 'wishlists'] as const,
+    queryFn: ({ signal }) => portalGet('/wishlists', PortalWishlists, { signal })
+  });
+
+/** The family tree around the guest's people (see_tree). */
+export const portalTreeQuery = () =>
+  queryOptions({
+    queryKey: ['portal', 'tree'] as const,
+    queryFn: ({ signal }) => portalGet('/tree', PortalTree, { signal })
+  });
+
+const WISHLISTS = ['portal', 'wishlists'] as const;
+
+/** A wish on the guest's own list, new (no id) or changed. */
+export const savePortalWish = mutation({
+  fn: async (v: { id?: number; values: PortalWishInput }) => {
+    if (v.id === undefined) await portalSend('POST', '/wishes', v.values, PortalWishCreated);
+    else await portalSend('PUT', `/wishes/${v.id}`, v.values, PortalMessage);
+  },
+  invalidates: () => [WISHLISTS],
+  silent: true
+});
+
+export const deletePortalWish = mutation({
+  fn: (v: { id: number }) => portalSend('DELETE', `/wishes/${v.id}`, undefined, PortalMessage),
+  invalidates: () => [WISHLISTS]
+});
 
 /** The people the guest may see, by first name. */
 export const portalContactsQuery = () =>

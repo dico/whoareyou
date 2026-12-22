@@ -619,6 +619,29 @@ export function nearestFamily(index: GraphIndex, core: readonly string[]): strin
 }
 
 /**
+ * One person and their closest family, as the family portal's tree shows them (docs/portal.md
+ * «Slektstre»): parents and grandparents (through the parents, or stored as grandparents),
+ * siblings (stored, or the parents' other children), partners and children. The person first.
+ */
+export function closestFamily(index: GraphIndex, uuid: string): string[] {
+  if (!index.people.has(uuid)) return [];
+  const parents = index.parents.get(uuid) ?? [];
+  const grandparents = [
+    ...parents.flatMap((p) => index.parents.get(p) ?? []),
+    ...(index.any.get(uuid) ?? [])
+      .filter((r) => r.type === 'grandparent' && !r.inverse)
+      .map((r) => r.uuid)
+  ];
+  const siblings = [
+    ...(index.siblings.get(uuid) ?? []),
+    ...parents.flatMap((p) => index.children.get(p) ?? [])
+  ];
+  const partners = (index.partners.get(uuid) ?? []).map((p) => p.uuid);
+  const children = index.children.get(uuid) ?? [];
+  return [...new Set([uuid, ...parents, ...grandparents, ...siblings, ...partners, ...children])];
+}
+
+/**
  * A family tree around a few people (`core`, the first one in row 0) and their nearest
  * family. Generations come from the stored relationships between them: parents, partners
  * and siblings first, then grandparents, aunts and cousins, and last `link` (a link not

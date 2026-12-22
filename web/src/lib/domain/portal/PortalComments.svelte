@@ -1,6 +1,7 @@
 <!--
   The comments under a post in the family portal, drawn by CommentThread: names are not links
-  (a guest has no person pages), and the guest may delete their own.
+  (a guest has no person pages), and the guest may delete their own. A guest without can_post
+  reads them without a field to write in.
 -->
 <script lang="ts">
   import { createMutation, createQuery } from '@tanstack/svelte-query';
@@ -23,6 +24,8 @@
   } = $props();
 
   const me = createQuery(portalMeQuery);
+  /** can_post off: the comments are there to read, without the field. */
+  const canPost = $derived(me.data?.rights.can_post ?? false);
   const list = createQuery(() => portalCommentsQuery(post));
   const add = createMutation(() => addPortalComment);
   const remove = createMutation(() => deletePortalComment);
@@ -45,6 +48,6 @@
   me={{ name: me.data?.guest.display_name ?? '', avatar: null }}
   {focus}
   sending={add.isPending}
-  onsend={(body: string) => add.mutateAsync({ uuid: post, body })}
+  onsend={canPost ? (body: string) => add.mutateAsync({ uuid: post, body }) : undefined}
   ondelete={(comment: CommentView) => remove.mutate({ uuid: post, id: comment.id })}
 />

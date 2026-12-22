@@ -30,6 +30,8 @@
 
   const me = createQuery(portalMeQuery);
   const guestName = $derived(me.data?.guest.display_name ?? '');
+  /** can_post off: no box to write in, and own posts can only be deleted. */
+  const canPost = $derived(me.data?.rights.can_post ?? false);
   const feed = createInfiniteQuery(() => portalTimelineQuery(person?.uuid ?? null));
   const posts = $derived(feed.data?.pages.flatMap((page) => page.posts) ?? []);
 
@@ -48,13 +50,15 @@
 </script>
 
 <div class="feed" role="feed" aria-busy={feed.isFetching}>
-  <ComposerPrompt
-    who={{ name: guestName, avatar: null }}
-    text={person
-      ? t('portal.feed.prompt', { name: person.first_name })
-      : t('portal.feed.promptAny')}
-    onopen={write}
-  />
+  {#if canPost}
+    <ComposerPrompt
+      who={{ name: guestName, avatar: null }}
+      text={person
+        ? t('portal.feed.prompt', { name: person.first_name })
+        : t('portal.feed.promptAny')}
+      onopen={write}
+    />
+  {/if}
   {#if feed.isPending}
     <Skeleton shape="block" size="var(--s16)" />
     <Skeleton shape="block" size="var(--s16)" />
@@ -75,7 +79,7 @@
     />
   {:else}
     {#each posts as post (post.uuid)}
-      <PortalPost {post} onedit={edit} />
+      <PortalPost {post} onedit={canPost ? edit : undefined} />
     {/each}
     {#if feed.hasNextPage}
       <div class="more">

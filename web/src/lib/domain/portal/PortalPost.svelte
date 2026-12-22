@@ -33,8 +33,8 @@
     onedit
   }: {
     post: PortalPost;
-    /** «Endre» on the guest's own post. */
-    onedit: (post: PortalPost) => void;
+    /** «Endre» on the guest's own post; left out when the guest may not write (can_post). */
+    onedit?: (post: PortalPost) => void;
   } = $props();
 
   const react = createMutation(() => togglePortalReaction);
@@ -88,8 +88,12 @@
   );
 
   const menu: MenuItem[] = $derived([
-    { label: t('timeline.post.edit'), icon: Pencil, onselect: () => onedit(post) },
-    { separator: true as const },
+    ...(onedit
+      ? [
+          { label: t('timeline.post.edit'), icon: Pencil, onselect: () => onedit(post) },
+          { separator: true as const }
+        ]
+      : []),
     { label: t('timeline.post.delete'), icon: Trash2, danger: true, onselect: askDelete }
   ]);
 

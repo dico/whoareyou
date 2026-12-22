@@ -1,13 +1,13 @@
 <!--
   A guest of the family portal, new or changed (Innstillinger → Gjesteportal): name, e-mail,
   password (optional; on edit a new one replaces the old), the person they are in the family,
-  and whom they see. Only what changed is sent, so a linked person or people the admin cannot
+  whom they see, and «Hva kan gjesten gjøre» (the rights). Only what changed is sent, so a linked person or people the admin cannot
   see right now are kept (docs/portal.md «Admin»).
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import type { PortalAdminGuest, PortalAdminGuestPatch } from '#contracts';
+  import type { PortalAdminGuest, PortalAdminGuestPatch, PortalRights } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { directoryQuery } from '#lib/api/queries/contacts.ts';
   import { saveGuest } from '#lib/api/queries/portal-admin.ts';
@@ -17,6 +17,7 @@
   import Input from '#lib/ui/Input.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import Toggle from '#lib/ui/Toggle.svelte';
   import { errorText, fieldErrors } from './error-text.ts';
   import type { Who } from './gift-plan.ts';
   import PersonPicker from './PersonPicker.svelte';
@@ -35,6 +36,14 @@
     onremove?: (guest: PortalAdminGuest) => void;
   } = $props();
 
+  /** A new guest: posts and comments, nothing more (as the API's defaults). */
+  const DEFAULT_RIGHTS: PortalRights = {
+    can_post: true,
+    see_wishlists: false,
+    edit_own_wishes: false,
+    see_tree: false
+  };
+
   const directory = createQuery(() => ({ ...directoryQuery(), enabled: open }));
   const save = createMutation(() => saveGuest);
 
@@ -43,6 +52,7 @@
   let password = $state('');
   let linked = $state<Picked | null>(null);
   let people = $state<Who[]>([]);
+  let rights = $state<PortalRights>({ ...DEFAULT_RIGHTS });
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
 
@@ -63,6 +73,7 @@
     email = g?.email ?? '';
     password = '';
     people = g ? g.contacts.map(asWho) : [];
+    rights = { ...(g?.rights ?? DEFAULT_RIGHTS) };
     linked = null;
     errors = {};
     failure = '';
@@ -108,13 +119,21 @@
         email: mail,
         ...(password ? { password } : {}),
         linked_contact_uuid: linkedUuid,
-        contact_uuids: contactUuids
+        contact_uuids: contactUuids,
+        rights: { ...rights }
       };
     }
     const before = guest.contacts.map((p) => p.uuid);
     const samePeople =
       before.length === contactUuids.length && before.every((u) => contactUuids.includes(u));
+    const was = guest.rights;
+    const changedRights = Object.fromEntries(
+      (Object.keys(rights) as (keyof PortalRights)[])
+        .filter((key) => rights[key] !== was[key])
+        .map((key) => [key, rights[key]])
+    );
     return {
+      ...(Object.keys(changedRights).length ? { rights: changedRights } : {}),
       ...(name.trim() !== guest.display_name ? { display_name: name.trim() } : {}),
       ...(mail !== guest.email ? { email: mail } : {}),
       ...(password ? { password } : {}),
@@ -217,6 +236,31 @@
       near={linked && 'person' in linked ? [linked.person.uuid] : []}
       bind:value={people}
     />
+    <fieldset class="rights">
+      <legend>{t('portalAdmin.rights')}</legend>
+      <Toggle
+        label={t('portalAdmin.rightCanPost')}
+        hint={t('portalAdmin.rightCanPostHint')}
+        bind:checked={rights.can_post}
+      />
+      <Toggle
+        label={t('portalAdmin.rightSeeWishlists')}
+        hint={t('portalAdmin.rightSeeWishlistsHint')}
+        bind:checked={rights.see_wishlists}
+      />
+      <Toggle
+        label={t('portalAdmin.rightEditOwnWishes')}
+        hint={linkedUuid
+          ? t('portalAdmin.rightEditOwnWishesHint')
+          : t('portalAdmin.rightEditOwnWishesNeedsPerson')}
+        bind:checked={rights.edit_own_wishes}
+      />
+      <Toggle
+        label={t('portalAdmin.rightSeeTree')}
+        hint={t('portalAdmin.rightSeeTreeHint')}
+        bind:checked={rights.see_tree}
+      />
+    </fieldset>
   </form>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
@@ -230,5 +274,20 @@
   .stack {
     display: grid;
     gap: var(--s4);
+  }
+
+  .rights {
+    display: grid;
+    gap: var(--s1);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    margin-bottom: var(--s1);
+    padding: 0;
+    font-size: var(--t-sm);
+    font-weight: 550;
   }
 </style>
