@@ -1,6 +1,7 @@
 <!--
   A person's own fields in a Sheet: name, birthday (day and month without a year is fine),
-  when they died, how you met, a note, and who sees them. Makes a new person when there is no
+  when they died, how you met, a note, and who sees them; «Endre adresser» opens the address
+  sheet (`onaddresses`, the person page). Makes a new person when there is no
   `person` (the + sheet, Personer); then people with the name typed are shown as «Finnes
   allerede?», each a way to their page, as v1. The person page and the tree use the same sheet.
 -->
@@ -26,6 +27,8 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import House from '@lucide/svelte/icons/house';
   import type { ContactPatch } from '#contracts';
   import { ApiError } from '#lib/api/client.ts';
   import { mediaUrl } from '#lib/api/media.ts';
@@ -49,12 +52,15 @@
   let {
     open = $bindable(false),
     person,
-    onsaved
+    onsaved,
+    onaddresses
   }: {
     open: boolean;
     /** Missing: a new person. */
     person?: EditablePerson;
     onsaved?: (uuid: string) => void;
+    /** «Endre adresser»: the address sheet, which takes this one's place (the person page). */
+    onaddresses?: () => void;
   } = $props();
 
   const save = createMutation(() => savePerson);
@@ -252,6 +258,14 @@
       hint={t('people.edit.sensitiveHint')}
       bind:checked={sensitive}
     />
+    {#if person && onaddresses}
+      <!-- Addresses have a sheet of their own: a way there, not fields here -->
+      <div class="addresses">
+        <Button icon={House} iconEnd={ChevronRight} onclick={onaddresses}>
+          {t('addresses.sheet.edit')}
+        </Button>
+      </div>
+    {/if}
   </form>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
@@ -265,6 +279,10 @@
   .form {
     display: grid;
     gap: var(--s4);
+  }
+
+  .addresses {
+    display: flex;
   }
 
   .similar {

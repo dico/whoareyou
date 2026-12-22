@@ -108,6 +108,7 @@ export const PROFILES: Record<
     fields: [],
     addresses: [
       {
+        link_id: 1,
         address_id: 1,
         street: 'Fjordgata 12',
         street2: null,

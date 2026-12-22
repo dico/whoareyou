@@ -31,7 +31,6 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Phone from '@lucide/svelte/icons/phone';
   import Plus from '@lucide/svelte/icons/plus';
-  import Search from '@lucide/svelte/icons/search';
   import Star from '@lucide/svelte/icons/star';
   import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
@@ -172,7 +171,7 @@
   let fieldOpen = $state(false);
   let editField = $state<ContactField | undefined>();
   let addressOpen = $state(false);
-  let editAddress = $state<ContactAddress | undefined>();
+  let addressStart = $state<ContactAddress | 'new' | undefined>();
   let relationOpen = $state(false);
   let relationsWanted = $state(false);
   let lifeOpen = $state(false);
@@ -208,8 +207,9 @@
     fieldOpen = true;
   }
 
-  function openAddress(address?: ContactAddress) {
-    editAddress = address;
+  /** The address sheet: on an address, on a new one, or (left out) on the list. */
+  function openAddress(start?: ContactAddress | 'new') {
+    addressStart = start;
     addressOpen = true;
   }
 
@@ -504,18 +504,8 @@
           mayEdit
             ? { label: t('people.edit.addField'), icon: Phone, onselect: () => openField() }
             : { label: t('people.edit.addField'), icon: Phone, disabled: true, hint: deniedText() },
-          { label: t('people.edit.addAddress'), icon: House, onselect: () => openAddress() },
-          // A search on 1881 in a new tab; the extension brings the hits back (/contacts/import)
-          {
-            label: t('people.import.findContact'),
-            icon: Search,
-            onselect: () =>
-              void window.open(
-                `https://www.1881.no/?query=${encodeURIComponent(name)}`,
-                '_blank',
-                'noopener'
-              )
-          },
+          // A new address in the address sheet, where 1881 («Finn adresse og telefon») is too
+          { label: t('people.edit.addAddress'), icon: House, onselect: () => openAddress('new') },
           mayRelate
             ? { label: t('people.relation.add'), icon: Users, onselect: () => openRelation() }
             : { label: t('people.relation.add'), icon: Users, disabled: true, hint: deniedText() },
@@ -624,14 +614,15 @@
     {/if}
   </div>
 
-  <PersonSheet bind:open={personOpen} {person} />
+  <PersonSheet bind:open={personOpen} {person} onaddresses={() => openAddress()} />
   <Composer bind:open={composing} {start} about={person} files={dropped} />
   <ContactFieldSheet bind:open={fieldOpen} uuid={person.uuid} field={editField} />
   <AddressSheet
     bind:open={addressOpen}
     {person}
-    address={editAddress}
-    shared={data.household.length > 0}
+    addresses={data.addresses}
+    family={data.family_homes}
+    start={addressStart}
   />
   <RelationSheet
     bind:open={relationOpen}

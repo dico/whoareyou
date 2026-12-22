@@ -34,7 +34,7 @@ The rules per area that are owner decisions or not obvious from the code. Gifts 
   - Below 980 px there are the tabs Tidslinje, Om and Bilder (`?tab=about|photos`). Bilder shows only when posts have photos.
 - **«Om»:**
   - **Contact info** has a quick field. Paste or type, and the type is guessed (`lib/domain/contact-info.ts`: e-mail, phone, social links by host, else Nettside). It can be changed before and after saving.
-  - **«Bor»** joins address, mini map and household. The faces are those at the address shown; someone at the person's other current address (a second home) is only in the unfolded list, with that address under the name. «Vis husstand og adresser» unfolds the rest, where each address has ✎ to change it.
+  - **«Bor»** joins address, mini map and household. The faces are those at the address shown; someone at the person's other current address (a second home) is only in the unfolded list, with that address under the name. «Vis husstand og adresser» unfolds the rest, where each address has ✎ that opens the address sheet on it (see Addresses and map).
   - **Groups are lines named by kind:** company → «Jobb», school/class → «Skole», the rest on one «Grupper» line. An ended membership gets «til <år>».
   - **Labels and interests** are small chips, edited in a sheet.
   - Also: nickname under the name, «Bare meg» and «Sensitiv» badges, «Kjenner» for non-family relations, «Slik møttes dere», the note, notifications about the person (⋯), and «Slett personen» (to the bin) for everyone but yourself.
@@ -127,6 +127,13 @@ The rules per area that are owner decisions or not obvious from the code. Gifts 
 
 ## Addresses and map
 
+- **A person's addresses are managed in one sheet** (`AddressSheet`, large; `AddressEditor` is its right side). Left: where they live now, the main home first («Hovedadresse»), then earlier ones with when they ended, and «+ Ny adresse». Right: the chosen one, with its fields, kind, moving dates, mini map, who else lives there and a link to the address page. On a phone it is a list that opens one address («Alle adresser» back).
+  - **Ways in:** ⋯ «Legg til adresse» (on a new address), ✎ under «Vis husstand og adresser» (on that address), «Legg til adresse» in an empty «Bor», and «Endre adresser» in «Rediger» (on the list). Addresses are not fields in «Rediger», because an address is shared by everyone who lives there.
+  - **Ending keeps history; deleting is for mistakes.** «Flyttet herfra» asks for a date (today unless changed) and keeps the stay as an earlier address, so you can see who lived where. «Slett adressen» (footer, asks first) removes the person's link, for an address that was wrong; the address stays for others who live there. «Flytt tilbake» undoes an end.
+  - **One main home per person.** A new address is the main home unless «Hovedadresse» is turned off (asked only when they live somewhere already); making one primary («Gjør til hovedadresse», or a new primary one) makes their other addresses secondary. Where a person has several primary rows from before, the first is shown as the main home and the others offer «Gjør til hovedadresse», so one click fixes it.
+  - **Kind is optional:** the stay's `label` («Hytte», «Pendlerbolig», «Sekundærbolig» one click away, or any text). v1's «Home» and «Hjem» mean no kind (`kindOf` in `lib/domain/addresses.ts`). It is the person's own, not the address's: a cabin can be one person's second home and another's main one. Move-in and move-out dates are optional too; they are rarely known.
+  - **A new address starts with «Samme adresse som …»** the partner (spouse, partner, cohabitant, boyfriend/girlfriend), then parents and children (`sameAddressHints` in `home-hints.ts`, from the profile's `family_homes`), and «Finn adresse og telefon» (1881 in a new tab; the extension brings the hits back to `/contacts/import`). It lives in the sheet, not in ⋯.
+  - Changing the street, postcode, town or country changes it for everyone who lives there; the street field says so when others do.
 - **The address page** (`/addresses/<id>`) shows current and former residents with move dates (`PATCH /api/addresses/residents/:linkId`). «Endre adressen» is for everyone who lives there.
 - **A new address searches existing ones first** (by street, place or resident), and links to them instead of making a copy. Pasting a whole address fills postcode and place (`address-paste.ts`).
 - **The map** shows only people you can see.

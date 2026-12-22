@@ -1,393 +1,294 @@
 <!--
-  Add or change where a person lives, in a Sheet. An address is shared by everyone who lives
-  there, so a change applies to all of them; moving out keeps it as a former address, and a
-  former one can be moved back to. A new address is searched for first: typing a street or the
-  name of someone who lives there offers «Samme adresse som Ella» (the same address, not a
-  copy), and Enter keeps what was typed as a new one. A whole address pasted into the street
-  field fills postal code and town too (address-paste.ts). Without `person` it changes only
-  the address (the address page).
+  Where a person lives and lived, in one large Sheet: their addresses on the left (where they
+  live now, the main home first, then earlier ones with when they ended, and «+ Ny adresse»),
+  and the chosen one on the right (AddressEditor: fields, kind, dates, map, who else lives
+  there, «Gjør til hovedadresse», «Flyttet herfra»). «Slett adressen» is in the footer, for an
+  address that was wrong; ending a stay keeps it as history. On a phone it is a list that
+  opens one address, with «Alle adresser» back. Opened on the list (`start` left out), on an
+  address, or on a new one (`start="new"`).
+  Without `person` it changes one address alone (`address`, the address page).
 -->
 <script lang="ts">
-  import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import { createMutation } from '@tanstack/svelte-query';
+  import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import History from '@lucide/svelte/icons/history';
   import House from '@lucide/svelte/icons/house';
-  import LogOut from '@lucide/svelte/icons/log-out';
-  import MapPin from '@lucide/svelte/icons/map-pin';
   import Plus from '@lucide/svelte/icons/plus';
-  import Undo2 from '@lucide/svelte/icons/undo-2';
-  import X from '@lucide/svelte/icons/x';
-  import type { ContactAddress } from '#contracts';
-  import { ApiError } from '#lib/api/client.ts';
-  import { addressSearchQuery } from '#lib/api/queries/addresses.ts';
-  import { leaveAddress, saveAddress, shareAddress } from '#lib/api/queries/contacts.ts';
+  import type { ContactAddress, FamilyHome } from '#contracts';
+  import { leaveAddress } from '#lib/api/queries/contacts.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
-  import Combobox from '#lib/ui/Combobox.svelte';
-  import FormError from '#lib/ui/FormError.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
-  import FieldRow from '#lib/ui/FieldRow.svelte';
-  import { formatList } from '#lib/ui/format.ts';
-  import IconButton from '#lib/ui/IconButton.svelte';
   import IconTile from '#lib/ui/IconTile.svelte';
-  import Input from '#lib/ui/Input.svelte';
+  import List from '#lib/ui/List.svelte';
+  import Row from '#lib/ui/Row.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
-  import { toast } from '#lib/ui/toast.svelte.ts';
-  import { parseAddress } from './address-paste.ts';
+  import AddressEditor from './AddressEditor.svelte';
+  import { kindOf, stayText, type EditAddress } from './addresses.ts';
   import { addressLine } from './places.ts';
-  import { errorText, fieldErrors } from './error-text.ts';
-
-  /** What the sheet needs of an address (the person page's, or the address page's). */
-  type EditAddress = Pick<
-    ContactAddress,
-    'address_id' | 'street' | 'postal_code' | 'city' | 'country'
-  > & { moved_out_at?: string | null };
 
   let {
     open = $bindable(false),
     person,
+    addresses = [],
+    family = [],
+    start,
     address,
     shared = false
   }: {
     open: boolean;
-    /** Whose address it is. Missing: the address alone (needs `address`). */
-    person?: { uuid: string; first_name: string };
-    /** Missing: a new address. */
+    /** Whose addresses. Missing: the address alone (needs `address`). */
+    person?: { uuid: string; first_name: string; last_name?: string | null };
+    /** The person's addresses, as the profile sends them (current first). */
+    addresses?: readonly ContactAddress[];
+    /** The closest family and where they live («Samme adresse som …»). */
+    family?: readonly FamilyHome[];
+    /** Where it opens: an address, a new one, or (left out) the list. */
+    start?: ContactAddress | 'new';
+    /** Without `person`: the address to change. */
     address?: EditAddress;
-    /** Others live there too: say that a change applies to them. */
+    /** Without `person`: others live there, so say a change is theirs too. */
     shared?: boolean;
   } = $props();
 
-  const save = createMutation(() => saveAddress);
-  const share = createMutation(() => shareAddress);
+  const phone = new MediaQuery('(width <= 767px)');
   const leave = createMutation(() => leaveAddress);
 
-  let street = $state('');
-  let postalCode = $state('');
-  let city = $state('');
-  let country = $state('');
-  let errors = $state<Record<string, string>>({});
-  let failure = $state('');
-  let streetInput = $state<HTMLInputElement>();
-  let postalInput = $state<HTMLInputElement>();
+  const current = $derived(addresses.filter((a) => !a.moved_out_at));
+  const earlier = $derived(addresses.filter((a) => a.moved_out_at));
+  const home = $derived(current.find((a) => a.is_primary) ?? current[0]);
 
-  /** An address that is already there, picked from the search. */
-  type Found = { id: number; line: string; names: string };
-  let same = $state<Found | null>(null);
+  /** The stay shown on the right (its link id), a new address, or none (the phone's list). */
+  let chosen = $state<number | 'new' | null>(null);
+  /** A new address just saved: chosen once the profile has it. */
+  let pending = $state<number | null>(null);
+  let saving = $state(false);
+  /** How many times it has opened: each opening starts the form again. */
+  let opened = $state(0);
+
+  /** What a phone or a computer shows when nothing in particular is asked for. */
+  const fallback = () => (phone.current ? null : (home?.link_id ?? 'new'));
 
   $effect(() => {
     if (!open) return;
-    street = address?.street ?? '';
-    postalCode = address?.postal_code ?? '';
-    city = address?.city ?? '';
-    country = address?.country ?? '';
-    same = null;
-    errors = {};
-    failure = '';
+    untrack(() => {
+      opened += 1;
+      pending = null;
+      chosen = start === 'new' ? 'new' : start ? start.link_id : fallback();
+    });
   });
 
-  // A new address searches what is already there, once the typing pauses.
-  const searching = $derived(open && !address && Boolean(person));
-  let typed = $state('');
+  const stay = $derived(
+    typeof chosen === 'number' ? addresses.find((a) => a.link_id === chosen) : undefined
+  );
+
+  // A deleted stay is gone from the list; a saved new one appears in it
   $effect(() => {
-    const q = street.trim();
-    if (!searching) return;
-    const timer = setTimeout(() => (typed = q), 250);
-    return () => clearTimeout(timer);
+    if (typeof chosen === 'number' && !stay) untrack(() => (chosen = fallback()));
   });
-  const found = createQuery(() => ({
-    ...addressSearchQuery(typed),
-    enabled: searching && typed.length >= 2
-  }));
-  const matches = $derived.by((): Found[] => {
-    if (!searching || street.trim().length < 2) return [];
-    const results = found.data?.results ?? [];
-    // Where the person lives already is not offered
-    const skip = results.filter((r) => r.uuid === person?.uuid).map((r) => r.address_id);
-    const list: { id: number; line: string; names: string[] }[] = [];
-    for (const r of results) {
-      if (skip.includes(r.address_id)) continue;
-      let entry = list.find((a) => a.id === r.address_id);
-      if (!entry) {
-        entry = { id: r.address_id, line: addressLine(r), names: [] };
-        list.push(entry);
-      }
-      entry.names.push(r.first_name);
-    }
-    return list.map((a) => ({ id: a.id, line: a.line, names: formatList(a.names) }));
-  });
-
-  // The street field has the focus when the sheet opens (and after «the same address» is undone)
   $effect(() => {
-    if (open && searching && streetInput) streetInput.focus();
+    if (pending === null) return;
+    const added = current.find((a) => a.address_id === pending);
+    if (added) {
+      untrack(() => {
+        chosen = added.link_id;
+        pending = null;
+      });
+    }
   });
 
-  // A whole address pasted into the street fills the other fields (as v1).
-  $effect(() => {
-    const field = streetInput;
-    if (!field) return;
-    const onpaste = (event: ClipboardEvent) => {
-      const parsed = parseAddress(event.clipboardData?.getData('text'));
-      if (!parsed) return;
-      event.preventDefault();
-      street = parsed.street;
-      postalCode = parsed.postal_code;
-      city = parsed.city;
-    };
-    field.addEventListener('paste', onpaste);
-    return () => field.removeEventListener('paste', onpaste);
-  });
+  const showList = $derived(Boolean(person) && (!phone.current || chosen === null));
+  const showEditor = $derived(!person || chosen !== null);
 
-  function fail(error: Error) {
-    if (error instanceof ApiError && error.fields) errors = fieldErrors(error);
-    else if (error instanceof ApiError && error.status === 409) failure = t('addresses.livesThere');
-    else failure = t('people.edit.failed', { reason: errorText(error) });
-  }
-
-  function submit(event: SubmitEvent) {
-    event.preventDefault();
-    errors = {};
-    failure = '';
-    if (same && person) {
-      const line = same.line;
-      share.mutate(
-        { uuid: person.uuid, addressId: same.id },
-        {
-          onSuccess: () => {
-            open = false;
-            toast(t('addresses.sameDone', { name: person.first_name, street: line }), {
-              tone: 'ok'
-            });
-          },
-          onError: fail
-        }
-      );
-      return;
-    }
-    const values = {
-      street,
-      postal_code: postalCode || null,
-      city: city || null,
-      country: country || null
-    };
-    const onSuccess = () => (open = false);
-    if (address) {
-      save.mutate(
-        { uuid: person?.uuid, addressId: address.address_id, values },
-        { onSuccess, onError: fail }
-      );
-    } else if (person) {
-      save.mutate({ uuid: person.uuid, values }, { onSuccess, onError: fail });
-    }
-  }
-
-  function movedOut() {
-    if (!address || !person) return;
-    const name = address.street ?? '';
-    leave.mutate(
-      { uuid: person.uuid, addressId: address.address_id, how: 'moved' },
-      {
-        onSuccess: () => {
-          open = false;
-          toast(t('people.edit.movedOutDone', { street: name }), { tone: 'ok' });
-        }
-      }
-    );
-  }
-
-  function movedBack() {
-    if (!address || !person) return;
-    const name = address.street ?? '';
-    leave.mutate(
-      { uuid: person.uuid, addressId: address.address_id, how: 'back' },
-      {
-        onSuccess: () => {
-          open = false;
-          toast(t('addresses.movedBackDone', { name: person.first_name, street: name }), {
-            tone: 'ok'
-          });
-        }
-      }
-    );
+  function done(addressId: number) {
+    if (!person) open = false;
+    else if (chosen === 'new') pending = addressId;
   }
 
   async function drop() {
-    if (!address || !person) return;
+    if (!stay || !person) return;
     const ok = await confirmDialog({
-      title: t('people.edit.removeAddress', {
-        street: address.street ?? '',
-        name: person.first_name
-      }),
-      text: t('people.edit.removeAddressText'),
-      confirmLabel: t('people.edit.remove'),
+      title: t('people.edit.removeAddress', { street: stay.street ?? '', name: person.first_name }),
+      text: t('addresses.sheet.deleteText', { name: person.first_name }),
+      confirmLabel: t('addresses.sheet.delete'),
       danger: true
     });
     if (ok) {
-      leave.mutate(
-        { uuid: person.uuid, addressId: address.address_id, how: 'remove' },
-        { onSuccess: () => (open = false) }
-      );
+      leave.mutate({ uuid: person.uuid, addressId: stay.address_id, how: 'remove' });
     }
+  }
+
+  function sub(a: ContactAddress): string | undefined {
+    if (a.moved_out_at) return stayText(a) || t('addresses.sheet.earlier');
+    const parts = [a === home ? t('addresses.sheet.primary') : '', kindOf(a.label)];
+    return parts.filter(Boolean).join(' · ') || undefined;
   }
 </script>
 
+{#snippet rows(list: readonly ContactAddress[])}
+  {#each list as a (a.link_id)}
+    <Row
+      title={addressLine(a) || t('addresses.title')}
+      sub={sub(a)}
+      onclick={() => (chosen = a.link_id)}
+      current={chosen === a.link_id}
+      compact
+    >
+      {#snippet start()}
+        <IconTile
+          icon={a.moved_out_at ? History : House}
+          size="sm"
+          tone={a.moved_out_at ? 'grey' : 'primary'}
+        />
+      {/snippet}
+      {#snippet end()}
+        {#if phone.current}<ChevronRight class="mark" />{/if}
+      {/snippet}
+    </Row>
+  {/each}
+{/snippet}
+
 <Sheet
   bind:open
-  title={address ? t('people.edit.addressEdit') : t('people.edit.addressNew')}
-  description={address && (shared || !person) ? t('people.edit.addressShared') : undefined}
-  remove={address && person
-    ? { label: t('people.edit.remove'), onclick: () => void drop() }
+  size={person ? 'lg' : 'md'}
+  title={person
+    ? t('addresses.sheet.title', { name: person.first_name })
+    : t('people.edit.addressEdit')}
+  description={!person && shared ? t('people.edit.addressShared') : undefined}
+  remove={stay && showEditor
+    ? {
+        label: t('addresses.sheet.delete'),
+        onclick: () => void drop(),
+        loading: leave.isPending
+      }
     : undefined}
 >
-  <form id="address-form" class="form" onsubmit={submit} novalidate>
-    <FormError message={failure} />
-    {#if same}
-      <div class="picked">
-        <span class="label">{t('addresses.same')}</span>
-        <div class="chosen">
-          <IconTile icon={House} size="sm" />
-          <span class="what">
-            <span class="line">{same.line}</span>
-            <span class="sub">{t('addresses.livesHere', { names: same.names })}</span>
-          </span>
-          <IconButton icon={X} label={t('ui.clear')} size="sm" onclick={() => (same = null)} />
-        </div>
-      </div>
-    {:else if searching}
-      <Combobox
-        label={t('people.edit.street')}
-        bind:query={street}
-        bind:input={streetInput}
-        items={matches}
-        key={(m: Found) => String(m.id)}
-        text={(m: Found) => m.line}
-        onselect={(m: Found) => (same = m)}
-        onadd={() => postalInput?.focus()}
-        addText={(q: string) => t('addresses.newTyped', { street: q })}
-        addIcon={Plus}
-        addFirst
-        icon={MapPin}
-        loading={found.isFetching && !matches.length}
-        hint={t('addresses.searchHint')}
-        error={errors.street}
-      >
-        {#snippet item(m: Found)}
-          <IconTile icon={House} size="sm" />
-          <span class="what">
-            <span class="line">{m.line}</span>
-            <span class="sub">{t('addresses.livesHere', { names: m.names })}</span>
-          </span>
-        {/snippet}
-      </Combobox>
-    {:else}
-      <Input
-        label={t('people.edit.street')}
-        bind:value={street}
-        bind:element={streetInput}
-        error={errors.street}
-        required
-        autocomplete="street-address"
-        autofocus
-      />
-    {/if}
-    {#if !same}
-      <FieldRow columns={[1, 2]}>
-        <Input
-          label={t('people.edit.postalCode')}
-          bind:value={postalCode}
-          bind:element={postalInput}
-          error={errors.postal_code}
-          inputmode="numeric"
-          autocomplete="postal-code"
-        />
-        <Input
-          label={t('people.edit.city')}
-          bind:value={city}
-          error={errors.city}
-          autocomplete="address-level2"
-        />
-      </FieldRow>
-      <Input
-        label={t('people.edit.country')}
-        bind:value={country}
-        error={errors.country}
-        optional
-        autocomplete="country-name"
-      />
-    {/if}
-    {#if address && person}
-      <div class="leave">
-        {#if address.moved_out_at}
-          <Button icon={Undo2} onclick={movedBack} loading={leave.isPending}>
-            {t('addresses.moveBack')}
-          </Button>
+  <div class="layout" class:split={showList && showEditor}>
+    {#if showList}
+      <nav class="list" aria-label={t('addresses.title')}>
+        {#if current.length}
+          <h3 class="heading">{t('addresses.sheet.now')}</h3>
+          <List label={t('addresses.sheet.now')}>{@render rows(current)}</List>
         {:else}
-          <Button icon={LogOut} onclick={movedOut} loading={leave.isPending}>
-            {t('people.edit.movedOut')}
-          </Button>
+          <p class="quiet">{t('addresses.sheet.empty')}</p>
         {/if}
+        {#if earlier.length}
+          <h3 class="heading">{t('addresses.sheet.earlier')}</h3>
+          <List label={t('addresses.sheet.earlier')}>{@render rows(earlier)}</List>
+        {/if}
+        <List>
+          <Row
+            title={t('addresses.sheet.new')}
+            onclick={() => (chosen = 'new')}
+            current={chosen === 'new'}
+            compact
+          >
+            {#snippet start()}<IconTile icon={Plus} size="sm" tone="grey" />{/snippet}
+          </Row>
+        </List>
+      </nav>
+    {/if}
+    {#if showEditor}
+      <div class="detail">
+        {#if person && phone.current}
+          <div class="back">
+            <Button variant="ghost" size="sm" icon={ChevronLeft} onclick={() => (chosen = null)}>
+              {t('addresses.sheet.back')}
+            </Button>
+          </div>
+        {/if}
+        {#if person && chosen === 'new'}
+          <h3 class="title">{t('addresses.sheet.new')}</h3>
+        {:else if stay}
+          <h3 class="title">{addressLine(stay) || t('addresses.title')}</h3>
+        {/if}
+        <AddressEditor
+          {person}
+          {stay}
+          {address}
+          primary={Boolean(stay && stay === home)}
+          hasHome={current.length > 0}
+          {family}
+          own={current.map((a) => a.address_id)}
+          formId="address-form"
+          {opened}
+          bind:saving
+          ondone={done}
+        />
       </div>
     {/if}
-  </form>
+  </div>
   {#snippet footer()}
-    <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
-    <Button
-      variant="primary"
-      type="submit"
-      form="address-form"
-      loading={save.isPending || share.isPending}
-    >
-      {t('people.edit.save')}
+    <Button variant="ghost" onclick={() => (open = false)}>
+      {person ? t('ui.close') : t('ui.cancel')}
     </Button>
+    {#if showEditor}
+      <Button variant="primary" type="submit" form="address-form" loading={saving}>
+        {t('people.edit.save')}
+      </Button>
+    {/if}
   {/snippet}
 </Sheet>
 
 <style>
-  .form {
+  .layout {
     display: grid;
-    gap: var(--s4);
+    gap: var(--s5);
   }
 
-  .leave {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2);
+  .split {
+    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+    align-items: start;
   }
 
-  .picked {
+  .list {
     display: grid;
-    gap: var(--s2);
+    gap: var(--s1);
+    margin: 0 calc(-1 * var(--s3));
   }
 
-  .label {
-    font-size: var(--t-sm);
+  .split .list {
+    position: sticky;
+    top: 0;
+  }
+
+  .heading {
+    margin: var(--s2) var(--s3) 0;
+    color: var(--text-3);
+    font-size: var(--t-xs);
     font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
-  .chosen {
-    display: flex;
-    align-items: center;
-    gap: var(--s3);
-    min-height: var(--control-h);
-    padding: var(--s1) var(--s1) var(--s1) var(--s2);
-    border: var(--hairline) solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--surface);
+  .quiet {
+    margin: var(--s2) var(--s3);
+    color: var(--text-3);
+    font-size: var(--t-sm);
   }
 
-  .what {
+  .detail {
     display: grid;
-    flex: 1;
+    gap: var(--s3);
     min-width: 0;
   }
 
-  .line {
-    overflow: hidden;
-    font-weight: 550;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .back {
+    display: flex;
+    margin-left: calc(-1 * var(--s2));
   }
 
-  .sub {
+  .title {
+    font-size: var(--t-lg);
+    font-weight: 600;
+  }
+
+  .list :global(.mark) {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
     color: var(--text-3);
-    font-size: var(--t-xs);
   }
 </style>

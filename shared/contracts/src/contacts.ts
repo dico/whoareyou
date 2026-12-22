@@ -194,8 +194,13 @@ export const ContactRelationship = z.object({
 });
 export type ContactRelationship = z.infer<typeof ContactRelationship>;
 
-/** Where the person lives or lived. Current addresses first. */
+/**
+ * Where the person lives or lived: current addresses first (the primary first), then earlier
+ * ones (the last to end first). `link_id` is the stay (contact_addresses.id), `label` its
+ * kind («Hytte»; v1's default «Home» says nothing), and the moving dates are days (YYYY-MM-DD).
+ */
 export const ContactAddress = z.object({
+  link_id: z.number().int(),
   address_id: z.number().int(),
   street: z.string().nullable(),
   street2: z.string().nullable(),

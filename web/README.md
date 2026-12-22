@@ -104,7 +104,7 @@ Helpers next to them: `format.ts` (dates, numbers, amounts, age), `data-table.ts
 
 Built from `ui`, one per thing; reuse them before writing a new row, card or sheet:
 
-- **People:** `PersonRow`, `PersonPicker`, `PersonPeek`, and the sheets `PersonSheet`, `ContactFieldSheet`, `AddressSheet`, `RelationSheet`, `LifeEventSheet`, `ReminderSheet`.
+- **People:** `PersonRow`, `PersonPicker`, `PersonPeek`, and the sheets `PersonSheet`, `ContactFieldSheet`, `AddressSheet` (a person's addresses, list and `AddressEditor`), `RelationSheet`, `LifeEventSheet`, `ReminderSheet`.
 - **Posts:** `PostCard`, `Timeline`, `Composer`, `ComposerPrompt`, `PostComments` (drawn by `CommentThread`), `PostSheets` (edit and move, hosted in the layout), `LinkCard`, `DocumentRow`, `PhotoGallery`.
 - **Family portal** (`lib/domain/portal/`, for guests: [docs/portal.md](../docs/portal.md#pages)): `PortalPost`, `PortalComments`, `PortalPostSheet`, `PortalPrefsSheet`, built on the post pieces above.
 - **Groups:** `GroupRow`, `GroupPicker`, `GroupSheet`, `MemberRow`, `MemberSheet`, `MembershipSheet`, `SubgroupSheet`, `FamilyCard`.

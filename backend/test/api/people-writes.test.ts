@@ -273,6 +273,46 @@ describe('addresses', () => {
     await as(ola).delete(out).expect(404);
   });
 
+  it('keeps one main home, ends a stay with history, and lists current (primary first) before earlier', async () => {
+    const elise = await person({ first_name: 'Hovedadresse' });
+    const add = async (street: string, extra: object = {}) =>
+      (await as(ola).post('/api/addresses').send({ contact_uuid: elise, street, ...extra }).expect(201)).body
+        .address.id as number;
+    const leksvik = await add('Leksvik 1');
+    const stadsbygd = await add('Stadsbygd 2', { moved_in_at: '2025-06-01' });
+    const hytte = await add('Fjellet 3', { label: 'Hytte', is_primary: false });
+
+    let addresses = (await profile(elise)).addresses;
+    // The newest primary one is the only primary; the cabin is a second home
+    expect(addresses.map((a) => [a.street, a.is_primary ? 1 : 0, a.label])).toEqual([
+      ['Stadsbygd 2', 1, 'Home'],
+      ['Fjellet 3', 0, 'Hytte'],
+      ['Leksvik 1', 0, 'Home']
+    ]);
+    const stay = (id: number) => addresses.find((a) => a.address_id === id)!.link_id;
+    expect(addresses.find((a) => a.address_id === stadsbygd)!.moved_in_at).toMatch(/^2025-06-0/);
+
+    // Leksvik becomes the main home again, then it is ended: kept as an earlier address
+    await as(ola).patch(`/api/addresses/residents/${stay(leksvik)}`).send({ is_primary: true }).expect(200);
+    addresses = (await profile(elise)).addresses;
+    expect(addresses.filter((a) => a.is_primary).map((a) => a.street)).toEqual(['Leksvik 1']);
+    await as(ola).patch(`/api/addresses/residents/${stay(leksvik)}`).send({ moved_out_at: '2026-12-01' }).expect(200);
+    // An earlier address cannot be the main home
+    const refused = await as(ola).patch(`/api/addresses/residents/${stay(leksvik)}`).send({ is_primary: true });
+    expect(refused.status).toBe(400);
+    await as(ola).patch(`/api/addresses/residents/${stay(stadsbygd)}`).send({ is_primary: true, label: null }).expect(200);
+
+    addresses = (await profile(elise)).addresses;
+    expect(addresses.map((a) => [a.street, a.is_primary ? 1 : 0, a.moved_out_at ? 'ended' : 'now'])).toEqual([
+      ['Stadsbygd 2', 1, 'now'],
+      ['Fjellet 3', 0, 'now'],
+      ['Leksvik 1', 0, 'ended']
+    ]);
+    expect(addresses[0]!.label).toBeNull();
+    expect(addresses.every((a) => Number.isInteger(a.link_id))).toBe(true);
+    expect(hytte).toBeGreaterThan(0);
+  });
+
   it('needs a street', async () => {
     const uuid = await person({ first_name: 'Gate' });
     const res = await as(ola).post('/api/addresses').send({ contact_uuid: uuid, city: 'Trondheim' }).expect(400);

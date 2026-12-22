@@ -22,12 +22,13 @@
   import Avatar from '#lib/ui/Avatar.svelte';
   import Button from '#lib/ui/Button.svelte';
   import Fact from '#lib/ui/Fact.svelte';
-  import { formatMonthYear } from '#lib/ui/format.ts';
+  import { formatMonthYear, parseDay } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
   import List from '#lib/ui/List.svelte';
   import MapView from '#lib/ui/MapView.svelte';
   import Row from '#lib/ui/Row.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
+  import { kindOf } from './addresses.ts';
   import { errorText } from './error-text.ts';
   import { homeHints } from './home-hints.ts';
   import { fullName } from './people.ts';
@@ -50,8 +51,8 @@
     family?: readonly FamilyHome[];
     /** False when the role may not change this person: no shortcuts. */
     canEdit?: boolean;
-    /** Opens AddressSheet: an address to change, or none for a new one. */
-    onaddress: (address?: ContactAddress) => void;
+    /** Opens AddressSheet on an address, or on a new one. */
+    onaddress: (start: ContactAddress | 'new') => void;
   } = $props();
 
   let more = $state(false);
@@ -98,7 +99,7 @@
   }
 
   function earlierText(a: ContactAddress): string {
-    const until = a.moved_out_at ? formatMonthYear(new Date(a.moved_out_at)) : '';
+    const until = a.moved_out_at ? formatMonthYear(parseDay(a.moved_out_at)) : '';
     return until ? t('people.home.until', { date: until }) : t('people.home.earlier');
   }
 </script>
@@ -155,7 +156,7 @@
             </span>
           </button>
         {/each}
-        <Button size="sm" variant="ghost" icon={Plus} onclick={() => onaddress()}>
+        <Button size="sm" variant="ghost" icon={Plus} onclick={() => onaddress('new')}>
           {t('people.edit.addAddress')}
         </Button>
       </div>
@@ -210,17 +211,17 @@
         </List>
       {/if}
       <List label={t('addresses.title')}>
-        {#each [...(home ? [home] : []), ...others] as address (address.address_id)}
+        {#each [...(home ? [home] : []), ...others] as address (address.link_id)}
           <Row
             title={addressText(address)}
-            sub={address.label ?? undefined}
+            sub={kindOf(address.label) || undefined}
             onclick={() => onaddress(address)}
             compact
           >
             {#snippet end()}<Pencil class="mark" />{/snippet}
           </Row>
         {/each}
-        {#each earlier as address (address.address_id)}
+        {#each earlier as address (address.link_id)}
           <Row
             title={addressText(address)}
             sub={earlierText(address)}
@@ -230,7 +231,7 @@
             {#snippet end()}<Pencil class="mark" />{/snippet}
           </Row>
         {/each}
-        <Row title={t('people.edit.addAddress')} onclick={() => onaddress()} compact>
+        <Row title={t('people.edit.addAddress')} onclick={() => onaddress('new')} compact>
           {#snippet end()}<Plus class="mark" />{/snippet}
         </Row>
       </List>

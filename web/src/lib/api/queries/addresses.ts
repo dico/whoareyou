@@ -54,10 +54,15 @@ export const addResident = mutation({
   silent: true
 });
 
-/** When one person moved in and out of the address (their stay, `linkId`). */
+/**
+ * One person's stay at the address (`linkId`): when they moved in and out, its kind
+ * (`label`: «Hytte»), and `is_primary` to make it their main home.
+ */
 export const saveStay = mutation({
-  fn: (v: { linkId: number; dates: Partial<StayDates> }) =>
-    apiSend('PATCH', `/addresses/residents/${v.linkId}`, v.dates),
+  fn: (v: {
+    linkId: number;
+    dates: Partial<StayDates> & { label?: string | null; is_primary?: true };
+  }) => apiSend('PATCH', `/addresses/residents/${v.linkId}`, v.dates),
   invalidates: () => [['contacts'], ['addresses']],
   silent: true
 });

@@ -26,7 +26,10 @@
     href?: string;
     /** With `href`: runs before the link is followed (marking something read). */
     onclick?: (event: MouseEvent) => void;
-    /** Marks the row for the page it links to (aria-current). */
+    /**
+     * Marks the row for the page it links to, or, as a button, the one chosen in a list beside
+     * what it shows (aria-current).
+     */
     current?: boolean;
     /** With `href`: opens in a new tab (a file, another site). */
     external?: boolean;
@@ -67,7 +70,15 @@
       {@render inner()}
     </a>
   {:else if onclick}
-    <button type="button" class="row" class:compact {onclick}>{@render inner()}</button>
+    <button
+      type="button"
+      class="row"
+      class:compact
+      {onclick}
+      aria-current={current ? 'true' : undefined}
+    >
+      {@render inner()}
+    </button>
   {:else}
     <div class="row" class:compact>{@render inner()}</div>
   {/if}
@@ -96,7 +107,8 @@
     background: var(--surface-hover);
   }
 
-  .row[aria-current='page'] {
+  .row[aria-current='page'],
+  .row[aria-current='true'] {
     background: var(--primary-subtle);
   }
 

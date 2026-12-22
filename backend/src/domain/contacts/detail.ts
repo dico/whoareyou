@@ -128,6 +128,7 @@ export function addressesOf(ctx: MemberCtx, contactId: number) {
       .join('addresses', 'contact_addresses.address_id', 'addresses.id')
       .where({ 'contact_addresses.contact_id': contactId, 'contact_addresses.tenant_id': ctx.tenantId })
       .select(
+        'contact_addresses.id as link_id',
         'addresses.id as address_id',
         'addresses.street',
         'addresses.street2',
@@ -138,10 +139,15 @@ export function addressesOf(ctx: MemberCtx, contactId: number) {
         'addresses.longitude',
         'contact_addresses.label',
         'contact_addresses.is_primary',
-        'contact_addresses.moved_in_at',
-        'contact_addresses.moved_out_at'
+        // Days, as the address page sends them (a DATE read as a Date would shift by the zone)
+        db.raw("DATE_FORMAT(contact_addresses.moved_in_at, '%Y-%m-%d') as moved_in_at"),
+        db.raw("DATE_FORMAT(contact_addresses.moved_out_at, '%Y-%m-%d') as moved_out_at")
       )
-      .orderByRaw('contact_addresses.moved_out_at IS NOT NULL, contact_addresses.moved_in_at DESC')
+      // Current first, the primary first; then earlier ones, the last to end first
+      .orderByRaw(
+        'contact_addresses.moved_out_at IS NOT NULL, contact_addresses.is_primary DESC, ' +
+          'contact_addresses.moved_out_at DESC, contact_addresses.moved_in_at DESC, contact_addresses.id DESC'
+      )
   );
 }
 

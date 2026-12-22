@@ -71,6 +71,17 @@ async function requireEditAddress(ctx: MemberCtx, addressId: number): Promise<vo
   for (const person of people) await requirePermission(ctx, 'contacts.edit', person);
 }
 
+/**
+ * One main home per person: the other addresses of theirs stop being primary. Called in the
+ * transaction that makes `linkId` the primary one.
+ */
+async function onlyPrimary(tx: Knex.Transaction, ctx: MemberCtx, contactId: number, linkId: number) {
+  await tx('contact_addresses')
+    .where({ contact_id: contactId, tenant_id: ctx.tenantId })
+    .whereNot('id', linkId)
+    .update({ is_primary: false });
+}
+
 /** POST /api/addresses: a new address where the person lives. */
 export async function addAddress(anyCtx: Ctx, input: AddressInput) {
   const ctx = requireMember(anyCtx);
@@ -92,13 +103,16 @@ export async function addAddress(anyCtx: Ctx, input: AddressInput) {
       longitude: coords?.longitude ?? null,
       geocoded_at: coords?.geocoded_at ?? null
     })) as [number];
-    await tx('contact_addresses').insert({
+    const primary = input.is_primary ?? true;
+    const [linkId] = (await tx('contact_addresses').insert({
       contact_id: contact.id,
       address_id: id,
       tenant_id: ctx.tenantId,
       label: input.label ?? 'Home',
-      is_primary: true
-    });
+      is_primary: primary,
+      moved_in_at: input.moved_in_at ?? null
+    })) as [number];
+    if (primary) await onlyPrimary(tx, ctx, contact.id, linkId);
     emit('address.changed', { addressId: id, uuids: [contact.uuid] });
     return {
       id,
@@ -168,15 +182,17 @@ export async function linkAddress(anyCtx: Ctx, input: AddressLink) {
           .whereNull('moved_out_at')
           .first('id');
     if (existing) throw new AppError('Contact already linked to this address', 409);
-    await tx('contact_addresses').insert({
+    const primary = !movedOut && (input.is_primary ?? true);
+    const [linkId] = (await tx('contact_addresses').insert({
       contact_id: contact.id,
       address_id: address.id,
       tenant_id: ctx.tenantId,
       label: input.label ?? 'Home',
-      is_primary: !movedOut,
+      is_primary: primary,
       moved_in_at: input.moved_in_at ?? null,
       moved_out_at: movedOut
-    });
+    })) as [number];
+    if (primary) await onlyPrimary(tx, ctx, contact.id, linkId);
     emit('address.changed', { addressId: address.id, uuids: [contact.uuid] });
     return {
       street: address.street,
@@ -224,8 +240,9 @@ async function changeLink(
 
 /**
  * PATCH /api/addresses/residents/:linkId: when the person moved in and out of the address
- * (the address page), and their label. Moving out a second time to the same address is
- * refused like linking it twice.
+ * (the address page and the person's address sheet), their label (the kind: «Hytte»), and
+ * making it their main home. Moving back in a second time to the same address is refused like
+ * linking it twice.
  */
 export async function changeResident(anyCtx: Ctx, linkId: number, patch: AddressStayPatch): Promise<void> {
   const ctx = requireMember(anyCtx);
@@ -250,12 +267,18 @@ export async function changeResident(anyCtx: Ctx, linkId: number, patch: Address
   if (patch.moved_in_at !== undefined) changes.moved_in_at = patch.moved_in_at;
   if (patch.moved_out_at !== undefined) changes.moved_out_at = patch.moved_out_at;
   if (patch.label !== undefined) changes.label = patch.label;
+  if (patch.is_primary) changes.is_primary = true;
   if (!Object.keys(changes).length) return;
   const movedIn = patch.moved_in_at !== undefined ? patch.moved_in_at : link.moved_in_at;
   const movedOut = patch.moved_out_at !== undefined ? patch.moved_out_at : link.moved_out_at;
   checkStay(movedIn, movedOut);
+  // The main home is where they live now
+  if (patch.is_primary && movedOut) {
+    throw new ValidationError('Moved out, so not the main home', { is_primary: 'Moved out' });
+  }
 
   await withTx(ctx, async (tx, emit) => {
+    if (patch.is_primary) await onlyPrimary(tx, ctx, contact.id, linkId);
     if (patch.moved_out_at === null && link.moved_out_at) {
       const living = await tx('contact_addresses')
         .where({ contact_id: contact.id, address_id: link.address_id })

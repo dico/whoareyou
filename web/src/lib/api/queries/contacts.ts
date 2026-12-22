@@ -1,5 +1,6 @@
 import { keepPreviousData, queryOptions } from '@tanstack/svelte-query';
 import {
+  AddressCreated,
   ContactCreated,
   ContactReport,
   ContactDirectory,
@@ -124,27 +125,44 @@ export type AddressValues = {
   country: string | null;
 };
 
+/** The person's own part of a new address: its kind («Hytte»), moving in, main home or not. */
+export type NewStay = {
+  label?: string | null;
+  moved_in_at?: string | null;
+  is_primary?: boolean;
+};
+
 /**
  * Adds an address where the person lives (addressId missing), or changes one (the person
- * may be left out then). A change applies to everyone who lives there.
+ * may be left out then). A change applies to everyone who lives there. Answers with the
+ * address's id.
  */
 export const saveAddress = mutation({
   fn: (
     v:
-      | { uuid: string; addressId?: undefined; values: AddressValues }
+      | { uuid: string; addressId?: undefined; values: AddressValues; stay?: NewStay }
       | { uuid?: string; addressId: number; values: AddressValues }
   ) =>
     v.addressId === undefined
-      ? apiSend('POST', '/addresses', { contact_uuid: v.uuid, ...v.values })
-      : apiSend('PUT', `/addresses/${v.addressId}`, v.values),
+      ? apiSend(
+          'POST',
+          '/addresses',
+          { contact_uuid: v.uuid, ...v.values, ...v.stay },
+          AddressCreated
+        ).then((r) => r.address.id)
+      : apiSend('PUT', `/addresses/${v.addressId}`, v.values).then(() => v.addressId),
   invalidates: () => [['contacts'], ['addresses']],
   silent: true
 });
 
 /** The person lives at an address that is already there («Samme adresse som Ella»). */
 export const shareAddress = mutation({
-  fn: (v: { uuid: string; addressId: number }) =>
-    apiSend('POST', '/addresses/link', { contact_uuid: v.uuid, address_id: v.addressId }),
+  fn: (v: { uuid: string; addressId: number; stay?: NewStay }) =>
+    apiSend('POST', '/addresses/link', {
+      contact_uuid: v.uuid,
+      address_id: v.addressId,
+      ...v.stay
+    }),
   invalidates: () => [['contacts'], ['addresses']],
   silent: true
 });

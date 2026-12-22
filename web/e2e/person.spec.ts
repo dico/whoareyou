@@ -293,6 +293,7 @@ test('«Bor» without an address: the parents’ address one click away, and the
     addresses: [
       {
         ...home,
+        link_id: 70,
         street2: null,
         country: null,
         latitude: null,
@@ -333,4 +334,56 @@ test('«Bor» without an address: the parents’ address one click away, and the
   await about.getByRole('button', { name: 'Fredrik bor også her' }).click();
   await expect(page.getByText('Fredrik bor nå i Hofstadbakken 50, 7194 Brandsfjord')).toBeVisible();
   expect(linked.at(-1)).toEqual({ contact_uuid: 'p-fredrik', address_id: 7 });
+});
+
+test('the address sheet: two main homes, and the old one ended from today', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const stay = (link_id: number, street: string, postal_code: string, city: string) => ({
+    link_id,
+    address_id: link_id + 100,
+    street,
+    street2: null,
+    postal_code,
+    city,
+    country: null,
+    latitude: null,
+    longitude: null,
+    label: 'Home',
+    is_primary: true,
+    moved_in_at: null,
+    moved_out_at: null
+  });
+  const elise = {
+    ...basicProfile({
+      uuid: 'p-elise',
+      first_name: 'Elise',
+      last_name: 'Tetlimo',
+      birth_year: 1950
+    }),
+    addresses: [
+      stay(12, 'Stadsbygd 2', '7105', 'Stadsbygd'),
+      stay(11, 'Leksvik 1', '7120', 'Leksvik')
+    ]
+  };
+  await page.route('**/api/contacts/p-elise/profile', (route) => route.fulfill({ json: elise }));
+  const sent: unknown[] = [];
+  await page.route('**/api/addresses/residents/*', (route) => {
+    sent.push([route.request().url().split('/').at(-1), route.request().postDataJSON()]);
+    return route.fulfill({ json: { message: 'Resident updated' } });
+  });
+
+  await page.goto('/contacts/p-elise');
+  const about = page.getByRole('complementary', { name: 'Om Elise' });
+  await about.getByRole('button', { name: 'Vis husstand og adresser' }).click();
+  await about.getByRole('button', { name: /Leksvik 1/ }).click();
+
+  const sheet = page.getByRole('dialog', { name: 'Adresser for Elise' });
+  // Both are current; the first is the main home, the other can become it or be ended
+  await expect(sheet.getByRole('button', { name: /Stadsbygd 2.*Hovedadresse/ })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Gjør til hovedadresse' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Flyttet herfra' }).click();
+  await expect(sheet.getByLabel('Når flyttet Elise herfra?')).toHaveValue('2026-12-05');
+  await sheet.getByRole('button', { name: 'Flyttet herfra' }).click();
+  await expect(page.getByText('Elise flyttet fra Leksvik 1')).toBeVisible();
+  expect(sent).toEqual([['11', { moved_out_at: '2026-12-05' }]]);
 });

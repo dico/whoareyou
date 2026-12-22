@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { OptionalDate, OptionalText, PersonRef } from './contacts.ts';
 
-/** POST /api/addresses: a new address, linked to the person as where they live. */
+/**
+ * POST /api/addresses: a new address, linked to the person as where they live. `label` is the
+ * kind («Hytte»), and `is_primary` (default true) makes it their main home, the others not.
+ */
 export const AddressInput = z.object({
   contact_uuid: z.string().min(1),
   street: z.string().trim().min(1).max(255),
@@ -9,9 +12,24 @@ export const AddressInput = z.object({
   postal_code: OptionalText(20).optional(),
   city: OptionalText(100).optional(),
   country: OptionalText(100).optional(),
-  label: OptionalText(100).optional()
+  label: OptionalText(100).optional(),
+  moved_in_at: OptionalDate.optional(),
+  is_primary: z.boolean().optional()
 });
 export type AddressInput = z.infer<typeof AddressInput>;
+
+/** POST /api/addresses answers 201 with the new address. */
+export const AddressCreated = z.object({
+  address: z.object({
+    id: z.number().int(),
+    street: z.string().nullable(),
+    postal_code: z.string().nullable(),
+    city: z.string().nullable(),
+    latitude: z.number().nullable(),
+    longitude: z.number().nullable()
+  })
+});
+export type AddressCreated = z.infer<typeof AddressCreated>;
 
 /**
  * PUT /api/addresses/:addressId. The address is shared by everyone who lives
@@ -30,14 +48,16 @@ export type AddressPatch = z.infer<typeof AddressPatch>;
 
 /**
  * POST /api/addresses/link: the person lives at an address that is already there, or lived
- * there (with `moved_out_at`). The moving dates are optional.
+ * there (with `moved_out_at`). The moving dates are optional. `is_primary` defaults to true
+ * for where they live now; a primary one makes their other addresses secondary.
  */
 export const AddressLink = z.object({
   contact_uuid: z.string().min(1),
   address_id: z.coerce.number().int().positive(),
   label: OptionalText(100).optional(),
   moved_in_at: OptionalDate.optional(),
-  moved_out_at: OptionalDate.optional()
+  moved_out_at: OptionalDate.optional(),
+  is_primary: z.boolean().optional()
 });
 export type AddressLink = z.infer<typeof AddressLink>;
 
@@ -101,12 +121,14 @@ export type AddressDetail = z.infer<typeof AddressDetail>;
 
 /**
  * PATCH /api/addresses/residents/:linkId: when someone moved in and out (null: not known, or
- * still lives there), and their own label.
+ * still lives there), their own label (the kind: «Hytte»), and `is_primary: true` to make it
+ * their main home (only where they live now; their other addresses become secondary).
  */
 export const AddressStayPatch = z.object({
   moved_in_at: OptionalDate.optional(),
   moved_out_at: OptionalDate.optional(),
-  label: OptionalText(100).optional()
+  label: OptionalText(100).optional(),
+  is_primary: z.literal(true).optional()
 });
 export type AddressStayPatch = z.infer<typeof AddressStayPatch>;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FamilyHome } from '#contracts';
-import { homeHints } from './home-hints.ts';
+import { homeHints, sameAddressHints } from './home-hints.ts';
 
 const at = (address_id: number, street: string) => ({
   address_id,
@@ -48,5 +48,19 @@ describe('homeHints', () => {
       true
     );
     expect(hints).toEqual({ join: [], moveIn: [{ uuid: 'Amalie', first_name: 'Amalie' }] });
+  });
+});
+
+describe('sameAddressHints', () => {
+  it('puts a girlfriend before the parents, and leaves out where the person lives', () => {
+    const hints = sameAddressHints(
+      [
+        f('Mor', 'parent', at(1, 'A')),
+        f('Siri', 'boyfriend_girlfriend', at(2, 'B')),
+        f('Kid', 'child', at(3, 'C'))
+      ],
+      [3]
+    );
+    expect(hints.map((h) => h.names)).toEqual(['Siri', 'Mor']);
   });
 });

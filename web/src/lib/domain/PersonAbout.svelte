@@ -58,7 +58,8 @@
     /** False when the role may not change this person: the button is greyed out. */
     canEdit?: boolean;
     onfield: (field: ContactField) => void;
-    onaddress: (address?: ContactAddress) => void;
+    /** AddressSheet on an address, or on a new one. */
+    onaddress: (start: ContactAddress | 'new') => void;
     /** The sheet that adds and removes labels. */
     onlabels: () => void;
     /** RelationSheet: a relationship to change or remove, or none to add one. */

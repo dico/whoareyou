@@ -28,6 +28,7 @@ export const HOME_TYPES = [
   'spouse',
   'partner',
   'cohabitant',
+  'boyfriend_girlfriend',
   'parent',
   'stepparent',
   'child',

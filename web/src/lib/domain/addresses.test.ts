@@ -37,6 +37,7 @@ describe('stayText', () => {
   it('falls back to a label of their own, but not v1’s «Home»', () => {
     expect(stayText(stay())).toBe('');
     expect(stayText(stay({ label: 'Hytte' }))).toBe('Hytte');
+    expect(stayText(stay({ label: 'Hjem' }))).toBe('');
   });
 });
 
