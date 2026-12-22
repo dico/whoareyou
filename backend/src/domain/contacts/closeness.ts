@@ -38,14 +38,19 @@ export type ClosenessInput = {
   readonly howWeMet: ReadonlyMap<number, string>;
 };
 
-/** How far through family relationships someone still counts as family. */
-export const FAMILY_HOPS = 3;
+/**
+ * Family is counted in degrees of kinship, not in stored relationships: a cousin row is one
+ * row but four degrees (up, up, down, down). By blood up to BLOOD_DEGREE: parents (1),
+ * siblings and grandparents (2), aunts, uncles, nephews and nieces (3), cousins (4).
+ */
+export const BLOOD_DEGREE = 4;
 
 /**
- * How far when the way goes through a marriage or the like: the spouse's parents and siblings
- * and the brother's wife count, the wife's sister's husband and her aunts do not (2026-12-09).
+ * One marriage (or the like) on the way, never two. First: the spouse's family up to
+ * IN_LAW_DEGREE (parents, siblings). Last: the partner of a blood relative (the brother's wife,
+ * the cousin's husband), and nothing beyond them (2026-12-09, 2026-12-22).
  */
-export const IN_LAW_HOPS = 2;
+export const IN_LAW_DEGREE = 2;
 
 /** Relationships that join two families; an in-law is one already. */
 const MARRIAGE_TYPES: ReadonlySet<string> = new Set([
@@ -56,15 +61,72 @@ const MARRIAGE_TYPES: ReadonlySet<string> = new Set([
   'in-law'
 ]);
 
+/** Degrees of kinship of one step, by what I am to the other. Other family types: 4. */
+const DEGREE: Readonly<Record<string, number>> = {
+  parent: 1,
+  child: 1,
+  stepparent: 1,
+  stepchild: 1,
+  owner: 1,
+  pet: 1,
+  grandparent: 2,
+  grandchild: 2,
+  sibling: 2,
+  uncle_aunt: 3,
+  nephew_niece: 3,
+  cousin: 4
+};
+
 /**
- * What I am to the other when the step goes down a generation (to my child, grandchild,
- * nephew) or up one (to my parent, grandparent, aunt). Down and then up again reaches the
- * other parent of someone below me (my nephew's mother may be my brother's wife), so from
- * there the walk counts as through a marriage: the nephew's mother is family, her uncle is
- * not (the owner, 2026-12-21).
+ * Steps that end a generation below where they went up from (to my child, nephew, cousin,
+ * sibling), and steps that go up a generation on the way. Down and then up again reaches the
+ * other parent of someone below me (my nephew's mother may be my brother's wife): that counts
+ * as a marriage, so the nephew's mother is family, and her uncle, the nephew's cousins on her
+ * side and my cousin's aunts on the other side are not (the owner, 2026-12-21 and 22).
  */
-const DOWN_ROLES: ReadonlySet<string> = new Set(['parent', 'grandparent', 'uncle_aunt', 'stepparent']);
-const UP_ROLES: ReadonlySet<string> = new Set(['child', 'grandchild', 'nephew_niece', 'stepchild']);
+const ENDS_DOWN: ReadonlySet<string> = new Set([
+  'parent',
+  'grandparent',
+  'uncle_aunt',
+  'stepparent',
+  'owner',
+  'sibling',
+  'cousin'
+]);
+const GOES_UP: ReadonlySet<string> = new Set([
+  'child',
+  'grandchild',
+  'nephew_niece',
+  'stepchild',
+  'pet',
+  'sibling',
+  'cousin'
+]);
+
+/** Where a walk through the family stands: blood only, after the spouse, or at a partner. */
+type Walk =
+  | { readonly phase: 'blood'; readonly degree: number; readonly down: boolean }
+  | { readonly phase: 'spouse'; readonly degree: number; readonly down: boolean }
+  | { readonly phase: 'end' };
+
+/** The walk one step further, or null when the other is not family that way. */
+function stepFrom(walk: Walk, role: string): Walk | null {
+  if (walk.phase === 'end') return null;
+  if (MARRIAGE_TYPES.has(role)) {
+    if (walk.phase !== 'blood') return null;
+    return walk.degree === 0 ? { phase: 'spouse', degree: 0, down: false } : { phase: 'end' };
+  }
+  const cost = DEGREE[role] ?? 4;
+  if (walk.down && GOES_UP.has(role)) {
+    // Up again after going down: the other parent of someone below. Only that parent
+    // (one step up, nothing sideways) counts, as a partner, and only on a blood walk.
+    return walk.phase === 'blood' && cost === 1 ? { phase: 'end' } : null;
+  }
+  const degree = walk.degree + cost;
+  const limit = walk.phase === 'blood' ? BLOOD_DEGREE : IN_LAW_DEGREE;
+  if (degree > limit) return null;
+  return { phase: walk.phase, degree, down: walk.down || ENDS_DOWN.has(role) };
+}
 
 /** Longest how_we_met text used as a context line. */
 export const NOTE_MAX = 80;
@@ -125,23 +187,23 @@ export function buildCloseness(input: ClosenessInput): Closeness {
 
   const family = new Map<number, number>();
   if (selfId !== null && visible.has(selfId)) {
-    // Walked twice over: by blood alone (up to FAMILY_HOPS), and through a marriage (up to
-    // IN_LAW_HOPS). Someone reached both ways keeps the shorter distance.
+    // Every way out from you, step by step (stepFrom decides how far each may go); the value
+    // is the fewest steps. The same person on the same kind of walk is walked once.
     family.set(selfId, 0);
-    const seen = { blood: new Set([selfId]), inLaw: new Set<number>() };
-    let frontier: { id: number; inLaw: boolean; down: boolean }[] = [{ id: selfId, inLaw: false, down: false }];
-    for (let hops = 1; hops <= FAMILY_HOPS && frontier.length; hops++) {
+    const key = (id: number, w: Walk) => (w.phase === 'end' ? `${id}|end` : `${id}|${w.phase}|${w.degree}|${w.down}`);
+    const start: Walk = { phase: 'blood', degree: 0, down: false };
+    const seen = new Set([key(selfId, start)]);
+    let frontier: { id: number; walk: Walk }[] = [{ id: selfId, walk: start }];
+    for (let hops = 1; frontier.length; hops++) {
       const next: typeof frontier = [];
-      for (const { id, inLaw: before, down: wentDown } of frontier) {
+      for (const { id, walk } of frontier) {
         for (const link of links.get(id) ?? []) {
           if (link.category !== 'family') continue;
-          const inLaw = before || MARRIAGE_TYPES.has(link.me) || (wentDown && UP_ROLES.has(link.me));
-          if (inLaw && hops > IN_LAW_HOPS) continue;
-          const way = inLaw ? seen.inLaw : seen.blood;
-          if (way.has(link.other)) continue;
-          way.add(link.other);
+          const further = stepFrom(walk, link.me);
+          if (!further || seen.has(key(link.other, further))) continue;
+          seen.add(key(link.other, further));
           if (!family.has(link.other)) family.set(link.other, hops);
-          next.push({ id: link.other, inLaw, down: wentDown || DOWN_ROLES.has(link.me) });
+          next.push({ id: link.other, walk: further });
         }
       }
       frontier = next;

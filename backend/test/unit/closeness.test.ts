@@ -115,6 +115,29 @@ describe('closeness', () => {
     expect(c.family.get(23)).toBe(1);
   });
 
+  it("counts degrees, not rows: a cousin is family, the cousin's aunt on the other side is not", () => {
+    // 30 my cousin, 31 the cousin's aunt (their mother's sister), 32 the cousin's wife,
+    // 33 my nephew, 34 the nephew's cousin on his mother's side.
+    const c = buildCloseness(
+      input({
+        visible: new Set([...people, 30, 31, 32, 33, 34]),
+        edges: [
+          ...input().edges,
+          edge(1, 'cousin', 30),
+          edge(30, 'uncle_aunt', 31),
+          edge(30, 'spouse', 32),
+          edge(33, 'uncle_aunt', 1),
+          edge(33, 'cousin', 34)
+        ]
+      })
+    );
+    expect(c.family.get(30)).toBe(1);
+    expect(c.family.has(31)).toBe(false);
+    expect(c.family.get(32)).toBe(2);
+    expect(c.family.get(33)).toBe(1);
+    expect(c.family.has(34)).toBe(false);
+  });
+
   it('has no family without an own contact', () => {
     const c = buildCloseness(input({ selfId: null }));
     expect(c.family.size).toBe(0);
