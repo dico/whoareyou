@@ -23,6 +23,7 @@ import { roleIn } from '../auth/household.ts';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { markMentioned } from '../contacts/service.ts';
+import { requireGuestRight } from '../portal/access.ts';
 import {
   findGuestPost,
   findVisiblePost,
@@ -248,6 +249,7 @@ export async function createPost(anyCtx: Ctx, input: NewPost, options: CreateOpt
 
 /** A portal guest writes about one of the people they were given; always shared. */
 async function createGuestPost(ctx: GuestCtx, input: NewPost): Promise<Created> {
+  await requireGuestRight(ctx, 'can_post');
   const contactIds = await guestContactIds(ctx);
   const contact = input.about_contact_uuid
     ? ((await db('contacts')
@@ -281,6 +283,7 @@ async function createGuestPost(ctx: GuestCtx, input: NewPost): Promise<Created> 
 export async function updatePost(anyCtx: Ctx, uuid: string, patch: PostPatch): Promise<PostRow> {
   if (anyCtx.actor === 'portalGuest') {
     const ctx = requireGuest(anyCtx);
+    await requireGuestRight(ctx, 'can_post');
     const post = await findGuestPost(ctx, uuid, 'own');
     const updates: Record<string, unknown> = {};
     if (patch.body !== undefined) updates.body = patch.body.trim();
@@ -522,6 +525,7 @@ export async function setImportedAuthor(
  * post, as v1 also when it is in the bin). Returns the new media ids in order.
  */
 export async function addMedia(anyCtx: Ctx, uuid: string, items: readonly MediaInput[]): Promise<number[]> {
+  if (anyCtx.actor === 'portalGuest') await requireGuestRight(anyCtx, 'can_post');
   const post =
     anyCtx.actor === 'portalGuest'
       ? await findGuestPost(requireGuest(anyCtx), uuid, 'own', { withDeleted: true })
@@ -603,6 +607,7 @@ export async function addComment(
   let row: Record<string, unknown>;
   if (anyCtx.actor === 'portalGuest') {
     const ctx = requireGuest(anyCtx);
+    await requireGuestRight(ctx, 'can_post');
     post = await findGuestPost(ctx, uuid, 'comment');
     const guest = await loadGuest(ctx);
     row = { user_id: null, portal_guest_id: ctx.guestId, contact_id: guest.linked_contact_id };

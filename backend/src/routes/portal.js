@@ -28,6 +28,10 @@ import { findGuestPost, requireGuest } from '../domain/posts/access.ts';
 import {
   addComment, addMedia, createPost, deletePost, removeComment, toggleReaction, updatePost,
 } from '../domain/posts/service.ts';
+import {
+  addPortalWishRoute, deletePortalWishRoute, portalMeRoute, portalTreeRoute, portalWishlistsRoute,
+  updatePortalWishRoute,
+} from '../http/routes/portal.ts';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
@@ -213,13 +217,13 @@ router.post('/auth/logout', cookieRequest, async (req, res, next) => {
 
 // ── Protected endpoints (require portalAuthenticate) ──
 
-// GET /api/portal/me
-router.get('/me', portalAuthenticate, async (req, res, next) => {
-  try {
-    const guest = await db('portal_guests').where({ id: req.portal.guestId }).first();
-    res.json({ guest: { uuid: guest.uuid, display_name: guest.display_name } });
-  } catch (err) { next(err); }
-});
+// Who the guest is and what they may do, and the pages a right opens (http/routes/portal.ts)
+router.get('/me', portalAuthenticate, portalMeRoute);
+router.get('/wishlists', portalAuthenticate, portalWishlistsRoute);
+router.post('/wishes', portalAuthenticate, addPortalWishRoute);
+router.put('/wishes/:id', portalAuthenticate, updatePortalWishRoute);
+router.delete('/wishes/:id', portalAuthenticate, deletePortalWishRoute);
+router.get('/tree', portalAuthenticate, portalTreeRoute);
 
 // GET /api/portal/notification-prefs — guest's own notification preferences
 router.get('/notification-prefs', portalAuthenticate, async (req, res, next) => {

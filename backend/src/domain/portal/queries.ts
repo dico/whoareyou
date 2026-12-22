@@ -1,7 +1,8 @@
 // The family portal as the household's admins see it (/api/portal-admin): guests, share links
 // and the devices guests are signed in on. People show only when the admin may see them
 // (visibleContacts), so a sensitive person stays hidden outside sensitive mode. The guests'
-// own reads are in routes/portal.js.
+// own reads are in routes/portal.js, except /me (portalMe) and what the areas a right opens
+// read (gifts, relationships).
 import { db } from '../../db.js';
 import { config } from '../../config/index.js';
 import type {
@@ -12,13 +13,15 @@ import type {
   PortalAdminPerson as PortalPerson,
   PortalAdminSession as PortalSession,
   PortalAdminSessions as PortalSessions,
-  PortalAdminSettings as PortalSettings
+  PortalAdminSettings as PortalSettings,
+  PortalMe
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { getCountryForIp } from '../../services/geolocation.js';
 import { getSetting } from '../../utils/settings.js';
 import { requireAdmin } from '../auth/household.ts';
 import { visibleContacts } from '../contacts/access.ts';
+import { guestAccess, PORTAL_RIGHTS, rightsOf } from './access.ts';
 
 const iso = (d: Date | string) => new Date(d).toISOString();
 const isoOrNull = (d: Date | string | null) => (d === null ? null : iso(d));
@@ -60,6 +63,16 @@ export function linkContactIds(raw: unknown): number[] {
   }
 }
 
+/** GET /api/portal/me: the signed-in guest, and what they may do now (domain/portal/access.ts). */
+export async function portalMe(anyCtx: Ctx): Promise<PortalMe> {
+  const { ctx, rights } = await guestAccess(anyCtx);
+  const guest = (await db('portal_guests').where({ id: ctx.guestId }).first('uuid', 'display_name')) as {
+    uuid: string;
+    display_name: string;
+  };
+  return { guest: { uuid: guest.uuid, display_name: guest.display_name }, rights };
+}
+
 /** GET /api/portal-admin/settings */
 export async function portalSettings(anyCtx: Ctx): Promise<PortalSettings> {
   const ctx = await requireAdmin(anyCtx);
@@ -81,7 +94,7 @@ type GuestRow = {
   last_login_at: Date | string | null;
   created_at: Date | string;
   linked_contact_id: number | null;
-};
+} & Parameters<typeof rightsOf>[0];
 
 /** GET /api/portal-admin/guests: by name. */
 export async function portalGuests(anyCtx: Ctx): Promise<PortalGuests> {
@@ -98,7 +111,8 @@ export async function portalGuests(anyCtx: Ctx): Promise<PortalGuests> {
       'notifications_enabled',
       'last_login_at',
       'created_at',
-      'linked_contact_id'
+      'linked_contact_id',
+      ...PORTAL_RIGHTS
     )
     .orderBy('display_name')) as GuestRow[];
   if (!guests.length) return { guests: [] };
@@ -144,7 +158,8 @@ export async function portalGuests(anyCtx: Ctx): Promise<PortalGuests> {
           .filter((a) => a.portal_guest_id === g.id)
           .flatMap((a) => people.get(a.contact_id) ?? [])
           .sort((a, b) => a.name.localeCompare(b.name, 'nb')),
-        active_sessions: sessionCount.get(g.id) ?? 0
+        active_sessions: sessionCount.get(g.id) ?? 0,
+        rights: rightsOf(g)
       })
     )
   };

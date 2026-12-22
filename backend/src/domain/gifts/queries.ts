@@ -13,12 +13,15 @@ import type {
   GiftProductLink,
   Wishlist,
   WishlistDetail,
-  WishlistShareList
+  WishlistShareList,
+  PortalWishlists
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
-import { NotFoundError } from '../../platform/errors.ts';
+import { ForbiddenError, NotFoundError } from '../../platform/errors.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
-import { secretWishIds, selfContactId, visibleOrders, visibleProducts } from './access.ts';
+import { avatarColumn } from '../contacts/queries.ts';
+import { guestAccess, guestPeople } from '../portal/access.ts';
+import { guestWishes, secretWishIds, selfContactId, visibleOrders, visibleProducts } from './access.ts';
 
 // ── People on gifts and occasions ───────────────────────────────────────────
 
@@ -666,4 +669,148 @@ export async function listShares(anyCtx: Ctx): Promise<WishlistShareList> {
         .map(({ uuid, first_name, last_name }) => ({ uuid, first_name, last_name }))
     }))
   };
+}
+
+// ── The family portal ───────────────────────────────────────────────────────
+
+/** Each person's list as a share link shows it: their default one, else their first. */
+export async function defaultListIds(tenantId: number, contactIds: readonly number[]): Promise<Map<number, number>> {
+  if (!contactIds.length) return new Map();
+  const rows = (await db('gift_wishlists')
+    .where('tenant_id', tenantId)
+    .whereIn('contact_id', contactIds)
+    .orderBy([{ column: 'is_default', order: 'desc' }, { column: 'id' }])
+    .select('id', 'contact_id')) as { id: number; contact_id: number }[];
+  const lists = new Map<number, number>();
+  for (const r of rows) if (!lists.has(r.contact_id)) lists.set(r.contact_id, r.id);
+  return lists;
+}
+
+/**
+ * Whose lists a guest sees and which is their own (docs/portal.md «Ønskelister»): with
+ * see_wishlists their people's; with edit_own_wishes their own, which they may change. The
+ * person they are linked to is always their own list, also when they only see it, so a
+ * surprise for them never shows. 403 with neither right.
+ */
+export async function guestLists(anyCtx: Ctx) {
+  const access = await guestAccess(anyCtx);
+  const { rights, self } = access;
+  if (!rights.see_wishlists && !rights.edit_own_wishes) throw new ForbiddenError('Not allowed for this guest');
+  const people = rights.see_wishlists ? await guestPeople(access.ctx) : [];
+  const own = self !== null && (rights.edit_own_wishes || people.includes(self)) ? self : null;
+  const ids = own === null ? people : [own, ...people.filter((id) => id !== own)];
+  const lists = await defaultListIds(anyCtx.tenantId, ids);
+  const ownList = own === null ? null : (lists.get(own) ?? null);
+  return {
+    ...access,
+    people: ids,
+    own,
+    lists,
+    ownList,
+    others: [...lists.entries()].filter(([contact]) => contact !== own).map(([, list]) => list)
+  };
+}
+
+type GuestWishRow = {
+  id: number;
+  wishlist_id: number;
+  title: string;
+  notes: string | null;
+  product_uuid: string | null;
+  product_url: string | null;
+  product_image_url: string | null;
+  default_price: string | null;
+  product_description: string | null;
+};
+
+/** A product's picture as a guest may load it: its own upload, or a shop's address. */
+function guestImage(w: GuestWishRow): string | null {
+  const url = w.product_image_url;
+  if (!url) return null;
+  if (url.startsWith('/uploads/')) return w.product_uuid && url.startsWith(`/uploads/products/${w.product_uuid}/`) ? url : null;
+  return /^https?:\/\//i.test(url) ? url : null;
+}
+
+/**
+ * GET /api/portal/wishlists: the wishes a guest may see (guestWishes), with what a share link
+ * shows of each (routes/public-wishlists.js) and the wish's own note. Pictures are paths
+ * under /uploads (the portal's media cookie) or a shop's address.
+ */
+export async function guestWishlists(anyCtx: Ctx): Promise<PortalWishlists> {
+  const scope = await guestLists(anyCtx);
+  if (!scope.people.length) return { people: [] };
+  const [people, items] = await Promise.all([
+    db('contacts')
+      .whereIn('id', scope.people)
+      .select('id', 'uuid', 'first_name', 'last_name', avatarColumn()) as Promise<
+      { id: number; uuid: string; first_name: string; last_name: string | null; avatar: string | null }[]
+    >,
+    db('gift_wishlist_items')
+      .leftJoin('gift_products', 'gift_wishlist_items.product_id', 'gift_products.id')
+      .modify(guestWishes(anyCtx.tenantId, scope.others, scope.ownList))
+      .select(
+        'gift_wishlist_items.id',
+        'gift_wishlist_items.wishlist_id',
+        'gift_wishlist_items.title',
+        'gift_wishlist_items.notes',
+        'gift_products.uuid as product_uuid',
+        'gift_products.url as product_url',
+        'gift_products.image_url as product_image_url',
+        'gift_products.default_price',
+        'gift_products.description as product_description'
+      )
+      .orderBy([
+        { column: 'gift_wishlist_items.priority', order: 'desc' },
+        { column: 'gift_wishlist_items.id' }
+      ]) as Promise<GuestWishRow[]>
+  ]);
+  const byId = new Map(people.map((p) => [p.id, p]));
+  return {
+    people: scope.people.flatMap((id) => {
+      const p = byId.get(id);
+      if (!p) return [];
+      const list = scope.lists.get(id);
+      const own = id === scope.own;
+      return [
+        {
+          uuid: p.uuid,
+          first_name: p.first_name,
+          last_name: p.last_name,
+          avatar: p.avatar,
+          own,
+          editable: own && scope.rights.edit_own_wishes,
+          items: items
+            .filter((i) => list !== undefined && i.wishlist_id === list)
+            .map((i) => ({
+              id: i.id,
+              title: i.title,
+              description: i.notes || i.product_description || null,
+              notes: i.notes,
+              url: /^https?:\/\//i.test(i.product_url || '') ? i.product_url : null,
+              price: i.default_price,
+              image: guestImage(i)
+            }))
+        }
+      ];
+    })
+  };
+}
+
+/**
+ * Whether a portal guest may load a product's picture (/uploads/products/<uuid>/…): only one
+ * on a wish they see on the wishlists page.
+ */
+export async function guestMaySeeProduct(anyCtx: Ctx, productId: number): Promise<boolean> {
+  let scope;
+  try {
+    scope = await guestLists(anyCtx);
+  } catch (err) {
+    if (err instanceof ForbiddenError) return false;
+    throw err;
+  }
+  const row = (await db('gift_wishlist_items')
+    .where('gift_wishlist_items.product_id', productId)
+    .modify(guestWishes(anyCtx.tenantId, scope.others, scope.ownList))
+    .first('gift_wishlist_items.id')) as { id: number } | undefined;
+  return Boolean(row);
 }

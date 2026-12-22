@@ -3,6 +3,7 @@
 // The guests' own API is in portal.ts (docs/portal.md).
 import { z } from 'zod';
 import { Timestamp } from './common.ts';
+import { PortalRights } from './portal.ts';
 
 /** A person a guest is linked to or may see. */
 export const PortalAdminPerson = z.object({
@@ -45,7 +46,9 @@ export const PortalAdminGuest = z.object({
   /** The people whose shared posts the guest sees. */
   contacts: z.array(PortalAdminPerson),
   /** Devices signed in now. */
-  active_sessions: z.number().int()
+  active_sessions: z.number().int(),
+  /** What the guest may do («Hva kan gjesten gjøre»), as the admin set it. */
+  rights: PortalRights
 });
 export type PortalAdminGuest = z.infer<typeof PortalAdminGuest>;
 
@@ -79,7 +82,9 @@ export const PortalAdminGuestInput = z
     email,
     password: password.optional(),
     linked_contact_uuid: nullableUuid,
-    contact_uuids: uuids.default([])
+    contact_uuids: uuids.default([]),
+    /** Left out: the defaults (posts and comments on, the rest off). */
+    rights: PortalRights.partial().optional()
   })
   .refine((v) => !v.password || v.email, {
     path: ['email'],
@@ -96,7 +101,9 @@ export const PortalAdminGuestPatch = z.object({
   linked_contact_uuid: nullableUuid,
   contact_uuids: uuids.optional(),
   is_active: z.boolean().optional(),
-  notifications_enabled: z.boolean().optional()
+  notifications_enabled: z.boolean().optional(),
+  /** Only the rights sent change. */
+  rights: PortalRights.partial().optional()
 });
 export type PortalAdminGuestPatch = z.input<typeof PortalAdminGuestPatch>;
 export type PortalAdminGuestChanges = z.output<typeof PortalAdminGuestPatch>;

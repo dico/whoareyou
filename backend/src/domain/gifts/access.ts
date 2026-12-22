@@ -237,6 +237,43 @@ export async function secretRecipientRows(ctx: MemberCtx, selfId: number | null)
   return new Set(ids);
 }
 
+// ── Portal guests ───────────────────────────────────────────────────────────
+
+/**
+ * The wishes a portal guest sees (docs/portal.md «Ønskelister»), on gift_wishlist_items `t`.
+ * Never one kept for the household («Bare hjemme»). On `lists` (the default lists of the
+ * guest's people) only the open ones, as on a share link. On `ownList` (the guest's own) also
+ * those whose mark would give a surprise away, shown as open, as on a member's own list: marked
+ * by hand, or fulfilled by a gift whose occasion is not over. A gift the family got, one whose
+ * dated occasion is over, or an undated one that was given, is known to them, so that wish
+ * is gone.
+ */
+export function guestWishes(tenantId: number, lists: readonly number[], ownList: number | null, t = 'gift_wishlist_items') {
+  return (query: Knex.QueryBuilder) => {
+    query.where(`${t}.on_shared_links`, true).where((w) => {
+      w.where((open) => open.whereIn(`${t}.wishlist_id`, [...lists, ...(ownList === null ? [] : [ownList])]).where(`${t}.is_fulfilled`, false));
+      if (ownList === null) return;
+      w.orWhere((own) =>
+        own.where(`${t}.wishlist_id`, ownList).whereNotExists(
+          db('gift_orders as known')
+            .select(db.raw('1'))
+            .leftJoin('gift_events as known_event', 'known_event.id', 'known.event_id')
+            .whereRaw(`known.id = ${t}.fulfilled_by_order_id`)
+            .where('known.tenant_id', tenantId)
+            .where((revealed) =>
+              revealed
+                .where('known.order_type', 'incoming')
+                .orWhere((passed) =>
+                  passed.whereNotNull('known_event.event_date').where('known_event.event_date', '<', surpriseToday())
+                )
+                .orWhere((given) => given.where('known.status', 'given').whereNull('known_event.event_date'))
+            )
+        )
+      );
+    });
+  };
+}
+
 /**
  * Everything the surprise rule hides from the caller, for the export: gifts, products,
  * wish marks and the plan's rows about them. Empty for someone with no contact.

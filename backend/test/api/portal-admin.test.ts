@@ -101,6 +101,19 @@ describe('portal admin', () => {
       contacts: [{ uuid: ella, name: 'Ella' }]
     });
     expect(JSON.stringify(await guestsOf(admin))).not.toMatch(/password_hash|\$2[aby]\$/);
+    // «Hva kan gjesten gjøre»: posts and comments on, the rest off, and only what is sent changes
+    expect(guest?.rights).toEqual({ can_post: true, see_wishlists: false, edit_own_wishes: false, see_tree: false });
+    await as(admin)
+      .put(`/api/portal-admin/guests/${res.body.uuid}`)
+      .send({ rights: { see_tree: true, can_post: false } })
+      .expect(200);
+    const [changed] = (await guestsOf(admin)).filter((g) => g.uuid === res.body.uuid);
+    expect(changed?.rights).toEqual({ can_post: false, see_wishlists: false, edit_own_wishes: false, see_tree: true });
+    await as(admin)
+      .put(`/api/portal-admin/guests/${res.body.uuid}`)
+      .send({ rights: { see_tree: 'ja' } })
+      .expect(400);
+    await as(member).put(`/api/portal-admin/guests/${res.body.uuid}`).send({ rights: { see_tree: false } }).expect(403);
     // Another household sees none of it
     expect(await guestsOf(other)).toEqual([]);
   });

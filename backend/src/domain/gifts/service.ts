@@ -22,6 +22,8 @@ import type {
   GiftProductLinkInput,
   GiftProductPatch,
   GiftStatus,
+  PortalWishChanges,
+  PortalWishNew,
   ShopOrderInput,
   WishlistInput,
   WishlistItemInput,
@@ -29,14 +31,14 @@ import type {
   WishlistShareInput
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
-import { AppError, NotFoundError } from '../../platform/errors.ts';
+import { AppError, ForbiddenError, NotFoundError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
 import { hashShareToken } from '../../routes/public-wishlists.js';
 import { processImage } from '../../services/image.js';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
-import { secretWishIds, selfContactId, visibleOrders, visibleProducts } from './access.ts';
-import { findEvent, findProduct, findWishlist } from './queries.ts';
+import { guestWishes, secretWishIds, selfContactId, visibleOrders, visibleProducts } from './access.ts';
+import { findEvent, findProduct, findWishlist, guestLists } from './queries.ts';
 import { splitAmount } from './amount.ts';
 import { isPastIdea } from './recipients.ts';
 
@@ -686,6 +688,145 @@ export async function deleteWish(anyCtx: Ctx, wishlistUuid: string, id: number):
   await withTx(ctx, async (tx, emit) => {
     await tx('gift_wishlist_items').where({ id, wishlist_id: list.id }).del();
     emit('gift.wishlist.changed', { uuid: wishlistUuid, contact });
+  });
+}
+
+// ── A portal guest's own wishes (edit_own_wishes) ───────────────────────────
+// The guest keeps the list of the person they are linked to, and no other (docs/portal.md
+// «Ønskelister»). They change only the wishes they see there (guestWishes), and only title,
+// note and link. A wish they add gets a product of its own, never one the family has by that
+// name: that one could be a surprise for them. A link changes the wish's product only while
+// nothing else uses it; otherwise the wish gets a new product, so a guest never changes a
+// product the family uses.
+
+type GuestList = { id: number | null; uuid: string | null; contactId: number; contact: string };
+
+/** The guest's own list (no id while they have none); 403 without the right. */
+async function guestOwnList(anyCtx: Ctx): Promise<GuestList> {
+  const scope = await guestLists(anyCtx);
+  if (!scope.rights.edit_own_wishes || scope.own === null) throw new ForbiddenError('Not allowed for this guest');
+  const contact = await contactUuidOf(scope.own);
+  const list = scope.ownList
+    ? ((await db('gift_wishlists').where({ id: scope.ownList }).first('id', 'uuid')) as { id: number; uuid: string })
+    : null;
+  return { id: list?.id ?? null, uuid: list?.uuid ?? null, contactId: scope.own, contact };
+}
+
+type GuestWish = { id: number; title: string; product_id: number | null };
+
+/** A wish the guest sees on their own list, and the list; 404 when it is not there. */
+async function guestOwnWish(anyCtx: Ctx, id: number): Promise<{ list: { uuid: string; contact: string }; wish: GuestWish }> {
+  const list = await guestOwnList(anyCtx);
+  const wish =
+    list.id === null
+      ? undefined
+      : ((await db('gift_wishlist_items')
+          .where('gift_wishlist_items.id', id)
+          .modify(guestWishes(anyCtx.tenantId, [], list.id))
+          .first('gift_wishlist_items.id', 'gift_wishlist_items.title', 'gift_wishlist_items.product_id')) as
+          | GuestWish
+          | undefined);
+  if (!wish || list.uuid === null) throw new NotFoundError('Wish not found');
+  return { list: { uuid: list.uuid, contact: list.contact }, wish };
+}
+
+/** A product used by this wish and nothing else (no other wish, no gift). */
+async function onlyThisWish(tx: Tx, wish: GuestWish): Promise<boolean> {
+  if (wish.product_id === null) return false;
+  const [otherWish, gift] = await Promise.all([
+    tx('gift_wishlist_items').where('product_id', wish.product_id).whereNot('id', wish.id).first('id'),
+    tx('gift_orders').where('product_id', wish.product_id).first('id')
+  ]);
+  return !otherWish && !gift;
+}
+
+async function guestProduct(ctx: Ctx, tx: Tx, name: string, url: string | null): Promise<number> {
+  const [id] = (await tx('gift_products').insert({
+    uuid: uuidv4(),
+    tenant_id: ctx.tenantId,
+    name,
+    url,
+    currency_code: 'NOK',
+    is_amount: false,
+    created_by: null
+  })) as [number];
+  return id;
+}
+
+/** POST /api/portal/wishes: a wish on the guest's own list, shown on share links too. */
+export async function addGuestWish(anyCtx: Ctx, input: PortalWishNew): Promise<{ id: number }> {
+  const list = await guestOwnList(anyCtx);
+  return withTx(anyCtx, async (tx, emit) => {
+    // The first wish makes the list, as «Legg til ønske» does in the app
+    let listId = list.id;
+    let listUuid = list.uuid;
+    if (listId === null || listUuid === null) {
+      listUuid = uuidv4();
+      [listId] = (await tx('gift_wishlists').insert({
+        uuid: listUuid,
+        tenant_id: anyCtx.tenantId,
+        contact_id: list.contactId,
+        name: input.list_name ?? 'Ønskeliste',
+        is_default: true,
+        created_by: null
+      })) as [number];
+    }
+    const productId = await guestProduct(anyCtx, tx, input.title, input.url ?? null);
+    const [id] = (await tx('gift_wishlist_items').insert({
+      wishlist_id: listId,
+      product_id: productId,
+      title: input.title,
+      priority: 0,
+      notes: input.notes ?? null,
+      on_shared_links: true,
+      created_by: null
+    })) as [number];
+    emit('gift.wishlist.changed', { uuid: listUuid, contact: list.contact });
+    return { id };
+  });
+}
+
+/** PUT /api/portal/wishes/:id: title, note and link of a wish on the guest's own list. */
+export async function updateGuestWish(anyCtx: Ctx, id: number, patch: PortalWishChanges): Promise<void> {
+  const { list, wish } = await guestOwnWish(anyCtx, id);
+  const changes: Record<string, unknown> = {};
+  if (patch.title !== undefined) changes.title = patch.title;
+  if (patch.notes !== undefined) changes.notes = patch.notes;
+  await withTx(anyCtx, async (tx, emit) => {
+    if (patch.url !== undefined || patch.title !== undefined) {
+      const product = wish.product_id
+        ? ((await tx('gift_products').where({ id: wish.product_id }).first('name', 'url')) as
+            | { name: string; url: string | null }
+            | undefined)
+        : undefined;
+      const name = patch.title ?? product?.name ?? wish.title;
+      const url = patch.url !== undefined ? patch.url : (product?.url ?? null);
+      if (product && (await onlyThisWish(tx, wish))) {
+        await tx('gift_products').where({ id: wish.product_id }).update({ name, url });
+      } else if (patch.url !== undefined) {
+        changes.product_id = await guestProduct(anyCtx, tx, name, url);
+      }
+    }
+    if (Object.keys(changes).length) await tx('gift_wishlist_items').where({ id: wish.id }).update(changes);
+    emit('gift.wishlist.changed', { uuid: list.uuid, contact: list.contact });
+  });
+}
+
+/** DELETE /api/portal/wishes/:id, with its product when nothing else uses it. */
+export async function deleteGuestWish(anyCtx: Ctx, id: number): Promise<void> {
+  const { list, wish } = await guestOwnWish(anyCtx, id);
+  await withTx(anyCtx, async (tx, emit) => {
+    // A product a guest made for this wish alone goes with it; the family's stay.
+    const guestMade =
+      wish.product_id !== null &&
+      (await onlyThisWish(tx, wish)) &&
+      Boolean(await tx('gift_products').where({ id: wish.product_id }).whereNull('created_by').first('id'));
+    await tx('gift_wishlist_items').where({ id: wish.id }).del();
+    if (guestMade) {
+      await tx('gift_product_links').where({ product_id: wish.product_id }).del();
+      await tx('gift_products').where({ id: wish.product_id }).del();
+    }
+    emit('gift.wishlist.changed', { uuid: list.uuid, contact: list.contact });
   });
 }
 

@@ -115,11 +115,11 @@ Note: `post_media` includes `taken_at`, `latitude`, `longitude` for EXIF metadat
 |-------|---------|
 | `gift_events` | Events (Christmas, birthday, etc.) with auto-fill. `directions` enum (`both`/`incoming`/`outgoing`) controls which gift tabs the event shows — defaults to `incoming` for wedding/birthday and `both` for christmas/other. Legacy `honoree_contact_id` is kept in sync with the first row from `gift_event_honorees` for backwards compatibility. |
 | `gift_event_honorees` | Junction table mapping events to one or more honoree contacts. Used for weddings (bride+groom), joint birthdays, anniversaries. `position` controls display order. |
-| `gift_products` | Reusable product catalog with URL scraping. `is_amount`: money or a gift card, each gift has its own amount ([gifts.md](gifts.md#concepts), migration 126) |
+| `gift_products` | Reusable product catalog with URL scraping. `is_amount`: money or a gift card, each gift has its own amount ([gifts.md](gifts.md#concepts), migration 126). `created_by` is empty on a product a portal guest's wish made (migration 128) |
 | `gift_product_links` | Store links per product, after the product's own link (`gift_products.url`), in `position` order (migration 125) |
 | `gift_orders` | Gift registrations (from → to, status lifecycle) |
 | `gift_order_participants` | Multi-sender/receiver per gift. Each row has either `contact_id` OR `company_id` set (never both), so a gift can come from/go to a person or a group (e.g. "Fra jobben"). |
-| `gift_wishlists` | Wishlists per family member |
+| `gift_wishlists` | Wishlists per family member. `created_by` is empty on a list a portal guest's first wish made (migration 128) |
 | `api_tokens` | API tokens for AI agents: `token_hash` (SHA-256), `token_prefix`, `scope` (read/write), `expires_at`, `revoked_at`, usage (`last_used_at`, `last_used_ip`, `request_count`) — migration 087 |
 | `wishlist_shares` | Public wishlist share links (`token`, `token_hash`; `note`: who got it, members only, not on the public page) — migrations 086, 123 |
 | `wishlist_share_contacts` | Which contacts a share link covers (one person or the whole family) |
@@ -135,7 +135,7 @@ Note: `post_media` includes `taken_at`, `latitude`, `longitude` for EXIF metadat
 
 | Table | Purpose |
 |-------|---------|
-| `portal_guests` | Guest accounts (separate from users) |
+| `portal_guests` | Guest accounts (separate from users). `can_post`, `see_wishlists`, `edit_own_wishes`, `see_tree`: what the guest may do ([portal.md](portal.md#rights-per-guest), migration 128) |
 | `portal_guest_contacts` | Which contacts a guest can see |
 | `portal_share_links` | Token-based shareable URLs |
 | `portal_sessions` | Guest login sessions |

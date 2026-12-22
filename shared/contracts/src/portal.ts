@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { Timestamp } from "./common.ts";
+import { OptionalText } from "./contacts.ts";
+import { PublicWish, PublicWishPerson, ShopUrl } from "./gifts.ts";
 
 // The family portal for guests (backend/src/routes/portal.js, docs/portal.md): grandparents
 // and the like, signed in with an e-mail and password or a share link, see the shared posts
@@ -36,8 +38,28 @@ export const PortalSignedIn = z.object({
 });
 export type PortalSignedIn = z.infer<typeof PortalSignedIn>;
 
-/** GET /api/portal/me. */
-export const PortalMe = z.object({ guest: PortalSelf });
+/**
+ * What a guest may do besides reading the posts about their people (docs/portal.md «Rights
+ * per guest»), set by the household's admin. The API refuses what is off (403).
+ */
+export const PortalRights = z.object({
+  /** Write posts and comments (on by default). Hearts are always allowed. */
+  can_post: z.boolean(),
+  /** See the wishlists of the people they may see (Ønskelister). */
+  see_wishlists: z.boolean(),
+  /** Add, change and remove wishes on their own list (needs the guest linked to a person). */
+  edit_own_wishes: z.boolean(),
+  /** See the family tree around their people (Slektstre). */
+  see_tree: z.boolean(),
+});
+export type PortalRights = z.infer<typeof PortalRights>;
+export type PortalRight = keyof PortalRights;
+
+/**
+ * GET /api/portal/me. `rights` are what the guest may do now: edit_own_wishes is off while
+ * the guest is not linked to a person (or the person is sensitive), whatever the admin set.
+ */
+export const PortalMe = z.object({ guest: PortalSelf, rights: PortalRights });
 export type PortalMe = z.infer<typeof PortalMe>;
 
 /**
@@ -182,3 +204,76 @@ export const PortalReaction = z.object({
   reaction_names: z.array(z.string()),
 });
 export type PortalReaction = z.infer<typeof PortalReaction>;
+
+// ── Wishlists (see_wishlists, edit_own_wishes) ─────────────────────────────
+
+/**
+ * A wish as a guest sees it: what a share link shows (PublicWish), and the wish's own note
+ * (`notes`), which the guest changes on their own list. `image` is a path under /uploads or
+ * a shop's address.
+ */
+export const PortalWish = PublicWish.extend({ notes: z.string().nullable() });
+export type PortalWish = z.infer<typeof PortalWish>;
+
+/**
+ * Whose list it is. `own`: the guest's own (the person they are linked to), where a wish
+ * bought as a surprise still shows as open; `editable`: they may change it (edit_own_wishes).
+ */
+export const PortalWishPerson = PublicWishPerson.extend({
+  uuid: z.string(),
+  own: z.boolean(),
+  editable: z.boolean(),
+  items: z.array(PortalWish),
+});
+export type PortalWishPerson = z.infer<typeof PortalWishPerson>;
+
+/** GET /api/portal/wishlists: the guest's own list first, then their people by first name. */
+export const PortalWishlists = z.object({ people: z.array(PortalWishPerson) });
+export type PortalWishlists = z.infer<typeof PortalWishlists>;
+
+/** POST /api/portal/wishes: a wish on the guest's own list. `list_name` names a new list. */
+export const PortalWishInput = z.object({
+  title: z.string().trim().min(1).max(300),
+  notes: OptionalText(65_000).optional(),
+  url: ShopUrl.optional(),
+  list_name: z.string().trim().min(1).max(200).optional(),
+});
+export type PortalWishInput = z.input<typeof PortalWishInput>;
+export type PortalWishNew = z.output<typeof PortalWishInput>;
+
+/** PUT /api/portal/wishes/:id: only what is sent changes. */
+export const PortalWishPatch = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  notes: OptionalText(65_000).optional(),
+  url: ShopUrl.optional(),
+});
+export type PortalWishPatch = z.input<typeof PortalWishPatch>;
+export type PortalWishChanges = z.output<typeof PortalWishPatch>;
+
+export const PortalWishCreated = z.object({ id: z.number().int() });
+export type PortalWishCreated = z.infer<typeof PortalWishCreated>;
+
+// ── Family tree (see_tree) ─────────────────────────────────────────────────
+
+/**
+ * One relationship in the guest's tree: b is a's `type` (parent, stepparent, grandparent,
+ * sibling, or a partner that has not ended).
+ */
+export const PortalTreeLink = z.object({
+  a: z.string(),
+  b: z.string(),
+  type: z.string(),
+});
+export type PortalTreeLink = z.infer<typeof PortalTreeLink>;
+
+/**
+ * GET /api/portal/tree: the guest's people (`center`, by first name) and their closest
+ * family (parents, grandparents, siblings, partners, children), names and pictures only,
+ * never a sensitive or private person, and the relationships between them.
+ */
+export const PortalTree = z.object({
+  center: z.array(z.string()),
+  people: z.array(PortalContact),
+  relationships: z.array(PortalTreeLink),
+});
+export type PortalTree = z.infer<typeof PortalTree>;

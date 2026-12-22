@@ -12,7 +12,8 @@ import type {
   PortalAdminGuestContacts,
   PortalAdminGuestNew,
   PortalAdminLinkCreated,
-  PortalAdminLinkNew
+  PortalAdminLinkNew,
+  PortalRights
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError, ValidationError } from '../../platform/errors.ts';
@@ -21,6 +22,7 @@ import { hashPassword } from '../../utils/passwords.js';
 import { requireAdmin } from '../auth/household.ts';
 import type { UserCtx } from '../auth/account.ts';
 import { visibleContacts } from '../contacts/access.ts';
+import { PORTAL_RIGHTS } from './access.ts';
 import { linkContactIds } from './queries.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -103,6 +105,15 @@ async function setGuestContacts(ctx: UserCtx, tx: Knex, guestId: number, uuids: 
   if (rows.length) await tx('portal_guest_contacts').insert(rows);
 }
 
+/** The rights that were sent, as columns of portal_guests («Hva kan gjesten gjøre»). */
+function rightChanges(rights: Partial<PortalRights> | undefined): Partial<PortalRights> {
+  const out: Partial<PortalRights> = {};
+  for (const right of PORTAL_RIGHTS) {
+    if (rights?.[right] !== undefined) out[right] = rights[right];
+  }
+  return out;
+}
+
 async function endSessions(tx: Knex, guestId: number): Promise<void> {
   await tx('portal_sessions').where({ portal_guest_id: guestId, is_active: true }).update({ is_active: false });
 }
@@ -126,7 +137,8 @@ export async function createGuest(anyCtx: Ctx, input: PortalAdminGuestNew): Prom
       password_hash: passwordHash,
       linked_contact_id: linked ?? null,
       is_active: true,
-      created_by: ctx.userId
+      created_by: ctx.userId,
+      ...rightChanges(input.rights)
     })) as number[];
     await setGuestContacts(ctx, tx, guestId as number, input.contact_uuids ?? []);
   });
@@ -158,6 +170,7 @@ export async function updateGuest(anyCtx: Ctx, uuid: string, input: PortalAdminG
   }
   if (input.is_active !== undefined) changes.is_active = input.is_active;
   if (input.notifications_enabled !== undefined) changes.notifications_enabled = input.notifications_enabled;
+  Object.assign(changes, rightChanges(input.rights));
 
   await withTx(ctx, async (tx) => {
     if (Object.keys(changes).length) await tx('portal_guests').where({ id: guest.id }).update(changes);

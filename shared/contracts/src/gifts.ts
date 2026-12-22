@@ -197,7 +197,7 @@ const withScheme = (s: string) => (/^[a-z][a-z0-9+-]*:/i.test(s) ? s : `https://
  * A link to a shop or a product page, which others open: http(s) only (javascript: and
  * the like are refused, 400). Empty is none.
  */
-const ShopUrl = OptionalText(2048)
+export const ShopUrl = OptionalText(2048)
   .transform((s) => (s ? withScheme(s) : null))
   .refine((s) => s === null || isWebUrl(s), 'Not a web address');
 

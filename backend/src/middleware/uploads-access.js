@@ -6,6 +6,7 @@ import { db } from '../db.js';
 import { filterVisiblePosts } from '../utils/visibility.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { selfContactId, visibleOrders } from '../domain/gifts/access.ts';
+import { guestMaySeeProduct } from '../domain/gifts/queries.ts';
 
 const TABLE = {
   contacts: 'contacts',
@@ -47,6 +48,11 @@ export async function uploadsAccess(req, res, next) {
         .modify(visibleOrders(ctx, await selfContactId(ctx)))
         .first('gift_orders.id');
       if (!visible) return denied(res);
+    }
+    // A product's picture: for a portal guest only on a wish they see (Ønskelister,
+    // domain/gifts/queries.ts guestMaySeeProduct), never the family's other products.
+    if (type === 'products' && req.portal && !(await guestMaySeeProduct(ctxFromRequest(req), record.id))) {
+      return denied(res);
     }
     // Portal guests: verify the file belongs to an allowed contact
     // Allow thumbnail avatars for all tenant contacts (needed for comment/reaction avatars)

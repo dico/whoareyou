@@ -56,7 +56,11 @@ The data and `/api/portal-admin` stay. Architecture: [portal.md](portal.md).
 - **Access:**
   - Every portal query filters by `contactIds`, and only `shared`, non-sensitive posts.
   - Tagged and subject contacts are filtered to the accessible ones.
-  - Media is checked against `contactIds`.
+  - Media is checked against `contactIds`. A product's picture only for a wish the guest sees on Ønskelister.
+- **Rights per guest** (`can_post`, `see_wishlists`, `edit_own_wishes`, `see_tree`; [portal.md](portal.md#rights-per-guest)): read from the database on every request in `domain/portal/access.ts`, and checked by the service that does the work, so what is off answers 403 whatever the page shows.
+  - **Wishlists** keep the share link's rules: open wishes only, never «Bare hjemme», no buyer and no fulfilled mark. On the guest's own list a wish bought as a surprise still shows as open until its occasion is over, so the guest never learns what is coming.
+  - **Own wishes** change only the list of the person the guest is linked to, and never a product the family uses: a guest's wish gets a product of its own.
+  - **The family tree** holds names and pictures only, of the guest's people and their closest family; never a sensitive person, and nobody private besides the guest's own people.
 - **Share links:** 48 random bytes (SHA-256), with a set expiry (30 d, 90 d, 1 year, never). They are revocable, and each use creates a fresh ephemeral guest session.
 - **Switches:** `system_settings.portal_enabled` (system admin) and `tenants.portal_enabled` (household admin), both checked on every request.
 - **Sessions** are visible to admins and revocable. Deactivating a guest revokes all of their sessions.

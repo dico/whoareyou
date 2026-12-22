@@ -127,6 +127,7 @@ A gift opens in the right panel together with its product (`ProductPeek` with `p
   - You choose whose lists to share, and can add a note («Delt med bestemor») that only the household sees.
   - Anyone in the household can stop sharing.
   - The public page is read-only: no fulfilled wishes, only the product's own picture, `noindex` and `no-referrer`.
+- **In the family portal** a guest may see their people's lists, drawn as the share page draws them, and keep their own list (rights per guest, [portal.md](portal.md#rights-per-guest)). A wish a guest adds has `created_by` empty and a product of its own.
 
 ## The person page's gift card
 
