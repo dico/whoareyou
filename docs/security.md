@@ -4,9 +4,9 @@ The index. Read only the file for what you touch. For reporting a vulnerability,
 
 | File | Sections |
 | --- | --- |
-| [security-auth.md](security-auth.md) | Login, JWT, Session cookie (`way_refresh`, `way_media`), Sessions (incl. «Logg ut alle»), Login history, Two-factor, E-mail login code, Passkeys, Forgotten password, Who can sign in, Member invitation, Several households, System administration, API tokens |
+| [security-auth.md](security-auth.md) | Login, JWT, Session cookie (`way_refresh`, `way_media`), Sessions (incl. «Logg ut alle»), Login history, Two-factor, E-mail login code, Passkeys, Forgotten password, Who can sign in, Member invitation, Several households, System administration, API tokens, Security alerts |
 | [security-access.md](security-access.md) | Tenant isolation, Visibility, Visibility circles, Sensitive content mode, Roles and permissions (incl. changing a post), The bin, Gifts are secret from their recipients |
-| [security-network.md](security-network.md) | Client IP, IP and country whitelists, Trusted networks, Rate limits, HTTP headers and CSP, Uploads, Fetching remote pages (SSRF), Links from users (and CSV) |
+| [security-network.md](security-network.md) | Client IP, IP and country whitelists, Country lookups (local DB-IP file), Trusted networks, Rate limits, HTTP headers and CSP, Uploads, Fetching remote pages (SSRF), Links from users (and CSV) |
 | [security-public.md](security-public.md) | Wishlist share links, Signage, Family portal, Web Push |
 | [security-model.md](security-model.md) | Users and trust boundaries, Public by design, Accepted risks (the owner's decisions) |
 
@@ -52,6 +52,19 @@ Security events go to `audit_log` through `utils/audit.js`.
 | `activity.write`, `request.denied` | Every write by a signed-in person (method, path shape, status), and every 403 |
 
 **Not logged:** the content before and after a change (`activity.write` has the path, not the data), and who fetched an info screen's feed. See [todo.md](todo.md).
+
+## Access log
+
+What was read, and by whom (S-10): every call under `/api` with a login, an AI token or a portal guest gives one row in `access_log`. Written by `http/access-log.ts` (the middleware, mounted before the routers) and `platform/access-log.ts` (the table's owner).
+
+- **A row** has the time, the household, who (`user_id`; with an AI token also `api_token_id`, and the token's user as `user_id`; `portal_guest_id` for the portal), the method, the route's pattern with the router's base (`/api/contacts/:uuid`, from Express's `req.route`; the address's shape when no route answered), the ids in the address (`params`), the status, the row count of a list (an array, a `total`, or an object's one array; otherwise empty), the IP, the country (looked up when the row is written, [security-network.md](security-network.md)) and the browser (shortened as in the sessions list).
+- **Never** the body, and never the query string.
+- **Never slows a request.** Rows wait in memory and are inserted in batches (200 rows, or 5 seconds after the first), fire and forget like the audit log. A failed insert loses that batch and says so on stderr; a restart loses at most the last few seconds.
+- **Left out:** `/api/health*` and calls without a login (nothing to tie them to); `/api/events`, the realtime stream, which carries no data (the refetches it causes are logged); files under `/uploads` and the info screen's pictures, since a page loads dozens and the call that listed them (the post, the album) is logged already.
+- **Kept 12 months.** The `access-log.cleanup` job (hourly, `jobs.ts`) deletes older rows, 5,000 at a time. No foreign keys: rows outlive the accounts, tokens and households they name, and keep their ids.
+- **Volume:** one row per API call, a few thousand a day for a family (dev saw 300–2,700 calls a day), about 150 bytes a row with its indexes: some hundred MB a year at most. Not in the backup (`LEFT_OUT` in `domain/export/tables.ts`).
+- **Who reads it:** a system admin for any account, AI token or guest (Systemadministrasjon → Logg → «Hva ble lest», `GET /api/system/access-log`), a household admin for their own household (Husstand → Sikkerhet → «Hva ble lest», `GET /api/auth/tenant/access-log`). Pick who and a period (days, both included); the app saves the rows as CSV. An account's rows include its AI tokens' calls, with the token named. At most 50,000 rows per download.
+- **For the alerts:** `readsSince(reader, since)` and `readersSince(since, minObjects)` in `platform/access-log.ts` count successful reads (GET below 400) and the objects they returned (a list's rows, else one).
 
 ## Public by design and accepted risks
 

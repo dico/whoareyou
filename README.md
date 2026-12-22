@@ -95,7 +95,7 @@ Developer documentation is in the [docs/](docs/) folder:
 - [Design Guidelines](docs/design.md) — UI rules (Norwegian)
 - [Testing](docs/testing.md) — unit, API and browser tests
 - [Security](docs/security.md) — auth flow, IP security, audits
-- [Integrations](docs/integrations.md) — MomentGarden, SMTP, geolocation
+- [Integrations](docs/integrations.md) — MomentGarden, SMTP, DB-IP country lookups
 - [Family Portal](docs/portal.md) — portal architecture
 
 ## License

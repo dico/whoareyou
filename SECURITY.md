@@ -6,7 +6,7 @@ WhoareYou is designed for self-hosting on private networks. Security is layered:
 
 1. **Authentication** — bcrypt passwords, short-lived JWTs (15 min) kept in memory, refresh tokens (30 days) in an httpOnly cookie
 2. **Two-factor** — TOTP with backup codes, or passwordless passkeys (WebAuthn)
-3. **IP security** — IP whitelist and country whitelist (via ipgeolocation.io) for every request to the app
+3. **IP security** — IP whitelist and country whitelist (countries from a local DB-IP Lite file, so no address is sent out) for every request to the app
 4. **Tenant isolation** — every query scoped by `tenant_id` via middleware
 5. **Portal isolation** — guest users in separate table with contactIds-only access
 
@@ -64,7 +64,7 @@ The following assessment was performed by Claude (AI) based on a review of the a
 
 - Does not phone home or send telemetry
 - Does not require external API keys (geocoding uses free Nominatim)
-- ipgeolocation.io integration is optional (requires user-provided API key)
+- Fetches DB-IP's free country database once a month (download.db-ip.com); no address is sent there
 - Does not store analytics or tracking data
 - Does not include advertising or third-party scripts
 

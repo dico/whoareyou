@@ -42,6 +42,31 @@ describe('describeNotification', () => {
     expect(describeNotification(n('reminder', 'Ring tannlegen', '')).text).toBe('Ring tannlegen');
   });
 
+  it('puts a security alert into words, with the country by name', () => {
+    expect(
+      describeNotification(
+        n(
+          'security',
+          'new_country',
+          JSON.stringify({ target: 'Kari', country: 'SE', ip: '198.51.100.7' })
+        )
+      ).text
+    ).toBe(
+      'Sikkerhet: Kari logget inn fra Sverige (198.51.100.7), et land kontoen ikke har brukt før'
+    );
+    expect(
+      describeNotification(
+        n('security', 'api_token', JSON.stringify({ who: 'Ola', name: 'Agent' }))
+      ).text
+    ).toBe('Sikkerhet: Ola lagde en ny AI-nøkkel, «Agent»');
+    expect(describeNotification(n('security', 'large_export', '{"who":"Ola","full":1}')).text).toBe(
+      'Sikkerhet: Ola lastet ned alle husstandens data, med bilder'
+    );
+    expect(describeNotification(n('security', 'something_new', 'not json')).text).toBe(
+      'Sikkerhetsvarsel'
+    );
+  });
+
   it('has no picture when the post has none', () => {
     expect(describeNotification(n('family_post', 'Kari', 'p1||Hei')).thumb).toBeNull();
   });

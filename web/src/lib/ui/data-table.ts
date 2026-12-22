@@ -310,6 +310,15 @@ export function toCsv(header: readonly string[], lines: readonly (readonly strin
   return '﻿' + [header, ...lines].map((row) => row.map(csvCell).join(';')).join('\r\n');
 }
 
+/** Saves the CSV as «<fileName>.csv» (characters a file name can't hold become -). */
+export function downloadCsv(fileName: string, csv: string) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  link.download = `${fileName.replace(/[\\/:*?"<>|]+/g, '-')}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 /** The widths someone dragged, kept per table in localStorage. */
 export function loadWidths(storageKey: string | undefined): Record<string, number> {
   if (!storageKey) return {};

@@ -30,3 +30,4 @@ export * from './media.ts';
 export * from './photos.ts';
 export * from './profile-links.ts';
 export * from './extension.ts';
+export * from './access-log.ts';

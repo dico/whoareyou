@@ -1,6 +1,7 @@
 <!--
   Systemadministrasjon (system admins only; the server says no to others): every household
-  (new, new password, delete), the log (who signed in, from where, what they did), the
+  (new, new password, delete), the log (who signed in, from where, what they did, and what
+  one account or AI key read as CSV), the
   sign-in options, e-mail (SMTP), who may reach the app
   at all (IP and country), and what the app reports to Pulse (Overvåking). One tab each (?tab=), as Opprydding.
 -->
@@ -9,6 +10,7 @@
   import Server from '@lucide/svelte/icons/server';
   import { page } from '$app/state';
   import { meQuery } from '#lib/api/queries/auth.ts';
+  import AccessLogExport from '#lib/domain/AccessLogExport.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
   import {
     isSystemAdmin,
@@ -56,6 +58,7 @@
       {#if tab === 'households'}
         <SystemHouseholds />
       {:else if tab === 'log'}
+        <AccessLogExport scope="system" />
         <SystemLog />
       {:else if tab === 'signIn'}
         <SystemSignIn />

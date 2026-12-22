@@ -16,7 +16,7 @@ import type {
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
-import { getCountryForIp } from '../../services/geolocation.js';
+import { countryCodeOf } from '../../platform/geoip.ts';
 import { requireUser, type UserCtx } from './account.ts';
 
 /**
@@ -167,33 +167,22 @@ export async function householdSessions(anyCtx: Ctx, currentSessionId: string | 
     )
     .orderBy('sessions.last_activity_at', 'desc')) as SessionRow[];
 
-  const sessions = await Promise.all(
-    rows.map(async (s): Promise<HouseholdSession> => {
-      let country_code: string | null = null;
-      if (s.ip_address) {
-        try {
-          const cc = (await getCountryForIp(s.ip_address)) as string | null;
-          if (cc && cc.length === 2) country_code = cc;
-        } catch {
-          // No country without geolocation.
-        }
+  const sessions = rows.map(
+    (s): HouseholdSession => ({
+      uuid: s.uuid,
+      device_label: s.device_label,
+      ip_address: s.ip_address,
+      last_activity_at: s.last_activity_at === null ? null : iso(s.last_activity_at),
+      created_at: iso(s.created_at),
+      is_current: s.uuid === currentSessionId,
+      country_code: countryCodeOf(s.ip_address),
+      user: {
+        first_name: s.contact_first || s.first_name,
+        last_name: s.contact_last || s.last_name,
+        email: s.email,
+        avatar: s.avatar,
+        contact_uuid: s.contact_uuid
       }
-      return {
-        uuid: s.uuid,
-        device_label: s.device_label,
-        ip_address: s.ip_address,
-        last_activity_at: s.last_activity_at === null ? null : iso(s.last_activity_at),
-        created_at: iso(s.created_at),
-        is_current: s.uuid === currentSessionId,
-        country_code,
-        user: {
-          first_name: s.contact_first || s.first_name,
-          last_name: s.contact_last || s.last_name,
-          email: s.email,
-          avatar: s.avatar,
-          contact_uuid: s.contact_uuid
-        }
-      };
     })
   );
   return { sessions };

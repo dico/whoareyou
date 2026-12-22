@@ -291,8 +291,11 @@ async function mayTakeOver(ctx: UserCtx, memberId: number): Promise<void> {
   }
 }
 
-/** What changed for the audit log (never the password itself). */
-export type MemberChanged = { userId: number; uuid: string; changed: string[] };
+/**
+ * What changed for the audit log (never the password itself). `role`: the new role here, when
+ * it changed (a new admin is a security alert, events/subscribers/security-alerts.ts).
+ */
+export type MemberChanged = { userId: number; uuid: string; changed: string[]; role?: string };
 
 /** Only the role and the linked person belong to the membership; the rest is the member's own. */
 const PER_HOUSEHOLD = new Set(['role', 'linked_contact_uuid']);
@@ -423,7 +426,8 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
   if (patch.password) changed.push('password');
   if (patch.reset_2fa) changed.push('reset_2fa');
   if (linkTo !== undefined) changed.push('linked_contact');
-  return { userId: member.id, uuid: member.uuid, changed };
+  const newRole = patch.role !== undefined && patch.role !== roleHere ? { role: patch.role } : {};
+  return { userId: member.id, uuid: member.uuid, changed, ...newRole };
 }
 
 // ── E-mail ──────────────────────────────────────────────────────────────────

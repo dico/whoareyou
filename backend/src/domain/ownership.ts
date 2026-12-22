@@ -81,6 +81,7 @@ export const OWNERS = {
   user_notification_prefs: 'domain/notifications',
   user_notification_overrides: 'domain/notifications',
   push_subscriptions: 'domain/notifications',
+  security_alerts: 'domain/notifications',
 
   // auth: accounts, tenants, sessions, passkeys, API tokens, invitations and permissions
   users: 'domain/auth',
@@ -105,8 +106,8 @@ export const OWNERS = {
 
   // infrastructure
   audit_log: 'platform',
+  access_log: 'platform',
   system_settings: 'platform',
-  ip_geo_cache: 'platform',
   idempotency_keys: 'platform'
 } as const satisfies Record<string, `domain/${string}` | 'platform'>;
 

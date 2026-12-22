@@ -69,7 +69,7 @@ export const AccountSession = z.object({
   last_activity_at: Timestamp.nullable(),
   created_at: Timestamp,
   is_current: z.boolean(),
-  /** Two letters, when geolocation is set up. */
+  /** Two letters, when the country database knows the address (not on the local network). */
   country_code: z.string().nullable()
 });
 export type AccountSession = z.infer<typeof AccountSession>;

@@ -1,7 +1,7 @@
 // Which addresses count as the local network, and so pass the country whitelist without a
 // lookup. Only private, loopback and link-local ranges; never a missing address.
 import { describe, expect, it } from 'vitest';
-import { isLocalIp } from '../../src/services/geolocation.js';
+import { isLocalIp } from '../../src/platform/geoip.ts';
 
 describe('isLocalIp', () => {
   it.each([

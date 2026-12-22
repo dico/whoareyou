@@ -44,7 +44,7 @@ Two export modes, for admins, under Innstillinger → Eksporter data (`/settings
 All export activity is logged in `export_log` table:
 - Logged at request start (status: started), updated through lifecycle
 - Status values: started → ready → downloaded (or failed)
-- Records: user, IP address, country (via ipgeolocation), type, encryption status, file size
+- Records: user, IP address, country (`countryCodeOf`, [security-network.md](security-network.md#country-lookups)), type, encryption status, file size
 - Visible to admins (audit trail)
 - Auto-cleanup of temp files older than 1 hour
 
@@ -164,5 +164,4 @@ Nested structure:
 - `push_subscriptions` — push keys belong to a browser
 - `notifications` — the list tells about changes; what it points at is in the backup
 - `system_settings` — the server's settings, shared by every household and holding its secrets
-- `ip_geo_cache` — a cache
 - `knex_migrations`, `knex_migrations_lock` — the schema's history; the manifest names the last migration

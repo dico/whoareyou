@@ -40,7 +40,7 @@
 - **API tokens for AI agents** (`way_…`): made by an admin, 1 h–7 days, read or write, never DELETE, only seven areas, optionally locked to IP addresses, logged per request ([security-auth.md](security-auth.md#api-tokens-ai-agents)).
 - **Web Push**: VAPID keys in `system_settings`; payloads encrypted per subscription ([security-public.md](security-public.md#web-push)).
 - **Outgoing fetches** (link previews, shop pages, remote pictures) only to public addresses, checked on every connection ([security-network.md](security-network.md#fetching-remote-pages-and-pictures-ssrf)).
-- **ipgeolocation.io** (country whitelist) and **SMTP**: keys and passwords in `system_settings`, never sent back to the client.
+- **SMTP**: the password is in `system_settings`, never sent back to the client. Countries are looked up in a local file, so no address leaves the server ([security-network.md](security-network.md#country-lookups)).
 
 ## Incidents
 
@@ -50,6 +50,7 @@ Suspected break-in: follow the shared runbook, `Z:\homelab\app-standard\security
 - **AI tokens:** revoked under Innstillinger → AI-tilgang ([security-auth.md](security-auth.md#api-tokens-ai-agents)).
 - **Portal guests and shared links:** turned off per guest, wishlist link or info screen ([security-public.md](security-public.md)).
 - **Logs:** `audit_log` (logins, failures, blocks, token calls, writes, admin changes; system admins read it under Systemadministrasjon → Logg, each user their own sign-ins under Sikkerhet → Innlogginger), `export_log`, and the container's stdout (rate-limit refusals) through Pulse.
+- **What an attacker read:** `access_log`, one row per call by an account, AI token or portal guest, 12 months back. Download it as CSV per account, token or guest and period: Systemadministrasjon → Logg → «Hva ble lest» (every household), or Husstand → Sikkerhet → «Hva ble lest» (a household admin, their own). Directly in MySQL: `SELECT * FROM access_log WHERE user_id = ? AND created_at BETWEEN ? AND ?` ([security.md](security.md#access-log)).
 - **Lock everyone out:** set `login_ip_whitelist` in `system_settings` ([security-network.md](security-network.md#ip-and-country-whitelists)).
 - **Backups and restore tests** are Pulse's job, not the app's (S-17).
 
@@ -61,7 +62,7 @@ Secrets are never in git. Environment values live in the stack's settings in Pul
 |---|---|---|---|
 | `JWT_SECRET` | Pulse env | Generate a new one in Pulse (hex:32), deploy | Access tokens (15 min), media cookies and half-done 2FA steps stop. Refresh tokens are random values hashed in `sessions`, so devices get a new access token on their own. To throw everyone out as well: Systemadministrasjon → Innlogging → «Logg ut alle» |
 | `DB_PASSWORD` (and `DB_ROOT_PASSWORD` with `with-db`) | Pulse env | Set the new password in MySQL first (`ALTER USER`), then in Pulse, deploy | The app is down between the two steps |
-| SMTP password, ipgeolocation key | `system_settings` | System admin → Innstillinger, after changing it at the provider | None |
+| SMTP password | `system_settings` | System admin → Innstillinger, after changing it at the provider | None |
 | VAPID keys | `system_settings` (`vapid_*`) | Delete both rows and all `push_subscriptions`; the app makes new keys | Every device must turn push on again |
 | AI tokens, share links, portal and signage tokens | Database, as hashes | Revoke and make new ones in the app | The old link or token stops at once |
 | `PULSE_EVENTS_KEY` | Pulse env | New key in Pulse, deploy | None |

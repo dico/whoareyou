@@ -3,9 +3,8 @@
 // look. Read from audit_log (utils/audit.js; the writes come from http/activity-log.ts).
 // Also each user's own sign-ins (loginHistory), on their Sikkerhet page.
 //
-// - Countries come from ip_geo_cache, looked up (at most LOOKUPS per page) with the
-//   ipgeolocation.io key from «IP og land» when an address is not there yet. Without a key,
-//   only the local network is known.
+// - Countries come from the local country database (platform/geoip.ts). Without it, only the
+//   local network is known.
 // - Home is the country whitelist, else Norway: a sign-in or an AI request from elsewhere is
 //   marked, and listed under the flags.
 // - Details are filtered to plain facts (DETAIL_KEYS); a session's refresh token, or anything
@@ -22,14 +21,13 @@ import type {
 } from '../../contracts.ts';
 import { db } from '../../db.js';
 import type { Ctx } from '../../platform/ctx.ts';
-import { getCountryForIp, isLocalIp } from '../../services/geolocation.js';
+import { geoDbInfo, placeOf } from '../../platform/geoip.ts';
 import { parseDevice } from '../../utils/session.js';
 import { getSetting } from '../../utils/settings.js';
 import { requireUser } from './account.ts';
 import { requireSystemAdmin } from './system.ts';
 
 const PAGE = 50;
-const LOOKUPS = 15;
 const DAYS = 7;
 
 const DETAIL_KEYS = new Set([
@@ -170,34 +168,13 @@ export function deviceOf(userAgent: string | null): string | null {
   return userAgent.split(/[\s(]/)[0]?.slice(0, 60) || null;
 }
 
-/** Countries for addresses: the cache first, then up to `lookups` lookups. */
-async function placesFor(ips: Iterable<string>, lookups: number): Promise<Map<string, AuditEntry['place']>> {
-  const places = new Map<string, AuditEntry['place']>();
-  const unknown: string[] = [];
-  for (const ip of new Set(ips)) {
-    if (isLocalIp(ip)) places.set(ip, { local: true, country: null });
-    else unknown.push(ip);
-  }
-  if (!unknown.length) return places;
-  const cached = (await db('ip_geo_cache').whereIn('ip', unknown).select('ip', 'country_code')) as {
-    ip: string;
-    country_code: string | null;
-  }[];
-  for (const row of cached) places.set(row.ip, { local: false, country: row.country_code });
-  let left = lookups;
-  for (const ip of unknown) {
-    if (places.has(ip)) continue;
-    let country: string | null = null;
-    if (left > 0) {
-      left--;
-      country = ((await getCountryForIp(ip).catch(() => null)) as string | null) ?? null;
-    }
-    places.set(ip, { local: false, country: country === 'LOCAL' ? null : country });
-  }
-  return places;
+/** Where each address is (platform/geoip.ts). */
+function placesFor(ips: Iterable<string>): Map<string, AuditEntry['place']> {
+  return new Map([...new Set(ips)].map((ip) => [ip, placeOf(ip)]));
 }
 
-async function homeCountries(): Promise<string[]> {
+/** Countries that count as home: the country whitelist, else Norway. Also for the security alerts. */
+export async function homeCountries(): Promise<string[]> {
   const list = ((await getSetting('login_country_whitelist', '')) as string | null) ?? '';
   const codes = list
     .split(',')
@@ -256,10 +233,7 @@ async function summary(home: string[]): Promise<AuditSummary> {
     n: number | string;
     last_at: Date | string;
   }[];
-  const places = await placesFor(
-    byIp.map((r) => r.ip_address),
-    LOOKUPS
-  );
+  const places = placesFor(byIp.map((r) => r.ip_address));
   const perCountry = new Map<string, number>();
   for (const r of byIp) {
     const country = places.get(r.ip_address)?.country;
@@ -304,10 +278,7 @@ async function summary(home: string[]): Promise<AuditSummary> {
     n: number | string;
     last_at: Date | string;
   }[];
-  const failedPlaces = await placesFor(
-    failed.flatMap((r) => (r.ip_address ? [r.ip_address] : [])),
-    5
-  );
+  const failedPlaces = placesFor(failed.flatMap((r) => (r.ip_address ? [r.ip_address] : [])));
   for (const r of failed) {
     flag({
       kind: 'failed_logins',
@@ -355,10 +326,7 @@ async function summary(home: string[]): Promise<AuditSummary> {
     });
   }
   const blocked = await grouped('access.blocked', 'ip_address');
-  const blockedPlaces = await placesFor(
-    blocked.flatMap((r) => (typeof r.k === 'string' ? [r.k] : [])),
-    5
-  );
+  const blockedPlaces = placesFor(blocked.flatMap((r) => (typeof r.k === 'string' ? [r.k] : [])));
   for (const r of blocked) {
     const ip = typeof r.k === 'string' ? r.k : null;
     flag({
@@ -382,14 +350,13 @@ async function summary(home: string[]): Promise<AuditSummary> {
       .map(([country, count]) => ({ country, count }))
       .sort((a, b) => b.count - a.count),
     home,
-    geo: Boolean(await getSetting('ipgeo_api_key', '')),
+    geo: geoDbInfo().ready,
     flags: flags.sort((a, b) => b.last_at.localeCompare(a.last_at))
   };
 }
 
 const HISTORY = 30;
 const HISTORY_DAYS = 90;
-const HISTORY_LOOKUPS = 5;
 
 /**
  * GET /api/auth/login-history (Innstillinger → Sikkerhet): the user's own sign-ins and failed
@@ -408,10 +375,7 @@ export async function loginHistory(anyCtx: Ctx): Promise<LoginHistory> {
     Row,
     'created_at' | 'action' | 'details' | 'ip_address' | 'user_agent'
   >[];
-  const places = await placesFor(
-    rows.flatMap((r) => (r.ip_address ? [r.ip_address] : [])),
-    HISTORY_LOOKUPS
-  );
+  const places = placesFor(rows.flatMap((r) => (r.ip_address ? [r.ip_address] : [])));
   return {
     attempts: rows.map((r) => {
       const details = cleanDetails(r.details);
@@ -470,10 +434,7 @@ export async function auditLog(anyCtx: Ctx, query: AuditQuery): Promise<AuditLog
 
   const rows = (await q) as (Row & { token_name: string | null })[];
   const page = rows.slice(0, PAGE);
-  const places = await placesFor(
-    page.flatMap((r) => (r.ip_address ? [r.ip_address] : [])),
-    LOOKUPS
-  );
+  const places = placesFor(page.flatMap((r) => (r.ip_address ? [r.ip_address] : [])));
 
   const entries: AuditEntry[] = page.map((r) => {
     const details = cleanDetails(r.details);

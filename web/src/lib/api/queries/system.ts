@@ -3,7 +3,6 @@ import {
   AccessSettings,
   AuditLog,
   Done,
-  GeoTestResult,
   MailSaved,
   MailSettings,
   MailTestResult,
@@ -17,7 +16,6 @@ import {
   SystemSettings,
   type AccessSettingsPatch,
   type AuditKind,
-  type GeoTestInput,
   type MailSettingsInput,
   type PulseSettingsInput,
   type SystemHouseholdCreate,
@@ -84,11 +82,7 @@ export const deleteSystemHousehold = mutation({
 /** «Logg ut alle» in the installation: every session and portal guest, except this device. */
 export const endAllSessions = mutation({
   fn: () => apiSend('DELETE', '/system/sessions', undefined, SessionsEnded),
-  invalidates: () => [
-    ['account', 'sessions'],
-    ['household', 'sessions'],
-    ['portal-admin']
-  ]
+  invalidates: () => [['account', 'sessions'], ['household', 'sessions'], ['portal-admin']]
 });
 
 export const systemSettingsQuery = () =>
@@ -147,12 +141,6 @@ export const accessSettingsQuery = () =>
 export const saveAccessSettings = mutation({
   fn: (v: AccessSettingsPatch) => apiSend('PUT', '/system/ip-security', v, Done),
   invalidates: () => [['system', 'access']],
-  silent: true
-});
-
-export const testGeo = mutation({
-  fn: (v: GeoTestInput) => apiSend('POST', '/system/ip-security/test', v, GeoTestResult),
-  invalidates: () => [],
   silent: true
 });
 

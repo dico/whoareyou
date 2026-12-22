@@ -17,7 +17,7 @@ import type {
   PortalMe
 } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
-import { getCountryForIp } from '../../services/geolocation.js';
+import { countryCodeOf } from '../../platform/geoip.ts';
 import { getSetting } from '../../utils/settings.js';
 import { requireAdmin } from '../auth/household.ts';
 import { visibleContacts } from '../contacts/access.ts';
@@ -256,27 +256,16 @@ export async function portalSessions(anyCtx: Ctx): Promise<PortalSessions> {
     )
     .orderBy('s.last_activity_at', 'desc')) as SessionRow[];
 
-  const sessions = await Promise.all(
-    rows.map(async (s): Promise<PortalSession> => {
-      let country_code: string | null = null;
-      if (s.ip_address) {
-        try {
-          const cc = (await getCountryForIp(s.ip_address)) as string | null;
-          if (cc && cc.length === 2) country_code = cc;
-        } catch {
-          // No country without geolocation.
-        }
-      }
-      return {
-        uuid: s.uuid,
-        guest: { uuid: s.guest_uuid, name: s.guest_name },
-        device_label: s.device_label,
-        ip_address: s.ip_address,
-        country_code,
-        last_activity_at: isoOrNull(s.last_activity_at),
-        created_at: iso(s.created_at),
-        expires_at: iso(s.expires_at)
-      };
+  const sessions = rows.map(
+    (s): PortalSession => ({
+      uuid: s.uuid,
+      guest: { uuid: s.guest_uuid, name: s.guest_name },
+      device_label: s.device_label,
+      ip_address: s.ip_address,
+      country_code: countryCodeOf(s.ip_address),
+      last_activity_at: isoOrNull(s.last_activity_at),
+      created_at: iso(s.created_at),
+      expires_at: iso(s.expires_at)
     })
   );
   return { sessions };

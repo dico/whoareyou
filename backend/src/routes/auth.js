@@ -17,6 +17,7 @@ import { logAuditFromReq } from '../utils/audit.js';
 import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
 import { totpAccepted, totpBackupUsed, totpLocked, totpWrong } from '../utils/totp-guard.js';
 import { loginAccepted, loginLocked, loginWrong } from '../utils/login-guard.js';
+import { countryCodeOf } from '../platform/geoip.ts';
 import {
   HouseholdInvite, HouseholdMemberPatch, HouseholdRename, HouseholdSecurityPatch, InvitationAccept, InvitationLookup,
   InvitationResend, LanguageInput, PasswordResetInput, PasswordResetRequest, PermissionChange, ProfilePatch,
@@ -930,16 +931,9 @@ router.get('/sessions', authenticate, async (req, res, next) => {
       .select('uuid', 'device_label', 'ip_address', 'last_activity_at', 'created_at')
       .orderBy('last_activity_at', 'desc');
 
-    // Mark current session + add country code if geolocation is configured
+    // Mark current session + where it is (platform/geoip.ts)
     const currentSid = req.user.sessionId;
-    const { getCountryForIp } = await import('../services/geolocation.js');
-    const result = await Promise.all(sessions.map(async (s) => {
-      let country_code = null;
-      if (s.ip_address) {
-        country_code = await getCountryForIp(s.ip_address);
-      }
-      return { ...s, is_current: s.uuid === currentSid, country_code };
-    }));
+    const result = sessions.map((s) => ({ ...s, is_current: s.uuid === currentSid, country_code: countryCodeOf(s.ip_address) }));
 
     res.json({ sessions: result });
   } catch (err) {
@@ -1227,7 +1221,7 @@ router.put('/members/:uuid', authenticate, async (req, res, next) => {
       tenantId: req.user.tenantId,
       entityType: 'user',
       entityId: result.userId,
-      details: { target_uuid: result.uuid, changed: result.changed },
+      details: { target_uuid: result.uuid, changed: result.changed, ...(result.role ? { role: result.role } : {}) },
     });
     res.json({ message: 'Member updated' });
   } catch (err) {

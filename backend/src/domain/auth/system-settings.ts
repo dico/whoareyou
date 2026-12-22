@@ -3,12 +3,9 @@
 // e-mail on a new sign-in), and who may reach the app at all (the IP and country
 // whitelists, docs/security-network.md). Stored in system_settings through utils/settings.js; v1's
 // routes (routes/system.js) call these, as v2 does.
-import net from 'node:net';
 import type {
   AccessSettings,
   AccessSettingsPatch,
-  GeoTestInput,
-  GeoTestResult,
   MailSaved,
   MailSettings,
   MailSettingsInput,
@@ -23,6 +20,7 @@ import { MAIL_PASSWORD_MASK } from '../../contracts.ts';
 import { db } from '../../db.js';
 import type { Ctx } from '../../platform/ctx.ts';
 import { AppError, ValidationError } from '../../platform/errors.ts';
+import { countryOf, geoDbInfo } from '../../platform/geoip.ts';
 import { checksNow, lastPulseReport } from '../../platform/health-checks.ts';
 import {
   PULSE_EVERY_MINUTES,
@@ -33,7 +31,6 @@ import {
   sendTest
 } from '../../platform/pulse.ts';
 import { getSmtpConfig, resetMailHealth, sendEmail, verifySmtp } from '../../services/email.js';
-import { isLocalIp, lookupIp } from '../../services/geolocation.js';
 import { decideAccess } from '../../utils/ip.js';
 import { getSetting, setSetting } from '../../utils/settings.js';
 import { checkTrustedRanges } from './household.ts';
@@ -199,11 +196,13 @@ export async function testMail(anyCtx: Ctx): Promise<MailTestResult> {
 /** GET /api/system/ip-security. `clientIp`: the request's own address. */
 export async function accessSettings(ctx: Ctx, clientIp: string): Promise<AccessSettings> {
   await requireSystemAdmin(ctx);
+  const built = geoDbInfo().built;
   return {
-    ipgeo_api_key: (await getSetting('ipgeo_api_key', '')) ?? '',
     login_country_whitelist: (await getSetting('login_country_whitelist', '')) ?? '',
     login_ip_whitelist: (await getSetting('login_ip_whitelist', '')) ?? '',
-    client_ip: clientIp
+    client_ip: clientIp,
+    client_country: countryOf(clientIp),
+    geo_built: built ? built.toISOString() : null
   };
 }
 
@@ -235,13 +234,12 @@ function tidyRanges(value: string): string {
  * PUT /api/system/ip-security: only what is sent. The settings that result are checked
  * against the request's own address with the same rule as every request (utils/ip.js,
  * decideAccess), and refused when they would shut it out: whoever saves can always still
- * reach the page to undo it. A country whitelist needs an API key, since without one every
- * request from outside the local network is refused.
+ * reach the page to undo it. A country whitelist needs the country database, since without
+ * it every request from outside the local network is refused.
  */
 export async function saveAccessSettings(ctx: Ctx, patch: AccessSettingsPatch, clientIp: string): Promise<void> {
   await requireSystemAdmin(ctx);
   const next = {
-    key: patch.ipgeo_api_key ?? ((await getSetting('ipgeo_api_key', '')) as string),
     countries:
       patch.login_country_whitelist !== undefined
         ? checkCountries(patch.login_country_whitelist)
@@ -251,18 +249,14 @@ export async function saveAccessSettings(ctx: Ctx, patch: AccessSettingsPatch, c
         ? tidyRanges(patch.login_ip_whitelist)
         : ((await getSetting('login_ip_whitelist', '')) as string)
   };
-  if (!next.ips.trim() && next.countries.trim() && !next.key.trim()) {
-    const message = 'A country whitelist needs an ipgeolocation.io API key';
-    throw new ValidationError(message, { ipgeo_api_key: message });
+  if (!next.ips.trim() && next.countries.trim() && !geoDbInfo().ready) {
+    const message = 'A country whitelist needs the country database, which the server does not have yet';
+    throw new ValidationError(message, { login_country_whitelist: message });
   }
   const decision = (await decideAccess(
     clientIp,
     { ipWhitelist: next.ips, countryWhitelist: next.countries },
-    async (ip: string) => {
-      if (isLocalIp(ip)) return 'LOCAL';
-      const found = (await lookupIp(ip, next.key)) as { country_code?: string } | null;
-      return found?.country_code ?? null;
-    }
+    countryOf
   )) as { allowed: boolean; reason?: string; country?: string };
   if (!decision.allowed) {
     const field = decision.reason === 'ip_blocked' ? 'login_ip_whitelist' : 'login_country_whitelist';
@@ -274,42 +268,6 @@ export async function saveAccessSettings(ctx: Ctx, patch: AccessSettingsPatch, c
           : `This would shut you out: the country of your address ${clientIp} could not be looked up`;
     throw new AppError(message, 409, { code: 'conflict', fields: { [field]: message } });
   }
-  if (patch.ipgeo_api_key !== undefined) await setSetting('ipgeo_api_key', next.key);
   if (patch.login_country_whitelist !== undefined) await setSetting('login_country_whitelist', next.countries);
   if (patch.login_ip_whitelist !== undefined) await setSetting('login_ip_whitelist', next.ips);
-}
-
-type Lookup = {
-  ip?: string;
-  country_code: string;
-  country_name?: string | null;
-  city?: string | null;
-  isp?: string | null;
-  cached?: boolean;
-};
-
-/**
- * POST /api/system/ip-security/test: looks up an address with the key sent (or the saved
- * one). The request's own address on the local network cannot be looked up, so 8.8.8.8 is,
- * which still shows whether the key works.
- */
-export async function testGeo(ctx: Ctx, input: GeoTestInput, clientIp: string): Promise<GeoTestResult> {
-  await requireSystemAdmin(ctx);
-  const apiKey = input.api_key || ((await getSetting('ipgeo_api_key')) as string | null);
-  if (!apiKey) throw new ValidationError('No API key configured', { api_key: 'No API key configured' });
-  if (input.ip && !net.isIP(input.ip)) throw new ValidationError('Not an IP address', { ip: 'Not an IP address' });
-  let ip = input.ip || clientIp;
-  const local = !ip || isLocalIp(ip);
-  if (local && !input.ip) ip = '8.8.8.8';
-  const result = (await lookupIp(ip, apiKey)) as Lookup | null;
-  if (!result) throw new AppError('Lookup failed — check your API key', 400, { fields: { api_key: 'Lookup failed' } });
-  return {
-    tested_ip: ip,
-    is_local_network: local,
-    country_code: result.country_code,
-    country_name: result.country_name ?? null,
-    city: result.city ?? null,
-    isp: result.isp ?? null,
-    cached: Boolean(result.cached)
-  };
 }

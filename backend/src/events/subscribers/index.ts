@@ -3,6 +3,7 @@
 // (utils/notification-prefs.js and services/); audit moves here later.
 import { subscribeNotifications } from './notifications.ts';
 import { subscribeRealtime } from './realtime.ts';
+import { subscribeSecurityAlerts } from './security-alerts.ts';
 
 let started = false;
 
@@ -11,4 +12,5 @@ export function startSubscribers(): void {
   started = true;
   subscribeRealtime();
   subscribeNotifications();
+  subscribeSecurityAlerts();
 }

@@ -110,6 +110,41 @@ export async function tryCreateNotification(
 }
 
 /**
+ * A security alert (security-alerts.ts decides who and when). Not subject to the user's
+ * rules: an admin cannot turn these off. In the app (title: the kind, body: its words as
+ * JSON, for web's describeNotification), and as push with `text`, the alert in the user's
+ * language. Returns the new id.
+ */
+export async function createSecurityNotification(
+  userId: number,
+  tenantId: number,
+  row: { kind: string; params: Record<string, string | number>; link: string },
+  text: { title: string; body: string }
+): Promise<number> {
+  const id = await withTx(systemCtx(tenantId), async (tx, emit) => {
+    const [newId] = await tx('notifications').insert({
+      user_id: userId,
+      tenant_id: tenantId,
+      type: 'security',
+      title: row.kind,
+      body: JSON.stringify(row.params),
+      link: row.link,
+      is_read: false
+    });
+    emit('notification.changed', { userId });
+    return newId as number;
+  });
+  import('../../services/notification-push.js')
+    .then(({ sendPushToUser }) =>
+      sendPushToUser(userId, tenantId, { title: text.title, body: text.body, url: row.link, tag: `security-${id}` }).catch(
+        () => {}
+      )
+    )
+    .catch(() => {});
+  return id;
+}
+
+/**
  * Who may see a post changed: notifications about it (family_post and
  * family_comment quote its text, and their bodies start with its uuid) go from
  * every user outside `keep`. Each user who lost one hears about it.

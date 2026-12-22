@@ -2,7 +2,8 @@
   Sikkerhet i husstanden (admins): the trusted networks (members sign in there without a
   second step, and stay signed in longer) and every device where someone in the household is
   signed in, each of which an admin can sign out. «Logg ut alle» signs out everyone in the
-  household and its portal guests, except this device. The list flows with the page.
+  household and its portal guests, except this device. The list flows with the page. Last,
+  «Hva ble lest»: what one member, AI key or guest read in a period, as CSV (AccessLogExport).
 -->
 <script lang="ts">
   import { createMutation, createQuery } from '@tanstack/svelte-query';
@@ -20,10 +21,12 @@
     saveSecurity,
     securityQuery
   } from '#lib/api/queries/household.ts';
+  import AccessLogExport from '#lib/domain/AccessLogExport.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
   import { fullName } from '#lib/domain/people.ts';
   import { isAdmin } from '#lib/domain/settings.ts';
   import { errorText } from '#lib/domain/error-text.ts';
+  import GeoCredit from '#lib/domain/GeoCredit.svelte';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -188,12 +191,15 @@
           {:else}
             <p class="hint">{t('household.noSessions')}</p>
           {/each}
+          {#if sessions.data.sessions.length}<GeoCredit inset />{/if}
         {:else if sessions.isError}
           <EmptyState compact title={errorText(sessions.error)} />
         {:else}
           <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
         {/if}
       </Card>
+
+      <AccessLogExport scope="household" />
     {/if}
   {/if}
 </div>

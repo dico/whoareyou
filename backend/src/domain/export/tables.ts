@@ -135,12 +135,14 @@ export const LEFT_OUT: Readonly<Record<string, string>> = {
   api_tokens: 'AI keys are secrets and are made again',
   push_subscriptions: 'push keys belong to a browser and are made again when it subscribes',
   notifications: 'the notification list tells about changes; what it points at is in the backup',
+  security_alerts: 'when each security alert was last sent, to send it at most hourly',
   system_settings: 'the server’s settings, shared by every household and holding its secrets',
   invitations: 'invitation links hold token hashes; invitations are sent again after a restore',
-  ip_geo_cache: 'a cache of where IP addresses are',
   idempotency_keys: 'answers to writes the app sent again after a network failure, kept a day',
   knex_migrations: 'the schema’s history; the manifest names the last migration',
   knex_migrations_lock: 'a lock used while migrating',
   audit_log:
-    'the security log (sign-ins, IP addresses, devices of every member) is for the server, not a copy in a file'
+    'the security log (sign-ins, IP addresses, devices of every member) is for the server, not a copy in a file',
+  access_log:
+    'what every member read, with IP addresses and devices: the server’s record of an incident, not a copy in a file'
 };

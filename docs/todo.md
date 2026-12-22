@@ -53,10 +53,8 @@ The data and API are still there. Only the app pages are missing.
 - **One visibility rule, not two.** `utils/visibility.js` and `utils/sensitive.js` (older routers, `req`) repeat the rules in `domain/contacts/access.ts` and `domain/posts/access.ts` (`ctx`). Move the remaining callers to the domain helpers and delete the utils.
 - **Contact visibility outside the moved areas.** People, relationships, addresses and the map filter by `visibleContacts`. Check life events, reminders, gift participants, and group and label counts, which may still show or count another user's private contact.
 - **Security checklist** (open items from [security-checklist.md](security-checklist.md), by id):
-  - S-08, S-12: alert the household's admins (in the app and by e-mail) on a new AI token or admin, a login from a new country, a large export, and many failed logins. Also to Pulse.
+  - S-12: count reads by signed-in accounts in the many-reads alert: `alertManyReads` in `domain/notifications/security-alerts.ts` calls `readersSince` from the access log ([security-auth.md](security-auth.md#security-alerts)).
   - S-09: before and after for content changes (`activity.write` has only method, path shape and status).
-  - S-10: an access log for sessions: one row per call (who, route pattern, ids, status, row count, IP, country), kept 12 months, exported per account and period as CSV.
-  - S-14: country lookups in a local database (DB-IP Lite) instead of ipgeolocation.io.
   - S-16: try the procedure in [security-model.md](security-model.md#changing-a-secret) once (on dev), and note the date there.
   - S-29: the extension zip is not signed. Publish its SHA-256 outside the server (in the repo or the Docker Hub build log) and show it on the download page, or move the extension to the Chrome Web Store.
   - S-18: Dependabot's open PRs. Merge the minor/patch group after a green check. Take the majors one at a time on dev (helmet 9: compare the headers with `curl -sI`; web-push 4 and @simplewebauthn/server 14: try a push and a passkey login; uuid 14; Node 26 in the Dockerfile). Never merge on GitHub without the owner: a merge to `main` builds the prod image.

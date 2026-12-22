@@ -36,6 +36,7 @@
   } from '#lib/api/queries/account.ts';
   import { queryClient } from '#lib/api/query-client.ts';
   import { methodText, reasonText } from '#lib/domain/audit-log.ts';
+  import GeoCredit from '#lib/domain/GeoCredit.svelte';
   import { v2Path } from '#lib/domain/nav.ts';
   import { passkeyName } from '#lib/domain/passkey-offer.ts';
   import PasswordSheet from '#lib/domain/PasswordSheet.svelte';
@@ -265,6 +266,7 @@
           </Button>
         </div>
       {/if}
+      {#if history.data.attempts.length}<GeoCredit inset />{/if}
     {:else if history.isPending}
       <div class="loading" aria-hidden="true"><Skeleton lines={3} /></div>
     {/if}

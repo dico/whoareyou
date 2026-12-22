@@ -167,7 +167,7 @@ export const PortalAdminSession = z.object({
   guest: PortalAdminGuestRef,
   device_label: z.string().nullable(),
   ip_address: z.string().nullable(),
-  /** The IP address's country (two letters), when geolocation knows it. */
+  /** The IP address's country (two letters), when the country database knows it. */
   country_code: z.string().nullable(),
   last_activity_at: Timestamp.nullable(),
   created_at: Timestamp,

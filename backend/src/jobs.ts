@@ -2,6 +2,9 @@
 // Run one by hand: node src/run-job.ts <name>
 import { config } from './config/index.js';
 import { db } from './db.js';
+import { alertManyReads } from './domain/notifications/security-alerts.ts';
+import { updateGeoDb } from './platform/geoip.ts';
+import { cleanAccessLog } from './platform/access-log.ts';
 import type { Job } from './platform/scheduler.ts';
 import { generateNotificationsForTenant } from './services/notification-generate.js';
 import { cleanExpiredSessions } from './utils/session.js';
@@ -14,6 +17,15 @@ export const jobs: readonly Job[] = [
     everyMs: config.session.cleanupIntervalMs,
     run: async () => {
       await cleanExpiredSessions();
+    }
+  },
+  {
+    // The access log keeps 12 months (platform/access-log.ts, docs/security.md «Access log»).
+    name: 'access-log.cleanup',
+    everyMs: HOUR,
+    quiet: true,
+    run: async () => {
+      await cleanAccessLog();
     }
   },
   {
@@ -37,6 +49,25 @@ export const jobs: readonly Job[] = [
       if (failed.length) {
         throw new Error(`${failed.length} of ${tenants.length} tenants failed`);
       }
+    }
+  },
+  {
+    // DB-IP's country database (platform/geoip.ts): a new month's file when it is out.
+    // Also run once at start (index.js), so a new server has it within a minute.
+    name: 'geoip.update',
+    everyMs: 24 * HOUR,
+    run: async () => {
+      await updateGeoDb();
+    }
+  },
+  {
+    // Security alert: unusually many reads in the last hour by one AI key
+    // (domain/notifications/security-alerts.ts, LIMITS.readsPerHour).
+    name: 'security.reads',
+    everyMs: 10 * 60 * 1000,
+    quiet: true,
+    run: async () => {
+      await alertManyReads();
     }
   }
 ];

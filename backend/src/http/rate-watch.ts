@@ -93,6 +93,18 @@ function line(r: Refused, now: number): string {
   );
 }
 
+type RefusalStart = (limiter: string, ip: string) => void;
+const starts = new Set<RefusalStart>();
+
+/**
+ * Hears when a limiter starts refusing someone (the first refusal after a quiet while): the
+ * security alerts (events/subscribers/security-alerts.ts). Returns the unsubscribe.
+ */
+export function onRefusalStart(listener: RefusalStart): () => void {
+  starts.add(listener);
+  return () => starts.delete(listener);
+}
+
 /** Counts a refusal (and logs it when it is time). */
 export function noteRefused(
   limiter: string,
@@ -112,6 +124,13 @@ export function noteRefused(
     if (refused.size >= MAX_CLIENTS) prune(now);
     r = { limiter, client, ip, first: now, last: now, count: 0, total: 0, loggedAt: 0, paths: new Map() };
     refused.set(key, r);
+    for (const listener of starts) {
+      try {
+        listener(limiter, ip);
+      } catch (err) {
+        console.error('[rate-limit] listener failed:', err);
+      }
+    }
   }
   r.last = now;
   r.ip = ip;

@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import request from 'supertest';
 import app from '../../src/app.js';
 import { db } from '../../src/db.js';
+import { auditSettled } from '../../src/utils/audit.js';
 import { generateAccessToken } from '../../src/utils/session.js';
 import { setSetting } from '../../src/utils/settings.js';
 
@@ -95,6 +96,8 @@ export async function createFamily(firstNames: string[]): Promise<Family> {
       contactUuid: u.contact_uuid
     });
   }
+  // The invitations' security alerts (and their events) are done before the test starts
+  await auditSettled();
   return { tenantId: owner.tenant_id, members };
 }
 

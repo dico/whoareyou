@@ -99,6 +99,8 @@ import { limitKey, limitStatus, refusedHandler } from './http/rate-watch.ts';
 import { startSubscribers } from './events/subscribers/index.ts';
 import { v1Bridge } from './events/v1-bridge.ts';
 import { activityLog } from './http/activity-log.ts';
+import { accessLog } from './http/access-log.ts';
+import { accessLogActorsRoute, accessLogRoute } from './http/routes/access-log.ts';
 
 const app = express();
 startSubscribers();
@@ -211,6 +213,10 @@ app.use('/uploads', accessControl);
 // left out (above); the screen calls nothing under /api/auth.
 app.use('/api', apiLimiter);
 
+// One row per call with a login, an AI token or a portal guest: what was read, by whom
+// (http/access-log.ts, docs/security.md «Access log»). Before the routers, so it sees /api/auth too.
+app.use('/api', accessLog);
+
 // The Chrome extension for download, and its version (no login: http/routes/extension.ts)
 app.get('/api/extension', extensionInfoRoute);
 app.get(`/api/extension/${EXTENSION_ZIP_NAME}`, extensionZipRoute);
@@ -292,6 +298,11 @@ app.get('/api/posts/:uuid/groups/:groupUuid/members', authenticate, tenantScope,
 app.post('/api/posts/:uuid/hide-memory', authenticate, tenantScope, hideMemoryRoute);
 app.delete('/api/posts/:uuid/hide-memory', authenticate, tenantScope, hideMemoryRoute);
 app.get('/api/calendar/upcoming', authenticate, tenantScope, upcomingRoute);
+// The access log as rows for a CSV: every household for a system admin, one's own for its admin
+app.get('/api/system/access-log/actors', authenticate, tenantScope, accessLogActorsRoute('system'));
+app.get('/api/system/access-log', authenticate, tenantScope, accessLogRoute('system'));
+app.get('/api/auth/tenant/access-log/actors', authenticate, tenantScope, accessLogActorsRoute('household'));
+app.get('/api/auth/tenant/access-log', authenticate, tenantScope, accessLogRoute('household'));
 
 // Protected routes (require auth + tenant scope)
 app.use('/api/contacts', authenticate, tenantScope, contactRoutes);

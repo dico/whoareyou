@@ -48,6 +48,7 @@ Use the helpers in `test/api/helpers.ts`:
 - `settle()`: waits for work the routes do after responding (notifications, events).
 - To see which events a write sent, subscribe with `on('*', …)` from `src/events/bus.ts` (`test/api/people-writes.test.ts` has an `eventsOf()` helper). A write through a service sends its own event and no `v1.changed`.
 - `notificationsFor(member, type?)`: the notifications a member got.
+- The access log writes in batches: `await flushAccessLog()` (`src/platform/access-log.ts`) before you look in `access_log`.
 
 Each file makes its own families, so files do not depend on each other. Close the pool in `afterAll` with `db.destroy()`.
 

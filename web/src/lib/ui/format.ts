@@ -178,6 +178,19 @@ export function monthNames(): string[] {
   return Array.from({ length: 12 }, (_, i) => format.format(new Date(2000, i, 1)));
 }
 
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** A local calendar day as YYYY-MM-DD (date fields, file names). */
+export function isoDay(date: Date): string {
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+/** 2026-12-19 14:03:22 in local time: sorts as text, for CSV files. */
+export function formatStamp(at: Date | string): string {
+  const d = typeof at === 'string' ? new Date(at) : at;
+  return `${isoDay(d)} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+}
+
 /** A calendar day from the API (YYYY-MM-DD) as a local date, so it never slips a day. */
 export function parseDay(day: string): Date {
   const [y, m, d] = day.slice(0, 10).split('-').map(Number);

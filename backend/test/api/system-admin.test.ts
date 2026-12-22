@@ -6,7 +6,6 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   AccessSettings,
-  GeoTestResult,
   MAIL_PASSWORD_MASK,
   MailSaved,
   MailSettings,
@@ -18,7 +17,9 @@ import {
   SystemPasswordResetDone,
   SystemSettings
 } from '../../../shared/contracts/src/index.ts';
+import { loadGeoDb, unloadGeoDb } from '../../src/platform/geoip.ts';
 import { getSetting, setSetting } from '../../src/utils/settings.js';
+import { writeGeoFixture } from '../geo-fixture.ts';
 import { app, as, createFamily, db, type Member } from './helpers.ts';
 
 const PASSWORD = 'test-passord-123';
@@ -41,7 +42,6 @@ beforeAll(async () => {
 const KEYS = [
   'login_ip_whitelist',
   'login_country_whitelist',
-  'ipgeo_api_key',
   'smtp_host',
   'smtp_pass',
   'password_reset_enabled',
@@ -78,7 +78,6 @@ describe('who may use it', () => {
     ['post', '/api/system/smtp/test'],
     ['get', '/api/system/ip-security'],
     ['put', '/api/system/ip-security'],
-    ['post', '/api/system/ip-security/test'],
     ['post', '/api/system/tenants'],
     ['get', `/api/system/tenants/x/members`],
     ['post', `/api/system/tenants/x/reset-password`],
@@ -303,10 +302,25 @@ describe('e-mail', () => {
 });
 
 describe('who may reach the app', () => {
-  it('shows the settings and the address the request came from', async () => {
+  // The country database is a small test file (test/geo-fixture.ts): 203.0.113.x is in the
+  // US, 198.51.100.x in Sweden.
+  beforeAll(async () => {
+    expect(await loadGeoDb(writeGeoFixture(new Date('2026-12-01T02:00:00Z')))).toBe(true);
+  });
+  afterAll(() => unloadGeoDb());
+
+  it('shows the settings, the address the request came from, its country and the database', async () => {
     const res = await as(ola).get('/api/system/ip-security').set(from('203.0.113.5')).expect(200);
     const access = AccessSettings.strict().parse(res.body);
-    expect(access).toMatchObject({ login_ip_whitelist: '', login_country_whitelist: '', client_ip: '203.0.113.5' });
+    expect(access).toEqual({
+      login_ip_whitelist: '',
+      login_country_whitelist: '',
+      client_ip: '203.0.113.5',
+      client_country: 'US',
+      geo_built: '2026-12-01T02:00:00.000Z'
+    });
+    const home = await as(ola).get('/api/system/ip-security').set(from('192.168.1.20')).expect(200);
+    expect(home.body.client_country).toBe('LOCAL');
   });
 
   it('saves an IP whitelist that has your address, and it then applies to every request', async () => {
@@ -329,72 +343,62 @@ describe('who may reach the app', () => {
     const res = await as(ola)
       .put('/api/system/ip-security')
       .set(from('203.0.113.5'))
-      .send({ login_ip_whitelist: '198.51.100.0/24', ipgeo_api_key: 'ny' });
+      .send({ login_ip_whitelist: '198.51.100.0/24' });
     expect(res.status).toBe(409);
     expect(res.body.fields.login_ip_whitelist).toContain('203.0.113.5');
     expect(await getSetting('login_ip_whitelist', '')).toBe('');
-    expect(await getSetting('ipgeo_api_key', '')).not.toBe('ny');
   });
 
   it('refuses what is not an address or range, and codes that are not countries', async () => {
     const bad = await as(ola).put('/api/system/ip-security').send({ login_ip_whitelist: '203.0.113.0/40' });
     expect(bad.status).toBe(400);
     expect(bad.body.fields).toHaveProperty('login_ip_whitelist');
-    const country = await as(ola).put('/api/system/ip-security').send({ login_country_whitelist: 'Norge', ipgeo_api_key: 'k' });
+    const country = await as(ola).put('/api/system/ip-security').send({ login_country_whitelist: 'Norge' });
     expect(country.status).toBe(400);
     expect(country.body.fields).toHaveProperty('login_country_whitelist');
   });
 
-  it('refuses a country whitelist without an API key, which would shut out everyone outside', async () => {
-    await setSetting('ipgeo_api_key', '');
-    const res = await as(ola)
-      .put('/api/system/ip-security')
-      .set(from('192.168.1.20'))
-      .send({ login_country_whitelist: 'NO', ipgeo_api_key: '' });
-    expect(res.status).toBe(400);
-    expect(res.body.fields).toHaveProperty('ipgeo_api_key');
+  it('refuses a country whitelist while there is no country database, which would shut out everyone outside', async () => {
+    unloadGeoDb();
+    try {
+      const res = await as(ola)
+        .put('/api/system/ip-security')
+        .set(from('192.168.1.20'))
+        .send({ login_country_whitelist: 'NO' });
+      expect(res.status).toBe(400);
+      expect(res.body.fields.login_country_whitelist).toContain('country database');
+      expect((await as(ola).get('/api/system/ip-security').expect(200)).body.geo_built).toBeNull();
+    } finally {
+      await loadGeoDb(writeGeoFixture());
+    }
   });
 
   it('refuses a country whitelist without your country, and saves one with it', async () => {
-    await db('ip_geo_cache')
-      .insert({ ip: '203.0.113.77', country_code: 'SE', country_name: 'Sweden', city: 'Göteborg', isp: 'Test' })
-      .onConflict('ip')
-      .merge();
     const out = await as(ola)
       .put('/api/system/ip-security')
-      .set(from('203.0.113.77'))
-      .send({ login_country_whitelist: 'no', ipgeo_api_key: 'test-key' });
+      .set(from('198.51.100.77'))
+      .send({ login_country_whitelist: 'no' });
     expect(out.status).toBe(409);
     expect(out.body.fields.login_country_whitelist).toContain('SE');
 
     await as(ola)
       .put('/api/system/ip-security')
-      .set(from('203.0.113.77'))
-      .send({ login_country_whitelist: 'no, se,NO', ipgeo_api_key: 'test-key' })
+      .set(from('198.51.100.77'))
+      .send({ login_country_whitelist: 'no, se,NO' })
       .expect(200);
     expect(await getSetting('login_country_whitelist')).toBe('NO, SE');
+    // It then applies to every request: Sweden in, the US out, the local network always in
+    await as(kari).get('/api/auth/me').set(from('198.51.100.9')).expect(200);
+    const blocked = await as(kari).get('/api/auth/me').set(from('203.0.113.9'));
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.reason).toBe('country_blocked');
+    await as(kari).get('/api/auth/me').set(from('192.168.1.30')).expect(200);
+    // An address the database does not know is refused (fails closed)
+    const unknown = await as(kari).get('/api/auth/me').set(from('5.5.5.5'));
+    expect(unknown.status).toBe(403);
+    expect(unknown.body.reason).toBe('geo_lookup_failed');
     // From the local network the country is never looked up, so it is always let in
     await as(ola).put('/api/system/ip-security').set(from('192.168.1.20')).send({ login_country_whitelist: 'DK' }).expect(200);
-  });
-
-  it('tests the key on an address, and on 8.8.8.8 from the local network', async () => {
-    await db('ip_geo_cache')
-      .insert({ ip: '8.8.8.8', country_code: 'US', country_name: 'United States', city: null, isp: 'Google' })
-      .onConflict('ip')
-      .merge();
-    const res = await as(ola).post('/api/system/ip-security/test').set(from('192.168.1.20')).send({ api_key: 'test-key' }).expect(200);
-    expect(GeoTestResult.strict().parse(res.body)).toEqual({
-      tested_ip: '8.8.8.8',
-      is_local_network: true,
-      country_code: 'US',
-      country_name: 'United States',
-      city: null,
-      isp: 'Google',
-      cached: true
-    });
-    await setSetting('ipgeo_api_key', '');
-    const none = await as(ola).post('/api/system/ip-security/test').send({});
-    expect(none.status).toBe(400);
   });
 });
 

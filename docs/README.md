@@ -23,7 +23,7 @@ Start with [CLAUDE.md](../CLAUDE.md): what to read for what you touch, and how d
 | [Review log](review-log.md) | One line per `/app-review` |
 | [Testing](testing.md) | Unit, API and browser tests, and when to run them |
 | [AI agent access](ai-agent.md) | Short-lived API tokens, what an agent may do, recipes |
-| [Integrations](integrations.md) | MomentGarden import, ipgeolocation.io, SMTP, Brreg, Monica |
+| [Integrations](integrations.md) | MomentGarden import, DB-IP (countries), SMTP, Brreg, Monica |
 | [Family Portal](portal.md) | Portal architecture, guest auth, share links (switched off until it has pages) |
 | [Photo books](books.md) | The book API and `layout_options` (no pages yet) |
 | [Export](export.md) | Data export formats, JSON field reference, security |

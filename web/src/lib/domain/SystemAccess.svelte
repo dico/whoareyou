@@ -1,9 +1,10 @@
 <!--
   Systemadministrasjon → IP og land: who may reach the app at all (every request: sign-in,
   info screens, shared wish lists, the portal and files; docs/security-network.md). Only some
-  addresses, or else only some countries (looked up at ipgeolocation.io, with a key that can
-  be tested here). Saving asks first and says what will happen; the server refuses a list that
-  would shut out this browser's own address, and a country list without a key.
+  addresses, or else only some countries (looked up in the server's own copy of DB-IP's
+  country database, so no address is sent out). Saving asks first and says what will happen;
+  the server refuses a list that would shut out this browser's own address, and a country
+  list while it has no country database.
 -->
 <script lang="ts">
   import { createMutation, createQuery } from '@tanstack/svelte-query';
@@ -12,7 +13,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
   import { ApiError } from '#lib/api/client.ts';
-  import { accessSettingsQuery, saveAccessSettings, testGeo } from '#lib/api/queries/system.ts';
+  import { accessSettingsQuery, saveAccessSettings } from '#lib/api/queries/system.ts';
   import { intlLocale, t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
@@ -20,7 +21,7 @@
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import FormError from '#lib/ui/FormError.svelte';
-  import { formatList } from '#lib/ui/format.ts';
+  import { formatList, formatLongDate } from '#lib/ui/format.ts';
   import Input from '#lib/ui/Input.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Toggle from '#lib/ui/Toggle.svelte';
@@ -34,23 +35,20 @@
     splitList
   } from './system.ts';
   import { errorText, fieldText } from './error-text.ts';
+  import GeoCredit from './GeoCredit.svelte';
 
   const access = createQuery(() => accessSettingsQuery());
   const save = createMutation(() => saveAccessSettings);
-  const geo = createMutation(() => testGeo);
 
   let ipOn = $state(false);
   let ips = $state('');
   let countryOn = $state(false);
   let countries = $state<string[]>([]);
-  let key = $state('');
   let query = $state('');
   let loaded = $state(false);
   let ipError = $state('');
   let countryError = $state('');
-  let keyError = $state('');
   let failure = $state('');
-  let tested = $state<{ ok: boolean; text: string } | null>(null);
 
   $effect(() => {
     const data = access.data;
@@ -59,7 +57,6 @@
     ipOn = data.login_ip_whitelist.trim() !== '';
     countries = splitList(data.login_country_whitelist.toUpperCase());
     countryOn = countries.length > 0;
-    key = data.ipgeo_api_key;
     loaded = true;
   });
 
@@ -71,25 +68,32 @@
   /** What would be saved. */
   const next = $derived({
     login_ip_whitelist: ipOn ? splitList(ips).join(', ') : '',
-    login_country_whitelist: countryOn ? countries.join(', ') : '',
-    ipgeo_api_key: key.trim()
+    login_country_whitelist: countryOn ? countries.join(', ') : ''
   });
   const changed = $derived(
     loaded &&
       !!access.data &&
       (next.login_ip_whitelist !== splitList(access.data.login_ip_whitelist).join(', ') ||
         next.login_country_whitelist !==
-          splitList(access.data.login_country_whitelist.toUpperCase()).join(', ') ||
-        next.ipgeo_api_key !== access.data.ipgeo_api_key.trim())
+          splitList(access.data.login_country_whitelist.toUpperCase()).join(', '))
   );
-  const keyMissing = $derived(countryOn && !ipOn && !key.trim());
+  const geoBuilt = $derived(access.data?.geo_built ? new Date(access.data.geo_built) : null);
+  /** A country list would shut out everyone outside: the server has no country database. */
+  const geoMissing = $derived(countryOn && !ipOn && !geoBuilt);
+  /** «Din adresse er i Norge», on the local network, or unknown. */
+  const whereYouAre = $derived.by(() => {
+    const code = access.data?.client_country ?? null;
+    if (code === 'LOCAL') return t('system.access.youLocal');
+    return code
+      ? t('system.access.youIn', { country: nameOf(code) })
+      : t('system.access.youUnknown');
+  });
   const chips = $derived(countries.map((code) => ({ key: code, label: nameOf(code) })));
   const matches = $derived(matchCountries(query, countries, locale));
 
   function clearErrors() {
     ipError = '';
     countryError = '';
-    keyError = '';
     failure = '';
   }
 
@@ -110,8 +114,8 @@
     if (fields.login_ip_whitelist) {
       const entry = fields.login_ip_whitelist.split(': ').at(-1) ?? '';
       ipError = t('system.access.badEntry', { entry });
-    } else if (fields.ipgeo_api_key) {
-      keyError = t('system.access.keyMissing');
+    } else if (fields.login_country_whitelist?.includes('country database')) {
+      countryError = t('system.access.geoMissing');
     } else if (fields.login_country_whitelist) {
       countryError = fieldText(fields.login_country_whitelist);
     } else {
@@ -130,8 +134,8 @@
       countryError = t('system.access.noCountries');
       return;
     }
-    if (keyMissing) {
-      keyError = t('system.access.keyMissing');
+    if (geoMissing) {
+      countryError = t('system.access.geoMissing');
       return;
     }
     // Limiting who gets in is said out loud first; lifting a limit is not.
@@ -162,37 +166,6 @@
       },
       onError: showError
     });
-  }
-
-  function runTest() {
-    tested = null;
-    keyError = '';
-    geo.mutate(
-      { api_key: key.trim() || undefined },
-      {
-        onSuccess: (r) => {
-          // In the reader's language; the service answers in English.
-          const country = /^[A-Z]{2}$/.test(r.country_code)
-            ? nameOf(r.country_code)
-            : (r.country_name ?? r.country_code);
-          tested = {
-            ok: true,
-            text: t(r.is_local_network ? 'system.access.testLocal' : 'system.access.testResult', {
-              ip: r.tested_ip,
-              country
-            })
-          };
-        },
-        onError: (err) =>
-          (tested = {
-            ok: false,
-            text:
-              err instanceof ApiError && err.fields?.api_key
-                ? t('system.access.keyRejected')
-                : t('system.access.testFailed', { reason: errorText(err) })
-          })
-      }
-    );
   }
 
   function pick(code: string) {
@@ -281,27 +254,16 @@
               <span class="country">{c.name} <span class="code">{c.code}</span></span>
             {/snippet}
           </Combobox>
-          <Input
-            label={t('system.access.key')}
-            bind:value={key}
-            error={keyError || undefined}
-            hint={t('system.access.keyHint')}
-            autocomplete="off"
-            spellcheck={false}
-          >
-            {#snippet end()}
-              <Button size="sm" onclick={runTest} loading={geo.isPending} disabled={!key.trim()}>
-                {t('system.access.test')}
-              </Button>
-            {/snippet}
-          </Input>
-          {#if keyMissing && !keyError}
-            <p class="warn">{t('system.access.keyMissing')}</p>
-          {/if}
-          {#if tested}
-            <p class="result" class:bad={!tested.ok} role="status">{tested.text}</p>
+          {#if geoMissing && !countryError}
+            <p class="warn">{t('system.access.geoMissing')}</p>
           {/if}
         {/if}
+        <p class="note">
+          {geoBuilt
+            ? `${t('system.access.geoBuilt', { date: formatLongDate(geoBuilt) })} ${whereYouAre}.`
+            : t('system.access.geoNone')}
+        </p>
+        <GeoCredit />
       </div>
     </Card>
 
@@ -367,15 +329,6 @@
   .warn {
     color: var(--warn);
     font-size: var(--t-sm);
-  }
-
-  .result {
-    color: var(--ok);
-    font-size: var(--t-sm);
-  }
-
-  .result.bad {
-    color: var(--bad);
   }
 
   .actions {

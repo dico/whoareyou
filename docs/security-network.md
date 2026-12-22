@@ -21,18 +21,32 @@ System-level lists that apply to **every** request to `/api` and `/uploads`: log
 - **Where it runs:** the `accessControl` middleware (`middleware/access-control.js`), mounted after the rate limits. `GET /api/health` and `GET /api` are registered before it, so monitoring still works.
 - **Blocked requests** answer 403 with `reason: ip_blocked` or `geo_lookup_failed`, and are logged as `access.blocked`.
 - **IP whitelist** (`system_settings.login_ip_whitelist`, CIDR list). If set, only those addresses reach the app.
-- **Country whitelist** (`login_country_whitelist`, ISO codes). It is used only when the IP whitelist is empty, and needs an ipgeolocation.io key. Lookups are cached 30 days in `ip_geo_cache`.
+- **Country whitelist** (`login_country_whitelist`, ISO codes). It is used only when the IP whitelist is empty. Countries come from the local database ([Country lookups](#country-lookups)).
   - **Local addresses always pass:** exactly 10/8, 172.16/12, 192.168/16, 127/8, `::1`, `fc00::/7` and `fe80::/10`, also IPv4-mapped (`isLocalIp`).
   - **A missing or unparseable address** is refused.
-  - **Fail closed.** If the lookup fails (no key, quota, network), the request is denied.
+  - **Fail closed.** If the country is unknown (no database yet, or an address it lacks), the request is denied (`geo_lookup_failed`).
 - **Order:**
   1. The IP whitelist (a match means allowed).
   2. The country whitelist.
   3. Trusted networks, which only skip 2FA.
 - **Changing them:** Innstillinger → Systemadministrasjon → «IP og land» (`PUT /api/system/ip-security`).
-  - The server checks the new lists against the request's own address with the same rule as every request (`decideAccess`). It refuses (409, with the field) a list that would shut that address out, and a country list without an API key (400).
+  - The server checks the new lists against the request's own address with the same rule as every request (`decideAccess`). It refuses (409, with the field) a list that would shut that address out, and a country list while it has no country database (400).
+  - The page shows the database's date, the country of your own address, and the DB-IP credit.
   - Logged as `system.access.update`.
 - **Lockout recovery.** Local addresses always pass the country check. For the IP whitelist, clear `login_ip_whitelist` in `system_settings` from the server.
+
+## Country lookups
+
+One helper gives the country of an address: `countryOf(ip)` in `platform/geoip.ts` (`placeOf` and `countryCodeOf` for lists). The whitelist, the audit log, login history, the sessions lists, `export_log` and the security alerts all use it.
+
+- **Local, so no address is sent out.** The database is DB-IP's free «IP to Country Lite» (MaxMind DB format, read with `mmdb-lib`), licensed CC BY 4.0. The licence asks for a link to db-ip.com where countries are shown: `GeoCredit` sits under «IP og land», Logg, Sikkerhet → Innlogginger and the household's devices.
+- **Answers:** an ISO code; `LOCAL` for the local network (never looked up); `null` when unknown.
+- **The file:** `uploads/.geoip/dbip-country-lite.mmdb` (or `GEOIP_FILE`). `/uploads` never serves it: `uploads-access.js` refuses any folder but its own.
+- **How it gets there, and why at runtime.** The `geoip.update` job (`jobs.ts`) runs at start and then daily. When the file is missing, or older than this month, it fetches `https://download.db-ip.com/free/dbip-country-lite-<YYYY-MM>.mmdb.gz` (last month's when there is no file and this month's is not out). It checks the file (a country database, 8.8.8.8 in the US), writes it next to the old one and renames it, so a failed download leaves the old one in use.
+  - Not at image build: the image is built on every push, but nothing makes it rebuild monthly, and dev runs an old image with hot reload. At runtime the file stays fresh on its own, and lives in the uploads volume, so a new image doesn't fetch it again.
+  - The only outbound call is the download itself, with no address in it.
+- **Without the file** every address outside the local network is unknown. The whitelist then fails closed, saving a country list is refused, and Logg says countries are missing. A brand-new server has the file within a minute of starting.
+- **Watched:** the `geoip` check tells Pulse when a country list is set and there is no database, or when the database is over two months old.
 
 ## Trusted networks (per household)
 

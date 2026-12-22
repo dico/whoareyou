@@ -1,7 +1,7 @@
 import { config } from '../config/index.js';
 import { db } from '../db.js';
 import { getSetting } from './settings.js';
-import { getCountryForIp } from '../services/geolocation.js';
+import { countryOf } from '../platform/geoip.ts';
 
 /**
  * The client's IP address: Express's `req.ip`, which `trust proxy` makes the address the
@@ -93,11 +93,11 @@ function ipToInt(ip) {
  * that says "only Norway", the intent is that the whole app is limited to
  * Norway, including signage tokens, portal guests, and authenticated users.
  *
- * Fails CLOSED when a country whitelist is configured but geolocation is
- * unavailable (no API key, network error, quota exceeded) — the admin
+ * Fails CLOSED when a country whitelist is configured but the country is
+ * unknown (the country database is missing, or lacks the address) — the admin
  * clearly expressed intent to restrict access, and silently allowing
  * everyone defeats that. Local IPs (RFC 1918, loopback) always pass so the
- * admin can recover from the same-server console if geolocation breaks.
+ * admin can recover from the same-server console if the lookup breaks.
  *
  * Setting keys kept for backwards compatibility (`login_ip_whitelist` /
  * `login_country_whitelist`) — the scope is global now but the stored
@@ -112,7 +112,7 @@ export async function isAccessAllowed(ip) {
       ipWhitelist: await getSetting('login_ip_whitelist', ''),
       countryWhitelist: await getSetting('login_country_whitelist', ''),
     },
-    getCountryForIp,
+    countryOf,
   );
 }
 
@@ -136,7 +136,7 @@ export async function decideAccess(ip, { ipWhitelist, countryWhitelist }, countr
   // 2. Country whitelist.
   if (countryWhitelist?.trim()) {
     const country = await countryOf(normalizedIp);
-    // Local / private IPs always pass — recovery path when geolocation is
+    // Local / private IPs always pass — recovery path when the country lookup is
     // offline and as a convenience for development.
     if (country === 'LOCAL') return { allowed: true };
     if (country) {
@@ -146,8 +146,8 @@ export async function decideAccess(ip, { ipWhitelist, countryWhitelist }, countr
       }
       return { allowed: true };
     }
-    // Lookup failed: fail closed. Admin must either fix the API key, clear
-    // the country whitelist, or reach the server from a local/trusted IP.
+    // Country unknown: fail closed. Admin must either get the country database
+    // in place, clear the country whitelist, or reach the server from a local IP.
     return { allowed: false, reason: 'geo_lookup_failed' };
   }
 

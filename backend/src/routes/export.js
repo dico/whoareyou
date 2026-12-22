@@ -8,7 +8,7 @@ import { getSetting, setSetting } from '../utils/settings.js';
 import AdmZip from 'adm-zip';
 import fs from 'fs';
 import path from 'path';
-import { getCountryForIp } from '../services/geolocation.js';
+import { countryCodeOf } from '../platform/geoip.ts';
 import { getClientIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { backupManifest, backupMedia, readBackup, withoutSurprises } from '../domain/export/backup.ts';
@@ -20,11 +20,6 @@ import { ctxFromRequest } from '../platform/ctx.ts';
 async function createExportLog(req, exportType) {
   try {
     const ip = getClientIp(req);
-    let countryCode = null;
-    try {
-      const cc = await getCountryForIp(ip);
-      if (cc && cc.length === 2) countryCode = cc;
-    } catch {}
     const [logId] = await db('export_log').insert({
       tenant_id: req.tenantId,
       user_id: req.user.id,
@@ -32,7 +27,7 @@ async function createExportLog(req, exportType) {
       status: 'started',
       encrypted: 0,
       ip_address: ip || null,
-      country_code: countryCode || null,
+      country_code: countryCodeOf(ip),
     });
     return logId;
   } catch (err) {

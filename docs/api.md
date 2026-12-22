@@ -56,6 +56,8 @@ The refresh token is never in a body. Every way in sets it as the httpOnly cooki
 | PUT    | `/tenant`                   | Admin        | Rename tenant                                                                                                                                 |
 | GET    | `/tenant/security`          | Admin        | Get trusted IP ranges                                                                                                                         |
 | PUT    | `/tenant/security`          | Admin        | Set trusted IP ranges                                                                                                                         |
+| GET    | `/tenant/access-log/actors` | Admin        | The household's accounts, AI tokens and portal guests, for «Hva ble lest» (`AccessLogActors`)                                                 |
+| GET    | `/tenant/access-log`        | Admin        | `?kind=user\|token\|guest&id=<uuid>&from=&to=` (ISO times): what they read in this household (`AccessLogExport`, [security.md](security.md#access-log)) |
 | GET    | `/tenant-sessions`          | Admin        | Active sessions of the household's members                                                                                                    |
 | DELETE | `/tenant-sessions`          | Admin        | «Logg ut alle»: every session in the household and its portal guests', except your own → `SessionsEnded`                                      |
 | DELETE | `/tenant-sessions/:uuid`    | Admin        | Revoke a member's session                                                                                                                     |
@@ -342,7 +344,7 @@ Data export with two modes: instant JSON ZIP (`GET /data`) and full backup with 
 
 ### System Admin (`/api/system`)
 
-System settings, SMTP config, tenant management, IP security, the log (`GET /audit`). `DELETE /sessions`: «Logg ut alle» in the installation (every session and portal guest session, except your own) → `SessionsEnded`.
+System settings, SMTP config, tenant management, IP security, the log (`GET /audit`), and what was read in any household (`GET /access-log/actors`, `GET /access-log?kind=&id=&from=&to=`, as the household's `/api/auth/tenant/access-log`; [security.md](security.md#access-log)). `DELETE /sessions`: «Logg ut alle» in the installation (every session and portal guest session, except your own) → `SessionsEnded`.
 
 ### Import (`/api/import`)
 

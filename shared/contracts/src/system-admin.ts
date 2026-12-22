@@ -240,7 +240,7 @@ export const AuditSummary = z.object({
   ),
   /** Countries that count as home (the country whitelist, else NO). */
   home: z.array(z.string()),
-  /** Whether addresses can be looked up (an ipgeolocation.io key under IP og land). */
+  /** Whether addresses can be looked up (the server has its country database). */
   geo: z.boolean(),
   flags: z.array(AuditFlag),
 });
@@ -336,49 +336,30 @@ export type PulseTestResult = z.infer<typeof PulseTestResult>;
  * sign-in; docs/security-network.md, IP and country whitelists). Empty: nothing is restricted.
  */
 export const AccessSettings = z.object({
-  /** ipgeolocation.io, for the country whitelist. */
-  ipgeo_api_key: z.string(),
   /** ISO codes, comma-separated («NO, SE»). Only used when the IP whitelist is empty. */
   login_country_whitelist: z.string(),
   /** Addresses and IPv4 ranges (CIDR), comma-separated. */
   login_ip_whitelist: z.string(),
   /** The address this request came from, as the server sees it. */
   client_ip: z.string(),
+  /** Its country: an ISO code, LOCAL for the local network, or null when not known. */
+  client_country: z.string().nullable(),
+  /**
+   * When the local country database (DB-IP Lite) was built, or null when the server has none
+   * yet: then no country is known, and a country whitelist refuses everyone outside.
+   */
+  geo_built: z.string().nullable(),
 });
 export type AccessSettings = z.infer<typeof AccessSettings>;
 
 /**
  * PUT /api/system/ip-security: only what is sent changes. Refused (409, with the field) when
  * the result would shut out the request's own address, and (400) when a country whitelist
- * has no API key, since every request from outside the local network would then be refused.
+ * is set while the server has no country database, since every request from outside the
+ * local network would then be refused.
  */
 export const AccessSettingsPatch = z.object({
-  ipgeo_api_key: z.string().trim().max(255).optional(),
   login_country_whitelist: z.string().trim().max(1000).optional(),
   login_ip_whitelist: z.string().trim().max(2000).optional(),
 });
 export type AccessSettingsPatch = z.infer<typeof AccessSettingsPatch>;
-
-/** POST /api/system/ip-security/test: the key sent (or the saved one), on an address. */
-export const GeoTestInput = z.object({
-  api_key: z.string().trim().max(255).optional(),
-  ip: z.string().trim().max(64).optional(),
-});
-export type GeoTestInput = z.infer<typeof GeoTestInput>;
-
-/**
- * Where the address is. From the local network the request's own address cannot be looked up,
- * so a public one (8.8.8.8) is, to check the key (`is_local_network`).
- */
-export const GeoTestResult = z.object({
-  tested_ip: z.string(),
-  is_local_network: z.boolean(),
-  /** ISO code, or LOCAL for an address on the local network. */
-  country_code: z.string(),
-  country_name: z.string().nullable(),
-  city: z.string().nullable(),
-  isp: z.string().nullable(),
-  /** Answered from the 30-day cache, without asking ipgeolocation.io. */
-  cached: z.boolean(),
-});
-export type GeoTestResult = z.infer<typeof GeoTestResult>;

@@ -98,8 +98,9 @@ Note: `post_media` includes `taken_at`, `latitude`, `longitude` for EXIF metadat
 | `dismissed_duplicates` | Dismissed duplicate contact pairs (per tenant) |
 | `dismissed_group_duplicates` | Groups with the same name set aside as «not the same group» (per tenant, migration 116) |
 | `audit_log` | The security log ([security.md](security.md#audit-log)). `tenant_id` and `user_id` are FK `SET NULL` (migration 132): a row outlives the household or account it is about |
+| `access_log` | What was read (migration 135, [security.md](security.md#access-log)): one row per call with a login, AI token or portal guest. `created_at`, `tenant_id`, `user_id`, `api_token_id`, `portal_guest_id`, `method`, `route` (the pattern), `params` (JSON), `status`, `row_count`, `ip_address`, `country`, `device`. No foreign keys; rows older than 12 months are deleted hourly |
 | `export_log` | Export audit trail (user, IP, country, type, status, encryption) |
-| `ip_geo_cache` | IP → country cache (30-day TTL) |
+| `security_alerts` | When each security alert was last sent (migration 134, [security-auth.md](security-auth.md#security-alerts)): `kind`, `target` (unique together), `tenant_id` (FK cascade, NULL for the installation), `count`, `last_sent_at`. Throttles each to once an hour |
 | `visibility_circles` | Admin-defined audience groups per tenant (e.g. "Foreldre"). `uuid`, `tenant_id`, `name` (unique per tenant). Migration 083. |
 | `visibility_circle_members` | Circle ↔ user junction (`circle_id`, `user_id`, composite PK). Circles grant post visibility only. |
 | `book_jobs` | Photo book definitions (title, contacts, date range, layout options). See [todo.md](todo.md) book generation section. |

@@ -59,10 +59,18 @@ import { getClientIp } from './ip.js';
  * null user_id — migration 081 made both nullable for this reason. Deleting a
  * household or account sets them to NULL and keeps the row (migration 132,
  * keepWhoInAudit below).
+ *
+ * After the row is written, each listener (onAudit) gets the entry with its id: the security
+ * alerts (events/subscribers/security-alerts.ts) are fed from here.
  */
-export async function logAudit(entry) {
+export function logAudit(entry) {
+  return track(writeAudit(entry));
+}
+
+async function writeAudit(entry) {
+  let id;
   try {
-    await db('audit_log').insert({
+    [id] = await db('audit_log').insert({
       tenant_id: entry.tenantId ?? null,
       user_id: entry.userId ?? null,
       portal_guest_id: entry.portalGuestId ?? null,
@@ -77,7 +85,40 @@ export async function logAudit(entry) {
     // Never throw from audit logging — the caller's action must proceed.
     // But do write to stderr so silent audit-log breakage is detectable.
     console.error('[audit]', entry.action, 'failed to log:', err.message);
+    return;
   }
+  for (const listener of listeners) {
+    track(
+      Promise.resolve()
+        .then(() => listener({ ...entry, id }))
+        .catch((err) => console.error('[audit] listener failed for', entry.action, err))
+    );
+  }
+}
+
+const listeners = new Set();
+
+/** Rows being written and their listeners at work (none of these promises rejects). */
+const inFlight = new Set();
+function track(promise) {
+  inFlight.add(promise);
+  promise.then(() => inFlight.delete(promise));
+  return promise;
+}
+
+/**
+ * Resolves when every audit row being written, and what its listeners started (a security
+ * alert), is done. For tests: a family made through the routes is quiet before the test reads
+ * its notifications or events.
+ */
+export async function auditSettled() {
+  while (inFlight.size) await Promise.all([...inFlight]);
+}
+
+/** Hears every audit row after it is written ({ ...entry, id }). Returns the unsubscribe. */
+export function onAudit(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 /**

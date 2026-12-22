@@ -7,12 +7,18 @@
 //   passwords and notifications go by e-mail.
 // - job.<name>: whether the timed job's last run worked (jobs.ts).
 // - storage: room left on the disk the pictures are stored on.
+// - geoip: the local country database (geoip.ts), missing while a country whitelist is set,
+//   or too old.
+// - Those added with addChecks: security.<kind>, whether a security alert of that kind went
+//   out in the last hour (domain/notifications/security-alerts.ts).
 //
 // Texts are in Norwegian (the family reads them in Pulse) and never name a person.
 import { statfs } from 'node:fs/promises';
 import { config } from '../config/index.js';
 import { db } from '../db.js';
 import { getSmtpConfig, mailHealth } from '../services/email.js';
+import { getSetting } from '../utils/settings.js';
+import { geoDbInfo } from './geoip.ts';
 import { pulseConfig, PULSE_EVERY_MINUTES, sendChecks, type Check, type SendResult } from './pulse.ts';
 import type { Job, JobStatus } from './scheduler.ts';
 
@@ -22,7 +28,9 @@ const GB = 1024 * MB;
 /** Names people read in Pulse. A job without one shows its key. */
 const JOB_NAMES: Record<string, string> = {
   'sessions.cleanup': 'Rydde utløpte innlogginger',
-  notifications: 'Varsler og e-postsammendrag'
+  notifications: 'Varsler og e-postsammendrag',
+  'geoip.update': 'Hente landsdatabasen',
+  'security.reads': 'Varsel om mange oppslag'
 };
 
 const when = (d: Date) =>
@@ -123,6 +131,47 @@ async function storageCheck(dir: string): Promise<Check | null> {
   };
 }
 
+/**
+ * The country database (geoip.ts): critical when a country whitelist is set and there is none
+ * (everyone outside the local network is refused), a warning when it is over two months old
+ * (the monthly download has stopped working).
+ */
+async function geoCheck(dbDown: boolean, now = new Date()): Promise<Check> {
+  const name = 'Landsdatabasen';
+  const { ready, built } = geoDbInfo();
+  if (!ready) {
+    const countries = dbDown ? '' : (((await getSetting('login_country_whitelist', '')) as string | null) ?? '');
+    if (!countries.trim()) return { key: 'geoip', name, ok: true };
+    return {
+      key: 'geoip',
+      name,
+      ok: false,
+      severity: 'critical',
+      title: 'Landsdatabasen mangler',
+      message:
+        'Bare tillatte land slipper inn, men serveren vet ikke hvor noen adresse er, så alle utenfor det lokale nettet avvises.\n' +
+        'Den hentes fra download.db-ip.com hver dag; se appens logg.'
+    };
+  }
+  if (built && now.getTime() - built.getTime() > 62 * 24 * 3_600_000) {
+    return {
+      key: 'geoip',
+      name,
+      ok: false,
+      severity: 'warning',
+      title: 'Landsdatabasen er gammel',
+      message: `Den er fra ${when(built)}, og skulle vært hentet på nytt hver måned.\nSe «Hente landsdatabasen» i appens logg.`
+    };
+  }
+  return { key: 'geoip', name, ok: true };
+}
+
+/** Checks the domain adds (the security alerts), so this file needs no domain imports. */
+const extraChecks: (() => Promise<Check[]>)[] = [];
+export function addChecks(source: () => Promise<Check[]>): void {
+  extraChecks.push(source);
+}
+
 /** Every check, causes first. */
 export async function collectChecks(
   jobs: readonly Job[],
@@ -137,6 +186,9 @@ export async function collectChecks(
   for (const job of jobs) checks.push(jobCheck(job, status[job.name], dbDown));
   const storage = await storageCheck(uploadsDir);
   if (storage) checks.push(storage);
+  checks.push(await geoCheck(dbDown).catch((): Check => ({ key: 'geoip', name: 'Landsdatabasen', ok: true })));
+  // Without the database, these can't be read; they come again on the next run.
+  if (!dbDown) for (const source of extraChecks) checks.push(...(await source().catch(() => [])));
   return checks;
 }
 

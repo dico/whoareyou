@@ -3,24 +3,22 @@
 // is worth a look, and never a session's secrets (domain/auth/audit-log.ts).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditLog } from '../../../shared/contracts/src/index.ts';
+import { loadGeoDb, unloadGeoDb } from '../../src/platform/geoip.ts';
+import { writeGeoFixture } from '../geo-fixture.ts';
 import { as, createFamily, db, settle, type Member } from './helpers.ts';
 
 let ola: Member, kari: Member;
+/** In the US, in the test country database (test/geo-fixture.ts). */
 const FAR = '203.0.113.77';
 
 beforeAll(async () => {
   const family = await createFamily(['Ola', 'Kari']);
   [ola, kari] = family.members as [Member, Member];
   await db('users').where({ id: ola.id }).update({ is_system_admin: true });
-  await db('ip_geo_cache')
-    .insert({ ip: FAR, country_code: 'US', country_name: 'United States' })
-    .onConflict('ip')
-    .merge();
+  await loadGeoDb(writeGeoFixture());
 });
 
-afterAll(async () => {
-  await db('ip_geo_cache').where({ ip: FAR }).del();
-});
+afterAll(() => unloadGeoDb());
 
 const kariUuid = async () => (await db('users').where({ id: kari.id }).first('uuid')).uuid as string;
 

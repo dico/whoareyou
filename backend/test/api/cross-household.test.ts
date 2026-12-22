@@ -197,7 +197,7 @@ async function snapshot() {
       .select(db.raw('TABLE_NAME as t'))) as { t: string }[]
   ).map((r) => r.t);
   const rows: Record<string, unknown[]> = {};
-  const skip = new Set(['audit_log', 'notifications', 'contact_views', 'sessions', 'api_tokens']);
+  const skip = new Set(['audit_log', 'access_log', 'notifications', 'contact_views', 'sessions', 'api_tokens']);
   for (const table of tables.sort()) {
     if (skip.has(table)) continue;
     const list = (await db(table).where({ tenant_id: tenantB }).orderBy(db.raw('1'))) as Record<string, unknown>[];

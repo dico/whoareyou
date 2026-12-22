@@ -103,12 +103,3 @@ export function exportCsv(plan: GiftPlanning, rows: readonly ExportRow[]): strin
     ])
   );
 }
-
-/** Saves the CSV as «Jul 2026.csv». */
-export function downloadCsv(fileName: string, csv: string) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  link.download = `${fileName.replace(/[\\/:*?"<>|]+/g, '-')}.csv`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}

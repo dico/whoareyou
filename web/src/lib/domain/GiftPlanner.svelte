@@ -61,6 +61,7 @@
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import { downloadCsv } from '#lib/ui/data-table.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { formatKroner } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
@@ -83,7 +84,7 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
   import EventSheet from './EventSheet.svelte';
-  import { downloadCsv, exportCsv, exportDate, exportRows } from './gift-export.ts';
+  import { exportCsv, exportDate, exportRows } from './gift-export.ts';
   import GiftHistory from './GiftHistory.svelte';
   import GiftPrint from './GiftPrint.svelte';
   import GiftSheet from './GiftSheet.svelte';

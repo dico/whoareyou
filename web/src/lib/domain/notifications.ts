@@ -9,9 +9,11 @@ import Flower2 from '@lucide/svelte/icons/flower-2';
 import History from '@lucide/svelte/icons/history';
 import MessageCircle from '@lucide/svelte/icons/message-circle';
 import MessageSquareText from '@lucide/svelte/icons/message-square-text';
+import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 import type { NotificationItem, NotificationOverride } from '#contracts';
-import { hasMessage, locale, t } from '#lib/i18n/i18n.svelte.ts';
+import { hasMessage, intlLocale, locale, t } from '#lib/i18n/i18n.svelte.ts';
 import { daysBetween } from '#lib/ui/format.ts';
+import { countryName } from './system.ts';
 
 export type Described = {
   text: string;
@@ -26,7 +28,8 @@ const ICONS: Record<string, Component> = {
   reminder: Bell,
   memory: History,
   family_post: MessageSquareText,
-  family_comment: MessageCircle
+  family_comment: MessageCircle,
+  security: ShieldAlert
 };
 
 /** The types, in the order the settings show them (backend domain/notifications/rules.ts). */
@@ -140,9 +143,32 @@ export function describeNotification(
         thumb: null
       };
     }
+    case 'security':
+      return { text: securityText(n.title, n.body), icon, thumb: null };
     default:
       return { text: n.title, icon, thumb: null };
   }
+}
+
+/**
+ * A security alert (backend domain/notifications/security-alerts.ts): the title is its kind,
+ * the body its words as JSON. A country code is shown by name. An unknown kind shows a
+ * general sentence.
+ */
+function securityText(kind: string, body: string | null): string {
+  let params: Record<string, string | number> = {};
+  try {
+    const parsed: unknown = JSON.parse(body ?? '{}');
+    if (parsed && typeof parsed === 'object') params = parsed as Record<string, string | number>;
+  } catch {
+    // An old or broken body: the general sentence below
+  }
+  if (typeof params.country === 'string')
+    params = { ...params, country: countryName(params.country, intlLocale()) };
+  const key = `notifications.security.${camel(kind)}`;
+  if (kind === 'large_export' && params.full)
+    return t('notifications.security.largeExportFull', params);
+  return hasMessage(key) ? t(key, params) : t('notifications.security.other');
 }
 
 /**

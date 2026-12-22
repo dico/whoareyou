@@ -121,7 +121,7 @@ The app has no pages yet for the family portal, the photo book or the MomentGard
 | Image processing | `services/image.js` | `processImage()`: resize, WebP, medium size, thumbnail, EXIF strip |
 | Email | `services/email.js` | `sendEmail()`, `sendLoginNotification()` via nodemailer |
 | Geocoding | `services/geocoding.js` | Address → lat/lng via Nominatim |
-| Geolocation | `services/geolocation.js` | IP → country via ipgeolocation.io, cached 30 days |
+| Country of an IP | `platform/geoip.ts` | IP → country from a local DB-IP file ([security-network.md](security-network.md#country-lookups)) |
 | Notifications | `services/notification-*.js` | Generate, e-mail digest, push, texts |
 
 ### Configuration
@@ -183,5 +183,7 @@ The app reports what only it knows to Pulse's «App events» (`backend/src/platf
 - `mail`: whether the last e-mail went out (critical: sign-in codes go by e-mail). Only when SMTP is set up; a refused recipient does not count.
 - `job.<name>`: whether the timed job's last run worked (warning).
 - `storage`: room left on the uploads disk (warning under 2 GB or 5 %, critical under 500 MB).
+- `geoip`: the country database ([security-network.md](security-network.md#country-lookups)): critical when it is missing and a country whitelist is set, warning when it is over two months old.
+- `security.<kind>`: a security alert of that kind went to the admins in the last hour (warning; [security-auth.md](security-auth.md#security-alerts)). Other areas add checks with `addChecks`.
 
 The address and key (`pae_…`, made on the app's page in Pulse → ⋯ → App events) come from `PULSE_EVENTS_URL` / `PULSE_EVENTS_KEY`, or else from Systemadministrasjon → Overvåking, which also shows the checks and has «Send test». Texts are Norwegian and never name a person. The rate limits are watched by a Pulse monitor on `GET /api/health/limits` instead (http/rate-watch.ts).

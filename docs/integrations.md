@@ -39,25 +39,9 @@ After import, optionally sync from MomentGarden's API:
 - API calls to `momentgarden.com/api/loves/` and `/comments/slideshow/`
 - 200ms delay between API calls to avoid rate limiting
 
-## ipgeolocation.io
+## DB-IP (country of an IP)
 
-Optional IP-to-country lookup for security features.
-
-### Setup
-1. Register at [ipgeolocation.io](https://ipgeolocation.io) (free: 1000 lookups/day)
-2. Innstillinger → Systemadministrasjon → IP og land → paste the API key
-3. The test button checks that the key works
-
-### How It's Used
-- **Access control**: block every request from countries not on the whitelist
-- **Session display**: the country on active sessions (Innstillinger → Sikkerhet)
-- **Cache**: results stored in `ip_geo_cache` table for 30 days
-- **Local IPs**: always return `LOCAL` (no API call)
-
-### Files
-- `services/geolocation.js` — `getCountryForIp()`, `lookupIp()`
-- `utils/ip.js` — `isAccessAllowed()` and `decideAccess()` use it
-- `routes/system.js` — `/ip-security` settings + test endpoint
+The free «IP to Country Lite» database from [DB-IP](https://db-ip.com) (CC BY 4.0), fetched monthly and read on the server, so no address is sent out. Nothing to set up. How it is fetched, where it lives and who uses it: [security-network.md](security-network.md#country-lookups).
 
 ## SMTP (Email)
 

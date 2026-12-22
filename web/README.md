@@ -98,7 +98,7 @@ Every component is shown in its states at **`/_ui`** (light and dark). Before ma
 | `SearchPalette`                                                  | Global search (Ctrl K)                                                                                          |
 | `BrandPanel`                                                     | The logo half of the sign-in screen                                                                             |
 
-Helpers next to them: `format.ts` (dates, numbers, amounts, age), `data-table.ts` (CSV, `moveKey`), `drag-grip.ts` (drag a row by its grip, also by touch), `map.ts`, `menu.ts`, `confirm.svelte.ts`, `theme.svelte.ts`, `page-meta.svelte.ts`.
+Helpers next to them: `format.ts` (dates, numbers, amounts, age), `data-table.ts` (CSV: `toCsv`, `downloadCsv`; `moveKey`), `drag-grip.ts` (drag a row by its grip, also by touch), `map.ts`, `menu.ts`, `confirm.svelte.ts`, `theme.svelte.ts`, `page-meta.svelte.ts`.
 
 ### App pieces (`lib/domain`)
 
@@ -111,6 +111,7 @@ Built from `ui`, one per thing; reuse them before writing a new row, card or she
 - **Groups:** `GroupRow`, `GroupPicker`, `GroupSheet`, `MemberRow`, `MemberSheet`, `MembershipSheet`, `SubgroupSheet`, `FamilyCard`.
 - **Gifts:** see [docs/gifts.md](../docs/gifts.md#where-the-code-is).
 - **Shell:** `nav.ts` (menus, `v2Path`), `redirects.ts`, `QuickAdd` (the + sheet), `AppearanceSettings`.
+- **Security:** `GeoCredit`, the DB-IP credit under every list that shows an address's country (the licence asks for it). `AccessLogExport`, «Hva ble lest» as CSV for a system admin or a household admin (`access-log.ts`; [docs/security.md](../docs/security.md#access-log)).
 
 ## Texts
 

@@ -42,6 +42,7 @@
     activePicks,
     changedParts,
     clampWidth,
+    downloadCsv,
     filterRows,
     isPrintable,
     loadFill,
@@ -440,17 +441,12 @@
 
   // ── The ⋯ menu ──
 
-  function downloadCsv() {
+  function saveCsv() {
     const csv = toCsv(
       shown.map((c) => c.label),
       sorted.map((row) => shown.map((c) => c.text(row)))
     );
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `${csvName}-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    downloadCsv(`${csvName}-${new Date().toISOString().slice(0, 10)}`, csv);
   }
 
   const menuItems: MenuItem[] = $derived([
@@ -477,7 +473,7 @@
           { separator: true as const }
         ]
       : []),
-    { label: t('ui.table.csv'), icon: Download, onselect: downloadCsv },
+    { label: t('ui.table.csv'), icon: Download, onselect: saveCsv },
     { label: t('ui.table.print'), icon: Printer, onselect: () => print() },
     ...menu
   ]);

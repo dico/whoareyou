@@ -18,7 +18,6 @@ import {
   savePulseSettings,
   saveSystemSettings,
   systemSettings,
-  testGeo,
   testMail,
   testPulse,
 } from '../domain/auth/system-settings.ts';
@@ -29,7 +28,6 @@ import { ctxFromRequest } from '../platform/ctx.ts';
 import {
   AccessSettingsPatch,
   AuditQuery,
-  GeoTestInput,
   MailSettingsInput,
   PulseSettingsInput,
   SystemHouseholdCreate,
@@ -205,15 +203,8 @@ router.put('/ip-security', async (req, res, next) => {
     audit(req, 'system.access.update', {
       login_ip_whitelist: patch.login_ip_whitelist,
       login_country_whitelist: patch.login_country_whitelist,
-      api_key_changed: patch.ipgeo_api_key !== undefined,
     });
     res.json({ message: 'IP security settings updated' });
-  } catch (err) { next(err); }
-});
-
-router.post('/ip-security/test', async (req, res, next) => {
-  try {
-    res.json(await testGeo(ctxOf(req), parse(GeoTestInput, req.body), getClientIp(req)));
   } catch (err) { next(err); }
 });
 

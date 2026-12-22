@@ -31,6 +31,7 @@
     verbKey
   } from './audit-log.ts';
   import { errorText } from './error-text.ts';
+  import GeoCredit from './GeoCredit.svelte';
   import { countryName } from './system.ts';
 
   let kind = $state<AuditKind | ''>('');
@@ -208,6 +209,8 @@
     {/if}
     {#if !summary.geo}
       <p class="text">{t('system.log.noGeo')}</p>
+    {:else}
+      <GeoCredit />
     {/if}
   </Card>
 
