@@ -44,6 +44,9 @@
   import PostComments from './PostComments.svelte';
   import PostGroupTag from './PostGroupTag.svelte';
   import { allowed, deniedText } from './permissions.ts';
+  import { PhotoTagging } from './photo-tagging.svelte.ts';
+  import PhotoTagBar from './PhotoTagBar.svelte';
+  import PhotoTagLayer from './PhotoTagLayer.svelte';
   import {
     audienceChange,
     audienceItems,
@@ -135,6 +138,8 @@
   });
 
   const shownMedia = $derived(post.media.filter((m) => isImage(m) || isVideo(m)));
+  /** Tags on the photo shown in the viewer. */
+  const photoTagging = new PhotoTagging();
   const photos = $derived.by(() => {
     const items = shownMedia;
     return items.map((m, i) => {
@@ -256,8 +261,18 @@
   }
 </script>
 
+{#snippet photoTags(at: number)}
+  {@const media = shownMedia[at]}
+  {#if media && isImage(media)}
+    <PhotoTagLayer tagging={photoTagging} photo={{ media: media.id }} />
+  {/if}
+{/snippet}
+
 {#snippet photoActions(at: number)}
   {@const media = shownMedia[at]}
+  {#if media && isImage(media)}
+    <PhotoTagBar tagging={photoTagging} photo={{ media: media.id }} />
+  {/if}
   {#if media && isImage(media) && post.can_edit}
     <Button
       icon={RotateCw}
@@ -351,6 +366,7 @@
         {photos}
         label={(n: number, count: number) => t('timeline.post.photo', { n, count })}
         actions={photoActions}
+        overlay={photoTags}
       />
     </div>
   {/if}

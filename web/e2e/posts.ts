@@ -389,6 +389,8 @@ export type PostStore = {
   /** Photos and files taken away (DELETE …/media/:id) and turned (…/rotate). */
   removedMedia: number[];
   rotated: number[];
+  /** Tags on photos (POST /api/photo-tags), by media id. */
+  tags: { media: number; tag: Record<string, unknown> }[];
 };
 
 export const newStore = (): PostStore => ({
@@ -400,7 +402,8 @@ export const newStore = (): PostStore => ({
   comments: new Map(Object.entries(COMMENTS).map(([k, v]) => [k, [...v]])),
   changes: [],
   removedMedia: [],
-  rotated: []
+  rotated: [],
+  tags: []
 });
 
 /** A post as the fake server has it now: its comments counted, the changes sent applied. */
@@ -484,6 +487,7 @@ export async function fakePosts(page: Page, store: PostStore = newStore()) {
   await page.route(
     (url) =>
       url.pathname.startsWith('/api/posts') ||
+      url.pathname.startsWith('/api/photo-tags') ||
       url.pathname.startsWith('/api/circles') ||
       url.pathname.startsWith('/api/calendar') ||
       url.pathname.startsWith('/api/reminders') ||
@@ -522,6 +526,7 @@ export async function fakePosts(page: Page, store: PostStore = newStore()) {
           .filter((p) => p.about?.uuid === contact || p.people.some((q) => q.uuid === contact))
           .flatMap((p) =>
             p.media.map((m) => ({
+              id: m.id,
               file_path: m.file_path,
               thumbnail_path: m.thumbnail_path,
               post_uuid: p.uuid,
@@ -617,6 +622,39 @@ export async function fakePosts(page: Page, store: PostStore = newStore()) {
           );
           return route.fulfill({ json: { message: 'Comment deleted' } });
         }
+      }
+      // Tags on a post's photo: a person (from PEOPLE) or text
+      if (path === '/api/photo-tags' && method === 'GET') {
+        const id = Number(url.searchParams.get('media'));
+        return route.fulfill({
+          json: { tags: store.tags.filter((t) => t.media === id).map((t) => t.tag) }
+        });
+      }
+      if (path === '/api/photo-tags' && method === 'POST') {
+        const body = request.postDataJSON() as Record<string, unknown>;
+        const who = PEOPLE.find((q) => q.uuid === body.contact_uuid);
+        const tag = {
+          uuid: `tag-${next++}`,
+          box: body.box,
+          person: who
+            ? {
+                uuid: who.uuid,
+                first_name: who.first_name,
+                last_name: who.last_name,
+                avatar: null
+              }
+            : null,
+          label: who ? null : (body.label ?? null),
+          can_remove: true,
+          can_use_as_profile: Boolean(who)
+        };
+        store.tags.push({ media: Number(body.media), tag });
+        return route.fulfill({ status: 201, json: { tag } });
+      }
+      const untag = /^\/api\/photo-tags\/([^/]+)$/.exec(path);
+      if (untag && method === 'DELETE') {
+        store.tags = store.tags.filter((t) => t.tag.uuid !== untag[1]);
+        return route.fulfill({ status: 204 });
       }
       const media = /^\/api\/posts\/([^/]+)\/media\/(\d+)(\/rotate)?$/.exec(path);
       if (media) {

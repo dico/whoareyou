@@ -88,7 +88,7 @@ Every component is shown in its states at **`/_ui`** (light and dark). Before ma
 | `Fact`                                                           | One fact in a card: icon, small label («BOR») and the value                                                     |
 | `DateBadge`                                                      | A date as a calendar leaf («17 DES»)                                                                            |
 | `Thumb`                                                          | Small square picture of a thing (product, gift), or a quiet icon                                                |
-| `Photo`, `PhotoGrid`, `PhotoViewer`                              | One photo with label; post photos as 1, 2 or 3+; big viewer with arrows and thumbnails                          |
+| `Photo`, `PhotoGrid`, `PhotoViewer`                              | One photo with label; post photos as 1, 2 or 3+; big viewer with arrows, thumbnails and an `overlay` (tags)     |
 | `PhotoInput`, `ImageCropper`, `CropSheet`                        | Pick, shoot or drop pictures; fit to a square before upload                                                     |
 | `Secret`                                                         | Blurred content with «Vis» (gifts for someone in the household)                                                 |
 | `MapView`                                                        | Leaflet map with pins and clusters; `interactive={false}` for a still                                           |
@@ -106,6 +106,7 @@ Built from `ui`, one per thing; reuse them before writing a new row, card or she
 
 - **People:** `PersonRow`, `PersonPicker`, `PersonPeek`, and the sheets `PersonSheet`, `ContactFieldSheet`, `AddressSheet` (a person's addresses, list and `AddressEditor`), `RelationSheet`, `LifeEventSheet`, `ReminderSheet`.
 - **Posts:** `PostCard`, `Timeline`, `Composer`, `ComposerPrompt`, `PostComments` (drawn by `CommentThread`), `PostSheets` (edit and move, hosted in the layout), `LinkCard`, `DocumentRow`, `PhotoGallery`.
+- **Photos:** `ProfilePhotos` (a person's pictures, then the photos they are tagged in), and the tags in any `PhotoViewer`: `PhotoTagLayer` (its `overlay`) and `PhotoTagBar` (in its footer), sharing one `PhotoTagging` ([docs/features.md](../docs/features.md#photo-tags)).
 - **Family portal** (`lib/domain/portal/`, for guests: [docs/portal.md](../docs/portal.md#pages)): `PortalPost`, `PortalComments`, `PortalPostSheet`, `PortalPrefsSheet`, built on the post pieces above.
 - **Groups:** `GroupRow`, `GroupPicker`, `GroupSheet`, `MemberRow`, `MemberSheet`, `MembershipSheet`, `SubgroupSheet`, `FamilyCard`.
 - **Gifts:** see [docs/gifts.md](../docs/gifts.md#where-the-code-is).

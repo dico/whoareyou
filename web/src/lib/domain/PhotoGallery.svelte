@@ -2,7 +2,8 @@
   The photos (and videos) from posts, as a grid of squares that open large in the PhotoViewer:
   the Bilder tab on a person's page and on a group's page (GET /api/posts/gallery). Videos are
   a still with a play mark, and play in the viewer. With `postHref` the viewer links to the post
-  the photo is on, with its comments (v1's lightbox had them).
+  the photo is on, with its comments (v1's lightbox had them). A photo with an `id` (the app's,
+  not the portal's) has its tags (PhotoTagLayer, PhotoTagBar).
 -->
 <script lang="ts">
   import MessageCircle from '@lucide/svelte/icons/message-circle';
@@ -12,10 +13,13 @@
   import Button from '#lib/ui/Button.svelte';
   import Photo from '#lib/ui/Photo.svelte';
   import PhotoViewer from '#lib/ui/PhotoViewer.svelte';
+  import { PhotoTagging } from './photo-tagging.svelte.ts';
+  import PhotoTagBar from './PhotoTagBar.svelte';
+  import PhotoTagLayer from './PhotoTagLayer.svelte';
 
-  /** A photo from the app's gallery, or the portal's (which has only the files). */
+  /** A photo from the app's gallery, or the portal's (which has only the files, and no tags). */
   type Item = Pick<GalleryImage, 'file_path' | 'thumbnail_path'> &
-    Partial<Pick<GalleryImage, 'file_type' | 'post_uuid' | 'post_body' | 'comment_count'>>;
+    Partial<Pick<GalleryImage, 'id' | 'file_type' | 'post_uuid' | 'post_body' | 'comment_count'>>;
 
   let {
     images,
@@ -39,6 +43,7 @@
 
   let open = $state(false);
   let at = $state(0);
+  const tagging = new PhotoTagging();
   const photos = $derived(
     images.map((image) => ({
       kind: isVideo(image) ? ('video' as const) : ('image' as const),
@@ -73,9 +78,19 @@
   {/each}
 </ul>
 
-<PhotoViewer bind:open bind:index={at} {title} {photos}>
+{#snippet tags(index: number)}
+  {@const image = images[index]}
+  {#if image?.id && !isVideo(image)}
+    <PhotoTagLayer {tagging} photo={{ media: image.id }} />
+  {/if}
+{/snippet}
+
+<PhotoViewer bind:open bind:index={at} {title} {photos} overlay={tags}>
   {#snippet actions(index: number)}
     {@const image = images[index]}
+    {#if image?.id && !isVideo(image)}
+      <PhotoTagBar {tagging} photo={{ media: image.id }} />
+    {/if}
     {#if image?.post_uuid && postHref}
       <Button icon={MessageCircle} href={postHref(image.post_uuid)} onclick={() => (open = false)}>
         {image.comment_count ? t('timeline.post.openWithComments') : t('timeline.post.open')}

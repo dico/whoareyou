@@ -2,7 +2,7 @@
   The photos on a post: one large, two side by side, or one large and two small with «+N»
   for the rest. A photo with `href` (its full size) opens in PhotoViewer, with all the
   photos to page through, never in a new tab. `actions` are buttons for the photo shown in the
-  viewer («Roter» on a post).
+  viewer («Roter» on a post), and `overlay` lies over it (the photo's tags).
   Design: _design/a-oversikt 01-hjem ".photos".
 -->
 <script lang="ts">
@@ -23,7 +23,8 @@
     photos,
     label,
     title = t('ui.photos'),
-    actions
+    actions,
+    overlay
   }: {
     photos: Item[];
     label?: (n: number, count: number) => string;
@@ -31,6 +32,8 @@
     title?: string;
     /** Buttons in the viewer for the photo shown (by its place in `photos`). */
     actions?: Snippet<[number]>;
+    /** Over the photo shown in the viewer (its tags). */
+    overlay?: Snippet<[number]>;
   } = $props();
 
   const shown = $derived(photos.slice(0, 3));
@@ -71,7 +74,7 @@
 </div>
 
 {#if photos.some((p) => p.href)}
-  <PhotoViewer bind:open bind:index={at} {title} photos={large} {actions} />
+  <PhotoViewer bind:open bind:index={at} {title} photos={large} {actions} {overlay} />
 {/if}
 
 <style>

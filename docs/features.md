@@ -42,7 +42,7 @@ The rules per area that are owner decisions or not obvious from the code. Gifts 
 - **Reminders** show only while active, as one line under the name with a check mark.
   - Active means from 7 days before the date to 30 days after, until done.
   - Birthday reminders are not shown, since the birthday is already there.
-- **The profile picture** opens `PhotoViewer` with all the person's profile photos (`contact_photos`).
+- **The profile picture** opens `PhotoViewer` (`ProfilePhotos`) with all the person's profile photos (`contact_photos`), then the photos they are tagged in (see Photo tags).
   - A picture file dropped straight on the big avatar (for those who may change the person) is fitted in `CropSheet`, uploaded and made the profile picture (`ProfilePhotos.replace`), without opening the viewer.
 - **A picture dragged from another site** is fetched by the server (`GET /api/media/remote-image`, SSRF-safe).
 - **Contact overview** (`/contacts/overview`) is a `DataTable` work surface.
@@ -83,6 +83,18 @@ The rules per area that are owner decisions or not obvious from the code. Gifts 
   - Life events marked «påminn hvert år».
   - Gift occasions with «N av M gaver klare».
   - Dates of groups you or your family are in (also through a subgroup) or follow, plus their parent groups' dates.
+
+## Photo tags
+
+- **A tag is a box on a photo** (`photo_tags`, `domain/photos`): on a post's photo or on a profile picture, named by a person or by free text for anything else («Hytta»). The box is in fractions of the photo (0–1), so it fits every size of the picture. There is no face detection.
+- **Tagging is in the photo viewer** (`PhotoTagLayer` over the photo, `PhotoTagBar` in the footer), wherever a photo opens: a post, Bilder, the profile pictures.
+  - «Tagg», then drag a box, or tap two corners on a phone, and name it in `WhoPicker`. A typed name that is nobody is kept as text. «Ferdig» stops.
+  - The boxes show under the mouse, or all the time with «Tagger (N)». A click on one gives the name (a link), «Bruk som profilbilde for <navn>» and «Fjern taggen».
+- **Who may:** everyone who sees the photo may tag, as comments are open to everyone who sees a post. A person is tagged once per photo. A tag is removed by its maker, by whoever may change the photo (a post's: `mayEditPost`; a profile picture: «Endre personer» on its person), or by the tagged person themselves.
+- **Seen with the photo.** A tag of someone the caller can't see (private to another member, or sensitive outside sensitive mode) is left out, so a tag never names them. A tag does not hide the post or make it sensitive: the photo was shared already, and tagging should never take posts out of the timeline. The portal and signage show no tags.
+- **One photo, several profile pictures.** «Bruk som profilbilde» cuts a square around the tag (with room around it) from the stored photo on the server (`cropSquareAs` in `services/image.js`) and makes it the person's profile picture, with `contact_photos.photo_tag_id` pointing back at the tag. The family photo is uploaded once; each person gets a small crop of it. Why not a crop reference: the avatar is a thumbnail path in every list, the portal, signage and the export, and cropping on display in all of them is a far larger change.
+- **On the person page,** kept apart: the profile viewer shows their own profile pictures first, then «Tagget i …» (photos on posts and other people's profile pictures, newest first, `GET /api/contacts/:uuid/tagged-photos`) with their box shown, «Sett som profilbilde» and «Åpne innlegget». Bilder also has the posts with a photo they are tagged in.
+- **A turned photo turns its tags.** Deleting a photo deletes its tags; merging two people moves them.
 
 ## Notifications
 

@@ -8,6 +8,8 @@
   space (an upload button). A person's profile pictures and the photos from their timeline use
   it. A file dropped on it goes to `ondropfile`; with `fetchUrl` so does a picture dragged from a
   web page (Facebook), fetched first (lib/api/media.ts `remoteImage`), with «Henter bildet …» meanwhile.
+  `overlay` lies exactly over the photo shown (not a video), only while open, and zooms with it:
+  the tags on a photo (lib/domain PhotoTagLayer). A click in it does not close the viewer.
   Design: v1's photo viewer (frontend/js/components/photo-viewer.js), in the look of the Sheet.
 -->
 <script lang="ts" module>
@@ -40,6 +42,7 @@
     photos,
     index = $bindable(0),
     actions,
+    overlay,
     empty,
     ondropfile,
     fetchUrl
@@ -51,6 +54,8 @@
     index?: number;
     /** Buttons for the photo shown, in the footer. */
     actions?: Snippet<[number]>;
+    /** Over the photo shown, in its own size (tags). */
+    overlay?: Snippet<[number]>;
     /** Instead of the photo when there are none. */
     empty?: Snippet;
     /** Lets a file be dropped on the viewer (a new logo or profile picture). */
@@ -68,7 +73,11 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (!open || event.defaultPrevented) return;
+    // The arrows in a text field (naming a tag) move the caret, not the photo
+    const typing = (event.target as Element | null)?.closest?.(
+      'input, textarea, [contenteditable]'
+    );
+    if (!open || event.defaultPrevented || typing) return;
     if (event.key === 'ArrowLeft') go(-1);
     else if (event.key === 'ArrowRight') go(1);
     else return;
@@ -336,8 +345,32 @@
       return;
     }
     const target = event.target as Element;
-    if (!target.closest('img, video, button')) open = false;
+    if (!target.closest('img, video, button, .overlay')) open = false;
   }
+
+  // Where the photo shown lies in the frame, for `overlay`: the picture is fitted (contain),
+  // so its box is the photo itself. Measured again when the frame or the picture changes size.
+  let picture = $state<HTMLImageElement>();
+  let placed = $state<{ x: number; y: number; w: number; h: number } | null>(null);
+
+  function measure() {
+    placed = picture?.offsetWidth
+      ? {
+          x: picture.offsetLeft,
+          y: picture.offsetTop,
+          w: picture.offsetWidth,
+          h: picture.offsetHeight
+        }
+      : null;
+  }
+
+  $effect(() => {
+    if (!overlay || !open || !picture || !frame) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    observer.observe(picture);
+    return () => observer.disconnect();
+  });
 
   // A picture dragged in from the desktop goes to `ondropfile` (a new logo or profile picture),
   // and one dragged from a web page too, once `fetchUrl` has fetched it.
@@ -448,7 +481,18 @@
                   {/if}
                 {/key}
               {:else if photo.src}
-                <img src={photo.src} alt={photo.alt ?? ''} />
+                <img bind:this={picture} src={photo.src} alt={photo.alt ?? ''} onload={measure} />
+                {#if overlay && open && placed}
+                  <div
+                    class="overlay"
+                    style:left="{placed.x}px"
+                    style:top="{placed.y}px"
+                    style:width="{placed.w}px"
+                    style:height="{placed.h}px"
+                  >
+                    {@render overlay(at)}
+                  </div>
+                {/if}
               {/if}
             </div>
           </div>
@@ -578,6 +622,10 @@
     max-height: 100%;
     margin: auto;
     object-fit: contain;
+  }
+
+  .overlay {
+    position: absolute;
   }
 
   .frame video {

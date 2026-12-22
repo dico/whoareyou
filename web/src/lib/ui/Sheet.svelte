@@ -396,7 +396,9 @@
     overflow: hidden;
   }
 
+  /* A photo's tools may take a row of their own (naming a tag) */
   .photo .foot {
+    flex-wrap: wrap;
     padding: var(--s2) var(--s4) var(--s3);
   }
 

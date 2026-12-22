@@ -70,7 +70,8 @@ Shared address pool (contacts share addresses via `contact_addresses`).
 
 | Table | Purpose |
 |-------|---------|
-| `contact_photos` | Multiple photos per contact, `is_primary` flag |
+| `contact_photos` | Multiple photos per contact, `is_primary` flag. `photo_tag_id` (migration 130): the tag it was cut from, when made with «Bruk som profilbilde» (FK `SET NULL`) |
+| `photo_tags` | A box on a photo (migration 130): `post_media_id` or `contact_photo_id` (one of them, FK cascade), `contact_id` or `label` (a person or free text), `x`, `y`, `w`, `h` as fractions 0–1, `created_by`, `uuid`. See [features.md](features.md#photo-tags) |
 | `contact_fields` | Flexible fields (phone, email, social media) via `contact_field_types` |
 | `contact_field_types` | System + custom field type definitions |
 | `labels` | Tags with `category` (group/interest) |

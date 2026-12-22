@@ -53,6 +53,7 @@ A second axis, separate from visibility. A post or contact can be marked sensiti
   - Sensitive items are missing from the response itself: posts through `visiblePosts`, contacts through `utils/sensitive.js` / `visibleContacts`.
   - This covers search, birthdays, the family graph, `birth-years`, `mg-imported` and photo books.
   - `GET /contacts/:uuid` answers 404.
+  - A photo tag of a sensitive person is left out (`visibleTags` in `domain/photos/access.ts`); the tag alone does not hide the post ([features.md](features.md#photo-tags)).
 - **UI cue.** When the mode is on, sensitive items are marked with an eye with a line through it.
 - **Never in the family portal.** A guest never sees a sensitive post, nor a post about or tagging a sensitive person, whatever else is in it (`guestSafePosts` in `routes/portal.js`, used by the feeds and the photos), nor a sensitive person's wishlist or place in the family tree (`guestPeople`, `guestAccess` in `domain/portal/access.ts`), nor their picture, not even the small one beside a comment (`middleware/uploads-access.js`). Sensitive content is for the household, in sensitive mode (the owner, 22 Dec 2026).
 - **Threat model:** physical proximity for a short time (a guest holding the phone, a projector). It is not a boundary against a compromised browser or network.

@@ -1,5 +1,6 @@
 // What you can do with a post once it is shared (fake API, Saturday 5 December 2026):
-// comments in place, «Endre» in the composer, «Flytt», who sees it, turning a photo, a
+// comments in place, «Endre» in the composer, «Flytt», who sees it, turning a photo and
+// tagging someone in it, a
 // «?post=» link from a notification or search, files dropped on the timeline, and «Vis mer»
 // on a long text.
 import type { Page } from '@playwright/test';
@@ -153,6 +154,32 @@ test('a photo is turned in the viewer', async ({ page }) => {
   const viewer = page.getByRole('dialog', { name: 'Bilder' });
   await viewer.getByRole('button', { name: 'Roter' }).click();
   await expect.poll(() => store(page).rotated).toEqual([400]);
+});
+
+test('someone is tagged in a photo with a box, and the tag is removed again', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-post="t-snow"]').getByRole('button', { name: 'Bilde 1 av 5' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Bilder' });
+  await viewer.getByRole('button', { name: 'Tagg', exact: true }).click();
+  const photo = await viewer.locator('.slide.current img').boundingBox();
+  if (!photo) throw new Error('no photo');
+  await page.mouse.move(photo.x + photo.width * 0.2, photo.y + photo.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(photo.x + photo.width * 0.4, photo.y + photo.height * 0.6, { steps: 4 });
+  await page.mouse.up();
+  await viewer.getByRole('combobox', { name: 'Hvem eller hva er dette?' }).fill('ola');
+  const sent = page.waitForRequest(
+    (r) => r.method() === 'POST' && r.url().endsWith('/api/photo-tags')
+  );
+  await page.getByRole('option', { name: /Ola Nordby/ }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ media: 400, contact_uuid: 'p-ola' });
+  await viewer.getByRole('button', { name: 'Ferdig' }).click();
+
+  const tag = viewer.getByRole('button', { name: 'Ola Nordby' });
+  await tag.click();
+  await viewer.getByRole('button', { name: 'Fjern taggen' }).click();
+  await expect(tag).toHaveCount(0);
+  expect(store(page).tags).toEqual([]);
 });
 
 test('a photo in a post shown in a sheet opens on top of it, and the sheet comes back', async ({
