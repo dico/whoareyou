@@ -284,10 +284,11 @@
     border: 0;
   }
 
+  /* A section of the sheet: above its switches, as the heading of the group */
   legend {
     margin-bottom: var(--s1);
     padding: 0;
-    font-size: var(--t-sm);
-    font-weight: 550;
+    font-size: var(--t-md);
+    font-weight: 600;
   }
 </style>

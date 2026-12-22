@@ -96,6 +96,7 @@ Reglene for hvordan appen (`web/`) ser ut og oppfører seg. Komponentene står i
 | Av/på i en matrise (Roller og tilgang) | `Checkbox`, med en liten underavkrysning («Bare egne») der det finnes |
 | Flere av/på side om side | `ToggleGroup` |
 
+- **En bryter i et skjema har feltenes tekststørrelser** (`Toggle`: ledetekst som `Field`, forklaring som feltets note), så den ikke blir større enn feltene rundt. Flere brytere som hører sammen («Hva kan gjesten gjøre») står i en `fieldset` med en overskrift som er tydelig større enn ledetekstene.
 - **En nedtrekksliste med ett meningsfullt valg** er feil komponent.
 - **«Ingen treff» er aldri en blindvei.** En velger som kan finne folk, tilbyr alltid «Legg til "…"» for det som er skrevet (en ny person, eller et navn som kobles senere), og skjuler ingen bare fordi de allerede står et annet sted (Ailo alene og Ailo i «Ailo og Veronica» er to mottakere).
 - **Et ark som gjelder en person, men åpnes uten en** («Legg til» → Påminnelse), spør om personen øverst i samme ark (`PersonPicker`), ikke i et eget steg. Står du på en personside, er den personen valgt fra før.

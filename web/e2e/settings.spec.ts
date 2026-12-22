@@ -276,6 +276,7 @@ test('the hub has a tile per section, and no way to v1 any more', async ({ page 
     /Chrome-utvidelse/,
     /AI-tilgang/,
     /Husstand og medlemmer/,
+    /Gjesteportal/,
     /Kretser/,
     /Merkelapper/,
     /Papirkurv/,

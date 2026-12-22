@@ -45,13 +45,15 @@
     min-width: 0;
   }
 
+  /* The sizes of a Field's label and note: a switch in a form reads like the fields around it */
   .label {
-    font-weight: 500;
+    font-size: var(--t-sm);
+    font-weight: 550;
   }
 
   .hint {
     color: var(--text-2);
-    font-size: var(--t-sm);
+    font-size: var(--t-xs);
   }
 
   input {
