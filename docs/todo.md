@@ -53,8 +53,6 @@ The data and API are still there. Only the app pages are missing.
 - **One visibility rule, not two.** `utils/visibility.js` and `utils/sensitive.js` (older routers, `req`) repeat the rules in `domain/contacts/access.ts` and `domain/posts/access.ts` (`ctx`). Move the remaining callers to the domain helpers and delete the utils.
 - **Contact visibility outside the moved areas.** People, relationships, addresses and the map filter by `visibleContacts`. Check life events, reminders, gift participants, and group and label counts, which may still show or count another user's private contact.
 - **Security checklist** (open items from [security-checklist.md](security-checklist.md), by id):
-  - S-05: deny-by-default routing (auth unless a route is explicitly public), with a test that sweeps every route. A central resource loader per type.
-  - S-06: one test that signs in to household A and asks for rows from household B on every area.
   - S-08, S-12: alert the household's admins (in the app and by e-mail) on a new AI token or admin, a login from a new country, a large export, and many failed logins. Also to Pulse.
   - S-09: before and after for content changes (`activity.write` has only method, path shape and status).
   - S-10: an access log for sessions: one row per call (who, route pattern, ids, status, row count, IP, country), kept 12 months, exported per account and period as CSV.
