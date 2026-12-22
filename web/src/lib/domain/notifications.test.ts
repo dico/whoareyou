@@ -62,6 +62,13 @@ describe('describeNotification', () => {
     expect(describeNotification(n('security', 'large_export', '{"who":"Ola","full":1}')).text).toBe(
       'Sikkerhet: Ola lastet ned alle husstandens data, med bilder'
     );
+    const reads = (body: string) => describeNotification(n('security', 'many_reads', body)).text;
+    expect(reads('{"who":"Kari","by":"account","count":1200}')).toBe(
+      'Sikkerhet: Kari gjorde 1200 oppslag den siste timen'
+    );
+    expect(reads('{"who":"Travel","count":1200}')).toBe(
+      'Sikkerhet: AI-nøkkelen «Travel» gjorde 1200 oppslag den siste timen'
+    );
     expect(describeNotification(n('security', 'something_new', 'not json')).text).toBe(
       'Sikkerhetsvarsel'
     );

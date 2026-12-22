@@ -53,7 +53,6 @@ The data and API are still there. Only the app pages are missing.
 - **One visibility rule, not two.** `utils/visibility.js` and `utils/sensitive.js` (older routers, `req`) repeat the rules in `domain/contacts/access.ts` and `domain/posts/access.ts` (`ctx`). Move the remaining callers to the domain helpers and delete the utils.
 - **Contact visibility outside the moved areas.** People, relationships, addresses and the map filter by `visibleContacts`. Check life events, reminders, gift participants, and group and label counts, which may still show or count another user's private contact.
 - **Security checklist** (open items from [security-checklist.md](security-checklist.md), by id):
-  - S-12: count reads by signed-in accounts in the many-reads alert: `alertManyReads` in `domain/notifications/security-alerts.ts` calls `readersSince` from the access log ([security-auth.md](security-auth.md#security-alerts)).
   - S-09: before and after for content changes (`activity.write` has only method, path shape and status).
   - S-16: try the procedure in [security-model.md](security-model.md#changing-a-secret) once (on dev), and note the date there.
   - S-29: the extension zip is not signed. Publish its SHA-256 outside the server (in the repo or the Docker Hub build log) and show it on the download page, or move the extension to the Chrome Web Store.

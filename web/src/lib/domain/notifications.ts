@@ -168,6 +168,11 @@ function securityText(kind: string, body: string | null): string {
   const key = `notifications.security.${camel(kind)}`;
   if (kind === 'large_export' && params.full)
     return t('notifications.security.largeExportFull', params);
+  // many_reads: an account or a portal guest; an AI key (or no `by`) uses the plain key
+  if (kind === 'many_reads' && params.by === 'account')
+    return t('notifications.security.manyReadsAccount', params);
+  if (kind === 'many_reads' && params.by === 'guest')
+    return t('notifications.security.manyReadsGuest', params);
   return hasMessage(key) ? t(key, params) : t('notifications.security.other');
 }
 

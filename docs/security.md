@@ -64,7 +64,7 @@ What was read, and by whom (S-10): every call under `/api` with a login, an AI t
 - **Kept 12 months.** The `access-log.cleanup` job (hourly, `jobs.ts`) deletes older rows, 5,000 at a time. No foreign keys: rows outlive the accounts, tokens and households they name, and keep their ids.
 - **Volume:** one row per API call, a few thousand a day for a family (dev saw 300–2,700 calls a day), about 150 bytes a row with its indexes: some hundred MB a year at most. Not in the backup (`LEFT_OUT` in `domain/export/tables.ts`).
 - **Who reads it:** a system admin for any account, AI token or guest (Systemadministrasjon → Logg → «Hva ble lest», `GET /api/system/access-log`), a household admin for their own household (Husstand → Sikkerhet → «Hva ble lest», `GET /api/auth/tenant/access-log`). Pick who and a period (days, both included); the app saves the rows as CSV. An account's rows include its AI tokens' calls, with the token named. At most 50,000 rows per download.
-- **For the alerts:** `readsSince(reader, since)` and `readersSince(since, minObjects)` in `platform/access-log.ts` count successful reads (GET below 400) and the objects they returned (a list's rows, else one).
+- **For the alerts:** `readsSince(reader, since)` and `readersSince(since, minObjects)` in `platform/access-log.ts` count successful reads (GET below 400) and the objects they returned (a list's rows, else one). The `many_reads` alert uses `readersSince` ([security-auth.md](security-auth.md#security-alerts)).
 
 ## Public by design and accepted risks
 

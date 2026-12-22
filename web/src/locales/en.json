@@ -1679,6 +1679,8 @@
       "largeExport": "Security: {who} downloaded all of the household's data",
       "largeExportFull": "Security: {who} downloaded all of the household's data, with pictures",
       "manyReads": "Security: the AI key “{who}” made {count} requests in the last hour",
+      "manyReadsAccount": "Security: {who} made {count} requests in the last hour",
+      "manyReadsGuest": "Security: the portal guest {who} made {count} requests in the last hour",
       "failedLogins": "Security: {count} failed sign-ins for {target} in the last hour",
       "failedLoginsIp": "Security: {count} failed sign-ins from {ip} in the last hour",
       "loginLimited": "Security: {ip} was stopped after more than 20 sign-in attempts in 15 minutes",

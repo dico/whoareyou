@@ -1679,6 +1679,8 @@
       "largeExport": "Sikkerhet: {who} lastet ned alle husstandens data",
       "largeExportFull": "Sikkerhet: {who} lastet ned alle husstandens data, med bilder",
       "manyReads": "Sikkerhet: AI-nøkkelen «{who}» gjorde {count} oppslag den siste timen",
+      "manyReadsAccount": "Sikkerhet: {who} gjorde {count} oppslag den siste timen",
+      "manyReadsGuest": "Sikkerhet: portalgjesten {who} gjorde {count} oppslag den siste timen",
       "failedLogins": "Sikkerhet: {count} feilede innlogginger for {target} den siste timen",
       "failedLoginsIp": "Sikkerhet: {count} feilede innlogginger fra {ip} den siste timen",
       "loginLimited": "Sikkerhet: {ip} ble stoppet etter over 20 innloggingsforsøk på 15 minutter",

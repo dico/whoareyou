@@ -137,29 +137,51 @@ describe('security alerts', () => {
     expect(await security(ola)).toEqual([]);
   });
 
-  it('tells about an AI key that makes unusually many requests, once', async () => {
+  it('tells about an account or an AI key that reads unusually much (the access log), once', async () => {
     const made = await as(ola).post('/api/api-tokens').send({ name: 'Travel', scope: 'read', hours: 1 }).expect(201);
     const token = (await db('api_tokens').where({ uuid: made.body.uuid }).first('id')).id as number;
     await auditSettled();
     await db('notifications').where({ tenant_id: tenantId }).del();
     const at = new Date();
-    const rows = Array.from({ length: LIMITS.readsPerHour + 1 }, () => ({
-      action: 'api_token.read',
-      tenant_id: tenantId,
-      user_id: ola.id,
-      entity_type: 'api_token',
-      entity_id: token,
-      created_at: at
-    }));
-    for (let i = 0; i < rows.length; i += 500) await db('audit_log').insert(rows.slice(i, i + 500));
+    const reads = (n: number, who: { user_id: number; api_token_id?: number }, extra: object = {}) =>
+      Array.from({ length: n }, () => ({
+        created_at: at,
+        tenant_id: tenantId,
+        method: 'GET',
+        route: '/api/contacts',
+        status: 200,
+        row_count: 20,
+        ...who,
+        ...extra
+      }));
+    const rows = [
+      // The key: over the limit. Its calls count for the key, not again for Ola's account
+      ...reads(LIMITS.readsPerHour + 1, { user_id: ola.id, api_token_id: token }),
+      // Kari: over the limit with reads; writes and refused calls don't count
+      ...reads(LIMITS.readsPerHour + 1, { user_id: kari.id }),
+      ...reads(50, { user_id: kari.id }, { method: 'POST' }),
+      ...reads(50, { user_id: kari.id }, { status: 404 }),
+      // Per: exactly at the limit, which is allowed
+      ...reads(LIMITS.readsPerHour, { user_id: per.id })
+    ];
+    for (let i = 0; i < rows.length; i += 500) await db('access_log').insert(rows.slice(i, i + 500));
     try {
-      expect(await alertManyReads()).toBe(1);
+      expect(await alertManyReads()).toBe(2);
       expect(await alertManyReads()).toBe(0);
-      const [n] = await security(ola);
-      expect(n).toMatchObject({ title: 'many_reads' });
-      expect(JSON.parse(n!.body as string)).toMatchObject({ who: 'Travel', count: LIMITS.readsPerHour + 1 });
+      const alerts = (await security(ola)).map((n) => JSON.parse(n.body as string) as Record<string, unknown>);
+      expect(alerts).toHaveLength(2);
+      expect(alerts).toEqual(
+        expect.arrayContaining([
+          { who: 'Travel', by: 'token', count: LIMITS.readsPerHour + 1 },
+          { who: expect.stringContaining('Kari'), by: 'account', count: LIMITS.readsPerHour + 1 }
+        ])
+      );
+      // Kari is told about her own account, on her own Sikkerhet page; Per (not an admin) hears nothing
+      expect(await security(kari)).toEqual([expect.objectContaining({ title: 'many_reads', link: '/settings/security' })]);
+      expect((await security(per)).filter((n) => n.title === 'many_reads')).toEqual([]);
+      expect((await mailTo(kari))[0]!.text).toMatch(new RegExp(`Kari .*${LIMITS.readsPerHour + 1} (oppslag|requests)`));
     } finally {
-      await db('audit_log').where({ action: 'api_token.read', entity_id: token }).del();
+      await db('access_log').whereIn('user_id', [ola.id, kari.id, per.id]).del();
     }
   });
 

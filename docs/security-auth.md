@@ -224,7 +224,7 @@ When something happens that an attacker would do (checklist S-08) or that looks 
 | `access_lists` | The IP or country whitelist changed (`system.access.update`) | The system admins |
 | `new_country` | A sign-in (`login.success`) from a country the account has not signed in from before. Not for the local network, an unknown country or an account's first sign-in; earlier sign-ins on the local network count as the home countries (the country whitelist, else Norway) | The household's admins and the account |
 | `large_export` | An export file downloaded (`export.download`); every export holds the whole household | The household's admins |
-| `many_reads` | An AI key made over 1,000 requests in an hour (`api_token.read`, the `security.reads` job every 10 minutes) | The household's admins and the key's owner |
+| `many_reads` | An account, an AI key or a portal guest made over 1,000 successful reads (GET) in an hour, counted in the access log (`readersSince`, [security.md](security.md#access-log)) by the `security.reads` job every 10 minutes. A key's calls count for the key, not again for its owner | The household's admins, and the account (for a key, its owner) |
 | `failed_logins` | 10 failed sign-ins against one e-mail address in an hour (`login.fail`; the same 10 lock the password, `utils/login-guard.js`) | The household's admins and the account; with no account, the system admins |
 | `failed_logins_ip` | 20 failed sign-ins from one IP address in an hour | The system admins |
 | `login_limited` | The sign-in rate limit starts refusing an address (`http/rate-watch.ts` `onRefusalStart`) | The system admins |
@@ -235,4 +235,3 @@ When something happens that an attacker would do (checklist S-08) or that looks 
 - **Never in an alert:** a password, a token, or a link with a secret. The words are names, a key's name, a country, an address and a count. The e-mail has no link; it says where in the app to look (Husstand → Sikkerhet, Systemadministrasjon → Logg, or the account's own Sikkerhet page, which the in-app notification opens). Each person gets it in their own language.
 - **Pulse** gets one check per kind (`security.<kind>`, warning) that fires while an alert of that kind was sent in the last hour, with how many and no names or addresses. It is sent with the other checks every five minutes ([architecture.md](architecture.md#pulse-monitoring)).
 - **No alert for a new system admin:** no route makes one; the only system admin is the first account registered.
-- **Reads by a signed-in account** are not counted yet; `alertManyReads` is where the access log's `readersSince` ([security.md](security.md#access-log)) plugs in.

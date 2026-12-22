@@ -3,7 +3,7 @@
 // push) and by e-mail, and Pulse sees which kinds fired (securityChecks).
 //
 // - What triggers them is events/subscribers/security-alerts.ts (the audit log, the login
-//   limiter) and the `security.reads` job. The thresholds are here, in LIMITS.
+//   limiter) and the `security.reads` job (the access log). The thresholds are here, in LIMITS.
 // - At most one alert an hour per kind and target (raiseSecurityAlert): `security_alerts`
 //   holds when each was last sent, so a restart doesn't send them again.
 // - The one who did it is not told about their own action, unless they are the only admin
@@ -13,6 +13,7 @@
 //   a country, an address, a count. Pulse gets no personal data at all.
 import { db } from '../../db.js';
 import { countryOf } from '../../platform/geoip.ts';
+import { readersSince, type Reader } from '../../platform/access-log.ts';
 import type { Check } from '../../platform/pulse.ts';
 import { sendEmail } from '../../services/email.js';
 import { homeCountries } from '../auth/audit-log.ts';
@@ -43,7 +44,7 @@ export const LIMITS = {
   failedPerAccount: 10,
   /** Failed sign-ins from one IP address in an hour. */
   failedPerIp: 20,
-  /** Requests by one AI key (later also one account, from the access log) in an hour. */
+  /** Successful reads (GET) by one account, AI key or portal guest in an hour, from the access log. */
   readsPerHour: 1000
 } as const;
 
@@ -79,6 +80,13 @@ function country(code: string | number | undefined, lang: Lang): string {
 
 const s = (v: string | number | undefined) => String(v ?? '');
 
+/** Who made the reads (many_reads): an account by name, a portal guest, or an AI key (no `by`: older alerts). */
+function readerWords(p: Words, lang: Lang): string {
+  if (p.by === 'account') return s(p.who);
+  if (p.by === 'guest') return lang === 'nb' ? `Portalgjesten ${s(p.who)}` : `The portal guest ${s(p.who)}`;
+  return lang === 'nb' ? `AI-nøkkelen «${s(p.who)}»` : `The AI key “${s(p.who)}”`;
+}
+
 const TEXTS: Record<Lang, Record<AlertKind, (p: Words) => string>> = {
   nb: {
     api_token: (p) => `${s(p.who)} lagde en ny AI-nøkkel: «${s(p.name)}».`,
@@ -89,7 +97,7 @@ const TEXTS: Record<Lang, Record<AlertKind, (p: Words) => string>> = {
     new_country: (p) =>
       `${s(p.target)} logget inn fra ${country(p.country, 'nb')} (${s(p.ip)}), et land kontoen ikke har brukt før.`,
     large_export: (p) => `${s(p.who)} lastet ned alle husstandens data${p.full ? ', med bilder' : ''}.`,
-    many_reads: (p) => `AI-nøkkelen «${s(p.who)}» gjorde ${s(p.count)} oppslag den siste timen.`,
+    many_reads: (p) => `${readerWords(p, 'nb')} gjorde ${s(p.count)} oppslag den siste timen.`,
     failed_logins: (p) =>
       `${s(p.count)} feilede innlogginger for ${s(p.target)} den siste timen. Etter ti feil passord tar adressen ikke passord på 15 minutter.`,
     failed_logins_ip: (p) => `${s(p.count)} feilede innlogginger fra ${s(p.ip)} den siste timen.`,
@@ -104,7 +112,7 @@ const TEXTS: Record<Lang, Record<AlertKind, (p: Words) => string>> = {
     new_country: (p) =>
       `${s(p.target)} signed in from ${country(p.country, 'en')} (${s(p.ip)}), a country the account has not used before.`,
     large_export: (p) => `${s(p.who)} downloaded all of the household's data${p.full ? ', with pictures' : ''}.`,
-    many_reads: (p) => `The AI key “${s(p.who)}” made ${s(p.count)} requests in the last hour.`,
+    many_reads: (p) => `${readerWords(p, 'en')} made ${s(p.count)} requests in the last hour.`,
     failed_logins: (p) =>
       `${s(p.count)} failed sign-ins for ${s(p.target)} in the last hour. After ten wrong passwords the address takes no password for 15 minutes.`,
     failed_logins_ip: (p) => `${s(p.count)} failed sign-ins from ${s(p.ip)} in the last hour.`,
@@ -363,38 +371,44 @@ export async function alertNewCountry(
 
 // ---- Many reads ----
 
+/** Who made the reads, for the alert: the target, the name in the words, and whose account. */
+async function readerOf(
+  reader: Reader
+): Promise<{ target: string; who: string; by: 'token' | 'account' | 'guest'; userId: number | null }> {
+  if ('tokenId' in reader) {
+    const token = (await db('api_tokens').where({ id: reader.tokenId }).first('name', 'user_id')) as
+      | { name: string; user_id: number }
+      | undefined;
+    return { target: `token:${reader.tokenId}`, who: token?.name ?? '?', by: 'token', userId: token?.user_id ?? null };
+  }
+  if ('userId' in reader) {
+    return { target: `user:${reader.userId}`, who: await userName(reader.userId), by: 'account', userId: reader.userId };
+  }
+  const guest = (await db('portal_guests').where({ id: reader.guestId }).first('display_name')) as
+    | { display_name: string | null }
+    | undefined;
+  return { target: `guest:${reader.guestId}`, who: guest?.display_name || '?', by: 'guest', userId: null };
+}
+
 /**
- * The `security.reads` job: an AI key that made more than LIMITS.readsPerHour requests in the
- * last hour (audit_log api_token.read). Its household's admins and its owner are told.
- * TODO(S-12): reads by signed-in accounts come from the access log: add them here with
- * readersSince(since, …) from platform/access-log.ts, against the same LIMITS.readsPerHour.
+ * The `security.reads` job: an account, an AI key or a portal guest that made more than
+ * LIMITS.readsPerHour successful reads in the last hour, counted in the access log
+ * (readersSince in platform/access-log.ts; an AI key's calls count for the key, not again
+ * for its owner). The household's admins are told, and the account (the key's owner).
  */
 export async function alertManyReads(now = new Date()): Promise<number> {
   const since = new Date(now.getTime() - ALERT_EVERY_MS);
-  const rows = (await db('audit_log')
-    .where('action', 'api_token.read')
-    .where('created_at', '>', since)
-    .whereNotNull('entity_id')
-    .whereNotNull('tenant_id')
-    .groupBy('entity_id', 'tenant_id')
-    .havingRaw('COUNT(*) > ?', [LIMITS.readsPerHour])
-    .select('entity_id', 'tenant_id', db.raw('COUNT(*) as n'))) as {
-    entity_id: number;
-    tenant_id: number;
-    n: number | string;
-  }[];
+  const readers = (await readersSince(since)).filter((r) => r.tenantId !== null && r.requests > LIMITS.readsPerHour);
   let sent = 0;
-  for (const r of rows) {
-    const token = (await db('api_tokens').where({ id: r.entity_id }).first('name', 'user_id')) as
-      | { name: string; user_id: number }
-      | undefined;
+  for (const r of readers) {
+    const who = await readerOf(r.reader);
     const raised = await raiseSecurityAlert(
       {
         kind: 'many_reads',
-        target: `token:${r.entity_id}`,
-        tenantId: r.tenant_id,
-        params: { who: token?.name ?? '?', count: Number(r.n) },
-        accountUserId: token?.user_id ?? null
+        target: who.target,
+        tenantId: r.tenantId,
+        params: { who: who.who, by: who.by, count: r.requests },
+        accountUserId: who.userId
       },
       now
     );
@@ -414,7 +428,7 @@ const PULSE: Record<AlertKind, { name: string; title: string }> = {
   access_lists: { name: 'Varsel: IP- og landslister', title: 'IP- og landslistene er endret' },
   new_country: { name: 'Varsel: innlogging fra nytt land', title: 'Innlogging fra et land kontoen ikke har brukt før' },
   large_export: { name: 'Varsel: hele husstanden lastet ned', title: 'Alle data i en husstand er lastet ned' },
-  many_reads: { name: 'Varsel: mange oppslag', title: 'En AI-nøkkel gjorde uvanlig mange oppslag' },
+  many_reads: { name: 'Varsel: mange oppslag', title: 'En konto, AI-nøkkel eller portalgjest gjorde uvanlig mange oppslag' },
   failed_logins: { name: 'Varsel: feil passord for en konto', title: 'Mange feilede innlogginger mot én konto' },
   failed_logins_ip: { name: 'Varsel: feilede innlogginger fra én adresse', title: 'Mange feilede innlogginger fra én adresse' },
   login_limited: { name: 'Varsel: innloggingsgrensen nådd', title: 'En adresse ble stoppet av innloggingsgrensen' }

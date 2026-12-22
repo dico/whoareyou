@@ -61,8 +61,8 @@ export const jobs: readonly Job[] = [
     }
   },
   {
-    // Security alert: unusually many reads in the last hour by one AI key
-    // (domain/notifications/security-alerts.ts, LIMITS.readsPerHour).
+    // Security alert: unusually many reads in the last hour by one account, AI key or portal
+    // guest, from the access log (domain/notifications/security-alerts.ts, LIMITS.readsPerHour).
     name: 'security.reads',
     everyMs: 10 * 60 * 1000,
     quiet: true,
