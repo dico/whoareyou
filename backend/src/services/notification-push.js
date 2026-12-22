@@ -1,5 +1,6 @@
 import { anniversaryText, anniversaryEventType, birthdayAge } from './notification-text.js';
-import webpush from 'web-push';
+// web-push 4 is ESM with named exports only (no default export).
+import * as webpush from 'web-push';
 import { db } from '../db.js';
 import { getSetting, setSetting } from '../utils/settings.js';
 
