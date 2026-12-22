@@ -180,8 +180,13 @@ export const MemoryDayQuery = z.object({
 });
 export type MemoryDayQuery = z.infer<typeof MemoryDayQuery>;
 
-/** GET /api/posts/gallery?contact=<uuid> (v1): every photo on posts about or tagging someone. */
+/**
+ * GET /api/posts/gallery?contact=<uuid> (v1): every photo on posts about or tagging someone,
+ * or with them tagged in one of its photos.
+ */
 export const GalleryImage = z.object({
+  /** post_media id, for the photo's tags. */
+  id: z.number().int(),
   file_path: z.string(),
   thumbnail_path: z.string().nullable(),
   /** image/jpeg, video/mp4 … */

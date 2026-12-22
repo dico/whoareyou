@@ -15,6 +15,7 @@ import {
   setImportedAuthor, toggleReaction, updatePost,
 } from '../domain/posts/service.ts';
 import { commentView, listComments, listPostBin } from '../domain/posts/queries.ts';
+import { photoTaggedPostIds } from '../domain/photos/queries.ts';
 
 const router = Router();
 
@@ -81,9 +82,11 @@ router.get('/gallery', async (req, res, next) => {
     if (contact) {
       const contactRow = await db('contacts').where({ uuid: contact, tenant_id: req.tenantId }).first();
       if (!contactRow) throw new AppError('Contact not found', 404);
+      // About them, tagged in the post, or tagged in one of its photos (photo_tags)
       query = query.where(function () {
         this.where('posts.contact_id', contactRow.id)
-          .orWhereIn('posts.id', db('post_contacts').where('contact_id', contactRow.id).select('post_id'));
+          .orWhereIn('posts.id', db('post_contacts').where('contact_id', contactRow.id).select('post_id'))
+          .orWhereIn('posts.id', photoTaggedPostIds(req.tenantId, contactRow.id));
       });
     }
 
@@ -110,7 +113,7 @@ router.get('/gallery', async (req, res, next) => {
       })
       .join('posts', 'post_media.post_id', 'posts.id')
       .select(
-        'post_media.file_path', 'post_media.thumbnail_path', 'post_media.file_type',
+        'post_media.id', 'post_media.file_path', 'post_media.thumbnail_path', 'post_media.file_type',
         'posts.uuid as post_uuid', 'posts.body as post_body', 'posts.post_date',
       )
       .select(db.raw('(SELECT COUNT(*) FROM post_reactions WHERE post_reactions.post_id = posts.id) as reaction_count'))

@@ -85,6 +85,13 @@ import {
   upcomingRoute
 } from './http/routes/posts.ts';
 import { remoteImageRoute } from './http/routes/media.ts';
+import {
+  addPhotoTagRoute,
+  photoTagsRoute,
+  profilePhotoFromTagRoute,
+  removePhotoTagRoute,
+  taggedPhotosRoute
+} from './http/routes/photos.ts';
 import { extensionInfoRoute, extensionZipRoute } from './http/routes/extension.ts';
 import { EXTENSION_ZIP_NAME } from './platform/extension-package.ts';
 import { trustProxy } from './http/client-ip.ts';
@@ -269,6 +276,11 @@ app.post('/api/gifts/events/:uuid/received', authenticate, tenantScope, addRecei
 app.put('/api/gifts/events/:uuid/givers', authenticate, tenantScope, linkGiverRoute);
 app.post('/api/gifts/products/:uuid/merge', authenticate, tenantScope, mergeProductsRoute);
 app.get('/api/media/remote-image', authenticate, tenantScope, remoteImageRoute);
+app.get('/api/photo-tags', authenticate, tenantScope, photoTagsRoute);
+app.post('/api/photo-tags', authenticate, tenantScope, addPhotoTagRoute);
+app.delete('/api/photo-tags/:uuid', authenticate, tenantScope, removePhotoTagRoute);
+app.post('/api/photo-tags/:uuid/profile-photo', authenticate, tenantScope, profilePhotoFromTagRoute);
+app.get('/api/contacts/:uuid/tagged-photos', authenticate, tenantScope, taggedPhotosRoute);
 app.get('/api/posts/timeline', authenticate, tenantScope, timelineRoute);
 app.get('/api/posts/memories/day', authenticate, tenantScope, memoryDayRoute);
 app.get('/api/posts/map', authenticate, tenantScope, photoMapRoute);

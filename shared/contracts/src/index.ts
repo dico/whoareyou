@@ -27,5 +27,6 @@ export * from './export.ts';
 export * from './reports.ts';
 export * from './cleanup.ts';
 export * from './media.ts';
+export * from './photos.ts';
 export * from './profile-links.ts';
 export * from './extension.ts';

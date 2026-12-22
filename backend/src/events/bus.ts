@@ -78,6 +78,8 @@ export type EventMap = {
    * from the bin. `audienceChanged`: who may see it changed.
    */
   'post.updated': { uuid: string; audienceChanged: boolean };
+  /** Someone or something was tagged in a photo, or a tag was removed (domain/photos). */
+  'photo.tags.changed': { uuid: string };
   /** An Infoskjerm screen was made, changed, given a new link or deleted (domain/signage). */
   'signage.changed': { uuid: string };
   /**

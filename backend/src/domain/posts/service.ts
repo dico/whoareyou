@@ -23,6 +23,7 @@ import { roleIn } from '../auth/household.ts';
 import { requirePermission } from '../auth/permissions.ts';
 import { requireMember, type MemberCtx } from '../contacts/access.ts';
 import { markMentioned } from '../contacts/service.ts';
+import { turnTags } from '../photos/service.ts';
 import { requireGuestRight } from '../portal/access.ts';
 import {
   findGuestPost,
@@ -589,6 +590,7 @@ export async function rotateMedia(
   };
   await withTx(ctx, async (tx, emit) => {
     await tx('post_media').where({ id: media.id }).update(paths);
+    await turnTags(tx, media.id);
     emit('post.updated', { uuid, audienceChanged: false });
   });
   await removeFiles([media.file_path, media.medium_path, media.thumbnail_path]);

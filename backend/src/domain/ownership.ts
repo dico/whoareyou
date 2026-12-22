@@ -45,6 +45,9 @@ export const OWNERS = {
   post_link_previews: 'domain/posts',
   memory_hidden: 'domain/posts',
 
+  // tags on photos (post photos and profile pictures)
+  photo_tags: 'domain/photos',
+
   // visibility circles (who a post is shared with)
   visibility_circles: 'domain/circles',
   visibility_circle_members: 'domain/circles',

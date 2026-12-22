@@ -87,6 +87,8 @@ export const BACKUP_TABLES: Readonly<Record<string, BackupTable>> = {
   post_reactions: { scope: tenant },
   post_link_previews: { scope: parent('post_id', 'posts') },
   memory_hidden: { scope: tenant },
+  // Tags on post photos and profile pictures (contact_photos.photo_tag_id points back here)
+  photo_tags: { scope: tenant },
 
   // Life events, reminders and tasks
   life_events: { scope: tenant },

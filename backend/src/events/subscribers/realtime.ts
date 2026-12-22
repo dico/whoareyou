@@ -88,6 +88,9 @@ export function keysFor(event: AppEvent): QueryKey[] {
       return [['gifts']];
     case 'signage.changed':
       return [['signage']];
+    // The photo's tags, and the person pages that show the photos they are tagged in
+    case 'photo.tags.changed':
+      return [['photo-tags'], ['contacts'], ['posts', 'gallery']];
     // People show when they were last mentioned, and person pages the newest posts
     case 'post.created':
     case 'post.updated':

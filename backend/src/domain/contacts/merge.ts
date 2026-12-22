@@ -46,6 +46,7 @@ export const CONTACT_REFERENCES: readonly Reference[] = [
   { table: 'post_comments', column: 'contact_id', area: 'posts', kind: 'move' },
   { table: 'post_reactions', column: 'contact_id', area: 'posts', kind: 'move' },
   { table: 'contact_photos', column: 'contact_id', area: 'photos', kind: 'move' },
+  { table: 'photo_tags', column: 'contact_id', area: 'photos', kind: 'move' },
   { table: 'contact_fields', column: 'contact_id', area: 'fields', kind: 'same', sameAs: ['field_type_id', 'value'] },
   { table: 'contact_addresses', column: 'contact_id', area: 'addresses', kind: 'same', sameAs: ['address_id'] },
   { table: 'contact_companies', column: 'contact_id', area: 'groups', kind: 'same', sameAs: ['company_id'] },

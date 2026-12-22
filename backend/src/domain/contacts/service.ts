@@ -222,6 +222,40 @@ export function recordView(ctx: MemberCtx, contactId: number): void {
   ).catch((err: Error) => console.error('contact_views upsert failed:', err.message));
 }
 
+/** Stored picture files (services/image.js) for a new profile picture. */
+export type ProfilePhotoFiles = { filePath: string; mediumPath: string; thumbnailPath: string };
+
+/**
+ * A new profile picture, made the one in use: a piece of a photo the person is tagged in
+ * (domain/photos, «Bruk som profilbilde»). `photoTagId` points back at the tag, so the
+ * whole photo can be found from the picture. The caller has checked «Endre personer».
+ */
+export async function addProfilePhoto(
+  ctx: MemberCtx,
+  contact: Pick<ContactRow, 'id' | 'uuid'>,
+  files: ProfilePhotoFiles,
+  photoTagId: number | null
+): Promise<{ id: number; file_path: string; thumbnail_path: string; is_primary: boolean }> {
+  return withTx(ctx, async (tx, emit) => {
+    const count = (await tx('contact_photos').where({ contact_id: contact.id }).count('id as n').first()) as
+      | { n: number | string }
+      | undefined;
+    await tx('contact_photos').where({ contact_id: contact.id }).update({ is_primary: false });
+    const [id] = (await tx('contact_photos').insert({
+      contact_id: contact.id,
+      tenant_id: ctx.tenantId,
+      file_path: files.filePath,
+      medium_path: files.mediumPath,
+      thumbnail_path: files.thumbnailPath,
+      is_primary: true,
+      sort_order: Number(count?.n ?? 0),
+      photo_tag_id: photoTagId
+    })) as [number];
+    emit('contact.updated', { uuid: contact.uuid });
+    return { id, file_path: files.filePath, thumbnail_path: files.thumbnailPath, is_primary: true };
+  });
+}
+
 /**
  * Marks people as in touch now (contacts.last_contacted_at), when a post tags
  * them or is imported about them. Runs in the caller's transaction.

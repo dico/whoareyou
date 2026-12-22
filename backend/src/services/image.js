@@ -65,6 +65,38 @@ export async function processImage(inputPath, subDir, filename, { keepOriginal =
   };
 }
 
+/** The file on disk behind a web path (/uploads/…), never outside the uploads folder. */
+function uploadedFile(filePath) {
+  const rel = filePath.replace(/^\/uploads\//, '');
+  const absPath = path.resolve(uploadsDir, rel);
+  if (!absPath.startsWith(path.resolve(uploadsDir) + path.sep)) throw new Error('Outside uploads');
+  return absPath;
+}
+
+/**
+ * A square piece of a stored picture around a box given in fractions of it (a tag on a
+ * photo), written as a new picture (full, medium, thumbnail) under `subDir`: a profile
+ * picture cut from a family photo, without anyone uploading it again. Room is left around
+ * the box, as a portrait has, as far as the picture allows.
+ * @param {string} filePath - Web path of the photo, e.g. /uploads/posts/uuid/media_0.webp
+ * @param {{ x: number, y: number, w: number, h: number }} box - Fractions (0–1) of the photo
+ * @returns {Promise<{ filePath: string, mediumPath: string, thumbnailPath: string }>}
+ */
+export async function cropSquareAs(filePath, box, subDir, filename) {
+  const input = await fs.readFile(uploadedFile(filePath));
+  const { width = 0, height = 0 } = await sharp(input, { failOn: 'none' }).metadata();
+  if (!width || !height) throw new Error('Not a picture');
+  const side = Math.max(1, Math.round(Math.min(Math.max(box.w * width, box.h * height) * 1.4, width, height)));
+  const cx = (box.x + box.w / 2) * width;
+  const cy = (box.y + box.h / 2) * height;
+  const left = Math.round(Math.min(Math.max(cx - side / 2, 0), width - side));
+  const top = Math.round(Math.min(Math.max(cy - side / 2, 0), height - side));
+  const piece = await sharp(input, { failOn: 'none' })
+    .extract({ left, top, width: side, height: side })
+    .toBuffer();
+  return processImage(piece, subDir, filename, { keepOriginal: true });
+}
+
 /**
  * Rotate an image 90° clockwise into new files (full, medium, thumb), next to the old ones,
  * which are left for the caller to remove. New names, so browsers that cached the old
@@ -73,10 +105,7 @@ export async function processImage(inputPath, subDir, filename, { keepOriginal =
  * @returns {Promise<{ filePath: string, mediumPath: string | null, thumbnailPath: string }>}
  */
 export async function rotateImageAs(filePath) {
-  const rel = filePath.replace(/^\/uploads\//, '');
-  const absPath = path.resolve(uploadsDir, rel);
-  if (!absPath.startsWith(path.resolve(uploadsDir) + path.sep)) throw new Error('Outside uploads');
-
+  const absPath = uploadedFile(filePath);
   const dir = path.dirname(absPath);
   const ext = path.extname(absPath);
   const base = path.basename(absPath, ext);
