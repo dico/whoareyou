@@ -52,8 +52,6 @@ The data and API are still there. Only the app pages are missing.
 - **Older routers (`backend/src/routes/*.js`).** Move the remaining writes into `domain/` services, and lower `--max-warnings` in `backend/package.json` (114 now). When none are left, make `table-ownership` an error and remove `events/v1-bridge.ts`.
 - **One visibility rule, not two.** `utils/visibility.js` and `utils/sensitive.js` (older routers, `req`) repeat the rules in `domain/contacts/access.ts` and `domain/posts/access.ts` (`ctx`). Move the remaining callers to the domain helpers and delete the utils.
 - **Contact visibility outside the moved areas.** People, relationships, addresses and the map filter by `visibleContacts`. Check life events, reminders, gift participants, and group and label counts, which may still show or count another user's private contact.
-- **Security checklist** (open items from [security-checklist.md](security-checklist.md), by id):
-  - S-16: try the procedure in [security-model.md](security-model.md#changing-a-secret) once (on dev), and note the date there.
 - **Svelte is held at 5.61 (`~5.61.1` in `web/package.json`).** From 5.62, `{@const}` is deprecated in runes mode, and `svelte-check --fail-on-warnings` stops the build (127 tags in 48 files). Move them to declaration tags (`npx sv migrate const`, then read the diff), then let Svelte follow again. Until then, Dependabot's minor group will keep offering 5.62+: leave svelte out of it.
 - **`POST /api/life-events` without `event_type_id` answers 500** (knex «Undefined binding» in `requireType`). Parse it with a contract so it is a 400.
 - **Signage access log.** Who fetched a screen's feed (IP, country, device), an online dot from `last_accessed_at`, and an alert on a new IP.

@@ -8,7 +8,7 @@
 appen: [security-model.md](security-model.md#incidents).
 
 Gjelder for WhoareYou: `alle`, `innlogging`, `flere kunder` (husstander), `nøkler` (AI-tokens), `opplasting` og
-`utgående kall`. Ingen SSO. Det som mangler, står under «Security checklist» i [todo.md](todo.md).
+`utgående kall`. Ingen SSO. Det som mangler, får en linje under «Security checklist» i [todo.md](todo.md); ingenting mangler per 2026-12-22.
 
 | Punkt | Status | Merknad eller oppgave |
 |---|---|---|
@@ -27,7 +27,7 @@ Gjelder for WhoareYou: `alle`, `innlogging`, `flere kunder` (husstander), `nøkl
 | S-13 Administrasjon er stengt for omverdenen | ok | Databasen har ingen publisert port i `docker-compose.prod.yml`; bare appens port 80, bak proxyen. Systemadmin krever to-faktor utenfor hjemmenettet (S-02). Portskann utenfra hører til Pulse, ikke appen |
 | S-14 Kunden kan begrense hvor det logges inn fra | ok | IP- og landsliste for installasjonen, sjekket på hvert kall, kan ikke stenge seg selv ute; lokalt nett slipper alltid inn. Land slås opp i DB-IP Lite på serveren (hentes hver måned), så ingen adresse sendes ut. Test: adresser utenfor listen avvises (`system-admin.test.ts`, `geoip.test.ts`) ([security-network.md](security-network.md#country-lookups)) |
 | S-15 Sikkerhetshoder | ok | HSTS nøyaktig én gang på sider og API, CSP uten `unsafe-eval`, `frame-ancestors 'none'` (unntatt infoskjermen, med vilje), `nosniff`. Cookies `HttpOnly`, `SameSite=Strict`, `Secure` over https |
-| S-16 Hemmeligheter kan byttes | delvis | Ingen hemmeligheter i git. Fremgangsmåte per hemmelighet i [security-model.md](security-model.md#changing-a-secret), ikke prøvd ennå → todo |
+| S-16 Hemmeligheter kan byttes | ok | Ingen hemmeligheter i git. Fremgangsmåte per hemmelighet i [security-model.md](security-model.md#changing-a-secret); `JWT_SECRET` byttet på dev 2026-12-22 uten at innloggede ble kastet ut |
 | S-17 Backup, og gjenoppretting som er prøvd | gjelder ikke | Backup og prøvd gjenoppretting hører til Pulse, ikke appen. Appen har full backup med filer for husstandens egne data ([export.md](export.md)) |
 | S-18 Avhengigheter følges med | ok | Dependabot-varsler på i GitHub, og [.github/dependabot.yml](../.github/dependabot.yml) for npm (backend, web, contracts) og Docker. PR-ene tas inn lokalt på `main` og prøves på dev, ikke flettes på GitHub; Dependabot lukker dem selv etter push. Siste runde 2026-12-22 (Node 26, helmet 9, web-push 4, @simplewebauthn/server 14, uuid 14 og minor-gruppen); Svelte holdes på 5.61 → todo |
 | S-19 Sikkerhetssjekk før hver versjon | ok | `/security-review` før en push til `main` (appen har ikke versjonstagger), se [CLAUDE.md](../CLAUDE.md) |

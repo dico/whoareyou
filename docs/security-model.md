@@ -56,7 +56,7 @@ Suspected break-in: follow the shared runbook, `Z:\homelab\app-standard\security
 
 ### Changing a secret
 
-Secrets are never in git. Environment values live in the stack's settings in Pulse; the rest in `system_settings`. Not tried yet (S-16).
+Secrets are never in git. Environment values live in the stack's settings in Pulse; the rest in `system_settings`. `JWT_SECRET` was changed on dev on 2026-12-22 (S-16): the app started on the new key, old access tokens were refused, and `/api/auth/refresh` needs only the cookie and the hashed row in `sessions`, so signed-in devices carry on.
 
 | Secret | Where | How to change | What happens |
 |---|---|---|---|
