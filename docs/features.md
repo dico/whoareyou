@@ -196,6 +196,7 @@ The rules per area that are owner decisions or not obvious from the code. Gifts 
   - It shows a photo carousel or a feed of 1–6 cards.
   - A screen that is turned off, deleted or given a new link stops showing photos at the next fetch.
   - `/api/signage/media/<token>` serves only photos the screen's own feed may show.
+- **What it shows:** posts about the screen's people with the visibility it allows. A family portal guest's post is shared and about the person it was written for, so it shows like any other; its writer (and a guest's comment) is named by the guest's display name.
 
 ## Later (not built)
 

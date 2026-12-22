@@ -215,7 +215,7 @@ router.get('/feed/:token', async (req, res, next) => {
       : Math.min(200, screen.days_back ? 200 : 100);
 
     const posts = await query.clone()
-      .select('posts.id', 'posts.body', 'posts.post_date', 'posts.contact_id', 'posts.author_contact_id')
+      .select('posts.id', 'posts.body', 'posts.post_date', 'posts.contact_id', 'posts.author_contact_id', 'posts.portal_guest_id')
       .orderBy(orderCol, orderDir)
       .limit(limit);
 
@@ -259,6 +259,13 @@ router.get('/feed/:token', async (req, res, next) => {
       const authors = await db('contacts').whereIn('id', authorContactIds).select('id', 'first_name');
       for (const a of authors) authorMap.set(a.id, a.first_name);
     }
+    // A guest's post (family portal) without a contact of their own: the guest's display name
+    const guestIds = [...new Set(posts.filter(p => !p.author_contact_id && p.portal_guest_id).map(p => p.portal_guest_id))];
+    const guestMap = new Map();
+    if (guestIds.length && screen.show_contact_name) {
+      const guests = await db('portal_guests').whereIn('id', guestIds).where('tenant_id', screen.tenant_id).select('id', 'display_name');
+      for (const g of guests) guestMap.set(g.id, g.display_name);
+    }
 
     // Reactions count
     let reactionsByPost = new Map();
@@ -275,10 +282,11 @@ router.get('/feed/:token', async (req, res, next) => {
     if (screen.show_comments) {
       const comments = await db('post_comments')
         .leftJoin('contacts as cc', 'post_comments.contact_id', 'cc.id')
+        .leftJoin('portal_guests as pg', 'post_comments.portal_guest_id', 'pg.id')
         .whereIn('post_comments.post_id', postIds)
         .orderBy('post_comments.created_at', 'desc')
         .select('post_comments.post_id', 'post_comments.body',
-          'cc.first_name as author_first');
+          db.raw('COALESCE(cc.first_name, pg.display_name) as author_first'));
       // Group and take last 3 per post
       for (const c of comments) {
         if (!commentsByPost.has(c.post_id)) commentsByPost.set(c.post_id, []);
@@ -308,7 +316,9 @@ router.get('/feed/:token', async (req, res, next) => {
         body: screen.show_body ? p.body : null,
         post_date: screen.show_date ? p.post_date : null,
         contact_names: screen.show_contact_name ? names : null,
-        author_name: screen.show_contact_name ? (authorMap.get(p.author_contact_id) || null) : null,
+        author_name: screen.show_contact_name
+          ? (authorMap.get(p.author_contact_id) || guestMap.get(p.portal_guest_id) || null)
+          : null,
         images: mediaByPost.get(p.id) || [],
         reactions: screen.show_reactions ? (reactionsByPost.get(p.id) || 0) : null,
         comments: screen.show_comments ? (commentsByPost.get(p.id) || []) : null,
