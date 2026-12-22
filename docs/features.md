@@ -9,7 +9,7 @@ The rules per area that are owner decisions or not obvious from the code. Gifts 
   - Phone bottom bar: Hjem, Personer, +, Minner, Mer. In November and December, Gaver replaces Minner.
   - Defined in `lib/domain/nav.ts`.
 - **«Nære» (close)** = family, people you follow, and members of groups you follow (`closeness.ts`).
-  - Family is up to `FAMILY_HOPS` (3) relationship steps from your own contact: spouse → parent-in-law → their sibling.
+  - Family is up to `FAMILY_HOPS` (3) relationship steps by blood from your own contact, and `IN_LAW_HOPS` (2) when the way goes through a marriage: the spouse's parents and siblings, the brother's wife. A step down a generation and then up again (to the other parent of a nephew or a child) counts as through a marriage, so the nephew's mother is family and her uncle is not. Anyone further out is close only when followed. Why: relatives added from Facebook to understand the tree filled «… i familien mangler bursdag» and the «Familie» tag (the owner, 21 Dec 2026).
   - Following a person (`is_favorite`) or a group (`companies.is_followed`) is shared by the household.
   - «Nære | Alle» (`ScopeSwitch`) is the default in the timeline, memories and notifications. What is left out is summarised at the end («N om andre · Vis»).
 - **The context line** («Mor til Sofie i Ellas klasse»):

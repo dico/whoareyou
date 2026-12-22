@@ -13,6 +13,7 @@ const TYPES: Record<string, [inverse: string, category: string]> = {
   spouse: ['spouse', 'family'],
   sibling: ['sibling', 'family'],
   cousin: ['cousin', 'family'],
+  uncle_aunt: ['nephew_niece', 'family'],
   friend: ['friend', 'social'],
   neighbor: ['neighbor', 'social'],
   colleague: ['colleague', 'professional']
@@ -91,6 +92,27 @@ describe('closeness', () => {
     expect(c.family.get(16)).toBe(2);
     expect(c.family.has(17)).toBe(false);
     expect(c.family.get(19)).toBe(3);
+  });
+
+  it("down a generation and up again is through a marriage: the nephew's mother, not her uncle", () => {
+    // 20 my nephew, 21 his mother (my brother's wife), 22 her uncle, 23 my aunt.
+    const c = buildCloseness(
+      input({
+        visible: new Set([...people, 20, 21, 22, 23]),
+        edges: [
+          ...input().edges,
+          edge(20, 'uncle_aunt', 1), // 1 is 20's uncle
+          edge(20, 'parent', 21),
+          edge(21, 'uncle_aunt', 22),
+          edge(1, 'uncle_aunt', 23)
+        ]
+      })
+    );
+    expect(c.family.get(20)).toBe(1);
+    expect(c.family.get(21)).toBe(2);
+    expect(c.family.has(22)).toBe(false);
+    // Up first is by blood: my aunt
+    expect(c.family.get(23)).toBe(1);
   });
 
   it('has no family without an own contact', () => {

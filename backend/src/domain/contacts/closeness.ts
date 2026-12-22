@@ -56,6 +56,16 @@ const MARRIAGE_TYPES: ReadonlySet<string> = new Set([
   'in-law'
 ]);
 
+/**
+ * What I am to the other when the step goes down a generation (to my child, grandchild,
+ * nephew) or up one (to my parent, grandparent, aunt). Down and then up again reaches the
+ * other parent of someone below me (my nephew's mother may be my brother's wife), so from
+ * there the walk counts as through a marriage: the nephew's mother is family, her uncle is
+ * not (the owner, 2026-12-21).
+ */
+const DOWN_ROLES: ReadonlySet<string> = new Set(['parent', 'grandparent', 'uncle_aunt', 'stepparent']);
+const UP_ROLES: ReadonlySet<string> = new Set(['child', 'grandchild', 'nephew_niece', 'stepchild']);
+
 /** Longest how_we_met text used as a context line. */
 export const NOTE_MAX = 80;
 
@@ -119,19 +129,19 @@ export function buildCloseness(input: ClosenessInput): Closeness {
     // IN_LAW_HOPS). Someone reached both ways keeps the shorter distance.
     family.set(selfId, 0);
     const seen = { blood: new Set([selfId]), inLaw: new Set<number>() };
-    let frontier: { id: number; inLaw: boolean }[] = [{ id: selfId, inLaw: false }];
+    let frontier: { id: number; inLaw: boolean; down: boolean }[] = [{ id: selfId, inLaw: false, down: false }];
     for (let hops = 1; hops <= FAMILY_HOPS && frontier.length; hops++) {
       const next: typeof frontier = [];
-      for (const { id, inLaw: before } of frontier) {
+      for (const { id, inLaw: before, down: wentDown } of frontier) {
         for (const link of links.get(id) ?? []) {
           if (link.category !== 'family') continue;
-          const inLaw = before || MARRIAGE_TYPES.has(link.me);
+          const inLaw = before || MARRIAGE_TYPES.has(link.me) || (wentDown && UP_ROLES.has(link.me));
           if (inLaw && hops > IN_LAW_HOPS) continue;
           const way = inLaw ? seen.inLaw : seen.blood;
           if (way.has(link.other)) continue;
           way.add(link.other);
           if (!family.has(link.other)) family.set(link.other, hops);
-          next.push({ id: link.other, inLaw });
+          next.push({ id: link.other, inLaw, down: wentDown || DOWN_ROLES.has(link.me) });
         }
       }
       frontier = next;
