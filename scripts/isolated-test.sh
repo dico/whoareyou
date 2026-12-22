@@ -26,6 +26,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 p="way-$name"
 owner=$(stat -c %u:%g "$root/web/package.json")
 docker network inspect "$p" >/dev/null 2>&1 || docker network create "$p" >/dev/null
+# The same Node as the Dockerfile and docker-compose.yml.
+node_image=node:26-alpine
 
 web_mounts="-v $root/web:/src/web -v $root/shared:/src/shared -v $root/tsconfig.base.json:/src/tsconfig.base.json:ro"
 # Installs only when a lockfile changed since the last run (like the compose entrypoints).
@@ -58,7 +60,7 @@ case $mode in
     # shellcheck disable=SC2086
     docker run --rm $web_mounts \
       -v "$p-web-nm:/src/web/node_modules" -v "$p-contracts-nm:/src/shared/contracts/node_modules" \
-      -w /src/web node:24-alpine sh -c "$install_web && npm run check --prefix /src/shared/contracts && npm run check" || status=$?
+      -w /src/web $node_image sh -c "$install_web && npm run check --prefix /src/shared/contracts && npm run check" || status=$?
     give_back
     exit $status
     ;;
@@ -79,7 +81,7 @@ case $mode in
       -v "$p-backend-nm:/src/backend/node_modules" -v "$p-backend-contracts-nm:/src/shared/contracts/node_modules" \
       -e NODE_ENV=test -e DB_HOST=testdb -e DB_USER=root -e DB_PASSWORD=test -e DB_NAME=whoareyou_test \
       -e JWT_SECRET=test-secret-not-for-real-use -e UPLOADS_DIR=/tmp/uploads -e GEOCODING=off -e TZ=Europe/Oslo \
-      -w /src/backend --entrypoint sh node:24-alpine /src/backend/test/docker-entrypoint.sh "$@" || status=$?
+      -w /src/backend --entrypoint sh $node_image /src/backend/test/docker-entrypoint.sh "$@" || status=$?
     docker rm -f "$p-testdb" >/dev/null 2>&1 || true
     exit $status
     ;;
@@ -89,7 +91,7 @@ case $mode in
     # shellcheck disable=SC2086
     docker run -d --name "$p-web" --network "$p" --network-alias web $web_mounts \
       -v "$p-web-nm:/src/web/node_modules" -v "$p-contracts-nm:/src/shared/contracts/node_modules" \
-      -e DEV_ALLOWED_HOSTS=web -e TZ=Europe/Oslo -w /src/web node:24-alpine \
+      -e DEV_ALLOWED_HOSTS=web -e TZ=Europe/Oslo -w /src/web $node_image \
       sh -c "$install_web && exec npx vite dev --host 0.0.0.0 --port 5173 --strictPort" >/dev/null
     i=0
     until docker run --rm --network "$p" alpine wget -q -O /dev/null http://web:5173/ >/dev/null 2>&1; do
@@ -116,7 +118,7 @@ case $mode in
     # shellcheck disable=SC2086
     docker run --rm $web_mounts \
       -v "$p-web-nm:/src/web/node_modules" -v "$p-contracts-nm:/src/shared/contracts/node_modules" \
-      -v "$p-built-out:/out" -w /src/web node:24-alpine sh -c "$install_web && $build" || status=$?
+      -v "$p-built-out:/out" -w /src/web $node_image sh -c "$install_web && $build" || status=$?
     if [ $status -ne 0 ]; then exit $status; fi
     docker run -d --name "$p-built" --network "$p" --network-alias built \
       -v "$root/nginx.conf:/etc/nginx/nginx.conf:ro" -v "$root/nginx.v2.conf:/etc/nginx/v2.conf:ro" \

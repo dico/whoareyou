@@ -53,7 +53,7 @@ The rules that keep the backend and the app from growing two of everything. They
   - Events are typed (`post.created`, `gift.order.changed`, `group.changed` …), and each carries `source`: `ui`, `import`, `portal`, `api-token` or `system`.
   - Side effects live in the subscribers: `notifications` (the only place that decides who is notified) and `realtime`.
 - **Error format:** `{ error: message, code, fields? }`. Throw `ValidationError`, `NotFoundError`, `ConflictError`, `ForbiddenError` …; `http/middleware/error.ts` answers.
-- **TypeScript** runs directly on Node 24 (type stripping). Only erasable syntax: no `enum`, `namespace` or parameter properties.
+- **TypeScript** runs directly on Node 26 (type stripping). Only erasable syntax: no `enum`, `namespace` or parameter properties.
 - **Older routers (`src/routes/*.js`).** The app and AI tokens still reach some endpoints through them, and they call the domain services.
   - New code never goes there.
   - When you change a write in one of them, move it into the owner's service, and lower `--max-warnings` in `backend/package.json`.

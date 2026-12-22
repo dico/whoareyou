@@ -162,7 +162,8 @@ Users can be members of several tenants (households) through `tenant_members`. S
 Dockerfile
   ├── Stage 1 (web): npm run check + build of web/ and shared/contracts
   ├── Stage 2 (backend-check): tsc, lint and unit tests of backend/
-  └── Stage 3 (runtime, node:24-alpine):
+  ├── Stage 3 (extension): the Chrome extension as a zip
+  └── Stage 4 (runtime, node:26-alpine; every stage and the dev and test containers use node:26-alpine):
         ├── Backend: Node.js on port 3000
         ├── The app: built files in /app/web
         ├── nginx: port 80 (the app, /api and /uploads proxied to Node)

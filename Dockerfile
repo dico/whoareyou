@@ -1,7 +1,7 @@
 # ── Stage 1: the app (web/) ───────────────────────────────────────────────
 # Type check, lint and test before building. If anything fails, the image
 # never reaches Docker Hub, and so never reaches prod (docs/conventions.md).
-FROM node:24-alpine AS web
+FROM node:26-alpine AS web
 WORKDIR /src
 COPY tsconfig.base.json ./
 COPY shared/contracts/package.json shared/contracts/package-lock.json shared/contracts/
@@ -17,7 +17,7 @@ RUN npm run check --prefix shared/contracts \
 # ── Stage 2: backend check ───────────────────────────────────────────
 # Types (tsc), lint (architecture rules) and unit tests. The runtime stage
 # copies the marker file from here, so the image is not built if this fails.
-FROM node:24-alpine AS backend-check
+FROM node:26-alpine AS backend-check
 WORKDIR /src
 COPY tsconfig.base.json ./
 COPY shared/contracts/package.json shared/contracts/package-lock.json shared/contracts/
@@ -38,10 +38,10 @@ COPY extension /src/extension
 RUN node backend/src/build-extension-zip.ts /src/extension /src/downloads
 
 # ── Stage 4: runtime (nginx + API, serves the app at /) ──────────────
-FROM node:24-alpine
+FROM node:26-alpine
 
 # Install nginx, and pull security fixes for the base image's system packages
-# (openssl, zlib …) that are newer than the node:24-alpine tag itself.
+# (openssl, zlib …) that are newer than the node:26-alpine tag itself.
 RUN apk upgrade --no-cache && apk add --no-cache nginx
 
 # Backend dependencies, and zod for the API contracts: backend/src/contracts.ts
