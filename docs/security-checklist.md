@@ -29,7 +29,7 @@ Gjelder for WhoareYou: `alle`, `innlogging`, `flere kunder` (husstander), `nøkl
 | S-15 Sikkerhetshoder | ok | HSTS nøyaktig én gang på sider og API, CSP uten `unsafe-eval`, `frame-ancestors 'none'` (unntatt infoskjermen, med vilje), `nosniff`. Cookies `HttpOnly`, `SameSite=Strict`, `Secure` over https |
 | S-16 Hemmeligheter kan byttes | delvis | Ingen hemmeligheter i git. Fremgangsmåte per hemmelighet i [security-model.md](security-model.md#changing-a-secret), ikke prøvd ennå → todo |
 | S-17 Backup, og gjenoppretting som er prøvd | gjelder ikke | Backup og prøvd gjenoppretting hører til Pulse, ikke appen. Appen har full backup med filer for husstandens egne data ([export.md](export.md)) |
-| S-18 Avhengigheter følges med | ok | Dependabot-varsler på i GitHub, og [.github/dependabot.yml](../.github/dependabot.yml) for npm (backend, web, contracts) og Docker |
+| S-18 Avhengigheter følges med | ok | Dependabot-varsler på i GitHub, og [.github/dependabot.yml](../.github/dependabot.yml) for npm (backend, web, contracts) og Docker. PR-ene tas inn lokalt på `main` og prøves på dev, ikke flettes på GitHub; Dependabot lukker dem selv etter push. Siste runde 2026-12-22 (Node 26, helmet 9, web-push 4, @simplewebauthn/server 14, uuid 14 og minor-gruppen); Svelte holdes på 5.61 → todo |
 | S-19 Sikkerhetssjekk før hver versjon | ok | `/security-review` før en push til `main` (appen har ikke versjonstagger), se [CLAUDE.md](../CLAUDE.md) |
 | S-20 Hendelsesrutinen er kjent | ok | [security-model.md](security-model.md#incidents) |
 | S-21 Utgående kall går gjennom en sperre | ok | Bare offentlige adresser, sjekket på hver tilkobling, med tester (`scrape-ssrf.test.ts`, `remote-image.test.ts`) |

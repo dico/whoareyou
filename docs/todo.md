@@ -54,7 +54,7 @@ The data and API are still there. Only the app pages are missing.
 - **Contact visibility outside the moved areas.** People, relationships, addresses and the map filter by `visibleContacts`. Check life events, reminders, gift participants, and group and label counts, which may still show or count another user's private contact.
 - **Security checklist** (open items from [security-checklist.md](security-checklist.md), by id):
   - S-16: try the procedure in [security-model.md](security-model.md#changing-a-secret) once (on dev), and note the date there.
-  - S-18: Dependabot's open PRs. Merge the minor/patch group after a green check. Take the majors one at a time on dev (helmet 9: compare the headers with `curl -sI`; web-push 4 and @simplewebauthn/server 14: try a push and a passkey login; uuid 14; Node 26 in the Dockerfile). Never merge on GitHub without the owner: a merge to `main` builds the prod image.
+- **Svelte is held at 5.61 (`~5.61.1` in `web/package.json`).** From 5.62, `{@const}` is deprecated in runes mode, and `svelte-check --fail-on-warnings` stops the build (127 tags in 48 files). Move them to declaration tags (`npx sv migrate const`, then read the diff), then let Svelte follow again. Until then, Dependabot's minor group will keep offering 5.62+: leave svelte out of it.
 - **`POST /api/life-events` without `event_type_id` answers 500** (knex «Undefined binding» in `requireType`). Parse it with a contract so it is a 400.
 - **Signage access log.** Who fetched a screen's feed (IP, country, device), an online dot from `last_accessed_at`, and an alert on a new IP.
 - **Remove `users.linked_contact_id`.** Use `tenant_members.linked_contact_id` everywhere, then drop the column.
