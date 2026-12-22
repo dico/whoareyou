@@ -23,7 +23,6 @@ Open work only. When something is done, delete it here and describe the result i
   - **History stays:** a move adds an address and keeps the old one, so you can see who lived where (v1 did this).
   - **Quick pick:** «Samme adresse som …» a partner, spouse or someone else in the household.
   - **Kind and dates are optional:** one primary home, plus e.g. a commuter flat or a second home (a tag). Move-in and move-out dates are rarely known, so neither is required.
-- **Person page: drop a photo straight on the profile picture.** Today the picture must be opened first (`ProfilePhotos`, which already takes a dropped file). Dropping on the large avatar in the page header should do the same: upload and make it the profile picture.
 - **Later:** a plain shopping list (groceries). Not discussed yet, and not the same as the gift list.
 
 ## Later (phase 8: pages that went with v1)

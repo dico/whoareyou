@@ -3,6 +3,8 @@
   from the big avatar on their page, at the one in use. Move between them, use another as the
   profile picture, delete one, or upload a new one (the first becomes the profile picture).
   A new one is fitted to the round frame first (CropSheet), and «Juster» fits one again.
+  A file dropped on the big avatar comes in through `replace`: the same fitting and upload,
+  and it becomes the profile picture without the viewer being opened.
 -->
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
@@ -85,23 +87,42 @@
     if (file) take(file);
   }
 
+  /** Started from the big avatar: the new one becomes the profile picture, and no viewer after. */
+  let fromAvatar = $state(false);
+
   /** A picked or dropped file: to the CropSheet if it is a picture. */
-  function take(file: File) {
+  function take(file: File, avatar = false) {
     if (!file.type.startsWith('image/')) {
       toast(t('people.photos.notImage'), { tone: 'bad' });
       return;
     }
+    fromAvatar = avatar;
     crop(file, null);
+  }
+
+  /** A file dropped on the big avatar on their page. */
+  export function replace(file: File) {
+    take(file, true);
   }
 
   async function saveCrop(file: File) {
     const was = adjusting;
     const made = await upload.mutateAsync({ uuid: person.uuid, file });
     // The fitted one takes the place of the one it was made from as the profile picture
-    if (was?.is_primary && !made.is_primary) {
+    if ((fromAvatar || was?.is_primary) && !made.is_primary) {
       await primary.mutateAsync({ uuid: person.uuid, photoId: made.id });
     }
-    toast(t(was ? 'people.photos.adjusted' : 'people.photos.uploaded'), { tone: 'ok' });
+    const done = fromAvatar
+      ? t('people.photos.primarySet')
+      : was
+        ? t('people.photos.adjusted')
+        : t('people.photos.uploaded');
+    toast(done, { tone: 'ok' });
+  }
+
+  function cropClosed() {
+    if (!fromAvatar) open = true;
+    fromAvatar = false;
   }
 
   function makePrimary(photo: ProfilePhoto) {
@@ -135,7 +156,7 @@
   bind:index
   title={t('photos.profilePhoto')}
   photos={shown}
-  ondropfile={take}
+  ondropfile={(file: File) => take(file)}
   fetchUrl={remoteImage}
 >
   {#snippet actions(at: number)}
@@ -189,7 +210,7 @@
   round
   name="photo"
   onsave={saveCrop}
-  onclose={() => (open = true)}
+  onclose={cropClosed}
 />
 
 <style>

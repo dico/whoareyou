@@ -89,6 +89,7 @@
   import Button from '#lib/ui/Button.svelte';
   import Card from '#lib/ui/Card.svelte';
   import { confirmDialog } from '#lib/ui/confirm.svelte.ts';
+  import { carriesPicture } from '#lib/ui/drop.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { ageOn, nextBirthday } from '#lib/ui/format.ts';
   import IconButton from '#lib/ui/IconButton.svelte';
@@ -181,6 +182,26 @@
   let labelsOpen = $state(false);
   let photosOpen = $state(false);
   let notifyOpen = $state(false);
+
+  // A picture dragged from the desktop onto the big avatar becomes the profile picture
+  // (fitted first, as in ProfilePhotos), for those who may change the person.
+  let profilePhotos = $state<{ replace(file: File): void }>();
+  let portraitOver = $state(false);
+
+  function portraitDrag(event: DragEvent) {
+    if (!mayEdit || !event.dataTransfer || !carriesPicture(event.dataTransfer.types, false)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    portraitOver = true;
+  }
+
+  function portraitDrop(event: DragEvent) {
+    const file = event.dataTransfer?.files[0];
+    if (!mayEdit || !file) return;
+    event.preventDefault();
+    portraitOver = false;
+    profilePhotos?.replace(file);
+  }
 
   function openField(field?: ContactField) {
     editField = field;
@@ -410,8 +431,16 @@
       <button
         type="button"
         class="portrait"
+        class:over={portraitOver}
         aria-label={t('people.photos.open', { name })}
         onclick={() => (photosOpen = true)}
+        ondragenter={portraitDrag}
+        ondragover={portraitDrag}
+        ondragleave={(e) => {
+          if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null))
+            portraitOver = false;
+        }}
+        ondrop={portraitDrop}
       >
         <Avatar {name} src={mediaUrl(person.avatar)} size="xxl" />
       </button>
@@ -627,7 +656,13 @@
   <LifeEventSheet bind:open={lifeOpen} {person} event={editLife} />
   <ReminderSheet bind:open={reminderOpen} {person} reminder={editReminder} />
   <PersonLabelsSheet bind:open={labelsOpen} {person} current={data.labels} />
-  <ProfilePhotos bind:open={photosOpen} {person} {name} photos={data.photos} />
+  <ProfilePhotos
+    bind:this={profilePhotos}
+    bind:open={photosOpen}
+    {person}
+    {name}
+    photos={data.photos}
+  />
   {#if notifyOpen && overrides.isSuccess}
     <NotificationOverrideSheet
       bind:open={notifyOpen}
@@ -686,6 +721,13 @@
 
   .portrait:hover {
     opacity: 0.92;
+  }
+
+  /* A picture held over it: dropping it makes it the profile picture */
+  .portrait.over {
+    outline: 2px dashed var(--primary);
+    outline-offset: var(--s1);
+    opacity: 0.8;
   }
 
   .tags {
