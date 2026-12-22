@@ -59,6 +59,7 @@ The data and API are still there. Only the app pages are missing.
   - S-14: country lookups in a local database (DB-IP Lite) instead of ipgeolocation.io.
   - S-16: try the procedure in [security-model.md](security-model.md#changing-a-secret) once (on dev), and note the date there.
   - S-29: the extension zip is not signed. Publish its SHA-256 outside the server (in the repo or the Docker Hub build log) and show it on the download page, or move the extension to the Chrome Web Store.
+  - S-18: Dependabot's open PRs. Merge the minor/patch group after a green check. Take the majors one at a time on dev (helmet 9: compare the headers with `curl -sI`; web-push 4 and @simplewebauthn/server 14: try a push and a passkey login; uuid 14; Node 26 in the Dockerfile). Never merge on GitHub without the owner: a merge to `main` builds the prod image.
 - **Signage access log.** Who fetched a screen's feed (IP, country, device), an online dot from `last_accessed_at`, and an alert on a new IP.
 - **Remove `users.linked_contact_id`.** Use `tenant_members.linked_contact_id` everywhere, then drop the column.
 - **Performance at 5000+ posts:**
