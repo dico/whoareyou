@@ -26,6 +26,7 @@ const sameKey = (a: AddressRow) =>
 /** GET /api/addresses/duplicates */
 export async function addressDuplicates(anyCtx: Ctx): Promise<{ duplicates: AddressDuplicateGroup[]; total: number }> {
   const ctx = requireMember(anyCtx);
+  await requirePermission(ctx, 'cleanup');
   const all = (await db('addresses')
     .where({ tenant_id: ctx.tenantId })
     .select('id', 'street', 'postal_code', 'city', 'latitude', 'longitude')
