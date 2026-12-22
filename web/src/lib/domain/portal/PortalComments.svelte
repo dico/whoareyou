@@ -15,13 +15,10 @@
 
   let {
     post,
-    contact,
     focus = false
   }: {
     /** The post's uuid. */
     post: string;
-    /** The person whose timeline it is on (its counts are fetched again). */
-    contact: string;
     focus?: boolean;
   } = $props();
 
@@ -48,6 +45,6 @@
   me={{ name: me.data?.guest.display_name ?? '', avatar: null }}
   {focus}
   sending={add.isPending}
-  onsend={(body: string) => add.mutateAsync({ contact, uuid: post, body })}
-  ondelete={(comment: CommentView) => remove.mutate({ contact, uuid: post, id: comment.id })}
+  onsend={(body: string) => add.mutateAsync({ uuid: post, body })}
+  ondelete={(comment: CommentView) => remove.mutate({ uuid: post, id: comment.id })}
 />

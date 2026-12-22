@@ -321,7 +321,7 @@ System settings, SMTP config, tenant management, IP security.
 MomentGarden ZIP import, loves/comments sync with user mapping. **Admin only**, every route, and only for posts and people the admin may see. The app has no page for it yet (phase 8). See [integrations.md](integrations.md).
 
 ### Portal (`/api/portal`)
-Guest auth (login, share link), people, timeline and photos, guest posts, comments, reactions, e-mail choices. Contracts in [portal.ts](../shared/contracts/src/portal.ts); the pages are in [portal.md](portal.md#pages). Off in code until phase 8 (`PORTAL_ENABLED`): every route answers 404.
+Guest auth (login, share link), people, timelines (`GET /timeline` for everyone the guest may see, `GET /contacts/:uuid/timeline` for one person; both `?limit=&offset=`, newest first, the same visibility rules), photos, guest posts, comments, reactions, e-mail choices. Contracts in [portal.ts](../shared/contracts/src/portal.ts); the pages are in [portal.md](portal.md#pages). Off in code until phase 8 (`PORTAL_ENABLED`): every route answers 404.
 
 ### Portal Admin (`/api/portal-admin`)
 Household admins only (403 for others). Contracts in [portal-admin.ts](../shared/contracts/src/portal-admin.ts); what the page does is in [portal.md](portal.md#admin).

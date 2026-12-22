@@ -1,7 +1,8 @@
 <!--
-  A guest's view of one person's posts in the family portal: a box to write a greeting about
-  them, then the posts twenty at a time with photos, hearts and comments. The guest edits
-  their own posts in PortalPostSheet.
+  A guest's feed in the family portal: the posts about one person, or about everyone the guest
+  may see (`person` null). A box to write a greeting (about the person shown, or one picked in
+  the sheet), then the posts twenty at a time with photos, hearts and comments, in a column
+  narrow enough to read (--feed-w). The guest edits their own posts in PortalPostSheet.
 -->
 <script lang="ts">
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
@@ -17,11 +18,19 @@
   import PortalPost from './PortalPost.svelte';
   import PortalPostSheet from './PortalPostSheet.svelte';
 
-  let { person }: { person: PortalContact } = $props();
+  let {
+    person,
+    people
+  }: {
+    /** The one person shown; null for everyone. */
+    person: PortalContact | null;
+    /** Everyone the guest may see (whom a new post can be about). */
+    people: PortalContact[];
+  } = $props();
 
   const me = createQuery(portalMeQuery);
   const guestName = $derived(me.data?.guest.display_name ?? '');
-  const feed = createInfiniteQuery(() => portalTimelineQuery(person.uuid));
+  const feed = createInfiniteQuery(() => portalTimelineQuery(person?.uuid ?? null));
   const posts = $derived(feed.data?.pages.flatMap((page) => page.posts) ?? []);
 
   let writing = $state(false);
@@ -41,14 +50,14 @@
 <div class="feed" role="feed" aria-busy={feed.isFetching}>
   <ComposerPrompt
     who={{ name: guestName, avatar: null }}
-    text={t('portal.feed.prompt', { name: person.first_name })}
+    text={person
+      ? t('portal.feed.prompt', { name: person.first_name })
+      : t('portal.feed.promptAny')}
     onopen={write}
   />
   {#if feed.isPending}
-    <div class="feed" aria-busy="true">
-      <Skeleton shape="block" size="var(--s16)" />
-      <Skeleton shape="block" size="var(--s16)" />
-    </div>
+    <Skeleton shape="block" size="var(--s16)" />
+    <Skeleton shape="block" size="var(--s16)" />
   {:else if feed.isError}
     <EmptyState title={errorText(feed.error)} compact>
       {#snippet action()}
@@ -59,12 +68,14 @@
     <EmptyState
       icon={MessagesSquare}
       title={t('portal.feed.noPosts')}
-      text={t('portal.feed.noPostsText', { name: person.first_name })}
+      text={person
+        ? t('portal.feed.noPostsText', { name: person.first_name })
+        : t('portal.feed.noPostsAny')}
       compact
     />
   {:else}
     {#each posts as post (post.uuid)}
-      <PortalPost {post} contact={person.uuid} onedit={edit} />
+      <PortalPost {post} onedit={edit} />
     {/each}
     {#if feed.hasNextPage}
       <div class="more">
@@ -76,16 +87,15 @@
   {/if}
 </div>
 
-<PortalPostSheet
-  bind:open={writing}
-  contact={{ uuid: person.uuid, name: person.first_name }}
-  {editing}
-/>
+<PortalPostSheet bind:open={writing} contact={person} {people} {editing} />
 
 <style>
+  /* One column: nothing in a post (a long line of names) may make it wider than the screen */
   .feed {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
+    max-width: var(--feed-w);
   }
 
   .more {

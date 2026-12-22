@@ -1,17 +1,18 @@
 <!--
-  A guest's post in the family portal, in a Sheet: a new one about the person shown (text and
-  up to ten photos or videos, as v1's portal had), or the text of their own post («Endre»).
-  The family is told about a new one by the server.
+  A guest's post in the family portal, in a Sheet: a new one about the person shown, or about
+  one the guest picks in everyone's feed (text and up to ten photos or videos), or the text of
+  their own post («Endre»). The family is told about a new one by the server.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { createMutation } from '@tanstack/svelte-query';
-  import type { PortalPost } from '#contracts';
+  import type { PortalContact, PortalPost } from '#contracts';
   import { createPortalPost, editPortalPost } from '#lib/api/queries/portal.ts';
   import { t } from '#lib/i18n/i18n.svelte.ts';
   import Button from '#lib/ui/Button.svelte';
   import FormError from '#lib/ui/FormError.svelte';
   import PhotoInput from '#lib/ui/PhotoInput.svelte';
+  import Select from '#lib/ui/Select.svelte';
   import Sheet from '#lib/ui/Sheet.svelte';
   import Textarea from '#lib/ui/Textarea.svelte';
   import { toast } from '#lib/ui/toast.svelte.ts';
@@ -21,11 +22,14 @@
   let {
     open = $bindable(false),
     contact,
+    people,
     editing = null
   }: {
     open: boolean;
-    /** The person the post is about (the one shown). */
-    contact: { uuid: string; name: string };
+    /** The person the post is about (the one shown); null in everyone's feed: the guest picks. */
+    contact: PortalContact | null;
+    /** Whom the guest may write about, for the choice. */
+    people: PortalContact[];
     /** The guest's own post to change; null for a new one. */
     editing?: PortalPost | null;
   } = $props();
@@ -36,13 +40,25 @@
 
   let body = $state('');
   let files = $state<File[]>([]);
+  let about = $state('');
   let failure = $state('');
+
+  const choosing = $derived(!editing && !contact);
+  const choices = $derived([
+    { value: '', label: t('portal.post.choose'), disabled: true },
+    ...people.map((p) => ({
+      value: p.uuid,
+      label: [p.first_name, p.last_name].filter(Boolean).join(' ')
+    }))
+  ]);
 
   $effect(() => {
     if (!open) return;
     const post = untrack(() => editing);
     body = post ? plainText(post.body ?? '') : '';
     files = [];
+    // Only one to choose from: nothing to ask
+    about = untrack(() => (contact ?? (people.length === 1 ? people[0] : null))?.uuid ?? '');
     failure = '';
   });
 
@@ -58,9 +74,13 @@
     failure = '';
     if (editing) {
       edit.mutate(
-        { contact: contact.uuid, uuid: editing.uuid, body: body.trim() },
+        { uuid: editing.uuid, body: body.trim() },
         { onSuccess: () => done(t('portal.post.saved')), onError: failed }
       );
+      return;
+    }
+    if (!about) {
+      failure = t('portal.post.noOne');
       return;
     }
     if (!body.trim() && !files.length) {
@@ -68,7 +88,7 @@
       return;
     }
     create.mutate(
-      { contact: contact.uuid, body: body.trim(), files },
+      { contact: about, body: body.trim(), files },
       { onSuccess: () => done(t('portal.post.shared')), onError: failed }
     );
   }
@@ -76,11 +96,18 @@
 
 <Sheet
   bind:open
-  title={editing ? t('portal.post.edit') : t('portal.post.new', { name: contact.name })}
+  title={editing
+    ? t('portal.post.edit')
+    : contact
+      ? t('portal.post.new', { name: contact.first_name })
+      : t('portal.post.newAny')}
   full
 >
   <form id="portal-post-form" class="form" onsubmit={submit} novalidate>
     <FormError message={failure} />
+    {#if choosing && people.length > 1}
+      <Select label={t('portal.post.about')} bind:value={about} options={choices} />
+    {/if}
     <Textarea
       label={t('portal.post.text')}
       placeholder={t('portal.post.placeholder')}

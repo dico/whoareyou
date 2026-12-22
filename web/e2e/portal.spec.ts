@@ -1,7 +1,8 @@
 // The family portal for guests (/portal, docs/portal.md): signing in with e-mail and password,
-// a share link (the token after # is taken out of the address), the feed with a post and its
-// comments, writing a comment, and signing out. The portal's API is faked; nothing of the
-// main app's login is asked for.
+// a share link (the token after # is taken out of the address), everyone's feed and one
+// person's, a post from everyone's feed, a post and its comments, writing a comment, the
+// phone's bottom bar, and signing out. The portal's API is faked; nothing of the main app's
+// login is asked for.
 import type { Page } from '@playwright/test';
 import { test, expect, FAKE_TOKEN } from './fixtures.ts';
 
@@ -24,6 +25,18 @@ const POST = {
   comment_count: 1,
   author: { name: 'Kari Nordby', avatar: null },
   is_own: false
+};
+
+// About Jonas, older, with a long line of hearts: on a phone it must not widen the page
+const JONAS_POST = {
+  ...POST,
+  uuid: 'post-2',
+  body: 'Jonas på ski',
+  post_date: '2026-11-20T08:00:00.000Z',
+  about: JONAS,
+  reaction_count: 6,
+  reaction_names: ['Kari', 'Ola', 'Bestemor Vigdis', 'Bestefar Arnfinn', 'Tante Ingeborg', 'Ella'],
+  comment_count: 0
 };
 
 type Sent = { method: string; path: string; body: unknown };
@@ -90,14 +103,20 @@ async function fakePortal(page: Page, { signedIn }: { signedIn: boolean }) {
           }
         });
       }
+      if (path === '/timeline') {
+        return route.fulfill({ json: { posts: [...posts, JONAS_POST], hasMore: false } });
+      }
       if (path === `/contacts/${ELLA.uuid}/timeline`) {
         return route.fulfill({ json: { posts, hasMore: false } });
       }
       if (path === `/contacts/${JONAS.uuid}/timeline`) {
-        return route.fulfill({ json: { posts: [], hasMore: false } });
+        return route.fulfill({ json: { posts: [JONAS_POST], hasMore: false } });
       }
       if (path === `/contacts/${JONAS.uuid}/gallery`)
         return route.fulfill({ json: { images: [] } });
+      if (path === '/posts' && method === 'POST') {
+        return route.fulfill({ status: 201, json: { post: { uuid: 'post-new', id: 9 } } });
+      }
       if (path === `/posts/${POST.uuid}/comments` && method === 'POST') {
         comments.push({
           id: comments.length + 1,
@@ -176,11 +195,36 @@ test.describe('the family portal', () => {
     const state = await fakePortal(page, { signedIn: true });
     await page.goto('/portal');
 
+    // Everyone at once by default: «Alle» first, the posts about both, newest first
     const people = page.getByRole('group', { name: 'Hvem vil du se?' });
-    await expect(people.getByRole('button', { name: 'Ella' })).toHaveAttribute(
+    await expect(people.getByRole('button')).toHaveText(['Alle', 'Ella', 'Jonas']);
+    await expect(people.getByRole('button', { name: 'Alle' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
+    await expect(page.locator('[data-post]')).toHaveCount(2);
+    await expect(page.locator('[data-post]').first()).toHaveAttribute('data-post', 'post-1');
+    expect(state.sent.some((s) => s.path === '/timeline')).toBe(true);
+
+    // Writing from everyone's feed asks whom it is about
+    await page.getByRole('button', { name: 'Skriv en hilsen' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Nytt innlegg' });
+    await sheet.getByLabel('Tekst').fill('Klem fra bestemor');
+    const share = sheet.getByRole('button', { name: 'Del', exact: true });
+    await share.click();
+    await expect(sheet.getByText('Velg hvem innlegget handler om.')).toBeVisible();
+    await sheet.getByLabel('Om hvem?').selectOption({ label: 'Jonas Nordby' });
+    await share.click();
+    await expect(sheet).toBeHidden();
+    expect(state.sent.find((s) => s.method === 'POST' && s.path === '/posts')?.body).toEqual({
+      body: 'Klem fra bestemor',
+      contact_uuid: JONAS.uuid,
+      has_media: false
+    });
+
+    // One person: their own timeline
+    await people.getByRole('button', { name: 'Ella' }).click();
+    await expect(page.locator('[data-post]')).toHaveCount(1);
     const post = page.locator('[data-post="post-1"]');
     await expect(post).toContainText('Kari Nordby');
     await expect(post).toContainText('om Ella Nordby');
@@ -196,9 +240,10 @@ test.describe('the family portal', () => {
       state.sent.find((s) => s.method === 'POST' && s.path === '/posts/post-1/comments')?.body
     ).toEqual({ body: 'Så flink du er!' });
 
-    // Another person: their own (empty) timeline
+    // Another person: their own timeline
     await people.getByRole('button', { name: 'Jonas' }).click();
-    await expect(page.getByText('Ingen innlegg ennå')).toBeVisible();
+    await expect(page.locator('[data-post]')).toHaveCount(1);
+    await expect(page.locator('[data-post="post-2"]')).toContainText('Jonas på ski');
 
     // Bilder in the menu keeps the person chosen
     await page.getByRole('navigation').first().getByRole('link', { name: 'Bilder' }).click();
@@ -208,6 +253,23 @@ test.describe('the family portal', () => {
       'true'
     );
     await expect(page.getByText('Ingen bilder ennå')).toBeVisible();
+  });
+
+  test('on a phone: the menu at the bottom, and nothing wider than the screen', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fakePortal(page, { signedIn: true });
+    await page.goto('/portal');
+    await expect(page.getByText('Jonas på ski')).toBeVisible();
+    const bar = page.getByRole('navigation', { name: 'Hovedmeny' });
+    await expect(bar.getByRole('link')).toHaveText(['Innlegg', 'Bilder']);
+    await expect(bar).toBeInViewport();
+    const width = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      screen: document.documentElement.clientWidth
+    }));
+    expect(width.page).toBeLessThanOrEqual(width.screen);
   });
 
   test('signs out after asking, and a signed-out guest lands on the sign-in', async ({ page }) => {

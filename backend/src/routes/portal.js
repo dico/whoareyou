@@ -318,6 +318,20 @@ router.get('/contacts/:uuid/gallery', portalAuthenticate, async (req, res, next)
   } catch (err) { next(err); }
 });
 
+// GET /api/portal/timeline — the posts about any of the guest's people, in one feed
+router.get('/timeline', portalAuthenticate, async (req, res, next) => {
+  try {
+    // The same people GET /contacts lists: never a sensitive one
+    const people = await db('contacts')
+      .where('tenant_id', req.portal.tenantId)
+      .whereIn('id', req.portal.contactIds)
+      .whereNull('deleted_at')
+      .where('is_sensitive', false)
+      .select('id');
+    res.json(await timelinePage(req, people.map(p => p.id), parse(PortalTimelineQuery, req.query)));
+  } catch (err) { next(err); }
+});
+
 // GET /api/portal/contacts/:uuid/timeline — timeline for a contact
 router.get('/contacts/:uuid/timeline', portalAuthenticate, async (req, res, next) => {
   try {
@@ -325,112 +339,120 @@ router.get('/contacts/:uuid/timeline', portalAuthenticate, async (req, res, next
     if (!contact || !req.portal.contactIds.includes(contact.id) || contact.is_sensitive) {
       throw new AppError('Contact not found', 404);
     }
-
-    const { limit, offset } = parse(PortalTimelineQuery, req.query);
-
-    const posts = await db('posts')
-      .where('posts.tenant_id', req.portal.tenantId)
-      .whereNull('posts.deleted_at')
-      .where('posts.visibility', 'shared') // Portal ONLY sees shared posts
-      .where('posts.is_sensitive', false) // and never sensitive ones
-      .where(function () {
-        this.where('posts.contact_id', contact.id)
-          .orWhereIn('posts.id', db('post_contacts').where('contact_id', contact.id).select('post_id'));
-      })
-      .whereNotExists(
-        db('post_contacts')
-          .join('contacts as sc', 'post_contacts.contact_id', 'sc.id')
-          .whereRaw('post_contacts.post_id = posts.id')
-          .where('sc.is_sensitive', true),
-      )
-      .select('posts.*')
-      .orderBy('posts.post_date', 'desc')
-      .limit(limit)
-      .offset(offset);
-
-    // Enrich with media, contacts, reactions, comments
-    for (const post of posts) {
-      post.media = await db('post_media').where({ post_id: post.id })
-        .select('file_path', 'medium_path', 'thumbnail_path', 'file_type', 'file_size')
-        .orderBy('sort_order');
-
-      // Only return tagged contacts the guest has access to
-      post.contacts = await db('post_contacts')
-        .join('contacts', 'post_contacts.contact_id', 'contacts.id')
-        .where('post_contacts.post_id', post.id)
-        .whereIn('post_contacts.contact_id', req.portal.contactIds)
-        .select('contacts.uuid', 'contacts.first_name', 'contacts.last_name');
-
-      const postReactions = await db('post_reactions')
-        .where({ post_id: post.id })
-        .leftJoin('users', 'post_reactions.user_id', 'users.id')
-        .leftJoin('contacts as rc', 'post_reactions.contact_id', 'rc.id')
-        .leftJoin('portal_guests', 'post_reactions.portal_guest_id', 'portal_guests.id')
-        .select('post_reactions.portal_guest_id',
-          'rc.first_name as contact_first', 'rc.last_name as contact_last',
-          'users.first_name as user_first', 'users.last_name as user_last',
-          'portal_guests.display_name as guest_name');
-      post.reaction_count = postReactions.length;
-      post.reacted = postReactions.some(r => r.portal_guest_id === req.portal.guestId);
-      post.reaction_names = postReactions.map(r => {
-        return r.contact_first || r.guest_name || r.user_first;
-      }).filter(Boolean);
-
-      const [comments] = await db('post_comments').where({ post_id: post.id }).count('id as count');
-      post.comment_count = comments.count;
-
-      // About contact — only include if guest has access
-      if (post.contact_id && req.portal.contactIds.includes(post.contact_id)) {
-        const about = await db('contacts').where({ id: post.contact_id }).select('uuid', 'first_name', 'last_name').first();
-        if (about) {
-          const photo = await db('contact_photos').where({ contact_id: post.contact_id, is_primary: true }).select('thumbnail_path').first();
-          post.about = { ...about, avatar: photo?.thumbnail_path || null };
-        }
-      }
-    }
-
-    // Resolve post authors via author_contact_id
-    const authorContactIds = [...new Set(posts.map(p => p.author_contact_id).filter(Boolean))];
-    const authorMap = new Map();
-    if (authorContactIds.length) {
-      const authors = await db('contacts').whereIn('contacts.id', authorContactIds)
-        .select('contacts.id', 'contacts.first_name', 'contacts.last_name');
-      const authorAvatars = new Map();
-      const photos = await db('contact_photos').whereIn('contact_id', authorContactIds)
-        .where({ is_primary: true }).select('contact_id', 'thumbnail_path');
-      for (const p of photos) authorAvatars.set(p.contact_id, p.thumbnail_path);
-      for (const a of authors) {
-        authorMap.set(a.id, {
-          name: `${a.first_name} ${a.last_name || ''}`.trim(),
-          avatar: authorAvatars.get(a.id) || null,
-        });
-      }
-    }
-    // A guest's post without a contact for the guest: their display name, as on comments
-    const guestIds = [...new Set(posts.filter(p => !p.author_contact_id && p.portal_guest_id).map(p => p.portal_guest_id))];
-    const guestNames = new Map(guestIds.length
-      ? (await db('portal_guests').whereIn('id', guestIds).select('id', 'display_name')).map(g => [g.id, g.display_name])
-      : []);
-    const authorOf = (p) => {
-      if (p.author_contact_id) return authorMap.get(p.author_contact_id) || null;
-      const guest = guestNames.get(p.portal_guest_id);
-      return guest ? { name: guest, avatar: null } : null;
-    };
-
-    res.json({
-      posts: posts.map(p => ({
-        uuid: p.uuid, body: p.body, post_date: p.post_date,
-        about: p.about || null, contacts: p.contacts, media: p.media,
-        reaction_count: p.reaction_count, reacted: p.reacted,
-        reaction_names: p.reaction_names || [],
-        comment_count: p.comment_count,
-        author: authorOf(p),
-        is_own: p.portal_guest_id === req.portal.guestId,
-      })),
-      hasMore: posts.length === limit,
-    });
+    res.json(await timelinePage(req, [contact.id], parse(PortalTimelineQuery, req.query)));
   } catch (err) { next(err); }
 });
+
+/**
+ * One page of the shared posts about any of `contactIds` (about them, or with them tagged),
+ * newest first, each post once. Both timelines above use it, so their rules are one.
+ */
+async function timelinePage(req, contactIds, { limit, offset }) {
+  if (!contactIds.length) return { posts: [], hasMore: false };
+
+  const posts = await db('posts')
+    .where('posts.tenant_id', req.portal.tenantId)
+    .whereNull('posts.deleted_at')
+    .where('posts.visibility', 'shared') // Portal ONLY sees shared posts
+    .where('posts.is_sensitive', false) // and never sensitive ones
+    .where(function () {
+      this.whereIn('posts.contact_id', contactIds)
+        .orWhereIn('posts.id', db('post_contacts').whereIn('contact_id', contactIds).select('post_id'));
+    })
+    .whereNotExists(
+      db('post_contacts')
+        .join('contacts as sc', 'post_contacts.contact_id', 'sc.id')
+        .whereRaw('post_contacts.post_id = posts.id')
+        .where('sc.is_sensitive', true),
+    )
+    .select('posts.*')
+    .orderBy('posts.post_date', 'desc')
+    .orderBy('posts.id', 'desc') // a stable order, so paging neither skips nor repeats
+    .limit(limit)
+    .offset(offset);
+
+  // Enrich with media, contacts, reactions, comments
+  for (const post of posts) {
+    post.media = await db('post_media').where({ post_id: post.id })
+      .select('file_path', 'medium_path', 'thumbnail_path', 'file_type', 'file_size')
+      .orderBy('sort_order');
+
+    // Only return tagged contacts the guest has access to
+    post.contacts = await db('post_contacts')
+      .join('contacts', 'post_contacts.contact_id', 'contacts.id')
+      .where('post_contacts.post_id', post.id)
+      .whereIn('post_contacts.contact_id', req.portal.contactIds)
+      .select('contacts.uuid', 'contacts.first_name', 'contacts.last_name');
+
+    const postReactions = await db('post_reactions')
+      .where({ post_id: post.id })
+      .leftJoin('users', 'post_reactions.user_id', 'users.id')
+      .leftJoin('contacts as rc', 'post_reactions.contact_id', 'rc.id')
+      .leftJoin('portal_guests', 'post_reactions.portal_guest_id', 'portal_guests.id')
+      .select('post_reactions.portal_guest_id',
+        'rc.first_name as contact_first', 'rc.last_name as contact_last',
+        'users.first_name as user_first', 'users.last_name as user_last',
+        'portal_guests.display_name as guest_name');
+    post.reaction_count = postReactions.length;
+    post.reacted = postReactions.some(r => r.portal_guest_id === req.portal.guestId);
+    post.reaction_names = postReactions.map(r => {
+      return r.contact_first || r.guest_name || r.user_first;
+    }).filter(Boolean);
+
+    const [comments] = await db('post_comments').where({ post_id: post.id }).count('id as count');
+    post.comment_count = comments.count;
+
+    // About contact — only include if guest has access
+    if (post.contact_id && req.portal.contactIds.includes(post.contact_id)) {
+      const about = await db('contacts').where({ id: post.contact_id }).select('uuid', 'first_name', 'last_name').first();
+      if (about) {
+        const photo = await db('contact_photos').where({ contact_id: post.contact_id, is_primary: true }).select('thumbnail_path').first();
+        post.about = { ...about, avatar: photo?.thumbnail_path || null };
+      }
+    }
+  }
+
+  // Resolve post authors via author_contact_id
+  const authorContactIds = [...new Set(posts.map(p => p.author_contact_id).filter(Boolean))];
+  const authorMap = new Map();
+  if (authorContactIds.length) {
+    const authors = await db('contacts').whereIn('contacts.id', authorContactIds)
+      .select('contacts.id', 'contacts.first_name', 'contacts.last_name');
+    const authorAvatars = new Map();
+    const photos = await db('contact_photos').whereIn('contact_id', authorContactIds)
+      .where({ is_primary: true }).select('contact_id', 'thumbnail_path');
+    for (const p of photos) authorAvatars.set(p.contact_id, p.thumbnail_path);
+    for (const a of authors) {
+      authorMap.set(a.id, {
+        name: `${a.first_name} ${a.last_name || ''}`.trim(),
+        avatar: authorAvatars.get(a.id) || null,
+      });
+    }
+  }
+  // A guest's post without a contact for the guest: their display name, as on comments
+  const guestIds = [...new Set(posts.filter(p => !p.author_contact_id && p.portal_guest_id).map(p => p.portal_guest_id))];
+  const guestNames = new Map(guestIds.length
+    ? (await db('portal_guests').whereIn('id', guestIds).select('id', 'display_name')).map(g => [g.id, g.display_name])
+    : []);
+  const authorOf = (p) => {
+    if (p.author_contact_id) return authorMap.get(p.author_contact_id) || null;
+    const guest = guestNames.get(p.portal_guest_id);
+    return guest ? { name: guest, avatar: null } : null;
+  };
+
+  return {
+    posts: posts.map(p => ({
+      uuid: p.uuid, body: p.body, post_date: p.post_date,
+      about: p.about || null, contacts: p.contacts, media: p.media,
+      reaction_count: p.reaction_count, reacted: p.reacted,
+      reaction_names: p.reaction_names || [],
+      comment_count: p.comment_count,
+      author: authorOf(p),
+      is_own: p.portal_guest_id === req.portal.guestId,
+    })),
+    hasMore: posts.length === limit,
+  };
+}
 
 // POST /api/portal/posts — create a post as portal guest, about one of the
 // people the guest was given. The family is told by the notifications

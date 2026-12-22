@@ -57,6 +57,7 @@
   --rail-w: 84px;
   --bottomnav-h: 64px;
   --page-w: 1160px;
+  --feed-w: 680px; /* A column of posts on its own (the family portal) */
   --sheet-w: 440px;
   --sheet-w-lg: 640px;
   --menu-w: 220px;

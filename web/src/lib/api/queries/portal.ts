@@ -19,6 +19,8 @@ import { queryClient } from '../query-client.ts';
 // portal's own client (../portal.ts). Nothing here reaches the main app's API.
 
 const PAGE = 20;
+/** Every timeline (everyone's and each person's): a post can be in several, so writes refresh all. */
+const TIMELINES = ['portal', 'timeline'] as const;
 const person = (uuid: string) => `/contacts/${encodeURIComponent(uuid)}`;
 const post = (uuid: string) => `/posts/${encodeURIComponent(uuid)}`;
 
@@ -44,14 +46,19 @@ export const portalPrefsQuery = () =>
     queryFn: ({ signal }) => portalGet('/notification-prefs', PortalNotificationPrefs, { signal })
   });
 
-/** A person's posts, twenty at a time (the API pages by offset). */
-export const portalTimelineQuery = (contact: string) =>
+/**
+ * The posts about one person, or about everyone the guest may see (null), twenty at a time
+ * (the API pages by offset).
+ */
+export const portalTimelineQuery = (contact: string | null) =>
   infiniteQueryOptions({
-    queryKey: ['portal', 'timeline', contact] as const,
+    queryKey: ['portal', 'timeline', contact ?? 'all'] as const,
     queryFn: ({ pageParam, signal }) =>
-      portalGet(`${person(contact)}/timeline?limit=${PAGE}&offset=${pageParam}`, PortalTimeline, {
-        signal
-      }),
+      portalGet(
+        `${contact ? person(contact) : ''}/timeline?limit=${PAGE}&offset=${pageParam}`,
+        PortalTimeline,
+        { signal }
+      ),
     initialPageParam: 0,
     getNextPageParam: (last, pages) =>
       last.hasMore ? pages.reduce((n, page) => n + page.posts.length, 0) : undefined
@@ -82,12 +89,15 @@ export const savePortalPrefs = mutation({
   }
 });
 
-/** A heart on a post, or off again; the answer (who has one now) is put on the post. */
+/**
+ * A heart on a post, or off again; the answer (who has one now) is put on the post in every
+ * timeline that holds it (everyone's and the person's).
+ */
 export const togglePortalReaction = mutation({
-  fn: async (v: { contact: string; uuid: string }) => {
+  fn: async (v: { uuid: string }) => {
     const answer = await portalSend('POST', `${post(v.uuid)}/reactions`, {}, PortalReaction);
-    queryClient.setQueryData<InfiniteData<PortalTimeline>>(
-      ['portal', 'timeline', v.contact],
+    queryClient.setQueriesData<InfiniteData<PortalTimeline>>(
+      { queryKey: TIMELINES },
       (data) =>
         data && {
           ...data,
@@ -107,26 +117,19 @@ export const togglePortalReaction = mutation({
         }
     );
   },
-  invalidates: (v) => [['portal', 'timeline', v.contact]]
+  invalidates: () => [TIMELINES]
 });
 
 export const addPortalComment = mutation({
-  fn: (v: { contact: string; uuid: string; body: string }) =>
+  fn: (v: { uuid: string; body: string }) =>
     portalSend('POST', `${post(v.uuid)}/comments`, { body: v.body }),
-  invalidates: (v) => [
-    ['portal', 'comments', v.uuid],
-    ['portal', 'timeline', v.contact]
-  ],
+  invalidates: (v) => [['portal', 'comments', v.uuid], TIMELINES],
   silent: true
 });
 
 export const deletePortalComment = mutation({
-  fn: (v: { contact: string; uuid: string; id: number }) =>
-    portalSend('DELETE', `${post(v.uuid)}/comments/${v.id}`),
-  invalidates: (v) => [
-    ['portal', 'comments', v.uuid],
-    ['portal', 'timeline', v.contact]
-  ]
+  fn: (v: { uuid: string; id: number }) => portalSend('DELETE', `${post(v.uuid)}/comments/${v.id}`),
+  invalidates: (v) => [['portal', 'comments', v.uuid], TIMELINES]
 });
 
 /**
@@ -147,26 +150,19 @@ export const createPortalPost = mutation({
       await portalSend('POST', `${post(created.uuid)}/media`, form, PortalMessage);
     }
   },
-  invalidates: (v) => [
-    ['portal', 'timeline', v.contact],
-    ['portal', 'gallery', v.contact]
-  ],
+  invalidates: (v) => [TIMELINES, ['portal', 'gallery', v.contact]],
   silent: true
 });
 
 /** The text of the guest's own post. */
 export const editPortalPost = mutation({
-  fn: (v: { contact: string; uuid: string; body: string }) =>
+  fn: (v: { uuid: string; body: string }) =>
     portalSend('PUT', post(v.uuid), { body: v.body }, PortalMessage),
-  invalidates: (v) => [['portal', 'timeline', v.contact]],
+  invalidates: () => [TIMELINES],
   silent: true
 });
 
 export const deletePortalPost = mutation({
-  fn: (v: { contact: string; uuid: string }) =>
-    portalSend('DELETE', post(v.uuid), undefined, PortalMessage),
-  invalidates: (v) => [
-    ['portal', 'timeline', v.contact],
-    ['portal', 'gallery', v.contact]
-  ]
+  fn: (v: { uuid: string }) => portalSend('DELETE', post(v.uuid), undefined, PortalMessage),
+  invalidates: () => [TIMELINES, ['portal', 'gallery']]
 });

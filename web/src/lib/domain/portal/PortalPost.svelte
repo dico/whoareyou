@@ -30,12 +30,9 @@
 
   let {
     post,
-    contact,
     onedit
   }: {
     post: PortalPost;
-    /** The person whose timeline it is on. */
-    contact: string;
     /** «Endre» on the guest's own post. */
     onedit: (post: PortalPost) => void;
   } = $props();
@@ -105,7 +102,7 @@
     });
     if (!ok) return;
     remove.mutate(
-      { contact, uuid: post.uuid },
+      { uuid: post.uuid },
       { onSuccess: () => toast(t('portal.post.deleted'), { tone: 'ok' }) }
     );
   }
@@ -169,7 +166,7 @@
       variant="ghost"
       icon={Heart}
       pressed={post.reacted}
-      onclick={() => react.mutate({ contact, uuid: post.uuid })}
+      onclick={() => react.mutate({ uuid: post.uuid })}
     >
       {post.reaction_count || t('timeline.post.like')}
     </Button>
@@ -195,7 +192,7 @@
   </footer>
 
   {#if commentsOpen}
-    <PortalComments post={post.uuid} {contact} focus={writeNow} />
+    <PortalComments post={post.uuid} focus={writeNow} />
   {/if}
 </article>
 

@@ -88,7 +88,10 @@ export type PortalGalleryImage = z.infer<typeof PortalGalleryImage>;
 export const PortalGallery = z.object({ images: z.array(PortalGalleryImage) });
 export type PortalGallery = z.infer<typeof PortalGallery>;
 
-/** GET /api/portal/contacts/:uuid/timeline?limit=&offset= (limit at most 50). */
+/**
+ * GET /api/portal/timeline (everyone the guest may see) and
+ * /api/portal/contacts/:uuid/timeline (one person): ?limit=&offset=, limit at most 50.
+ */
 export const PortalTimelineQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).catch(20),
   offset: z.coerce.number().int().min(0).catch(0),
@@ -113,7 +116,7 @@ export const PortalMedia = z.object({
 export type PortalMedia = z.infer<typeof PortalMedia>;
 
 /**
- * One post on a person's timeline: only shared, non-sensitive posts, and only the people the
+ * One post in a portal timeline: only shared, non-sensitive posts, and only the people the
  * guest may see. `author` is who wrote it (a member or a guest with a contact), `about` the
  * person it is about; `is_own` is a post this guest wrote, which they may change or delete.
  */

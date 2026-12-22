@@ -1,6 +1,6 @@
 <!--
-  /portal: the posts about the person the guest has chosen (PortalPeople, PortalFeed). No
-  login: the layout sends the guest to /portal/login.
+  /portal: the posts about everyone the guest may see, or about the person chosen with the
+  chips (PortalPeople, PortalFeed). No login: the layout sends the guest to /portal/login.
 -->
 <script lang="ts">
   import type { PortalContact } from '#contracts';
@@ -13,9 +13,12 @@
 <PageHeader title={t('portal.feed.posts')} />
 
 <PortalPeople>
-  {#snippet children(person: PortalContact)}
+  {#snippet all(people: PortalContact[])}
+    <PortalFeed person={null} {people} />
+  {/snippet}
+  {#snippet children(person: PortalContact, people: PortalContact[])}
     {#key person.uuid}
-      <PortalFeed {person} />
+      <PortalFeed {person} {people} />
     {/key}
   {/snippet}
 </PortalPeople>

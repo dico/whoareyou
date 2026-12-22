@@ -1,10 +1,13 @@
 <!--
   The people a guest may see, as chips, and the page for the one chosen. Every portal page
-  that is about one person (posts, photos, later wishlists) wraps its content in this, so
-  loading, errors, «nobody yet» and the choice live in one place. The choice is kept while
+  that is about the guest's people (posts, photos, later wishlists) wraps its content in this,
+  so loading, errors, «nobody yet» and the choice live in one place. The choice is kept while
   the guest moves between the portal's pages.
+  With `all` (the posts) an «Alle» chip comes first and is the default: everyone at once. A
+  page without it (photos) shows the first person while «Alle» is chosen.
 -->
 <script module lang="ts">
+  /** The chosen person; null is «Alle». */
   const chosen = $state<{ uuid: string | null }>({ uuid: null });
 </script>
 
@@ -22,11 +25,22 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import { errorText } from '../error-text.ts';
 
-  let { children }: { children: Snippet<[PortalContact]> } = $props();
+  let {
+    children,
+    all
+  }: {
+    /** The page for one person. */
+    children: Snippet<[PortalContact, PortalContact[]]>;
+    /** The page for everyone (the list), behind an «Alle» chip. */
+    all?: Snippet<[PortalContact[]]>;
+  } = $props();
 
   const people = createQuery(portalContactsQuery);
   const list = $derived(people.data?.contacts ?? []);
-  const person = $derived(list.find((p) => p.uuid === chosen.uuid) ?? list[0] ?? null);
+  const picked = $derived(list.find((p) => p.uuid === chosen.uuid) ?? null);
+  // «Alle» only means something with more than one person
+  const showAll = $derived(!!all && !picked && list.length > 1);
+  const person = $derived(picked ?? list[0] ?? null);
 </script>
 
 {#if people.isPending}
@@ -51,27 +65,42 @@
   <div class="stack">
     {#if list.length > 1}
       <div class="people" role="group" aria-label={t('portal.feed.people')}>
+        {#if all}
+          <Chip
+            label={t('portal.feed.everyone')}
+            icon={Users}
+            active={showAll}
+            aria-pressed={showAll}
+            onclick={() => (chosen.uuid = null)}
+          />
+        {/if}
         {#each list as p (p.uuid)}
+          {@const on = !showAll && p.uuid === person.uuid}
           <Chip
             label={p.first_name}
             avatar={{
               name: [p.first_name, p.last_name].filter(Boolean).join(' '),
               src: mediaUrl(p.avatar)
             }}
-            active={p.uuid === person.uuid}
-            aria-pressed={p.uuid === person.uuid}
+            active={on}
+            aria-pressed={on}
             onclick={() => (chosen.uuid = p.uuid)}
           />
         {/each}
       </div>
     {/if}
-    {@render children(person)}
+    {#if showAll && all}
+      {@render all(list)}
+    {:else}
+      {@render children(person, list)}
+    {/if}
   </div>
 {/if}
 
 <style>
   .stack {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
   }
 

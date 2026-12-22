@@ -21,6 +21,8 @@ import { app, as, createFamily, db, type Member } from './helpers.ts';
 
 let admin: Member;
 let ella: string;
+let jonas: string;
+let max: string;
 let postUuid: string;
 let token: string;
 const password = 'bestemor-er-best';
@@ -39,11 +41,15 @@ beforeAll(async () => {
   const family = await createFamily(['Mor']);
   [admin] = family.members as [Member];
   await db('tenants').where({ id: family.tenantId }).update({ portal_enabled: true });
-  ella = (await as(admin).post('/api/contacts').send({ first_name: 'Ella' }).expect(201)).body.contact.uuid;
+  const person = async (first_name: string) =>
+    (await as(admin).post('/api/contacts').send({ first_name }).expect(201)).body.contact.uuid as string;
+  ella = await person('Ella');
+  jonas = await person('Jonas');
+  max = await person('Max');
   const email = `farmor-${family.tenantId}@test.local`;
   await as(admin)
     .post('/api/portal-admin/guests')
-    .send({ display_name: 'Farmor', email, password, contact_uuids: [ella] })
+    .send({ display_name: 'Farmor', email, password, contact_uuids: [ella, jonas] })
     .expect(201);
   postUuid = (
     await as(admin).post('/api/posts').send({ body: 'Første skoledag', about_contact_uuid: ella }).expect(201)
@@ -64,7 +70,7 @@ describe('the portal pages and the contracts', () => {
       'Farmor'
     );
     const { contacts } = PortalContacts.strict().parse((await guest.get('/api/portal/contacts').expect(200)).body);
-    expect(contacts.map((c) => c.uuid)).toEqual([ella]);
+    expect(contacts.map((c) => c.uuid)).toEqual([ella, jonas]);
     const prefs = PortalNotificationPrefs.strict().parse(
       (await guest.get('/api/portal/notification-prefs').expect(200)).body
     );
@@ -90,6 +96,27 @@ describe('the portal pages and the contracts', () => {
     );
     expect(comments).toMatchObject([{ body: 'Så stor hun er blitt', is_own: false }]);
     PortalGallery.strict().parse((await guest.get(`/api/portal/contacts/${ella}/gallery`).expect(200)).body);
+  });
+
+  it('one feed of everyone the guest may see, newest first and each post once', async () => {
+    const post = async (body: string, fields: Record<string, unknown>) =>
+      (await as(admin).post('/api/posts').send({ body, ...fields }).expect(201)).body.post.uuid as string;
+    const both = await post('Ella og Jonas', { about_contact_uuid: jonas, contact_uuids: [ella] });
+    const hidden = await post('Bare Max', { about_contact_uuid: max });
+    const secret = await post('Privat om Jonas', { about_contact_uuid: jonas, visibility: 'private' });
+
+    const all = strictTimeline.parse((await guest.get('/api/portal/timeline').expect(200)).body);
+    const uuids = all.posts.map((p) => p.uuid);
+    expect(uuids.filter((u) => u === both)).toHaveLength(1);
+    expect(uuids).toContain(postUuid);
+    expect(uuids).not.toContain(hidden);
+    expect(uuids).not.toContain(secret);
+    const dates = all.posts.map((p) => new Date(p.post_date).getTime());
+    expect(dates).toEqual([...dates].sort((a, b) => b - a));
+
+    const first = strictTimeline.parse((await guest.get('/api/portal/timeline?limit=1').expect(200)).body);
+    const second = strictTimeline.parse((await guest.get('/api/portal/timeline?limit=1&offset=1').expect(200)).body);
+    expect([...first.posts, ...second.posts].map((p) => p.uuid)).toEqual(uuids.slice(0, 2));
   });
 
   it('a heart, a comment of their own, and a post about Ella', async () => {
