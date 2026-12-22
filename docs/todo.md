@@ -53,9 +53,7 @@ The data and API are still there. Only the app pages are missing.
 - **One visibility rule, not two.** `utils/visibility.js` and `utils/sensitive.js` (older routers, `req`) repeat the rules in `domain/contacts/access.ts` and `domain/posts/access.ts` (`ctx`). Move the remaining callers to the domain helpers and delete the utils.
 - **Contact visibility outside the moved areas.** People, relationships, addresses and the map filter by `visibleContacts`. Check life events, reminders, gift participants, and group and label counts, which may still show or count another user's private contact.
 - **Security checklist** (open items from [security-checklist.md](security-checklist.md), by id):
-  - S-09: before and after for content changes (`activity.write` has only method, path shape and status).
   - S-16: try the procedure in [security-model.md](security-model.md#changing-a-secret) once (on dev), and note the date there.
-  - S-29: the extension zip is not signed. Publish its SHA-256 outside the server (in the repo or the Docker Hub build log) and show it on the download page, or move the extension to the Chrome Web Store.
   - S-18: Dependabot's open PRs. Merge the minor/patch group after a green check. Take the majors one at a time on dev (helmet 9: compare the headers with `curl -sI`; web-push 4 and @simplewebauthn/server 14: try a push and a passkey login; uuid 14; Node 26 in the Dockerfile). Never merge on GitHub without the owner: a merge to `main` builds the prod image.
 - **`POST /api/life-events` without `event_type_id` answers 500** (knex «Undefined binding» in `requireType`). Parse it with a contract so it is a 400.
 - **Signage access log.** Who fetched a screen's feed (IP, country, device), an online dot from `last_accessed_at`, and an alert on a new IP.
