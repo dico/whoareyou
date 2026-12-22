@@ -746,7 +746,23 @@
     "dropHere": "Slipp bilde her",
     "profilePhoto": "Profilbilde",
     "adjust": "Juster",
-    "adjustTitle": "Juster bildet"
+    "adjustTitle": "Juster bildet",
+    "tags": {
+      "tag": "Tagg",
+      "show": "Tagger ({count})",
+      "drawHint": "Dra en firkant rundt den du vil tagge, eller trykk på to hjørner.",
+      "corner": "Ett hjørne. Trykk på det andre.",
+      "done": "Ferdig",
+      "who": "Hvem eller hva er dette?",
+      "added": "{name} er tagget",
+      "remove": "Fjern taggen",
+      "removed": "Taggen er fjernet",
+      "useAsProfile": "Bruk som profilbilde for {name}",
+      "profileSet": "{name} har fått nytt profilbilde",
+      "taggedIn": "Tagget i et bilde",
+      "taggedInOn": "Tagget i et bilde fra {date}",
+      "inProfileOf": "Tagget i profilbildet til {name}"
+    }
   },
   "labels": {
     "title": "Merkelapper",

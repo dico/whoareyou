@@ -746,7 +746,23 @@
     "dropHere": "Drop image here",
     "profilePhoto": "Profile photo",
     "adjust": "Adjust",
-    "adjustTitle": "Adjust the picture"
+    "adjustTitle": "Adjust the picture",
+    "tags": {
+      "tag": "Tag",
+      "show": "Tags ({count})",
+      "drawHint": "Drag a box around who you want to tag, or tap two corners.",
+      "corner": "One corner. Tap the other.",
+      "done": "Done",
+      "who": "Who or what is this?",
+      "added": "{name} is tagged",
+      "remove": "Remove the tag",
+      "removed": "The tag is removed",
+      "useAsProfile": "Use as profile picture for {name}",
+      "profileSet": "{name} has a new profile picture",
+      "taggedIn": "Tagged in a photo",
+      "taggedInOn": "Tagged in a photo from {date}",
+      "inProfileOf": "Tagged in {name}’s profile picture"
+    }
   },
   "labels": {
     "title": "Labels",

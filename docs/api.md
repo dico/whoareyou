@@ -102,7 +102,7 @@ Reading posts. Every list applies visibility and sensitive mode (`visiblePosts` 
 | GET          | `/:uuid/view`                      | One post, as in the timeline                                                                                                                              |
 | GET          | `/:uuid/groups/:groupUuid/members` | Who was in a tagged group when the post was made                                                                                                          |
 | POST, DELETE | `/:uuid/hide-memory`               | Hide a post from Minner, or show it again                                                                                                                 |
-| GET          | `/gallery`                         | Photo gallery for a contact or `company` (`subgroups=1` includes subgroups)                                                                               |
+| GET          | `/gallery`                         | Photo gallery for a contact (posts about them, tagging them, or with them tagged in a photo) or `company` (`subgroups=1` includes subgroups)                                                                               |
 | GET          | `/:uuid/comments`                  | List comments                                                                                                                                             |
 | GET          | `/link-preview`                    | Read a link's title, description and picture (safe fetch, [security-network.md](security-network.md#fetching-remote-pages-and-pictures-ssrf))             |
 
@@ -366,3 +366,15 @@ Server-Sent Events for the app. Each message is a `RealtimeMessage` ([realtime.t
 ### Remote pictures (`/api/media`)
 
 `GET /api/media/remote-image?url=` fetches a picture from another site through the safe fetch and answers with the bytes (a photo dragged in from another site onto a profile picture or a logo). The app then crops and uploads it like a file.
+
+### Photo tags (`/api/photo-tags`)
+
+Who or what is where in a photo ([features.md](features.md#photo-tags), contracts in [photos.ts](../shared/contracts/src/photos.ts)). A photo is `media` (a `post_media` id) or `profile` (a `contact_photos` id); a box is `{ x, y, w, h }` in fractions of the photo.
+
+| Method | Endpoint                         | Description                                                                                                                                                  |
+| ------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/photo-tags?media=` / `?profile=` | The tags on a photo the caller sees, left to right, each with `can_remove` and `can_use_as_profile`. 404 for a photo they don't see                       |
+| POST   | `/photo-tags`                    | `{ media \| profile, contact_uuid \| label, box }` → 201 `{ tag }`. 404 for a person they don't see, 409 when the person is tagged in the photo already |
+| DELETE | `/photo-tags/:uuid`              | By the tag's maker, whoever may change the photo, or the tagged person (403 otherwise) → 204                                                               |
+| POST   | `/photo-tags/:uuid/profile-photo` | The tagged person's profile picture becomes a square cut around the tag («Endre personer» on them) → 201 `{ photo }`                                       |
+| GET    | `/contacts/:uuid/tagged-photos`  | The photos the person is tagged in, newest first: on posts and on other people's profile pictures the caller sees                                          |
