@@ -5,6 +5,15 @@ import { AppError } from '../utils/errors.js';
 
 const router = Router();
 
+/** A type the household may use: a built-in one or its own, never another household's. */
+async function requireType(id, tenantId) {
+  const type = await db('life_event_types')
+    .where({ id })
+    .where((w) => w.whereNull('tenant_id').orWhere('tenant_id', tenantId))
+    .first('id');
+  if (!type) throw new AppError('Unknown life event type', 400);
+}
+
 // GET /api/life-events/types — list event types
 router.get('/types', async (req, res, next) => {
   try {
@@ -99,6 +108,7 @@ router.post('/', async (req, res, next) => {
       .whereNull('deleted_at')
       .first();
     if (!contact) throw new AppError('Contact not found', 404);
+    await requireType(event_type_id, req.tenantId);
 
     const uuid = uuidv4();
 
@@ -148,6 +158,7 @@ router.put('/:uuid', async (req, res, next) => {
       .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
       .first();
     if (!event) throw new AppError('Life event not found', 404);
+    if (req.body.event_type_id !== undefined) await requireType(req.body.event_type_id, req.tenantId);
 
     await db.transaction(async (trx) => {
       const updates = {};

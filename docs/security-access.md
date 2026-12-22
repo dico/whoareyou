@@ -10,6 +10,7 @@ Change a rule in both until the older routers are gone.
 
 - Every data table has `tenant_id`, and every query filters on it. `tenantScope` sets it from the JWT, and services read `ctx.tenantId`.
 - **Households are watertight.** An admin role, or `is_system_admin`, in one household gives nothing in another. See [security-auth.md](security-auth.md#several-households).
+- **Ids in a request are checked too,** not just used: a person, group, type or filter named in a body or query must belong to the household (a life event's type is built-in or the household's own). `test/api/cross-household.test.ts` checks every route ([testing.md](testing.md#route-lists-and-households)).
 
 ## Visibility
 

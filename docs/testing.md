@@ -55,6 +55,18 @@ Each file makes its own families, so files do not depend on each other. Close th
 
 `test/api/contracts.test.ts` parses real responses with the schemas in `shared/contracts`, strictly: a field the API sends but the contract does not list fails the test. Change the route and the contract in the same commit.
 
+### Route lists and households
+
+Two tests walk every route on the Express app (`test/api/routes.ts`), so a new route is checked without anyone adding it:
+
+- **`route-sweep.test.ts`** (S-05) locks three lists, each route with a one-line reason:
+  - `PUBLIC`: answers without a login. The reason must match [security-model.md](security-model.md#public-by-design); every other route must answer 401, 403 or 404 without one.
+  - `LOGIN_ONLY`: a limited member with every permission at «ingen» gets a 2xx with an empty body and made-up ids. Everything else must refuse that member.
+  - `TOKEN`: what an AI token with scope `write` reaches (`checkApiTokenAccess`).
+
+  **A new route that fails it** goes in the right list with its reason, or gets the check it is missing. A new public route also goes in security-model.md.
+- **`cross-household.test.ts`** (S-06): household B has a row in every main area. Household A's admin calls every GET and DELETE route with B's ids, writes to B's rows, names them in A's own writes, and reads every list and picker with B's ids and text in the query. Every answer is 403 or 404 or leaves B out, and afterwards no row of B's has changed. A new id parameter needs B's row in `idFor`, or the route is skipped.
+
 ## Web in a browser (Playwright)
 
 Run them on the dev server. They use the running Vite dev server (service `web`), so start it first if it is not up:
