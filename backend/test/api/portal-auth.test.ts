@@ -76,6 +76,19 @@ describe('portal sign-in', () => {
     await request(app).get('/api/portal/me').set('Authorization', `Bearer ${admin.token}`).expect(401);
   });
 
+  it("the media cookie never opens a sensitive person's picture, not even the small one", async () => {
+    const media = cookies(await login()).get('way_portal_media')!.split(';')[0]!;
+    const person = async (first_name: string) =>
+      (await as(admin).post('/api/contacts').send({ first_name }).expect(201)).body.contact.uuid as string;
+    const open = await person('Onkel');
+    const hidden = await person('Pappa');
+    await db('contacts').where({ uuid: hidden }).update({ is_sensitive: true });
+    const thumb = (uuid: string) => `/uploads/contacts/${uuid}/photo_1_thumb.webp`;
+    // Allowed through (no such file, so 404), and refused for the sensitive one
+    expect((await request(app).get(thumb(open)).set('Cookie', media)).status).not.toBe(403);
+    await request(app).get(thumb(hidden)).set('Cookie', media).expect(403);
+  });
+
   it('logging out ends the session: the cookie refreshes no more', async () => {
     const signed = await login();
     const cookie = cookies(signed).get('way_portal')!.split(';')[0]!;

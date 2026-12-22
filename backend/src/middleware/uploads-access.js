@@ -60,6 +60,9 @@ export async function uploadsAccess(req, res, next) {
     if (req.portal && type === 'contacts' && !isThumbnail && !req.portal.contactIds.includes(record.id)) {
       return denied(res);
     }
+    // Never a sensitive or deleted person's picture in the portal, not even the small one
+    // (docs/security-access.md, «Never in the family portal»).
+    if (req.portal && type === 'contacts' && (record.is_sensitive || record.deleted_at)) return denied(res);
     // Post media follows post visibility: main-app users only get files from
     // posts they can see (private/circle posts stay with their audience).
     if (!req.portal && type === 'posts') {

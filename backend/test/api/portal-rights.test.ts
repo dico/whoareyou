@@ -143,7 +143,9 @@ describe('rights per guest', () => {
           .expect(201)
       ).body
     );
-    let [own, other] = await lists();
+    const first = await lists();
+    let own = first[0];
+    const other = first[1];
     expect(own).toMatchObject({ uuid: teo, own: true, editable: true });
     expect(own!.items).toMatchObject([
       { id: created.id, title: 'Lego 42100', notes: 'Den store', url: 'https://lego.com/42100' }
