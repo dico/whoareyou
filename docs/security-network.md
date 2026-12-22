@@ -61,6 +61,7 @@ nginx sends these with the app's pages (`nginx.v2.conf`, and `nginx.v2-dev.conf`
   - **Second wall:** in a frame, the app (`web/src/routes/+layout.svelte`) shows nothing and asks for no login, except on the info screen.
 - **Other headers:**
   - `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
+  - `Strict-Transport-Security: max-age=31536000; includeSubDomains` on the pages, the same value helmet sends on `/api`, so each answer has it once.
   - In the header's CSP: `base-uri 'self'; object-src 'none'; form-action 'self'`.
   - `server_tokens off` and `absolute_redirect off`.
 

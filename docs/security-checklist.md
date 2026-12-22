@@ -26,10 +26,10 @@ Gjelder for WhoareYou: `alle`, `innlogging`, `flere kunder` (husstander), `nøkl
 | S-12 Varsler på det som ser galt ut | delvis | Pulse varsles når noen nektes av en rate limit (`/api/health/limits`). Ingen varsel om nytt land, store uttrekk eller mange feil → todo |
 | S-13 Administrasjon er stengt for omverdenen | delvis | Systemadmin bak innlogging og rolle, ikke bak IP eller VPN. Portene er ikke skannet → todo |
 | S-14 Kunden kan begrense hvor det logges inn fra | delvis | IP- og landsliste for installasjonen, sjekket på hvert kall, kan ikke stenge seg selv ute. Land slås opp hos ipgeolocation.io, ikke lokalt → todo |
-| S-15 Sikkerhetshoder | delvis | API og `/uploads` har HSTS og CSP; sidene har `nosniff`, `frame-ancestors 'none'` og CSP, men ikke HSTS. Cookies `HttpOnly`, `SameSite=Strict`, `Secure` over https → todo |
+| S-15 Sikkerhetshoder | ok | HSTS nøyaktig én gang på sider og API, CSP uten `unsafe-eval`, `frame-ancestors 'none'` (unntatt infoskjermen, med vilje), `nosniff`. Cookies `HttpOnly`, `SameSite=Strict`, `Secure` over https |
 | S-16 Hemmeligheter kan byttes | mangler | Ingen hemmeligheter i git. Ingen skrevet fremgangsmåte for å bytte JWT-nøkkel, databasepassord, SMTP og VAPID → todo |
 | S-17 Backup, og gjenoppretting som er prøvd | delvis | Backup gjennom Pulse. Ingen dato for en prøvd gjenoppretting → todo |
-| S-18 Avhengigheter følges med | mangler | Ingen Dependabot-oppsett i repoet → todo |
+| S-18 Avhengigheter følges med | ok | Dependabot-varsler på i GitHub, og [.github/dependabot.yml](../.github/dependabot.yml) for npm (backend, web, contracts) og Docker |
 | S-19 Sikkerhetssjekk før hver versjon | ok | `/security-review` før en push til `main` (appen har ikke versjonstagger), se [CLAUDE.md](../CLAUDE.md) |
 | S-20 Hendelsesrutinen er kjent | ok | [security-model.md](security-model.md#incidents) |
 | S-21 Utgående kall går gjennom en sperre | ok | Bare offentlige adresser, sjekket på hver tilkobling, med tester (`scrape-ssrf.test.ts`, `remote-image.test.ts`) |
