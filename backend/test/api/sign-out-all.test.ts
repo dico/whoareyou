@@ -9,13 +9,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LoginAttempt, LoginHistory, SessionsEnded } from '../../../shared/contracts/src/index.ts';
 import { config } from '../../src/config/index.js';
 import { generateAccessToken } from '../../src/utils/session.js';
-import { app, as, createFamily, db, settle, type Member } from './helpers.ts';
+import { app, as, createFamily, db, settle, trustNetworks, type Member } from './helpers.ts';
 
 const PASSWORD = 'test-passord-123';
 
 let ola: Member, kari: Member, per: Member;
 
 beforeAll(async () => {
+  trustNetworks();
   config.portal.enabled = true;
   const family = await createFamily(['Ola', 'Kari']);
   [ola, kari] = family.members as [Member, Member];

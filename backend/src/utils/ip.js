@@ -57,24 +57,6 @@ export async function isTrustedIp(ip, userId) {
   return ipInRanges(ip, combined);
 }
 
-/**
- * Check if any trusted IP config exists for this user's tenant.
- */
-export async function hasTrustedIpConfig(userId) {
-  if (config.trustedIpRanges) return true;
-
-  if (userId) {
-    const user = await db('users')
-      .join('tenants', 'users.tenant_id', 'tenants.id')
-      .where('users.id', userId)
-      .select('tenants.trusted_ip_ranges')
-      .first();
-    return !!(user?.trusted_ip_ranges);
-  }
-
-  return false;
-}
-
 export function ipInRanges(ip, rangesStr) {
   const ranges = rangesStr.split(',').map(r => r.trim()).filter(Boolean);
   if (!ranges.length) return false;

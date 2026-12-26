@@ -9,7 +9,7 @@ POST /api/auth/login (email + password)
   → IP security check (isLoginAllowed)
   → bcrypt verify
   → 2FA on + not a trusted IP → challengeToken (TOTP step)
-  → no 2FA + not a trusted IP + the household has trusted ranges:
+  → no 2FA + not a trusted IP (also when no trusted network is set):
       → e-mail + SMTP available → send a one-time e-mail code, challengeToken (e-mail step)
       → otherwise → requires_2fa_setup (login cannot complete)
   → else → session: access JWT in the body, refresh token in an httpOnly cookie
@@ -81,7 +81,8 @@ Innstillinger → Sikkerhet → Innlogginger shows the user's own sign-ins and f
 ## Two-factor authentication
 
 - **Setup:** TOTP with a QR code, plus 8 backup codes (SHA-256 hashed, single use: the row is locked while one is taken off).
-- **When it is required:** for logins from outside the trusted networks, when the household has trusted ranges. Users without TOTP get an e-mail code instead (below).
+- **When it is required:** for every login from outside the trusted networks. With none set, that is everywhere. Users without TOTP get an e-mail code instead (below).
+  - Without TOTP, a passkey, SMTP or a trusted network, a password alone can't sign in (`requires_2fa_setup`). A new installation therefore needs `TRUSTED_IP_RANGES` or SMTP before the first session ends.
 - **Turning it off** needs the password, and `POST /api/auth/2fa/disable` is behind the login rate limit.
 - **Lockout.** After 5 wrong codes (backup codes included), `/2fa/verify` answers 429 for that account for 15 minutes. A right code clears the count (`utils/totp-guard.js`).
 - **A code works once:** the time step of the last accepted code is remembered.

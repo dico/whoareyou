@@ -12,7 +12,7 @@ import { validateEmail, validateRequired, validatePassword } from '../utils/vali
 import { authenticate } from '../middleware/auth.js';
 import { createSession, generateAccessToken, revokeSession } from '../utils/session.js';
 import { sendEmail } from '../services/email.js';
-import { isTrustedIp, hasTrustedIpConfig, getClientIp, networkIp } from '../utils/ip.js';
+import { isTrustedIp, getClientIp, networkIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
 import { totpAccepted, totpBackupUsed, totpLocked, totpWrong } from '../utils/totp-guard.js';
@@ -226,7 +226,6 @@ router.post('/login', sameSite, async (req, res, next) => {
 
     // Check if 2FA is required
     const trusted = await isTrustedIp(networkIp(req), user.id);
-    const hasIpConfig = await hasTrustedIpConfig(user.id);
 
     if (user.totp_enabled && !trusted) {
       // 2FA required — return a short-lived challenge token instead of full session
@@ -238,10 +237,10 @@ router.post('/login', sameSite, async (req, res, next) => {
       return res.json({ requires_2fa: true, challengeToken });
     }
 
-    if (!user.totp_enabled && !trusted && hasIpConfig) {
-      // External login without an authenticator app: send a one-time code by
-      // email (utils/email-login-code.js). Only if that's impossible (no
-      // email address or no SMTP) do we fall back to "set up 2FA first".
+    if (!user.totp_enabled && !trusted) {
+      // Login without an authenticator app from anywhere but a trusted network, also when
+      // none is set: send a one-time code by email (utils/email-login-code.js). Only if
+      // that's impossible (no email address or no SMTP) do we fall back to "set up 2FA first".
       if (await canUseEmailCode(user)) {
         const { challengeToken, emailHint } = await startEmailCodeLogin(user);
         return res.json({ requires_email_code: true, challengeToken, email_hint: emailHint });

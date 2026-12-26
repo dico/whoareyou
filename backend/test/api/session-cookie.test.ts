@@ -9,7 +9,7 @@ import * as OTPAuth from 'otpauth';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { config } from '../../src/config/index.js';
-import { app, createFamily, db, sessionToken, type Member } from './helpers.ts';
+import { app, createFamily, db, sessionToken, trustNetworks, type Member } from './helpers.ts';
 
 const PASSWORD = 'test-passord-123';
 const CSRF = { 'X-Requested-With': 'fetch' };
@@ -18,6 +18,7 @@ let liv: Member, siv: Member, tor: Member, ask: Member;
 let otherTenantId: number;
 
 beforeAll(async () => {
+  trustNetworks();
   const family = await createFamily(['Liv', 'Siv', 'Tor']);
   [liv, siv, tor] = family.members as [Member, Member, Member];
   const other = await createFamily(['Ask']);
@@ -85,7 +86,8 @@ describe('signing in', () => {
     expect(line).toMatch(/; Path=\/api\/auth(;|$)/);
     const maxAge = Number(/Max-Age=(\d+)/.exec(line)?.[1]);
     expect(maxAge).toBeGreaterThan(29 * 86_400);
-    expect(maxAge).toBeLessThanOrEqual(30 * 86_400);
+    // From the trusted network; from outside it is 30 days (below)
+    expect(maxAge).toBeLessThanOrEqual(365 * 86_400);
     expect(res.body.token).toBeTruthy();
     expect(res.body).not.toHaveProperty('refreshToken');
     expect(JSON.stringify(res.body)).not.toContain(cookieOf(res).slice('way_refresh='.length));
@@ -107,6 +109,7 @@ describe('signing in', () => {
   it('sets the cookie after the code from the app, too', async () => {
     const secret = new OTPAuth.Secret();
     await db('users').where({ id: tor.id }).update({ totp_enabled: true, totp_secret: secret.base32 });
+    const home = trustNetworks('');
     try {
       const step = await login(await emailOf(tor)).expect(200);
       expect(step.body.requires_2fa).toBe(true);
@@ -118,8 +121,10 @@ describe('signing in', () => {
         .send({ challengeToken: step.body.challengeToken, code })
         .expect(200);
       expect(done.body).not.toHaveProperty('refreshToken');
+      expect(Number(/Max-Age=(\d+)/.exec(cookieLine(done) ?? '')?.[1])).toBeLessThanOrEqual(30 * 86_400);
       await refresh(cookieOf(done)).expect(200);
     } finally {
+      trustNetworks(home);
       await db('users').where({ id: tor.id }).update({ totp_enabled: false, totp_secret: null });
     }
   });

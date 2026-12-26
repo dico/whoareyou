@@ -5,7 +5,7 @@ import * as OTPAuth from 'otpauth';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LoginStep, SignedIn, SignInOptions } from '../../../shared/contracts/src/index.ts';
-import { app, createFamily, db, type Member } from './helpers.ts';
+import { app, createFamily, db, trustNetworks, type Member } from './helpers.ts';
 
 const PASSWORD = 'test-passord-123';
 
@@ -13,6 +13,7 @@ let ola: Member, kari: Member;
 let tenantId: number;
 
 beforeAll(async () => {
+  trustNetworks();
   const family = await createFamily(['Ola', 'Kari']);
   [ola, kari] = family.members as [Member, Member];
   tenantId = family.tenantId;
@@ -55,6 +56,7 @@ describe('signing in', () => {
   it('asks for the code from the app when two-factor is on, then signs in', async () => {
     const secret = new OTPAuth.Secret();
     await db('users').where({ id: kari.id }).update({ totp_enabled: true, totp_secret: secret.base32 });
+    const home = trustNetworks('');
     try {
       const res = await login(await emailOf(kari), PASSWORD).expect(200);
       const step = LoginStep.parse(res.body);
@@ -72,16 +74,23 @@ describe('signing in', () => {
         .expect(200);
       expect(SignedIn.parse(done.body).user.uuid).toBe(kari.uuid);
     } finally {
+      trustNetworks(home);
       await db('users').where({ id: kari.id }).update({ totp_enabled: false, totp_secret: null });
     }
   });
 
   it('outside the trusted network without two-factor or e-mail, asks to set it up', async () => {
-    await db('tenants').where({ id: tenantId }).update({ trusted_ip_ranges: '192.168.50.0/24' });
+    const home = trustNetworks('');
     try {
-      const res = await login(await emailOf(kari), PASSWORD).expect(200);
-      expect(LoginStep.parse(res.body)).toMatchObject({ requires_2fa_setup: true }); // no SMTP in the tests
+      // Also when no trusted network is set at all: then every address is outside
+      for (const trusted_ip_ranges of ['192.168.50.0/24', null]) {
+        await db('tenants').where({ id: tenantId }).update({ trusted_ip_ranges });
+        const res = await login(await emailOf(kari), PASSWORD).expect(200);
+        expect(LoginStep.parse(res.body)).toMatchObject({ requires_2fa_setup: true }); // no SMTP in the tests
+        expect(res.headers['set-cookie']).toBeUndefined();
+      }
     } finally {
+      trustNetworks(home);
       await db('tenants').where({ id: tenantId }).update({ trusted_ip_ranges: null });
     }
   });

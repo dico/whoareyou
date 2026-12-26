@@ -14,13 +14,14 @@ vi.mock('../../src/services/email.js', async (original) => ({
 }));
 
 import { getSetting, setSetting } from '../../src/utils/settings.js';
-import { app, createFamily, db, type Member } from './helpers.ts';
+import { app, createFamily, db, trustNetworks, type Member } from './helpers.ts';
 
 let ola: Member;
 let email: string;
 let before: string | null;
 
 beforeAll(async () => {
+  trustNetworks();
   const family = await createFamily(['Ola']);
   [ola] = family.members as [Member];
   email = (await db('users').where({ id: ola.id }).first('email')).email;

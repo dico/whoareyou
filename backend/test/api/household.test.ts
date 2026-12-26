@@ -18,7 +18,7 @@ import {
 } from '../../../shared/contracts/src/index.ts';
 import { on, type AppEvent } from '../../src/events/bus.ts';
 import { generateAccessToken } from '../../src/utils/session.js';
-import { app, as, createFamily, db, type Member } from './helpers.ts';
+import { app, as, createFamily, db, trustNetworks, type Member } from './helpers.ts';
 
 const PASSWORD = 'test-passord-123';
 
@@ -26,6 +26,7 @@ let ola: Member, kari: Member, per: Member;
 let nordby: number, persHome: number;
 
 beforeAll(async () => {
+  trustNetworks();
   const family = await createFamily(['Ola', 'Kari']);
   [ola, kari] = family.members as [Member, Member];
   nordby = family.tenantId;

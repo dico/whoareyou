@@ -20,7 +20,7 @@ import {
 import { loadGeoDb, unloadGeoDb } from '../../src/platform/geoip.ts';
 import { getSetting, setSetting } from '../../src/utils/settings.js';
 import { writeGeoFixture } from '../geo-fixture.ts';
-import { app, as, createFamily, db, type Member } from './helpers.ts';
+import { app, as, createFamily, db, trustNetworks, type Member } from './helpers.ts';
 
 const PASSWORD = 'test-passord-123';
 
@@ -30,6 +30,7 @@ let hansenUuid: string;
 
 /** Ola is a system admin; Kari (his household's other member) and Per are not. */
 beforeAll(async () => {
+  trustNetworks();
   const family = await createFamily(['Ola', 'Kari']);
   [ola, kari] = family.members as [Member, Member];
   nordby = family.tenantId;

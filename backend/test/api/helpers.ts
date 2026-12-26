@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import app from '../../src/app.js';
+import { config } from '../../src/config/index.js';
 import { db } from '../../src/db.js';
 import { auditSettled } from '../../src/utils/audit.js';
 import { generateAccessToken } from '../../src/utils/session.js';
@@ -22,6 +23,17 @@ export type Member = {
 };
 
 export type Family = { tenantId: number; members: Member[] };
+
+/**
+ * The trusted networks of the whole installation (TRUSTED_IP_RANGES) for one test file. By
+ * default where the tests' requests come from, so a right password alone signs in; '' makes
+ * every address one from outside. Returns what it was.
+ */
+export function trustNetworks(ranges = '127.0.0.1, 10.0.0.0/8, 192.168.0.0/16'): string {
+  const before = config.trustedIpRanges;
+  config.trustedIpRanges = ranges;
+  return before;
+}
 
 let seq = 0;
 const PASSWORD = 'test-passord-123';

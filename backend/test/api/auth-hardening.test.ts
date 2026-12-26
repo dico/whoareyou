@@ -13,7 +13,7 @@ vi.mock('../../src/services/email.js', async (original) => ({
 }));
 
 import { getSetting, setSetting } from '../../src/utils/settings.js';
-import { app, createFamily, db, sessionToken, settle, type Member } from './helpers.ts';
+import { app, createFamily, db, sessionToken, settle, trustNetworks, type Member } from './helpers.ts';
 
 const PASSWORD = 'test-passord-123';
 
@@ -21,6 +21,7 @@ let ola: Member, kari: Member, per: Member;
 let resetBefore: string | null;
 
 beforeAll(async () => {
+  trustNetworks();
   const family = await createFamily(['Ola', 'Kari', 'Per']);
   [ola, kari, per] = family.members as [Member, Member, Member];
   resetBefore = (await getSetting('password_reset_enabled')) as string | null;
@@ -143,10 +144,13 @@ describe('codes from the authenticator app', () => {
   const verify = async (challengeToken: string, code: string) =>
     request(app).post('/api/auth/2fa/verify').set(freshAddress()).send({ challengeToken, code });
 
+  let home: string;
   beforeAll(async () => {
+    home = trustNetworks('');
     await db('users').where({ id: ola.id }).update({ totp_enabled: true, totp_secret: secret.base32 });
   });
   afterAll(async () => {
+    trustNetworks(home);
     await db('users').where({ id: ola.id }).update({ totp_enabled: false, totp_secret: null });
   });
 

@@ -12,16 +12,15 @@ vi.mock('../../src/services/email.js', async (original) => ({
   sendEmail: vi.fn(async () => true)
 }));
 
-import { config } from '../../src/config/index.js';
 import { sendEmail } from '../../src/services/email.js';
-import { app, createFamily, db, type Member } from './helpers.ts';
+import { app, createFamily, db, trustNetworks, type Member } from './helpers.ts';
 
 const PASSWORD = 'test-passord-123';
 const mail = vi.mocked(sendEmail);
 let kari: Member, per: Member, ola: Member, eva: Member, liv: Member;
-const trustedBefore = config.trustedIpRanges;
 
 beforeAll(async () => {
+  trustNetworks();
   [ola, kari, per, eva, liv] = (await createFamily(['Ola', 'Kari', 'Per', 'Eva', 'Liv'])).members as [
     Member,
     Member,
@@ -31,7 +30,6 @@ beforeAll(async () => {
   ];
 });
 afterAll(async () => {
-  config.trustedIpRanges = trustedBefore;
   await db.destroy();
 });
 
@@ -68,8 +66,8 @@ describe('the password', () => {
 
 describe('the code by e-mail', () => {
   beforeAll(() => {
-    // Only this network is home, so a login from 10.57.x is from outside
-    config.trustedIpRanges = '192.168.99.0/24';
+    // No trusted network is set, so every login is from outside, and asks for a code
+    trustNetworks('');
   });
   beforeEach(() => mail.mockClear());
 
