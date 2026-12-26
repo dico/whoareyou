@@ -7,6 +7,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EarlierRecipients, GiftOrderList, GiftPlanning, PlanRecipient, RecipientsCreated } from '../../../shared/contracts/src/index.ts';
 import { as, createFamily, db, type Member } from './helpers.ts';
 
+// A Christmas still to come and one that has been, whatever day the tests run: after the day a
+// surprise is no secret, and nothing is planned for it any more.
+const year = new Date().getFullYear();
+const christmasHasBeen = (y: number) => new Date() >= new Date(y, 11, 25);
+const comingYear = new Date() < new Date(year, 11, 24) ? year : year + 1;
+const CHRISTMAS = `${comingYear}-12-24`;
+const LAST_CHRISTMAS = `${christmasHasBeen(year) ? year : year - 1}-12-24`;
+
 let ola: Member;
 let kari: Member;
 const people: Record<string, string> = {};
@@ -38,8 +46,8 @@ beforeAll(async () => {
   for (const name of ['Aud', 'Leif', 'Jonas', 'Randi', 'Tor']) people[name] = await contact(name);
   teachers = (await as(ola).post('/api/companies').send({ name: 'Lærerne i 3B' }).expect(201)).body.company.uuid;
   const newEvent = async (body: object) => (await as(ola).post('/api/gifts/events').send(body).expect(201)).body.uuid as string;
-  lastYear = await newEvent({ name: 'Jul i fjor', event_type: 'christmas', event_date: '2025-12-24' });
-  event = await newEvent({ name: 'Jul i år', event_type: 'christmas', event_date: '2026-12-24', budget: 2000 });
+  lastYear = await newEvent({ name: 'Jul i fjor', event_type: 'christmas', event_date: LAST_CHRISTMAS });
+  event = await newEvent({ name: 'Jul i år', event_type: 'christmas', event_date: CHRISTMAS, budget: 2000 });
   // Last year: a gift to Aud and Leif, and one from them.
   await gift({ title: 'Vinglass', event_uuid: lastYear, recipient_uuids: [people.Aud, people.Leif], status: 'given', price: 400 });
   await gift({
@@ -78,7 +86,7 @@ describe('recipients', () => {
     expect(list[0]?.past).toEqual([
       {
         name: 'Jul i fjor',
-        date: '2025-12-24',
+        date: LAST_CHRISTMAS,
         gave: [{ title: 'Vinglass', price: '400.00', product_uuid: expect.any(String), amount: false }],
         got: [{ title: 'Ullpledd', price: null, to: ['Ola'], product_uuid: expect.any(String), amount: false }]
       }
@@ -254,7 +262,7 @@ describe('recipients', () => {
     const names = (r: (typeof list)[number]) => r.members.map((m) => (m.type === 'contact' ? m.first_name : m.name)).sort();
     const of = (...who: string[]) => list.find((r) => names(r).join() === who.join());
     expect(of('Randi')?.gave).toEqual([{ occasion: null, date: expect.any(String), title: 'Kokebok' }]);
-    expect(of('Aud', 'Leif')?.gave).toEqual([{ occasion: 'Jul i fjor', date: '2025-12-24', title: 'Vinglass' }]);
+    expect(of('Aud', 'Leif')?.gave).toEqual([{ occasion: 'Jul i fjor', date: LAST_CHRISTMAS, title: 'Vinglass' }]);
     expect(of('Tor')).toBeUndefined();
     // Latest first: Randi's this year before Aud and Leif's last Christmas.
     expect(list.indexOf(of('Randi')!)).toBeLessThan(list.indexOf(of('Aud', 'Leif')!));
@@ -363,7 +371,7 @@ describe('what was there before the list', () => {
     const birthday = (
       await as(ola)
         .post('/api/gifts/events')
-        .send({ name: 'Jonas 11', event_type: 'birthday', event_date: '2027-03-14', honoree_contact_uuids: [people.Jonas] })
+        .send({ name: 'Jonas 11', event_type: 'birthday', event_date: `${comingYear + 1}-03-14`, honoree_contact_uuids: [people.Jonas] })
         .expect(201)
     ).body.uuid as string;
     const list = (await plan(ola, `?event=${birthday}`)).recipients;
