@@ -343,6 +343,8 @@ describe('who may reach the app', () => {
     const blocked = await as(kari).get('/api/auth/me').set(from('192.0.2.1'));
     expect(blocked.status).toBe(403);
     expect(blocked.body.reason).toBe('ip_blocked');
+    // An address on the list is a proxy's own when it passed on another and nobody named it
+    await as(kari).get('/api/auth/me').set(from('192.0.2.1, 203.0.113.9')).expect(403);
     // Emptied, everyone is let in again (and only from inside the list could it be emptied)
     await as(ola).put('/api/system/ip-security').set(from('203.0.113.5')).send({ login_ip_whitelist: '' }).expect(200);
     await as(kari).get('/api/auth/me').set(from('192.0.2.1')).expect(200);

@@ -12,7 +12,7 @@ import { validateEmail, validateRequired, validatePassword } from '../utils/vali
 import { authenticate } from '../middleware/auth.js';
 import { createSession, generateAccessToken, revokeSession } from '../utils/session.js';
 import { sendEmail } from '../services/email.js';
-import { isTrustedIp, hasTrustedIpConfig, getClientIp } from '../utils/ip.js';
+import { isTrustedIp, hasTrustedIpConfig, getClientIp, networkIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
 import { totpAccepted, totpBackupUsed, totpLocked, totpWrong } from '../utils/totp-guard.js';
@@ -225,8 +225,7 @@ router.post('/login', sameSite, async (req, res, next) => {
     loginAccepted(guardKey);
 
     // Check if 2FA is required
-    const clientIp = getClientIp(req);
-    const trusted = await isTrustedIp(clientIp, user.id);
+    const trusted = await isTrustedIp(networkIp(req), user.id);
     const hasIpConfig = await hasTrustedIpConfig(user.id);
 
     if (user.totp_enabled && !trusted) {
@@ -311,8 +310,7 @@ router.post('/refresh', cookieRequest, async (req, res, next) => {
     // (30 days) left from now.
     let expiresAt = new Date(session.expires_at);
     if (session.is_trusted_ip) {
-      const clientIp = getClientIp(req);
-      const stillTrusted = await isTrustedIp(clientIp, user.id);
+      const stillTrusted = await isTrustedIp(networkIp(req), user.id);
       if (!stillTrusted) {
         const cap = new Date();
         cap.setDate(cap.getDate() + config.session.refreshExpiresInDays);

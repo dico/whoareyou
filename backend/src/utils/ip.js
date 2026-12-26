@@ -2,6 +2,7 @@ import { config } from '../config/index.js';
 import { db } from '../db.js';
 import { getSetting } from './settings.js';
 import { countryOf } from '../platform/geoip.ts';
+import { unknownProxy } from '../http/client-ip.ts';
 
 /**
  * The client's IP address: Express's `req.ip`, which `trust proxy` makes the address the
@@ -10,6 +11,25 @@ import { countryOf } from '../platform/geoip.ts';
  */
 export function getClientIp(req) {
   return (req?.ip || '').replace(/^::ffff:/, '');
+}
+
+const throughUnknownProxy = unknownProxy(config.trustedProxies);
+const WARN_EVERY_MS = 60 * 60 * 1000;
+let warnedAt = 0;
+
+/**
+ * The client's address where it decides what the client may do: the whitelists, trusted
+ * networks, a screen's or a key's address list. Empty, which is on no list and in no country,
+ * when the request came through a proxy that TRUSTED_PROXIES doesn't name: the address is then
+ * the proxy's own, and would make the whole internet the local network.
+ */
+export function networkIp(req) {
+  if (!throughUnknownProxy(req?.socket?.remoteAddress, req?.headers?.['x-forwarded-for'])) return getClientIp(req);
+  if (Date.now() - warnedAt > WARN_EVERY_MS) {
+    warnedAt = Date.now();
+    console.warn(`[client-ip] a request came through ${getClientIp(req)}, which TRUSTED_PROXIES does not name (docs/security-network.md)`);
+  }
+  return '';
 }
 
 /**

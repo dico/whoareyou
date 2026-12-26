@@ -1,4 +1,4 @@
-import { isAccessAllowed, getClientIp } from '../utils/ip.js';
+import { isAccessAllowed, getClientIp, networkIp } from '../utils/ip.js';
 import { logAudit } from '../utils/audit.js';
 
 /**
@@ -13,15 +13,14 @@ import { logAudit } from '../utils/audit.js';
  */
 export async function accessControl(req, res, next) {
   try {
-    const ip = getClientIp(req);
-    const result = await isAccessAllowed(ip);
+    const result = await isAccessAllowed(networkIp(req));
     if (!result.allowed) {
       // Log the rejection so we can see probing patterns. Fire-and-forget.
       // No tenant/user context yet — this runs before authentication.
       logAudit({
         action: 'access.blocked',
         details: { reason: result.reason, path: req.path, method: req.method },
-        ip,
+        ip: getClientIp(req),
         userAgent: req.headers?.['user-agent'],
       });
       return res.status(403).json({

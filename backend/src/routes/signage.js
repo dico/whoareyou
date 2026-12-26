@@ -3,7 +3,7 @@ import { db } from '../db.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { geoDbInfo } from '../platform/geoip.ts';
 import { logAuditFromReq } from '../utils/audit.js';
-import { getClientIp } from '../utils/ip.js';
+import { getClientIp, networkIp } from '../utils/ip.js';
 import { requireAdmin } from '../domain/auth/household.ts';
 import { nothingSensitive, notBySensitive } from '../domain/posts/access.ts';
 import { screenAllows } from '../domain/signage/access.ts';
@@ -157,8 +157,7 @@ async function openScreen(req, logRefusal) {
     .where({ token_hash: hashToken(req.params.token), is_active: true })
     .first();
   if (!screen) return null;
-  const ip = getClientIp(req);
-  const decision = await screenAllows(screen, ip);
+  const decision = await screenAllows(screen, networkIp(req));
   if (decision.allowed) return screen;
   if (logRefusal) {
     logAuditFromReq(req, {
@@ -167,7 +166,6 @@ async function openScreen(req, logRefusal) {
       entityType: 'signage_screen',
       entityId: screen.id,
       details: { screen_uuid: screen.uuid, name: screen.name, reason: decision.reason },
-      ip,
     });
   }
   return null;

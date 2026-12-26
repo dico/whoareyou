@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getSetting } from '../utils/settings.js';
-import { getClientIp } from '../utils/ip.js';
+import { getClientIp, networkIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { registrationOpen } from '../domain/auth/registration.ts';
 import {
@@ -199,7 +199,7 @@ router.get('/ip-security', async (req, res, next) => {
 router.put('/ip-security', async (req, res, next) => {
   try {
     const patch = parse(AccessSettingsPatch, req.body);
-    await saveAccessSettings(ctxOf(req), patch, getClientIp(req));
+    await saveAccessSettings(ctxOf(req), patch, networkIp(req));
     audit(req, 'system.access.update', {
       login_ip_whitelist: patch.login_ip_whitelist,
       login_country_whitelist: patch.login_country_whitelist,

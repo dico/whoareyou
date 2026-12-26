@@ -5,7 +5,7 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { addressKey, trustProxy } from '../../src/http/client-ip.ts';
+import { addressKey, trustProxy, unknownProxy } from '../../src/http/client-ip.ts';
 
 function appWith(trustedProxies?: string) {
   const app = express();
@@ -67,6 +67,30 @@ describe('without TRUSTED_PROXIES', () => {
 describe('a bad TRUSTED_PROXIES', () => {
   it.each(['nonsense', '192.168.1.0/33', '10.0.0.0/8/1', 'fd00::/129'])('stops the server: %s', (bad) => {
     expect(() => trustProxy(bad)).toThrow(/TRUSTED_PROXIES/);
+  });
+});
+
+describe('unknownProxy: a request whose address is a proxy’s own', () => {
+  const via = (trustedProxies: string, forwardedFor?: string, socket = '127.0.0.1') =>
+    unknownProxy(trustedProxies)(socket, forwardedFor);
+
+  it('is one through a proxy TRUSTED_PROXIES does not name, or a wrong one there', () => {
+    expect(via('192.168.1.99', '84.210.1.2, 192.168.1.210')).toBe(true);
+    expect(via('', '84.210.1.2, 203.0.113.9')).toBe(true);
+    // The named proxy, passing on no address
+    expect(via('192.168.1.210', '192.168.1.210')).toBe(true);
+  });
+
+  it('is not one through the named proxy, whatever the client wrote itself', () => {
+    expect(via('192.168.1.210', '84.210.1.2, 192.168.1.210')).toBe(false);
+    expect(via('192.168.1.210', '10.0.0.1, 84.210.1.2, ::ffff:192.168.1.210')).toBe(false);
+  });
+
+  it('is not one straight to the container, without a proxy, or past its nginx (dev)', () => {
+    expect(via('192.168.1.210', '192.168.1.50')).toBe(false);
+    expect(via('', '192.168.1.50')).toBe(false);
+    expect(via('')).toBe(false);
+    expect(via('192.168.1.210', '1.2.3.4, 5.6.7.8', '192.168.1.50')).toBe(false);
   });
 });
 

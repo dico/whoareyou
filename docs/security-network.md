@@ -13,6 +13,7 @@ Every rule below, the login rate limits, the audit log and the sessions list use
   - Nothing further left in `X-Forwarded-For` is read.
 - **Spoofing doesn't work.** A client writing its own `X-Forwarded-For` gets its real address.
 - A bad `TRUSTED_PROXIES` value stops the server at start.
+- **A proxy that isn't named is never the local network.** When the address nginx saw is not the external proxy but passed on an address of its own, or the named proxy passed on none, `req.ip` is that proxy's address for everyone (`unknownProxy`). Such a request is on no list and in no country (`networkIp` in `utils/ip.js`): the whitelists refuse it when one is set, 2FA is required, and address locks on screens and AI keys refuse it. The log says so, once an hour. So a wrong `TRUSTED_PROXIES` shuts people out instead of letting everyone in; the own address shown under «IP og land» tells whether it is right.
 
 ## IP and country whitelists
 

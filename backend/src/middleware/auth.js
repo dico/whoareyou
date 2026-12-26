@@ -4,7 +4,7 @@ import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
 import { isApiToken, hashApiToken, checkApiTokenAccess } from '../utils/api-token-policy.js';
 import { logAuditFromReq } from '../utils/audit.js';
-import { getClientIp, ipInRanges } from '../utils/ip.js';
+import { getClientIp, ipInRanges, networkIp } from '../utils/ip.js';
 import { readMediaCookie } from '../http/refresh-cookie.ts';
 import { householdOf } from '../domain/auth/sessions.ts';
 
@@ -36,8 +36,7 @@ async function authenticateApiToken(req, res, next, raw) {
     }
 
     // A key locked to addresses works only from them (same matching as trusted networks).
-    const ip = getClientIp(req);
-    const denied = row.allowed_ips && !ipInRanges(ip, row.allowed_ips)
+    const denied = row.allowed_ips && !ipInRanges(networkIp(req), row.allowed_ips)
       ? 'Address not allowed for this API token'
       : checkApiTokenAccess(req.method, req.originalUrl, row.scope);
     if (denied) {
@@ -63,7 +62,7 @@ async function authenticateApiToken(req, res, next, raw) {
     req.apiToken = { id: row.id, name: row.name, scope: row.scope };
 
     db('api_tokens').where({ id: row.id })
-      .update({ last_used_at: db.fn.now(), last_used_ip: ip, request_count: db.raw('request_count + 1') })
+      .update({ last_used_at: db.fn.now(), last_used_ip: getClientIp(req), request_count: db.raw('request_count + 1') })
       .catch(err => console.error('[api-token] usage update failed:', err.message));
 
     res.on('finish', () => {
