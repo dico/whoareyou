@@ -83,6 +83,27 @@ describe('zipExtension', () => {
   });
 });
 
+describe('the manifest in the zip', () => {
+  it('lets no plain-http page talk to the extension, and keeps the rest', () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'way-ext-real-'));
+    const manifest = {
+      manifest_version: 3,
+      version: '1.0.0',
+      host_permissions: ['https://*/*', 'http://*/*'],
+      content_scripts: [
+        { matches: ['https://way.example.com/*', 'http://192.168.1.2:7600/*', 'http://localhost/*'], js: ['bridge.js'] }
+      ]
+    };
+    fs.writeFileSync(path.join(folder, 'manifest.json'), JSON.stringify(manifest));
+    const zipped = JSON.parse(new AdmZip(zipExtension(folder).zip).readAsText('manifest.json'));
+    fs.rmSync(folder, { recursive: true });
+    expect(zipped).toEqual({
+      ...manifest,
+      content_scripts: [{ matches: ['https://way.example.com/*'], js: ['bridge.js'] }]
+    });
+  });
+});
+
 describe('extensionPackage', () => {
   it('uses the zip made with the image when there is no folder (prod)', () => {
     const out = path.join(root, 'downloads');

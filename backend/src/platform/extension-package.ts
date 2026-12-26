@@ -77,14 +77,29 @@ export function manifestVersion(text: string): string {
   return version;
 }
 
+/**
+ * The manifest for the zip people install: the bridge (bridge.js) runs on https pages only.
+ * The plain-http addresses in the folder's manifest are for dev: any program on the user's own
+ * machine could serve a page on them, and ask the extension to open addresses as the user.
+ */
+function releaseManifest(text: string): string {
+  const manifest = JSON.parse(text) as { content_scripts?: { matches: string[] }[] };
+  for (const script of manifest.content_scripts ?? []) {
+    script.matches = script.matches.filter((match) => match.startsWith('https://'));
+  }
+  manifest.content_scripts = manifest.content_scripts?.filter((script) => script.matches.length);
+  return JSON.stringify(manifest, null, 2);
+}
+
 /** The extension in `dir` as a zip, with its files at the top (manifest.json beside the rest). */
 export function zipExtension(dir: string): { version: string; zip: Buffer } {
   const files = extensionFiles(dir);
   const manifest = files.find((f) => f.name === 'manifest.json');
   if (!manifest) throw new Error(`extension: no manifest.json in ${dir}`);
-  const version = manifestVersion(fs.readFileSync(manifest.file, 'utf8'));
+  const text = fs.readFileSync(manifest.file, 'utf8');
+  const version = manifestVersion(text);
   const zip = new AdmZip();
-  for (const f of files) zip.addFile(f.name, fs.readFileSync(f.file));
+  for (const f of files) zip.addFile(f.name, f === manifest ? Buffer.from(releaseManifest(text)) : fs.readFileSync(f.file));
   return { version, zip: zip.toBuffer() };
 }
 

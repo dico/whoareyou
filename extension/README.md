@@ -85,9 +85,11 @@ valgt. Adressen legges inn som adresse, telefonen som telefon.
 Knappen åpner https://whoareyou.krokenlab.no. For å prøve mot dev: høyreklikk ikonet →
 **Alternativer**, skriv `http://192.168.1.210:7600` og lagre.
 
-Hentingen for WhoareYou virker på https://whoareyou.krokenlab.no, dev
-(http://192.168.1.210:7600 og :7650) og http://localhost. En annen adresse må legges til under
-`content_scripts` → `matches` i `manifest.json`.
+Hentingen for WhoareYou virker på https://whoareyou.krokenlab.no og
+https://whoareyou.dev.krokenlab.no. Lastes utvidelsen fra denne mappen («Last inn upakket»),
+virker den også på dev uten https (http://192.168.1.210:7600 og :7650) og http://localhost. De
+adressene tas ut av zip-filen fra appen, så ikke en annen side på din egen maskin kan bruke
+utvidelsen. En annen adresse må legges til under `content_scripts` → `matches` i `manifest.json`.
 
 ## Hva den har tilgang til
 
