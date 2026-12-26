@@ -22,6 +22,19 @@ const coverUpload = multer({
 
 const router = Router();
 
+/**
+ * Deletes a book's previous cover file. The stored value can come from the client
+ * (layout_options), so only a plain cover file name in the book's own folder is used:
+ * a path with `..` would reach other people's pictures and the app's own files.
+ */
+async function removeCoverFile(book, stored) {
+  const folder = `/uploads/books/${book.uuid}/`;
+  if (typeof stored !== 'string' || !stored.startsWith(folder)) return;
+  const name = stored.slice(folder.length);
+  if (!/^cover_[A-Za-z0-9_-]+\.[a-z0-9]+$/.test(name)) return;
+  await fs.unlink(path.join(config.uploads.dir, 'books', book.uuid, name)).catch(() => {});
+}
+
 // Default layout options applied when client omits fields
 const DEFAULT_LAYOUT = {
   language: 'nb',
@@ -610,13 +623,7 @@ router.post('/:uuid/cover', coverUpload.single('cover'), async (req, res, next) 
 
     // Remove previous cover file, if any
     const layout = parseLayout(book.layout_options);
-    const prev = layout.theme?.coverImage;
-    if (prev && typeof prev === 'string' && prev.startsWith(`/uploads/books/${book.uuid}/`)) {
-      try {
-        const rel = prev.replace(/^\/uploads\//, '');
-        await fs.unlink(path.join(config.uploads.dir, rel));
-      } catch {}
-    }
+    await removeCoverFile(book, layout.theme?.coverImage);
 
     const merged = { ...layout, theme: { ...(layout.theme || {}), coverImage: filePath } };
     await db('book_jobs').where({ id: book.id }).update({
@@ -637,13 +644,7 @@ router.delete('/:uuid/cover', async (req, res, next) => {
     if (!book) throw new AppError('Book not found', 404);
 
     const layout = parseLayout(book.layout_options);
-    const prev = layout.theme?.coverImage;
-    if (prev && typeof prev === 'string' && prev.startsWith(`/uploads/books/${book.uuid}/`)) {
-      try {
-        const rel = prev.replace(/^\/uploads\//, '');
-        await fs.unlink(path.join(config.uploads.dir, rel));
-      } catch {}
-    }
+    await removeCoverFile(book, layout.theme?.coverImage);
 
     const merged = { ...layout, theme: { ...(layout.theme || {}), coverImage: null } };
     await db('book_jobs').where({ id: book.id }).update({

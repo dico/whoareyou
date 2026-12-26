@@ -3,6 +3,17 @@ import { tryCreateNotification } from '../utils/notification-prefs.js';
 import { sendDigestsForTenant } from './notification-email.js';
 
 /**
+ * Who hears about a person: the household when the person is shared, only whoever added
+ * them when private, and nobody when sensitive (a notification shows on a locked phone,
+ * where sensitive mode means nothing). Nobody in the bin either.
+ */
+function audienceOf(users, person) {
+  if (person.is_sensitive || person.deleted_at) return [];
+  if (person.visibility === 'shared' || person.visibility === 'family') return users;
+  return users.filter((u) => u.id === person.created_by);
+}
+
+/**
  * Generate date-driven notifications for all active users in a tenant:
  * birthdays, custom reminders, life-event anniversaries, and memory milestones.
  * Also kicks off the hourly-throttled email digest.
@@ -34,7 +45,8 @@ export async function generateNotificationsForTenant(tenantId) {
     .whereNotNull('birth_day')
     .whereNotNull('birth_month')
     .whereNull('deceased_date') // no "Gratulér med dagen" for people who have passed away
-    .select('id', 'uuid', 'first_name', 'last_name', 'birth_day', 'birth_month', 'birth_year');
+    .select('id', 'uuid', 'first_name', 'last_name', 'birth_day', 'birth_month', 'birth_year',
+      'visibility', 'is_sensitive', 'created_by');
 
   for (const contact of contacts) {
     if ((contact.birth_month - 1) === todayMonth && contact.birth_day === todayDay) {
@@ -42,7 +54,7 @@ export async function generateNotificationsForTenant(tenantId) {
       // else just the uuid. The LIKE below finds both.
       const age = contact.birth_year ? today.getFullYear() - contact.birth_year : 0;
       const body = age > 0 ? `${contact.uuid}|${age}` : `${contact.uuid}`;
-      for (const user of users) {
+      for (const user of audienceOf(users, contact)) {
         const existing = await db('notifications')
           .where({ user_id: user.id, tenant_id: tenantId, type: 'birthday' })
           .where('created_at', '>=', todayStr)
@@ -76,11 +88,23 @@ export async function generateNotificationsForTenant(tenantId) {
       });
     })
     .leftJoin('contacts', 'reminders.contact_id', 'contacts.id')
-    .select('reminders.*', 'contacts.uuid as contact_uuid');
+    .select(
+      'reminders.*', 'contacts.uuid as contact_uuid', 'contacts.visibility as contact_visibility',
+      'contacts.is_sensitive as contact_is_sensitive', 'contacts.created_by as contact_created_by',
+      'contacts.deleted_at as contact_deleted_at'
+    );
 
   for (const rem of dueReminders) {
     const reminderTitle = rem.title;
-    for (const user of users) {
+    const audience = rem.contact_id
+      ? audienceOf(users, {
+          visibility: rem.contact_visibility,
+          is_sensitive: rem.contact_is_sensitive,
+          created_by: rem.contact_created_by,
+          deleted_at: rem.contact_deleted_at,
+        })
+      : users;
+    for (const user of audience) {
       const existing = await db('notifications')
         .where({ user_id: user.id, tenant_id: tenantId, type: 'reminder' })
         .where('created_at', '>=', todayStr)
@@ -107,13 +131,14 @@ export async function generateNotificationsForTenant(tenantId) {
     .select(
       'life_events.id', 'life_events.event_date',
       'life_event_types.name as event_type',
-      'contacts.id as contact_id', 'contacts.uuid as contact_uuid', 'contacts.first_name', 'contacts.last_name'
+      'contacts.id as contact_id', 'contacts.uuid as contact_uuid', 'contacts.first_name', 'contacts.last_name',
+      'contacts.visibility', 'contacts.is_sensitive', 'contacts.created_by'
     );
 
   for (const ann of anniversaries) {
     const years = today.getFullYear() - new Date(ann.event_date).getFullYear();
     if (years < 1) continue; // happened this year — nothing to commemorate yet
-    for (const user of users) {
+    for (const user of audienceOf(users, ann)) {
       const existing = await db('notifications')
         .where({ user_id: user.id, tenant_id: tenantId, type: 'anniversary' })
         .where('created_at', '>=', todayStr)

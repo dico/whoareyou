@@ -11,7 +11,7 @@ import type { Ctx } from '../../platform/ctx.ts';
 import { giftFacts } from '../gifts/planning.ts';
 import { SIX_WEEKS, dayOf, today } from '../gifts/insight.ts';
 import { visiblePosts } from '../posts/access.ts';
-import { requireMember, type MemberCtx } from './access.ts';
+import { requireMember, visibleContacts, type MemberCtx } from './access.ts';
 import {
   addressesOf,
   fieldsOf,
@@ -150,13 +150,15 @@ type Visible = Map<string, { uuid: string; first_name: string; last_name: string
 
 /**
  * Life events that are theirs or that they are linked to, newest first (v1's GET /api/life-events
- * with contact_uuid). The others in it are named only when the caller can see them.
+ * with contact_uuid). An event whose main person the caller cannot see is left out, and the
+ * others in it are named only when the caller can see them.
  */
 async function lifeEventsOf(ctx: MemberCtx, contactId: number, visible: Visible) {
   const rows = (await db('life_events')
     .join('life_event_types', 'life_events.event_type_id', 'life_event_types.id')
     .join('contacts', 'life_events.contact_id', 'contacts.id')
     .where('life_events.tenant_id', ctx.tenantId)
+    .modify(visibleContacts(ctx))
     .where((w) => {
       w.where('life_events.contact_id', contactId).orWhereIn(
         'life_events.id',

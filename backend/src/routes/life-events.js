@@ -2,6 +2,9 @@ import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
+import { visibleContacts } from '../domain/contacts/access.ts';
+import { requirePermission } from '../domain/auth/permissions.ts';
+import { ctxFromRequest } from '../platform/ctx.ts';
 
 const router = Router();
 
@@ -12,6 +15,22 @@ async function requireType(id, tenantId) {
     .where((w) => w.whereNull('tenant_id').orWhere('tenant_id', tenantId))
     .first('id');
   if (!type) throw new AppError('Unknown life event type', 400);
+}
+
+/** The event, when its main person is one the caller may see; else 404, as if it were not there. */
+async function loadEvent(req) {
+  const event = await db('life_events')
+    .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
+    .whereIn('contact_id', db('contacts').modify(visibleContacts(ctxFromRequest(req))).select('contacts.id'))
+    .first();
+  if (!event) throw new AppError('Life event not found', 404);
+  return event;
+}
+
+/** Changing someone's life events is changing the person («Endre personer»). */
+async function requireEdit(req, contactId) {
+  const contact = await db('contacts').where({ id: contactId, tenant_id: req.tenantId }).first('created_by');
+  await requirePermission(ctxFromRequest(req), 'contacts.edit', contact);
 }
 
 // GET /api/life-events/types — list event types
@@ -33,26 +52,28 @@ router.get('/types', async (req, res, next) => {
 // GET /api/life-events — list life events (optionally for a contact)
 router.get('/', async (req, res, next) => {
   try {
+    const ctx = ctxFromRequest(req);
     const { contact_uuid, limit: rawLimit } = req.query;
     const limit = Math.min(parseInt(rawLimit) || 50, 200);
 
     let query = db('life_events')
       .join('life_event_types', 'life_events.event_type_id', 'life_event_types.id')
       .join('contacts', 'life_events.contact_id', 'contacts.id')
-      .where('life_events.tenant_id', req.tenantId);
+      .where('life_events.tenant_id', req.tenantId)
+      .modify(visibleContacts(ctx));
 
     if (contact_uuid) {
       const contact = await db('contacts')
-        .where({ uuid: contact_uuid, tenant_id: req.tenantId })
+        .where({ uuid: contact_uuid })
+        .modify(visibleContacts(ctx))
         .first();
-      if (contact) {
-        query = query.where(function () {
-          this.where('life_events.contact_id', contact.id)
-            .orWhereIn('life_events.id',
-              db('life_event_contacts').where('contact_id', contact.id).select('life_event_id')
-            );
-        });
-      }
+      if (!contact) return res.json({ events: [] });
+      query = query.where(function () {
+        this.where('life_events.contact_id', contact.id)
+          .orWhereIn('life_events.id',
+            db('life_event_contacts').where('contact_id', contact.id).select('life_event_id')
+          );
+      });
     }
 
     const events = await query
@@ -72,6 +93,7 @@ router.get('/', async (req, res, next) => {
       linkedContacts = await db('life_event_contacts')
         .join('contacts', 'life_event_contacts.contact_id', 'contacts.id')
         .whereIn('life_event_contacts.life_event_id', eventIds)
+        .modify(visibleContacts(ctx))
         .select(
           'life_event_contacts.life_event_id',
           'contacts.uuid', 'contacts.first_name', 'contacts.last_name'
@@ -98,16 +120,18 @@ router.get('/', async (req, res, next) => {
 // POST /api/life-events — create life event
 router.post('/', async (req, res, next) => {
   try {
+    const ctx = ctxFromRequest(req);
     const { contact_uuid, event_type_id, event_date, description, linked_contact_uuids, remind_annually } = req.body;
     if (!contact_uuid || !event_type_id || !event_date) {
       throw new AppError('contact_uuid, event_type_id, and event_date are required');
     }
 
     const contact = await db('contacts')
-      .where({ uuid: contact_uuid, tenant_id: req.tenantId })
-      .whereNull('deleted_at')
+      .where({ uuid: contact_uuid })
+      .modify(visibleContacts(ctx))
       .first();
     if (!contact) throw new AppError('Contact not found', 404);
+    await requirePermission(ctx, 'contacts.edit', contact);
     await requireType(event_type_id, req.tenantId);
 
     const uuid = uuidv4();
@@ -128,7 +152,7 @@ router.post('/', async (req, res, next) => {
       if (linked_contact_uuids?.length) {
         const contacts = await trx('contacts')
           .whereIn('uuid', linked_contact_uuids)
-          .where({ tenant_id: req.tenantId })
+          .modify(visibleContacts(ctx))
           .select('id');
 
         if (contacts.length) {
@@ -154,10 +178,9 @@ router.post('/', async (req, res, next) => {
 // PUT /api/life-events/:uuid — update life event
 router.put('/:uuid', async (req, res, next) => {
   try {
-    const event = await db('life_events')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .first();
-    if (!event) throw new AppError('Life event not found', 404);
+    const event = await loadEvent(req);
+    await requireEdit(req, event.contact_id);
+    const ctx = ctxFromRequest(req);
     if (req.body.event_type_id !== undefined) await requireType(req.body.event_type_id, req.tenantId);
 
     await db.transaction(async (trx) => {
@@ -173,11 +196,15 @@ router.put('/:uuid', async (req, res, next) => {
 
       // Update linked contacts if provided
       if (req.body.linked_contact_uuids !== undefined) {
-        await trx('life_event_contacts').where({ life_event_id: event.id }).del();
+        // People the caller cannot see stay linked: the caller does not know they are there.
+        await trx('life_event_contacts')
+          .where({ life_event_id: event.id })
+          .whereIn('contact_id', trx('contacts').modify(visibleContacts(ctx)).select('contacts.id'))
+          .del();
         if (req.body.linked_contact_uuids.length) {
           const contacts = await trx('contacts')
             .whereIn('uuid', req.body.linked_contact_uuids)
-            .where({ tenant_id: req.tenantId })
+            .modify(visibleContacts(ctx))
             .select('id');
           if (contacts.length) {
             await trx('life_event_contacts').insert(
@@ -197,10 +224,8 @@ router.put('/:uuid', async (req, res, next) => {
 // DELETE /api/life-events/:uuid
 router.delete('/:uuid', async (req, res, next) => {
   try {
-    const event = await db('life_events')
-      .where({ uuid: req.params.uuid, tenant_id: req.tenantId })
-      .first();
-    if (!event) throw new AppError('Life event not found', 404);
+    const event = await loadEvent(req);
+    await requireEdit(req, event.contact_id);
 
     // Clear deceased_date if deleting a passed_away event
     const eventType = await db('life_event_types').where({ id: event.event_type_id }).first();
