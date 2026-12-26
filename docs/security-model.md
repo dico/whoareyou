@@ -81,14 +81,10 @@ Secrets are never in git. Environment values live in the stack's settings in Pul
 | TOTP lockout and passkey challenges are kept in memory | One API process; a restart only resets counters | Robert, 2026-12-08 | 2027-12 |
 | The Chrome extension zip is not signed or checksummed outside the server (S-29) | It is installed by hand, rarely, by one family, and never updates itself; someone who can swap the zip already owns the server. Publish a SHA-256 or use the Chrome Web Store if others start using it | Robert (left to Claude), 2026-12-22 | 2027-12 |
 | The audit log has no before/after for content changes (S-09) | It records who changed what, when and from where; deleted things can be restored from the bin. Worth building when people outside the family use the app | Robert (left to Claude), 2026-12-22 | 2027-12 |
-
-### Proposed, waiting for the owner
-
-From the review on 2026-12-26. Until Robert has said yes, these are open questions, not accepted risks.
-
-| Risk | Why accept it | Proposed |
-|---|---|---|
-| A system admin can point SMTP and Pulse at an address on the local network | Mail servers and Pulse are often there, so the rule for outgoing fetches can't apply. The saved password or key is never sent to a new address | 2026-12-26 |
-| An import reads a ZIP of up to 1 GB into memory | Only the household's admin can; what it unpacks to is limited (`utils/zip-limits.js`) | 2026-12-26 |
-| The Chrome extension may read any site (`host_permissions`) | It reads products from any shop, only in a tab it opened itself or one the user clicked in; only WhoareYou's own https pages can ask it | 2026-12-26 |
-| The SMTP password, the VAPID private key, the Pulse key and the authenticator-app secrets are stored readable in the database (S-44) | The app must be able to use them; a key to encrypt them with would lie on the same server. Backups of the database hold them too | 2026-12-26 |
+| A system admin can point SMTP and Pulse at an address on the local network | Mail servers and Pulse are often there, so the rule for outgoing fetches can't apply. The saved password or key is never sent to a new address | Robert, 2026-12-26 | 2027-12 |
+| An import reads a ZIP of up to 1 GB into memory | Only the household's admin can; what it unpacks to is limited (`utils/zip-limits.js`) | Robert, 2026-12-26 | 2027-12 |
+| The Chrome extension may read any site (`host_permissions`) | It reads products from any shop, only in a tab it opened itself or one the user clicked in; only WhoareYou's own https pages can ask it | Robert, 2026-12-26 | 2027-12 |
+| The SMTP password, the VAPID private key, the Pulse key and the authenticator-app secrets are stored readable in the database (S-44) | The app must be able to use them; a key to encrypt them with would lie on the same server. Backups of the database hold them too | Robert, 2026-12-26 | 2027-12 |
+| An open live page keeps running up to 15 minutes after sign-out | The access token lives that long; closing it at once would need a lookup on every message | Robert, 2026-12-26 | 2027-12 |
+| Invitations are limited per address only | Only a household admin can send them | Robert, 2026-12-26 | 2027-12 |
+| Personal data is kept until a member deletes it | It is the household's own archive | Robert, 2026-12-26 | 2027-12 |
