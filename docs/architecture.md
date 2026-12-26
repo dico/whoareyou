@@ -126,7 +126,7 @@ The app has no pages yet for the family portal, the photo book or the MomentGard
 
 ### Configuration
 All config is in `config/index.js`, from environment variables:
-- `JWT_SECRET`: token signing key (required in production)
+- `JWT_SECRET`: token signing key (required in production: at least 32 characters, and none of the examples in the repo)
 - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`: database
 - `CORS_ORIGIN`: allowed origins (required in production)
 - `UPLOADS_DIR`: file storage path

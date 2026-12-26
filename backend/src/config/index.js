@@ -13,8 +13,11 @@ const isProd = env === 'production';
  */
 export function assertProdSecrets() {
   if (!isProd) return;
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'change-me-in-production') {
-    throw new Error('JWT_SECRET must be set to a strong random value in production');
+  // The examples in this repo (.env.example, docker-compose.yml) all say «change-me», and
+  // anyone can read them; a short one can be guessed from a single token.
+  const secret = process.env.JWT_SECRET || '';
+  if (secret.length < 32 || /change-me/i.test(secret)) {
+    throw new Error('JWT_SECRET must be set to a random value of at least 32 characters in production (openssl rand -hex 32)');
   }
   if (!process.env.CORS_ORIGIN) {
     throw new Error('CORS_ORIGIN must be set in production (comma-separated list of allowed origins, not "*")');
