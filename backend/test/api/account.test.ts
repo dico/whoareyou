@@ -1,6 +1,12 @@
 // The user's own account through domain/auth: profile, language, sensitive mode
 // and API tokens for AI agents. v1 and v2 use the same routes.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../src/services/email.js', async (original) => ({
+  ...(await original<typeof import('../../src/services/email.js')>()),
+  sendEmail: vi.fn(async () => true)
+}));
+
 import {
   AccountSession,
   AccountSessions,
@@ -17,10 +23,12 @@ import {
 import { on, type AppEvent } from '../../src/events/bus.ts';
 import jwt from 'jsonwebtoken';
 import { config } from '../../src/config/index.js';
+import { sendEmail } from '../../src/services/email.js';
 import { generateAccessToken } from '../../src/utils/session.js';
-import { app, as, createFamily, db, type Member } from './helpers.ts';
+import { app, as, createFamily, db, settle, type Member } from './helpers.ts';
 import request from 'supertest';
 
+const PASSWORD = 'test-passord-123';
 let ola: Member, kari: Member;
 
 beforeAll(async () => {
@@ -74,9 +82,36 @@ describe('profile and language', () => {
     expect(empty.body.code).toBe('validation');
 
     const kariEmail = (await db('users').where({ id: kari.id }).first('email')).email;
-    await as(ola).put('/api/auth/profile').send({ email: kariEmail }).expect(409);
+    await as(ola).put('/api/auth/profile').send({ email: kariEmail, current_password: PASSWORD }).expect(409);
     await as(ola).put('/api/auth/profile').send({ email: 'not-an-email' }).expect(400);
     expect(seen).toEqual([]);
+  });
+
+  it('takes a new e-mail only with the password, ends links to the old address and tells it', async () => {
+    const mail = vi.mocked(sendEmail);
+    const row = () => db('users').where({ id: ola.id }).first('email', 'reset_token_hash', 'email_otp_hash');
+    const old = (await row()).email as string;
+    const next = `ny-${old}`;
+    await db('users').where({ id: ola.id }).update({ reset_token_hash: 'x'.repeat(64), email_otp_hash: 'y'.repeat(64) });
+    mail.mockClear();
+    for (const current_password of [undefined, 'feil-passord']) {
+      const res = await as(ola).put('/api/auth/profile').send({ first_name: 'Tyv', email: next, current_password }).expect(400);
+      expect(res.body.fields).toHaveProperty('current_password');
+    }
+    expect((await row()).email).toBe(old);
+    // The same address is no change, and needs none
+    await as(ola).put('/api/auth/profile').send({ first_name: 'Ole', email: old }).expect(200);
+    expect((await row()).reset_token_hash).toBeTruthy();
+    expect(mail).not.toHaveBeenCalled();
+
+    await as(ola).put('/api/auth/profile').send({ email: next, current_password: PASSWORD }).expect(200);
+    expect(await row()).toMatchObject({ email: next, reset_token_hash: null, email_otp_hash: null });
+    await settle(100);
+    expect(mail).toHaveBeenCalledTimes(1);
+    const sent = (mail.mock.calls as unknown as [{ to: string; text: string }][])[0]![0];
+    expect(sent.to).toBe(old);
+    expect(sent.text).toContain('n•••@');
+    expect(sent.text).not.toContain(next);
   });
 
   it('keeps nb or en', async () => {

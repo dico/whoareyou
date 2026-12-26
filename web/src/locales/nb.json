@@ -1815,6 +1815,7 @@
       "saved": "Profilen er lagret",
       "firstNameRequired": "Skriv fornavnet ditt",
       "emailHint": "Du logger inn med denne",
+      "passwordHint": "Trengs for å bytte e-post",
       "emailTaken": "En annen bruker har denne e-postadressen",
       "sensitiveOff": "Skjult på denne enheten",
       "sensitiveFor": "Hvor lenge når du slår det på",

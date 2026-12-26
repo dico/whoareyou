@@ -244,6 +244,29 @@ describe('changing a member', () => {
     kari.token = (await withSession(kari)).token;
   });
 
+  it('an admin’s own new e-mail and password need their password here too, and a member’s do not', async () => {
+    const email = async (id: number) => (await db('users').where({ id }).first('email')).email as string;
+    const mine = await email(ola.id);
+    for (const body of [{ email: `ny-${mine}` }, { password: 'nytt-passord-2' }]) {
+      for (const admin_password of [undefined, 'feil-passord']) {
+        const res = await editMember(ola, ola.uuid, { ...body, admin_password }).expect(400);
+        expect(res.body.fields).toHaveProperty('admin_password');
+      }
+    }
+    // What a form sends unchanged is no change
+    await editMember(ola, ola.uuid, { first_name: 'Ola', email: mine }).expect(200);
+    await editMember(ola, ola.uuid, { email: `ny-${mine}`, admin_password: PASSWORD }).expect(200);
+    expect(await email(ola.id)).toBe(`ny-${mine}`);
+    await db('users').where({ id: ola.id }).update({ email: mine });
+
+    const karis = await email(kari.id);
+    await db('users').where({ id: kari.id }).update({ reset_token_hash: 'z'.repeat(64) });
+    await editMember(ola, kari.uuid, { email: `ny-${karis}` }).expect(200);
+    const row = await db('users').where({ id: kari.id }).first('email', 'reset_token_hash');
+    expect(row).toMatchObject({ email: `ny-${karis}`, reset_token_hash: null });
+    await db('users').where({ id: kari.id }).update({ email: karis });
+  });
+
   it('resetting two-factor needs the admin’s own password', async () => {
     await db('users').where({ id: kari.id }).update({ totp_enabled: true, totp_secret: 'x' });
     await editMember(ola, kari.uuid, { reset_2fa: true }).expect(400);

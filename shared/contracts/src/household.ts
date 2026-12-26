@@ -159,7 +159,8 @@ export type InvitationAccept = z.infer<typeof InvitationAccept>;
 /**
  * PUT /api/auth/members/:uuid (admins): only what is sent changes. Nobody deactivates
  * themselves, and the only admin cannot step down. A new password signs the member out
- * everywhere and tells them by e-mail; turning off two-factor needs the admin's password.
+ * everywhere and tells them by e-mail; turning off two-factor needs the admin's password, and
+ * so does an admin's own new e-mail or password.
  */
 export const HouseholdMemberPatch = z.object({
   first_name: z.string().trim().min(1).max(100).optional(),

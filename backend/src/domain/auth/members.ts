@@ -33,6 +33,7 @@ import { validateEmail, validatePassword } from '../../utils/validation.js';
 import { visibleContacts } from '../contacts/access.ts';
 import { insertContact } from '../contacts/service.ts';
 import type { UserCtx } from './account.ts';
+import { NO_PENDING_SIGN_IN, tellOldAddress } from './email-change.ts';
 import { requireAdmin, roleIn } from './household.ts';
 import { createInvitation, invitationStatus, sendInvitation, type InvitationRow } from './invitations.ts';
 
@@ -303,7 +304,8 @@ const PER_HOUSEHOLD = new Set(['role', 'linked_contact_uuid']);
 /**
  * PUT /api/auth/members/:uuid: name, e-mail (sign-in), a new password (signs them out
  * everywhere), role, login on or off, the linked person, and turning off two-factor (with
- * the admin's own password). The role (in this household) and the linked person are
+ * the admin's own password). The admin's own e-mail and password need it too, as on their own
+ * page (account.ts). The role (in this household) and the linked person are
  * changed for anyone in the household; the rest only for members whose home it is.
  */
 export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMemberChanges): Promise<MemberChanged> {
@@ -366,6 +368,15 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
     ('email' in changes && changes.email !== member.email) ||
     ('is_active' in changes && Boolean(changes.is_active) !== Boolean(member.is_active));
   if (signIn && !self) await mayTakeOver(ctx, member.id);
+  const newEmail = 'email' in changes && changes.email !== member.email;
+  if (newEmail) Object.assign(changes, NO_PENDING_SIGN_IN);
+  if (self && (newEmail || patch.password)) {
+    const own = (await db('users').where({ id: ctx.userId }).first('password_hash')) as { password_hash: string };
+    if (!patch.admin_password || !(await checkPassword(patch.admin_password, own.password_hash))) {
+      const message = patch.admin_password ? 'Wrong password' : 'Your password is required';
+      throw new ValidationError(message, { admin_password: message });
+    }
+  }
 
   let linkTo: number | null | undefined;
   if (patch.linked_contact_uuid !== undefined) {
@@ -417,11 +428,12 @@ export async function updateMember(anyCtx: Ctx, uuid: string, patch: HouseholdMe
     emit('account.changed', { userId: member.id });
   });
 
+  if (newEmail && member.is_active) void tellOldAddress(member.id, member.email, changes.email as string | null);
   const to = (changes.email as string | null | undefined) ?? member.email;
   if (patch.password && to) void notice(to, member.first_name, 'password');
   if (patch.reset_2fa && to) void notice(to, member.first_name, 'two-factor');
 
-  const changed = Object.keys(changes).filter((k) => k !== 'password_hash');
+  const changed = Object.keys(changes).filter((k) => k !== 'password_hash' && !(k in NO_PENDING_SIGN_IN));
   if (patch.role !== undefined && !home) changed.push('role');
   if (patch.password) changed.push('password');
   if (patch.reset_2fa) changed.push('reset_2fa');

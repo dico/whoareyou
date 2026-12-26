@@ -7,11 +7,15 @@ import { AuditPlace } from './system-admin.ts';
 // (password, two-factor, passkeys, sessions), households and API tokens for AI agents.
 // The routes are v1's (/api/auth/*, /api/api-tokens); v2 uses them as they are.
 
-/** PUT /api/auth/profile: only what is sent changes. The e-mail must be free. */
+/**
+ * PUT /api/auth/profile: only what is sent changes. The e-mail must be free, and a new one
+ * needs the current password (it is what the user signs in with, and gets reset links on).
+ */
 export const ProfilePatch = z.object({
   first_name: z.string().trim().min(1).max(100).optional(),
   last_name: z.string().trim().max(100).optional(),
-  email: z.string().trim().min(1).max(255).optional()
+  email: z.string().trim().min(1).max(255).optional(),
+  current_password: z.string().max(200).optional()
 });
 export type ProfilePatch = z.infer<typeof ProfilePatch>;
 

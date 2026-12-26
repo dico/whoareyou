@@ -128,6 +128,14 @@ Only when a system admin has turned `password_reset_enabled` on (`domain/auth/pa
 - **Audit:** `password.reset.request` (with whether the address has an account) and `password.reset.apply`.
 - **Accepted:** for a known address the request writes the token before answering, a few milliseconds slower than for an unknown one.
 
+## New e-mail address
+
+The address is the way in and where reset links go, so changing it is guarded (`domain/auth/account.ts`, `members.ts`, `email-change.ts`).
+
+- **Your own** (`PUT /api/auth/profile`) needs the current password (400 with the field), and is behind the login rate limit. A name, or the same address again, doesn't.
+- **What was sent to the old address stops:** a waiting reset link and e-mail code are cleared.
+- **The old address is told** by e-mail, with the new one masked, also when an admin changes a member's.
+
 ## Who can sign in
 
 - **Only the household's members.** An invitation from an admin is the only way in. Shared public pages (`/w/`, `/signage/`) work without login.
@@ -160,7 +168,8 @@ Admins add members in Innstillinger → Husstand og medlemmer (`POST /api/auth/i
 - Only the household's admins.
 - Nobody deactivates themselves. E-mail is validated and unique, and names can't be emptied.
 - A new password signs the member out everywhere and tells them by e-mail. Turning their login off ends all their sessions.
-- Turning their 2FA off needs the admin's own password.
+- Turning their 2FA off needs the admin's own password. So do the admin's own new e-mail and password here, as on their own page.
+- A new e-mail follows the rules in [New e-mail address](#new-e-mail-address).
 - The linked person must be visible to the admin and not linked to another member (404, 409).
 
 **No taking over an account that opens more** (`mayTakeOver` in `domain/auth/members.ts`).

@@ -1,7 +1,7 @@
 <!--
   «Rediger» for a member (admins): name, e-mail, role, whether they can sign in, which person
-  they are, a new password and turning off two-factor (needs the admin's own password). Only
-  what changed is sent. A member whose home is another household is changed there, except
+  they are, a new password and turning off two-factor (needs the admin's own password, and so
+  do the admin's own new e-mail and password). Only what changed is sent. A member whose home is another household is changed there, except
   their role and person here.
 -->
 <script lang="ts">
@@ -79,6 +79,13 @@
   const here = $derived(member?.managed_here ?? false);
   const canLogIn = $derived(member !== null && here && Boolean(member.email) && !member.invitation);
   const roles = $derived(roleOptions());
+  const ownSignIn = $derived(
+    member !== null &&
+      member.uuid === selfUuid &&
+      here &&
+      (email.trim() !== (member.email ?? '') || (canLogIn && password !== ''))
+  );
+  const needsPassword = $derived(reset2fa || ownSignIn);
   const others = $derived(linked.filter((uuid) => uuid !== member?.linked_contact_uuid));
 
   function patchFor(m: MemberAccount): HouseholdMemberPatch {
@@ -92,10 +99,8 @@
     if (email.trim() !== (m.email ?? '')) patch.email = email;
     if (canToggleLogin(m, selfUuid) && active !== m.is_active) patch.is_active = active;
     if (canLogIn && password) patch.password = password;
-    if (reset2fa) {
-      patch.reset_2fa = true;
-      patch.admin_password = adminPassword;
-    }
+    if (reset2fa) patch.reset_2fa = true;
+    if (needsPassword) patch.admin_password = adminPassword;
     return patch;
   }
 
@@ -113,7 +118,7 @@
       errors = { last_name: t('household.lastNameRequired') };
       return;
     }
-    if (reset2fa && !adminPassword) {
+    if (needsPassword && !adminPassword) {
       errors = { admin_password: t('household.wrongPassword') };
       return;
     }
@@ -138,6 +143,7 @@
             errors = { admin_password: t('household.wrongPassword') };
           } else if (error instanceof ApiError && error.fields) {
             errors = fieldErrors(error);
+            if (error.fields.admin_password) errors.admin_password = t('household.wrongPassword');
           } else {
             failure = t('account.failed', { reason: errorText(error) });
           }
@@ -219,15 +225,15 @@
           hint={t('household.reset2faHint')}
           bind:checked={reset2fa}
         />
-        {#if reset2fa}
-          <Input
-            label={t('household.yourPassword')}
-            type="password"
-            bind:value={adminPassword}
-            error={errors.admin_password}
-            autocomplete="current-password"
-          />
-        {/if}
+      {/if}
+      {#if needsPassword}
+        <Input
+          label={t('household.yourPassword')}
+          type="password"
+          bind:value={adminPassword}
+          error={errors.admin_password}
+          autocomplete="current-password"
+        />
       {/if}
     </form>
   {/if}

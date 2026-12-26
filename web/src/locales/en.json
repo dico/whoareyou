@@ -1815,6 +1815,7 @@
       "saved": "Profile saved",
       "firstNameRequired": "Enter your first name",
       "emailHint": "You sign in with this",
+      "passwordHint": "Needed to change your e-mail",
       "emailTaken": "Another user has this e-mail address",
       "sensitiveOff": "Hidden on this device",
       "sensitiveFor": "For how long when you turn it on",

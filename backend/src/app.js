@@ -232,6 +232,7 @@ app.post('/api/auth/2fa/email/resend', loginLimiter);
 // These check the password too (a member's two-factor is reset with PUT /members/:uuid, below)
 app.post('/api/auth/2fa/disable', loginLimiter);
 app.post('/api/auth/change-password', loginLimiter);
+app.put('/api/auth/profile', loginLimiter);
 app.post('/api/auth/passkey/login', loginLimiter);
 app.post('/api/auth/forgot-password', loginLimiter);
 app.post('/api/auth/reset-password', loginLimiter);

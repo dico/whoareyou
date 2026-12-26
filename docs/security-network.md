@@ -60,7 +60,7 @@ One helper gives the country of an address: `countryOf(ip)` in `platform/geoip.t
 All in `backend/src/app.js`. A refusal is logged as `[rate-limit] <limiter>: refused …`, and `GET /api/health/limits` answers 503 while anyone was refused in the last two minutes. Pulse watches it.
 
 - **The whole API:** 5000 requests / 15 min **per login** (the verified access token, otherwise the IP), `/api/auth` included. It is per login so one looping client can't lock the whole household out.
-- **Login routes:** 20 / 15 min per IP. That covers login, register, 2FA, forgot and reset password, invite, the invitation routes, `/2fa/disable` and `/change-password`.
+- **Login routes:** 20 / 15 min per IP. That covers login, register, 2FA, forgot and reset password, invite, the invitation routes, `/2fa/disable`, `/change-password` and `PUT /profile`.
 - **Passwords per account:** after 10 wrong passwords for one account, `/login` answers 429 for it for 15 minutes, from any IP, even with the right password (`utils/login-guard.js`). Passkeys still work. Audited as `login.fail` with `reason: 'locked'`.
   - Counted by the account's id, since MySQL finds one account by several spellings («kåri@», «kari@»). An address without an account counts the same way, by its letters without accents, so the 429 doesn't tell whether an account exists.
   - A try is counted before the password is checked, so tries at the same time all count.

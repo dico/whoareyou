@@ -7,9 +7,11 @@
 import { db } from '../../db.js';
 import type { LanguageInput, ProfilePatch, SensitiveModeInput } from '../../contracts.ts';
 import type { Ctx } from '../../platform/ctx.ts';
-import { AppError, ConflictError, ForbiddenError } from '../../platform/errors.ts';
+import { AppError, ConflictError, ForbiddenError, ValidationError } from '../../platform/errors.ts';
 import { withTx } from '../../platform/tx.ts';
+import { checkPassword } from '../../utils/passwords.js';
 import { validateEmail } from '../../utils/validation.js';
+import { NO_PENDING_SIGN_IN, tellOldAddress } from './email-change.ts';
 
 export type UserCtx = Ctx & { readonly actor: 'user'; readonly userId: number };
 
@@ -19,13 +21,27 @@ export function requireUser(ctx: Ctx): UserCtx {
   return ctx as UserCtx;
 }
 
-/** PUT /api/auth/profile: name and e-mail. The e-mail must not belong to someone else. */
+/**
+ * PUT /api/auth/profile: name and e-mail. The e-mail must not belong to someone else. A new one
+ * needs the current password, so a borrowed or stolen session cannot take over the account.
+ */
 export async function updateProfile(anyCtx: Ctx, patch: ProfilePatch) {
   const ctx = requireUser(anyCtx);
   const changes: Record<string, string> = {};
   if (patch.first_name !== undefined) changes.first_name = patch.first_name;
   if (patch.last_name !== undefined) changes.last_name = patch.last_name;
-  if (patch.email !== undefined) changes.email = validateEmail(patch.email);
+  const before = (await db('users').where({ id: ctx.userId }).first('email', 'password_hash')) as {
+    email: string | null;
+    password_hash: string;
+  };
+  const email = patch.email === undefined ? undefined : (validateEmail(patch.email) as string);
+  if (email !== undefined && email !== before.email) {
+    if (!patch.current_password || !(await checkPassword(patch.current_password, before.password_hash))) {
+      const message = patch.current_password ? 'Wrong password' : 'Current password is required';
+      throw new ValidationError(message, { current_password: message });
+    }
+    changes.email = email;
+  }
 
   if (Object.keys(changes).length) {
     await withTx(ctx, async (tx, emit) => {
@@ -33,9 +49,10 @@ export async function updateProfile(anyCtx: Ctx, patch: ProfilePatch) {
         const taken = await tx('users').where({ email: changes.email }).whereNot({ id: ctx.userId }).first('id');
         if (taken) throw new ConflictError('Email already in use');
       }
-      await tx('users').where({ id: ctx.userId }).update(changes);
+      await tx('users').where({ id: ctx.userId }).update(changes.email ? { ...changes, ...NO_PENDING_SIGN_IN } : changes);
       emit('account.changed', { userId: ctx.userId });
     });
+    if (changes.email) void tellOldAddress(ctx.userId, before.email, changes.email);
   }
 
   // As v1 answers: the user with their home tenant.

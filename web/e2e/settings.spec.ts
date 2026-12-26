@@ -387,6 +387,25 @@ test('the name saves at once, and the language changes without a reload', async 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
+test('a new e-mail asks for the password, and only then', async ({ page }) => {
+  const { sent } = await fakeAccount(page);
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Rediger profil' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Rediger profil' });
+  await expect(sheet.getByLabel('Nåværende passord')).toHaveCount(0);
+  await sheet.getByLabel('E-post').fill('ny@example.com');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet.getByText('Må fylles ut')).toBeVisible();
+  expect(sent.some((s) => s.path === '/auth/profile')).toBe(false);
+  await sheet.getByLabel('Nåværende passord').fill('mitt-passord');
+  await sheet.getByRole('button', { name: 'Lagre' }).click();
+  await expect(sheet).toBeHidden();
+  expect(sent.find((s) => s.path === '/auth/profile')?.body).toMatchObject({
+    email: 'ny@example.com',
+    current_password: 'mitt-passord'
+  });
+});
+
 test('sensitive content turns on for the chosen time', async ({ page }) => {
   const { sent } = await fakeAccount(page);
   await page.goto('/profile');

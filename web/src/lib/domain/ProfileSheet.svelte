@@ -1,6 +1,7 @@
 <!--
   Your own name and e-mail in a Sheet (Profil → Rediger). The e-mail is what you sign in with,
-  so the sheet says so; the server refuses one that someone else has.
+  so the sheet says so and asks for the password when it changes; the server refuses one that
+  someone else has.
 -->
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
@@ -29,6 +30,7 @@
   let first = $state('');
   let last = $state('');
   let email = $state('');
+  let password = $state('');
   let errors = $state<Record<string, string>>({});
   let failure = $state('');
 
@@ -37,9 +39,12 @@
     first = user.first_name;
     last = user.last_name;
     email = user.email ?? '';
+    password = '';
     errors = {};
     failure = '';
   });
+
+  const newEmail = $derived(email.trim() !== (user.email ?? ''));
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -49,9 +54,16 @@
       errors = { first_name: t('account.profile.firstNameRequired') };
       return;
     }
+    if (newEmail && !password) {
+      errors = { current_password: t('account.security.required') };
+      return;
+    }
     // The e-mail only when it changed: it is what the user signs in with.
     const patch: ProfilePatch = { first_name: first, last_name: last };
-    if (email.trim() !== (user.email ?? '')) patch.email = email;
+    if (newEmail) {
+      patch.email = email;
+      patch.current_password = password;
+    }
     save.mutate(patch, {
       onSuccess: () => {
         open = false;
@@ -62,6 +74,9 @@
           errors = { email: t('account.profile.emailTaken') };
         } else if (error instanceof ApiError && error.fields) {
           errors = fieldErrors(error);
+          if (error.fields.current_password) {
+            errors.current_password = t('account.security.wrongPassword');
+          }
         } else {
           failure = t('account.failed', { reason: errorText(error) });
         }
@@ -96,6 +111,16 @@
       hint={t('account.profile.emailHint')}
       autocomplete="email"
     />
+    {#if newEmail}
+      <Input
+        label={t('settings.currentPassword')}
+        type="password"
+        bind:value={password}
+        error={errors.current_password}
+        hint={t('account.profile.passwordHint')}
+        autocomplete="current-password"
+      />
+    {/if}
   </form>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => (open = false)}>{t('ui.cancel')}</Button>
