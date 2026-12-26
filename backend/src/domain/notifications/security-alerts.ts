@@ -12,6 +12,7 @@
 // - The words never hold a password, a token or a link with a secret: names, a token's name,
 //   a country, an address, a count. Pulse gets no personal data at all.
 import { db } from '../../db.js';
+import { addressKey } from '../../http/client-ip.ts';
 import { countryOf } from '../../platform/geoip.ts';
 import { readersSince, type Reader } from '../../platform/access-log.ts';
 import type { Check } from '../../platform/pulse.ts';
@@ -293,11 +294,20 @@ export function resetFailedLoginCounts(): void {
  * account, the system admins. At LIMITS.failedPerIp from one address, the system admins.
  */
 export async function noteFailedLogin(
-  attempt: { email: string | null; userId: number | null; tenantId: number | null; ip: string | null },
+  attempt: {
+    email: string | null;
+    userId: number | null;
+    tenantId: number | null;
+    ip: string | null;
+    /** A portal guest's sign-in: the guest, when the address has one. */
+    guestId?: number | null;
+  },
   now = new Date()
 ): Promise<void> {
   const t = now.getTime();
-  const key = attempt.email?.toLowerCase() ?? (attempt.userId ? `user:${attempt.userId}` : null);
+  // By the account when there is one: MySQL finds it by more spellings than one.
+  const owner = attempt.userId ? `user:${attempt.userId}` : attempt.guestId ? `guest:${attempt.guestId}` : null;
+  const key = owner ?? (attempt.email ? `email:${attempt.email.toLowerCase()}` : null);
   if (key) {
     const n = count(failed.account, key, t);
     if (n >= LIMITS.failedPerAccount) {
@@ -305,8 +315,8 @@ export async function noteFailedLogin(
       await raiseSecurityAlert(
         {
           kind: 'failed_logins',
-          target: attempt.userId ? `user:${attempt.userId}` : `email:${key}`,
-          tenantId: attempt.userId ? attempt.tenantId : null,
+          target: key,
+          tenantId: owner ? attempt.tenantId : null,
           params: { target, count: n },
           accountUserId: attempt.userId
         },
@@ -315,10 +325,10 @@ export async function noteFailedLogin(
     }
   }
   if (attempt.ip) {
-    const n = count(failed.ip, attempt.ip, t);
+    const n = count(failed.ip, addressKey(attempt.ip), t);
     if (n >= LIMITS.failedPerIp) {
       await raiseSecurityAlert(
-        { kind: 'failed_logins_ip', target: `ip:${attempt.ip}`, tenantId: null, params: { ip: attempt.ip, count: n } },
+        { kind: 'failed_logins_ip', target: `ip:${addressKey(attempt.ip)}`, tenantId: null, params: { ip: attempt.ip, count: n } },
         now
       );
     }

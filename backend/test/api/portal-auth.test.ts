@@ -5,7 +5,8 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { config } from '../../src/config/index.js';
-import { app, as, createFamily, db, type Family, type Member } from './helpers.ts';
+import { auditSettled } from '../../src/utils/audit.js';
+import { app, as, createFamily, db, notificationsFor, type Family, type Member } from './helpers.ts';
 
 let family: Family;
 let admin: Member;
@@ -87,6 +88,29 @@ describe('portal sign-in', () => {
     // Allowed through (no such file, so 404), and refused for the sensitive one
     expect((await request(app).get(thumb(open)).set('Cookie', media)).status).not.toBe(403);
     await request(app).get(thumb(hidden)).set('Cookie', media).expect(403);
+  });
+
+  it('takes ten wrong passwords for a guest, from any address, and then none for a while', async () => {
+    const guestEmail = `onkel-${family.tenantId}@test.local`;
+    const child = (await as(admin).post('/api/contacts').send({ first_name: 'Ida' }).expect(201)).body.contact.uuid;
+    await as(admin)
+      .post('/api/portal-admin/guests')
+      .send({ display_name: 'Onkel', email: guestEmail, password, contact_uuids: [child] })
+      .expect(201);
+    let n = 0;
+    const attempt = (word: string) =>
+      request(app)
+        .post('/api/portal/auth/login')
+        .set('X-Forwarded-For', `10.58.0.${++n}`)
+        .send({ email: guestEmail, password: word });
+    for (let i = 0; i < 9; i++) await attempt('feil').expect(401);
+    await attempt(password).expect(200);
+    for (let i = 0; i < 10; i++) await attempt('feil').expect(401);
+    await attempt(password).expect(429);
+    await auditSettled();
+    // The household's admin is told, as for a member's account
+    const alerts = await notificationsFor(admin, 'security');
+    expect(alerts.map((a) => a.title)).toContain('failed_logins');
   });
 
   it('logging out ends the session: the cookie refreshes no more', async () => {

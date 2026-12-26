@@ -269,3 +269,30 @@ export async function fetchPublicPage(raw: string, userAgent?: string): Promise<
   }
   throw new AppError('Too many redirects', 502);
 }
+
+/**
+ * Posts to an address a user gave (a browser's push service), by the same rules: public
+ * addresses only, checked on the connection, https, no redirects, the time limit. Only the
+ * status comes back; what the other server says is not read.
+ */
+export async function postPublic(raw: string, headers: http.OutgoingHttpHeaders, body: Buffer | null): Promise<number> {
+  const url = allowedUrl(raw);
+  if (url.protocol !== 'https:') throw new AppError('Invalid URL scheme', 400);
+  try {
+    return await new Promise<number>((done, fail) => {
+      const req = https.request(
+        url,
+        { method: 'POST', headers, lookup: publicLookup as never, signal: AbortSignal.timeout(TIMEOUT_MS) },
+        (res) => {
+          done(res.statusCode ?? 0);
+          res.on('error', () => {});
+          res.destroy();
+        }
+      );
+      req.on('error', fail);
+      req.end(body ?? undefined);
+    });
+  } catch (err) {
+    throw fetchError(err, 'Could not reach the push service');
+  }
+}

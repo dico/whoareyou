@@ -13,6 +13,12 @@ import { pulseJob } from './platform/health-checks.ts';
 import { createScheduler } from './platform/scheduler.ts';
 import { loadGeoDb } from './platform/geoip.ts';
 
+// Work done after an answer is sent (notifications, a log row) may fail without anyone waiting
+// for it. That is logged, and does not stop the app for everyone.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason);
+});
+
 // Pulse is told how the other jobs went (platform/pulse.ts), so it runs beside them.
 const scheduler = createScheduler([...jobs, pulseJob(jobs, () => scheduler.status())]);
 scheduler.start();

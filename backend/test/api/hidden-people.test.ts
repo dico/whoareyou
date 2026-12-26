@@ -125,6 +125,29 @@ describe('life events and reminders', () => {
   });
 });
 
+describe('counts', () => {
+  it('of a label and a group leave out people one may not see', async () => {
+    const group = (await as(ola).post('/api/companies').send({ name: 'Turlaget', type: 'club' }).expect(201)).body;
+    const uuid = (group.company ?? group).uuid as string;
+    const company = await db('companies').where({ uuid }).first('id');
+    const [label] = await db('labels').insert({ tenant_id: fam.tenantId, name: 'Tur' });
+    const people = await db('contacts').whereIn('uuid', [open, secret, delicate]).select('id');
+    for (const { id } of people) {
+      await db('contact_labels').insert({ contact_id: id, label_id: label });
+      await db('contact_companies').insert({ contact_id: id, company_id: company.id, tenant_id: fam.tenantId });
+    }
+    const counts = async (m: Member) => {
+      const labels = (await as(m).get('/api/labels').expect(200)).body.labels as { name: string; contact_count: number }[];
+      const groups = (await as(m).get('/api/companies').expect(200)).body.companies as Record<string, unknown>[];
+      const g = groups.find((c) => c.uuid === uuid)!;
+      return [Number(labels.find((l) => l.name === 'Tur')!.contact_count), g.employee_count, g.total_member_count];
+    };
+    // Ola added the private one; the sensitive one shows only in sensitive mode
+    expect(await counts(ola)).toEqual([2, 2, 2]);
+    expect(await counts(kari)).toEqual([1, 1, 1]);
+  });
+});
+
 describe('daily notifications', () => {
   it('tell the household about shared people only, and nobody about sensitive ones', async () => {
     await db('notifications').where({ tenant_id: fam.tenantId }).del();

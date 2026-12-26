@@ -8,6 +8,7 @@ import type { NotificationOverrideInput, NotificationPrefPatch, PushSubscription
 import type { Ctx } from '../../platform/ctx.ts';
 import { systemCtx } from '../../platform/ctx.ts';
 import { AppError, NotFoundError } from '../../platform/errors.ts';
+import { allowedUrl } from '../../platform/remote-image.ts';
 import { withTx } from '../../platform/tx.ts';
 import { requireMember, visibleContacts } from '../contacts/access.ts';
 import { loadCircle } from '../contacts/queries.ts';
@@ -250,6 +251,8 @@ export async function removeOverride(anyCtx: Ctx, id: number): Promise<void> {
 /** POST /api/notifications/push/subscribe: one row per user and browser. */
 export async function subscribePush(anyCtx: Ctx, input: PushSubscriptionInput, userAgent: string) {
   const ctx = requireMember(anyCtx);
+  // Refused here too, not only when something is sent: an address inside the local network.
+  allowedUrl(input.endpoint);
   const where = { user_id: ctx.userId, tenant_id: ctx.tenantId, endpoint: input.endpoint };
   const keys = { p256dh: input.keys.p256dh, auth: input.keys.auth, user_agent: userAgent.slice(0, 255) };
   return withTx(ctx, async (tx: Knex.Transaction, emit) => {

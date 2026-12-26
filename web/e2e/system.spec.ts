@@ -364,6 +364,11 @@ test('switches save at once, and e-mail is tested and saved', async ({ page }) =
   const save = page.getByRole('button', { name: 'Lagre' });
   await expect(save).toBeDisabled();
   await page.getByRole('textbox', { name: 'Server' }).fill('smtp.domeneshop.no');
+  // The saved password does not go to another server: it must be typed again
+  await save.click();
+  await expect(page.getByText('Ny server: skriv passordet på nytt').first()).toBeVisible();
+  expect(sent.map((s) => s.path)).not.toContain('/system/smtp');
+  await page.getByLabel(/^Passord/).fill('nytt-passord');
   await save.click();
   await expect(page.getByText('E-postoppsettet er lagret')).toBeVisible();
   expect(sent).toContainEqual({
@@ -374,7 +379,7 @@ test('switches save at once, and e-mail is tested and saved', async ({ page }) =
       port: 587,
       secure: false,
       user: 'whoareyou',
-      pass: '••••••••',
+      pass: 'nytt-passord',
       from: 'WhoareYou <noreply@example.com>'
     }
   });

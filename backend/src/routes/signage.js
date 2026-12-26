@@ -5,6 +5,7 @@ import { geoDbInfo } from '../platform/geoip.ts';
 import { logAuditFromReq } from '../utils/audit.js';
 import { getClientIp } from '../utils/ip.js';
 import { requireAdmin } from '../domain/auth/household.ts';
+import { nothingSensitive, notBySensitive } from '../domain/posts/access.ts';
 import { screenAllows } from '../domain/signage/access.ts';
 import {
   createScreen,
@@ -205,15 +206,7 @@ function screenPosts(screen, contactIds) {
 
   // Sensitive filter
   if (!screen.include_sensitive) {
-    query.where('posts.is_sensitive', false);
-    // Exclude posts where any tagged contact is sensitive
-    query.whereNotExists(
-      db('post_contacts')
-        .join('contacts as sc', 'post_contacts.contact_id', 'sc.id')
-        .whereRaw('post_contacts.post_id = posts.id')
-        .where('sc.tenant_id', screen.tenant_id)
-        .where('sc.is_sensitive', true),
-    );
+    query.modify(nothingSensitive);
   }
 
   // Date range
@@ -328,7 +321,10 @@ router.get('/feed/:token', async (req, res, next) => {
     const authorContactIds = [...new Set(posts.map(p => p.author_contact_id).filter(Boolean))];
     const authorMap = new Map();
     if (authorContactIds.length && screen.show_contact_name) {
-      const authors = await db('contacts').whereIn('id', authorContactIds).select('id', 'first_name');
+      const authors = await db('contacts')
+        .whereIn('id', authorContactIds)
+        .modify((q) => { if (!screen.include_sensitive) q.where('is_sensitive', false); })
+        .select('id', 'first_name');
       for (const a of authors) authorMap.set(a.id, a.first_name);
     }
     // A guest's post (family portal) without a contact of their own: the guest's display name
@@ -356,6 +352,7 @@ router.get('/feed/:token', async (req, res, next) => {
         .leftJoin('contacts as cc', 'post_comments.contact_id', 'cc.id')
         .leftJoin('portal_guests as pg', 'post_comments.portal_guest_id', 'pg.id')
         .whereIn('post_comments.post_id', postIds)
+        .modify((q) => { if (!screen.include_sensitive) q.modify(notBySensitive('cc')); })
         .orderBy('post_comments.created_at', 'desc')
         .select('post_comments.post_id', 'post_comments.body',
           db.raw('COALESCE(cc.first_name, pg.display_name) as author_first'));
@@ -426,7 +423,8 @@ function screenConfig(screen) {
 // params after named params.
 import path from 'path';
 import { config } from '../config/index.js';
-import { createReadStream, existsSync } from 'fs';
+import { existsSync } from 'fs';
+import { sendUpload } from '../utils/send-upload.js';
 
 router.get('/media/:token', async (req, res, next) => {
   try {
@@ -469,7 +467,7 @@ router.get('/media/:token', async (req, res, next) => {
 
     res.set('Content-Type', mime);
     res.set('Cache-Control', 'public, max-age=3600');
-    createReadStream(absPath).pipe(res);
+    sendUpload(res, absPath);
   } catch (err) { next(err); }
 });
 

@@ -133,7 +133,11 @@ describe('the portal pages and the contracts', () => {
       expect(uuids).not.toContain(tagging);
       expect(uuids).not.toContain(marked);
     }
-    await guest.get(`/api/portal/posts/${about}/comments`).expect(404);
+    for (const uuid of [about, tagging, marked]) {
+      await guest.get(`/api/portal/posts/${uuid}/comments`).expect(404);
+      await guest.post(`/api/portal/posts/${uuid}/reactions`).expect(404);
+      await guest.post(`/api/portal/posts/${uuid}/comments`).send({ body: 'x' }).expect(404);
+    }
   });
 
   it('a heart, a comment of their own, and a post about Ella', async () => {

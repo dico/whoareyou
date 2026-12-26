@@ -289,6 +289,15 @@ describe('e-mail', () => {
     await as(ola).put('/api/system/smtp').send({ login_notify: true }).expect(200);
     expect((await as(ola).get('/api/system/smtp')).body).toMatchObject({ configured: true, port: 587, login_notify: true });
 
+    // A new host needs the password again: the saved one is never sent to an address just typed
+    for (const pass of [MAIL_PASSWORD_MASK, '', undefined]) {
+      const refused = await as(ola).put('/api/system/smtp').send({ ...got, host: 'smtp.evil.example', pass }).expect(400);
+      expect(refused.body.fields).toHaveProperty('pass');
+    }
+    expect(await getSetting('smtp_host')).toBe('smtp.example.com');
+    await as(ola).put('/api/system/smtp').send({ ...got, host: 'smtp2.example.com', pass: 'ny' }).expect(200);
+    expect(await getSetting('smtp_pass')).toBe('ny');
+
     const cleared = await as(ola).put('/api/system/smtp').send({ host: '' }).expect(200);
     expect(cleared.body.configured).toBe(false);
     expect((await as(ola).get('/api/system/smtp')).body).toMatchObject({ configured: false, pass: '' });

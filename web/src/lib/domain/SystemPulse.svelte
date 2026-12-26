@@ -1,7 +1,8 @@
 <!--
   Systemadministrasjon → Overvåking: where the app reports how it is doing (Pulse's «App
   events», backend platform/pulse.ts), a test message, and what the app checks right now.
-  The key is never sent to the page: empty keeps the saved one. When the server sets it
+  The key is never sent to the page: empty keeps the saved one, except with a new address,
+  which needs it typed again. When the server sets it
   (PULSE_EVENTS_URL / PULSE_EVENTS_KEY), the fields are read-only.
 -->
 <script lang="ts">
@@ -59,12 +60,19 @@
   const time = (iso: string) =>
     new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+  // The saved key goes only to the address it was typed for (the server refuses it too)
+  const keyAgain = $derived(
+    !!pulse.data?.key && url.trim().toLowerCase() !== pulse.data.url.toLowerCase()
+  );
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
     failure = '';
     tested = null;
     urlError = /^https?:\/\/\S+$/.test(url.trim()) ? '' : t('system.pulse.urlRequired');
-    keyError = key.trim() || pulse.data?.key ? '' : t('system.pulse.keyRequired');
+    keyError = '';
+    if (!key.trim() && keyAgain) keyError = t('system.pulse.keyAgain');
+    else if (!key.trim() && !pulse.data?.key) keyError = t('system.pulse.keyRequired');
     if (urlError || keyError) return;
     save.mutate(
       { url: url.trim(), key: key.trim() || MAIL_PASSWORD_MASK },
@@ -149,7 +157,9 @@
           bind:value={key}
           error={keyError || undefined}
           placeholder={pulse.data.key ? MAIL_PASSWORD_MASK : 'pae_…'}
-          hint={pulse.data.key ? t('system.pulse.keyKept') : undefined}
+          hint={pulse.data.key
+            ? t(keyAgain ? 'system.pulse.keyAgain' : 'system.pulse.keyKept')
+            : undefined}
           autocomplete="new-password"
         />
       {/if}

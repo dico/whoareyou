@@ -46,7 +46,7 @@ All export activity is logged in `export_log` table:
 - Status values: started → ready → downloaded (or failed)
 - Records: user, IP address, country (`countryCodeOf`, [security-network.md](security-network.md#country-lookups)), type, encryption status, file size
 - Visible to admins (audit trail)
-- Auto-cleanup of temp files older than 1 hour
+- Temp files older than 1 hour are removed by the job `exports.cleanup`, every 30 minutes
 
 ## ZIP Structure
 

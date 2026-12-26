@@ -55,3 +55,18 @@ export function trustProxy(trustedProxies = ''): (address: string, hop: number) 
   const outer = entries.length ? blockList(entries, 'TRUSTED_PROXIES') : blockList(PRIVATE, 'private');
   return (address, hop) => (hop === 0 ? contains(loopback, address) : hop === 1 && contains(outer, address));
 }
+
+/**
+ * What the rate limits count an address by. One customer gets a whole IPv6 /64 and can use a
+ * new address in it for every request, so an IPv6 address counts as its /64.
+ */
+export function addressKey(ip: string | undefined): string {
+  const bare = (ip ?? '').replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '').replace(/%.*$/, '');
+  if (net.isIP(bare) !== 6) return bare || 'unknown';
+  // The URL parser writes every IPv6 address the same way: lower case, hex groups, one «::»
+  const [head = '', tail] = new URL(`http://[${bare}]`).hostname.slice(1, -1).split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill('0'), ...right];
+  return `${groups.slice(0, 4).join(':')}::/64`;
+}

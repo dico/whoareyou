@@ -116,6 +116,8 @@ afterAll(async () => {
 
 describe('Infoskjerm', () => {
   let screen: SignageScreen;
+  const mediaOf = (rel: string) =>
+    request(app).get(`/api/signage/media/${encodeURIComponent(screen.token ?? '')}?path=${encodeURIComponent(rel)}`);
 
   it('makes a screen from the contract’s input, with its link, and tells open screens', async () => {
     const events = await eventsOf(async () => {
@@ -185,8 +187,6 @@ describe('Infoskjerm', () => {
   });
 
   it('gives only pictures its own feed can show (404 for any other file, even one on disk)', async () => {
-    const mediaOf = (rel: string) =>
-      request(app).get(`/api/signage/media/${encodeURIComponent(screen.token ?? '')}?path=${encodeURIComponent(rel)}`);
     /** A post by `who` with a file (on disk too); returns the file's path under uploads. */
     async function postWithFile(who: Member, body: Record<string, unknown>, name: string, type = 'image/webp') {
       const res = await as(who).post('/api/posts').send(body).expect(201);
@@ -248,6 +248,60 @@ describe('Infoskjerm', () => {
     await fs.mkdir(path.dirname(path.join(config.uploads.dir, loose)), { recursive: true });
     await fs.writeFile(path.join(config.uploads.dir, loose), 'webp');
     await mediaOf(loose).expect(404);
+  });
+
+  it('shows no post with a sensitive person in it, and no comment by one', async () => {
+    const person = async (first_name: string) =>
+      (await as(ola).post('/api/contacts').send({ first_name }).expect(201)).body.contact.uuid as string;
+    const hidden = await person('Skjermet');
+    const post = async (body: string, fields: object) => {
+      const uuid = (
+        await as(ola).post('/api/posts').send({ body, visibility: 'shared', post_date: '2026-04-01', ...fields }).expect(201)
+      ).body.post.uuid as string;
+      const row = await db('posts').where({ uuid }).first('id', 'tenant_id');
+      const file = `posts/${uuid}/bilde.webp`;
+      await db('post_media').insert({
+        post_id: row.id,
+        tenant_id: row.tenant_id,
+        file_path: `/uploads/${file}`,
+        thumbnail_path: `/uploads/${file}`,
+        file_type: 'image/webp',
+        file_size: 4,
+        sort_order: 1
+      });
+      await fs.mkdir(path.dirname(path.join(config.uploads.dir, file)), { recursive: true });
+      await fs.writeFile(path.join(config.uploads.dir, file), 'webp');
+      return { uuid, file, id: row.id as number };
+    };
+    // About the sensitive one with Ella tagged, and the other way round
+    const about = await post('Om den skjermede', { about_contact_uuid: hidden, contact_uuids: [ella] });
+    const tagging = await post('Ella og den skjermede', { about_contact_uuid: ella, contact_uuids: [hidden] });
+    const plain = await post('Bare Ella', { about_contact_uuid: ella });
+    const by = await db('contacts').where({ uuid: hidden }).first('id');
+    await db('post_comments').insert({ post_id: plain.id, tenant_id: tenantId, contact_id: by.id, user_id: ola.id, body: 'fra den skjermede' });
+    const feed = async () => strictFeed.parse((await feedOf(screen.token ?? '').expect(200)).body).posts;
+    const bodies = async () => (await feed()).map((p) => p.body);
+    expect(await bodies()).toEqual(expect.arrayContaining(['Om den skjermede', 'Ella og den skjermede', 'Bare Ella']));
+    await mediaOf(about.file).expect(200);
+
+    await db('contacts').where({ uuid: hidden }).update({ is_sensitive: true });
+    expect(await bodies()).toContain('Bare Ella');
+    expect(JSON.stringify(await feed())).not.toMatch(/den skjermede/);
+    await mediaOf(about.file).expect(404);
+    await mediaOf(tagging.file).expect(404);
+    await mediaOf(plain.file).expect(200);
+    await db('posts').whereIn('uuid', [about.uuid, tagging.uuid, plain.uuid]).del();
+  });
+
+  it('answers 404 for a picture that cannot be read, and goes on', async () => {
+    const row = await db('post_media').where('file_path', 'like', '%/ski.webp').orderBy('id', 'desc').first('file_path');
+    const file = (row.file_path as string).replace('/uploads/', '');
+    // A folder where the file should be: opening it fails after the checks
+    await fs.rm(path.join(config.uploads.dir, file), { recursive: true, force: true });
+    await fs.mkdir(path.join(config.uploads.dir, file), { recursive: true });
+    await mediaOf(file).expect(404);
+    await fs.rm(path.join(config.uploads.dir, file), { recursive: true, force: true });
+    await feedOf(screen.token ?? '').expect(200);
   });
 
   it('stops showing when turned off or given a new link', async () => {

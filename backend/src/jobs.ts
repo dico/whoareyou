@@ -7,6 +7,7 @@ import { updateGeoDb } from './platform/geoip.ts';
 import { cleanAccessLog } from './platform/access-log.ts';
 import type { Job } from './platform/scheduler.ts';
 import { generateNotificationsForTenant } from './services/notification-generate.js';
+import { cleanupOldExports } from './routes/export.js';
 import { cleanExpiredSessions } from './utils/session.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -17,6 +18,16 @@ export const jobs: readonly Job[] = [
     everyMs: config.session.cleanupIntervalMs,
     run: async () => {
       await cleanExpiredSessions();
+    }
+  },
+  {
+    // A full export nobody downloaded, or left by a restart: the file holds the whole
+    // household, unencrypted when no password is set. Gone within an hour and a half.
+    name: 'exports.cleanup',
+    everyMs: HOUR / 2,
+    quiet: true,
+    run: async () => {
+      cleanupOldExports();
     }
   },
   {

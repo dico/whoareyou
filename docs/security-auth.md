@@ -80,7 +80,7 @@ Innstillinger → Sikkerhet → Innlogginger shows the user's own sign-ins and f
 
 ## Two-factor authentication
 
-- **Setup:** TOTP with a QR code, plus 8 backup codes (SHA-256 hashed, single use).
+- **Setup:** TOTP with a QR code, plus 8 backup codes (SHA-256 hashed, single use: the row is locked while one is taken off).
 - **When it is required:** for logins from outside the trusted networks, when the household has trusted ranges. Users without TOTP get an e-mail code instead (below).
 - **Turning it off** needs the password, and `POST /api/auth/2fa/disable` is behind the login rate limit.
 - **Lockout.** After 5 wrong codes (backup codes included), `/2fa/verify` answers 429 for that account for 15 minutes. A right code clears the count (`utils/totp-guard.js`).
@@ -96,6 +96,8 @@ The fallback second factor for users without TOTP, logging in from outside the t
 - **Limits:**
   - 5 wrong guesses per code, then the password is needed again.
   - 3 sends per login, with 30 s between sends.
+  - Per account, whatever login they belong to: 10 guesses in 15 minutes and 10 codes sent in an hour, then 429. In memory (`utils/attempt-guard.js`).
+  - A guess is counted before it is compared, and the code is used up by the one that is let in.
 - **Audit:** `login.success` with `method: 'password+email_code'`, or `login.fail` with `reason: 'bad_email_code'`.
 - **Accepted as weaker than TOTP:** mailbox plus password gets in. After login the user is offered a passkey.
 
@@ -103,7 +105,7 @@ The fallback second factor for users without TOTP, logging in from outside the t
 
 - **Basics.** Login without a password, and no 2FA step after it. Requires HTTPS.
 - **Registering.** Add one in Innstillinger → Sikkerhet, or from the offer after a password login. Adding and removing are audited (`passkey.register`, `passkey.remove`, with the name).
-- **Challenges** are kept in memory for five minutes (`http/challenge-store.ts`), at most 10 000. `/passkey/login-options` needs no login and is under the general API limit.
+- **Challenges** are kept in memory for five minutes (`http/challenge-store.ts`), at most 10 000. `/passkey/login-options` needs no login and is under the general API limit. It answers the same for everyone and reads no e-mail address, so it doesn't tell who has an account; the browser offers the passkeys it has.
 - **The offer after login** (`web/src/lib/domain/SignIn.svelte`, `passkey-offer.ts`, `lib/api/passkey.ts`): «Logg inn raskere på denne enheten?» with «Lag passnøkkel» and «Ikke nå».
   - **When it shows:** only when the device has a built-in unlock (`isUserVerifyingPlatformAuthenticatorAvailable()`), no passkey is known in this browser, and no «Ikke nå» is waiting.
   - **«Ikke nå»** waits 30 days. It is stored in localStorage per user (`passkey.<uuid>.offer`, and the credential in `passkey.<uuid>.credential`); nothing is stored on the server.
@@ -189,7 +191,7 @@ Only for users with `users.is_system_admin`, and never through an API token.
   - Delete with the system admin's own password. The admin's home household and the current one can't be deleted. Its rows in `audit_log` stay, with the account's e-mail and the household's name written into `details` first ([security.md](security.md#audit-log)).
   - Audited as `system.tenant.create`, `system.password.reset` and `system.tenant.delete`.
 - **Settings:** open registration (API only), «Glemt passordet?» and the family portal (`system.settings.update`).
-- **E-mail (SMTP).** The password is never sent back (a mask). Sending the mask, or nothing, keeps it, and `host: ''` clears SMTP (`system.smtp.update`).
+- **E-mail (SMTP).** The password is never sent back (a mask). Sending the mask, or nothing, keeps it, and `host: ''` clears SMTP (`system.smtp.update`). A new host needs the password again (400 with the field), so the saved one is never sent to an address someone just typed; the same goes for Pulse's key when its address changes.
 - **Who may reach the app:** see [security-network.md](security-network.md#ip-and-country-whitelists).
 
 ## API tokens (AI agents)
@@ -226,7 +228,7 @@ When something happens that an attacker would do (checklist S-08) or that looks 
 | `new_country` | A sign-in (`login.success`) from a country the account has not signed in from before. Not for the local network, an unknown country or an account's first sign-in; earlier sign-ins on the local network count as the home countries (the country whitelist, else Norway) | The household's admins and the account |
 | `large_export` | An export file downloaded (`export.download`); every export holds the whole household | The household's admins |
 | `many_reads` | An account, an AI key or a portal guest made over 1,000 successful reads (GET) in an hour, counted in the access log (`readersSince`, [security.md](security.md#access-log)) by the `security.reads` job every 10 minutes. A key's calls count for the key, not again for its owner | The household's admins, and the account (for a key, its owner) |
-| `failed_logins` | 10 failed sign-ins against one e-mail address in an hour (`login.fail`; the same 10 lock the password, `utils/login-guard.js`) | The household's admins and the account; with no account, the system admins |
+| `failed_logins` | 10 failed sign-ins against one account in an hour (`login.fail`, or `portal.login_fail` for a portal guest; the same 10 lock the password, `utils/login-guard.js`) | The household's admins and the account; with no account, the system admins |
 | `failed_logins_ip` | 20 failed sign-ins from one IP address in an hour | The system admins |
 | `login_limited` | The sign-in rate limit starts refusing an address (`http/rate-watch.ts` `onRefusalStart`) | The system admins |
 

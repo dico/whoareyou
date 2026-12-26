@@ -4,6 +4,7 @@ import { AppError } from '../utils/errors.js';
 import { filterVisibleContacts } from '../utils/visibility.js';
 import { filterSensitiveContacts } from '../utils/sensitive.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
+import { visibleContacts } from '../domain/contacts/access.ts';
 import { requirePermission } from '../domain/auth/permissions.ts';
 
 const router = Router();
@@ -41,7 +42,13 @@ router.get('/', async (req, res, next) => {
     const labels = await query
       .select(
         'labels.id', 'labels.name', 'labels.color', 'labels.category',
-        db.raw('(SELECT COUNT(*) FROM contact_labels WHERE contact_labels.label_id = labels.id) as contact_count')
+        // Only people the caller may see: a count must not tell of someone hidden from them
+        db('contact_labels')
+          .join('contacts', 'contacts.id', 'contact_labels.contact_id')
+          .whereRaw('contact_labels.label_id = labels.id')
+          .modify(visibleContacts(ctxFromRequest(req)))
+          .count('*')
+          .as('contact_count')
       )
       .orderBy('labels.name');
 

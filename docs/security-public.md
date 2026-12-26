@@ -35,6 +35,7 @@ A token-based, read-only display for a TV (`/signage/<token>`), allowed in frame
   - A refused request gets the same 404 as an unknown token, so it learns nothing. A refused feed is logged as `signage.blocked` (the household, `details.reason`); a refused picture is not, as a screen asks for one per picture.
   - The system whitelist applies first, to every request.
 - **Data.** The feed returns only posts that match the screen's people, visibility, sensitive filter (default: exclude) and days back.
+  - **Excluding what is sensitive** (`nothingSensitive` in `domain/posts/access.ts`, the portal's rule too) leaves out sensitive posts, and posts about or tagging a sensitive person, whoever else is in them. Names, comments and hearts of a sensitive person are left out as well.
   - It contains only the configured fields, image paths, reaction counts and the last 3 comments. No UUIDs or user ids.
   - Sent with `Cache-Control: private`.
 - **Media** (`/api/signage/media/<token>?path=`) serves only the `file_path` or `thumbnail_path` of an image on a post that passes the screen's filters (`screenPosts` in `routes/signage.js`, the same query as the feed). Everything else answers 404, even existing files.
@@ -60,7 +61,7 @@ The data and `/api/portal-admin` stay. Architecture: [portal.md](portal.md).
   - Files: the cookie `way_portal_media` (`Path=/uploads`, 12 hours, set with every access token) holds a JWT with `purpose: 'portal-media'`. `portalAuthenticate` refuses it, and `portalAuthenticateMedia` checks the guest, the session and the people on every file. `?token=` is never read.
   - A wrong e-mail takes as long as a wrong password (a dummy bcrypt compare), and a guest made for a share link (no password) cannot sign in with one.
 - **Access:**
-  - Every portal query filters by `contactIds`, and only `shared`, non-sensitive posts.
+  - Every portal query filters by `contactIds`, and only `shared` posts with nothing sensitive in them (`guestSafePosts` in `domain/posts/access.ts`): reading, hearts, comments and files alike.
   - Tagged and subject contacts are filtered to the accessible ones.
   - Media is checked against `contactIds`. A product's picture only for a wish the guest sees on Ønskelister.
 - **Rights per guest** (`can_post`, `see_wishlists`, `edit_own_wishes`, `see_tree`; [portal.md](portal.md#rights-per-guest)): read from the database on every request in `domain/portal/access.ts`, and checked by the service that does the work, so what is off answers 403 whatever the page shows.
@@ -70,7 +71,7 @@ The data and `/api/portal-admin` stay. Architecture: [portal.md](portal.md).
 - **Share links:** 48 random bytes (SHA-256), with a set expiry (30 d, 90 d, 1 year, never). They are revocable, and each use creates a fresh ephemeral guest session.
 - **Switches:** `system_settings.portal_enabled` (system admin) and `tenants.portal_enabled` (household admin), both checked on every request.
 - **Sessions** are visible to admins and revocable. Deactivating a guest revokes all of their sessions.
-- **Rate limits:** 200 / 15 min for the API, 20 / 15 min for login.
+- **Rate limits:** 200 / 15 min for the API, 20 / 15 min for login, and the app's lock per account after 10 wrong passwords, with the same security alert ([security-network.md](security-network.md#rate-limits)).
 - **Accepted:** 365-day sessions (made for grandparents; admins can revoke).
 
 ## Web Push
@@ -78,5 +79,6 @@ The data and `/api/portal-admin` stay. Architecture: [portal.md](portal.md).
 - **VAPID keys** are generated on first use and stored in `system_settings`. The private key is never exposed.
 - **Subscriptions** are per user and endpoint (`push_subscriptions`). The payloads are encrypted end-to-end with the subscription's keys (`p256dh`, `auth`).
 - **Expired subscriptions** (the push service answers 404 or 410) are deleted on the next send.
+- **The address is the browser's word,** so it is called by the rules for any address a user gives: https, public addresses only, 10 s ([security-network.md](security-network.md#fetching-remote-pages-and-pictures-ssrf)).
 - **Unsubscribing** is limited to the current user's own rows.
 - **Sending:** `sendPushToUser(userId, tenantId, …)` filters on both. Payloads are built on the server from the notification row, through the same renderer as the bell.

@@ -8,6 +8,7 @@ import { db } from '../db.js';
 import { AppError } from '../utils/errors.js';
 import { processImage, extractImageMetadata } from '../services/image.js';
 import { config } from '../config/index.js';
+import { checkZipSize } from '../utils/zip-limits.js';
 import { asSource, ctxFromRequest } from '../platform/ctx.ts';
 import { markMentioned } from '../domain/contacts/service.ts';
 import { visibleContacts } from '../domain/contacts/access.ts';
@@ -63,6 +64,7 @@ router.post('/momentgarden', uploadZip.single('zip'), async (req, res, next) => 
     // Extract ZIP
     const zip = new AdmZip(req.file.path);
     const entries = zip.getEntries();
+    checkZipSize(entries);
 
     // Find captions.txt
     const captionsEntry = entries.find(e => e.entryName.endsWith('captions.txt'));

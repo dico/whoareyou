@@ -14,7 +14,7 @@ Import photos, videos, and captions from MomentGarden (Minnehagen) ZIP exports.
 
 ### Import Flow (v1's page)
 1. Select target contact (inline search with contact chips)
-2. Upload ZIP file (one at a time, up to 1GB)
+2. Upload ZIP file (one at a time, up to 1 GB, and at most 20,000 files, 500 MB per file and 4 GB in all when unpacked: `utils/zip-limits.js`)
 3. Preview: client-side parsing of `captions.txt` via JSZip
 4. Server processes: sharp for images, as-is for videos
 5. Duplicate detection via `original_name` in `post_media`

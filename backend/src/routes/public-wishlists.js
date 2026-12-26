@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import crypto from 'crypto';
 import path from 'path';
-import { createReadStream, existsSync } from 'fs';
+import { existsSync } from 'fs';
 import { db } from '../db.js';
 import { config } from '../config/index.js';
+import { sendUpload } from '../utils/send-upload.js';
 
 // Public, token-based wishlist view (no auth). Mounted at /api/public/wishlists.
 // A share (wishlist_shares) covers one or more contacts; each contact shows
@@ -127,7 +128,7 @@ router.get('/:token/image', async (req, res, next) => {
     const mimeTypes = { '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif' };
     res.set('Content-Type', mimeTypes[path.extname(absPath).toLowerCase()] || 'application/octet-stream');
     res.set('Cache-Control', 'public, max-age=3600');
-    createReadStream(absPath).pipe(res);
+    sendUpload(res, absPath);
   } catch (err) { next(err); }
 });
 

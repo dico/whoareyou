@@ -60,8 +60,13 @@ All in `backend/src/app.js`. A refusal is logged as `[rate-limit] <limiter>: ref
 
 - **The whole API:** 5000 requests / 15 min **per login** (the verified access token, otherwise the IP), `/api/auth` included. It is per login so one looping client can't lock the whole household out.
 - **Login routes:** 20 / 15 min per IP. That covers login, register, 2FA, forgot and reset password, invite, the invitation routes, `/2fa/disable` and `/change-password`.
-- **Passwords per address:** after 10 wrong passwords for one e-mail address, `/login` answers 429 for that address for 15 minutes, from any IP, even with the right password (`utils/login-guard.js`). Addresses without an account count the same, so the 429 doesn't tell whether an account exists. Passkeys still work. Audited as `login.fail` with `reason: 'locked'`.
+- **Passwords per account:** after 10 wrong passwords for one account, `/login` answers 429 for it for 15 minutes, from any IP, even with the right password (`utils/login-guard.js`). Passkeys still work. Audited as `login.fail` with `reason: 'locked'`.
+  - Counted by the account's id, since MySQL finds one account by several spellings («kåri@», «kari@»). An address without an account counts the same way, by its letters without accents, so the 429 doesn't tell whether an account exists.
+  - A try is counted before the password is checked, so tries at the same time all count.
+  - The family portal's `/auth/login` has the same lock per guest.
 - **TOTP codes** also have a per-account lockout ([security-auth.md](security-auth.md#two-factor-authentication)).
+- **E-mail codes** have limits per account too ([security-auth.md](security-auth.md#e-mail-login-code)).
+- **An IPv6 address counts as its /64** (`addressKey` in `http/client-ip.ts`), since one customer has all of it.
 - **Export:** 10 / hour.
 - **Portal API:** 200 / 15 min; portal login 20 / 15 min.
 - **Signage:** feed 60 / min and media 600 / min per IP, instead of the API limit.
@@ -110,7 +115,7 @@ nginx sends these with the app's pages (`nginx.v2.conf`, and `nginx.v2-dev.conf`
   | Folder | Rule |
   | --- | --- |
   | `contacts/` | The contact is in the household |
-  | `posts/` | The post is visible to the caller |
+  | `posts/` | The post is visible to the caller; for a portal guest also nothing sensitive (`guestSafePosts`) |
   | `products/` | The gift product is in the household |
   | `books/` | The book's owner only; never portal guests |
   | `gifts/` | The gift is visible to the caller through `visibleOrders`, so a surprise's photo isn't served to its recipient; never portal guests |
@@ -125,7 +130,7 @@ nginx sends these with the app's pages (`nginx.v2.conf`, and `nginx.v2-dev.conf`
 
 ## Fetching remote pages and pictures (SSRF)
 
-The link preview (`GET /api/posts/link-preview`), the shop page reader (`GET /api/gifts/products/scrape`) and remote pictures (`GET /api/media/remote-image`) fetch external URLs. All of them go through `platform/remote-image.ts` (`fetchPublicPage`, `fetchRemoteImage`).
+The link preview (`GET /api/posts/link-preview`), the shop page reader (`GET /api/gifts/products/scrape`) and remote pictures (`GET /api/media/remote-image`) fetch external URLs, and Web Push posts to the address the browser gave. All of them go through `platform/remote-image.ts` (`fetchPublicPage`, `fetchRemoteImage`, `postPublic`).
 
 - **What may be fetched:**
   - Only http(s) on ports 80 and 443, with no user:password.
@@ -136,8 +141,9 @@ The link preview (`GET /api/posts/link-preview`), the shop page reader (`GET /ap
 - **Redirects** are followed by hand (at most 4), each checked again.
 - **Limits:** a page up to 1 MB, a picture up to 10 MB; 10 s in all.
 - **Pictures** must be jpeg, png, gif, webp or avif, judged by their content. They are answered with `nosniff` and a closed CSP.
+- **Web Push** (`postPublic`): https only, no redirects, and only the status is read. A refused address is a 400 when the device subscribes, and is checked again on every send.
 - **Failures:** a refused address answers 400. Other failures give an empty result, and Cloudflare or captcha pages are discarded.
-- **Tests** (`backend/test/api/scrape-ssrf.test.ts`) replace DNS and the HTTP client.
+- **Tests** (`backend/test/api/scrape-ssrf.test.ts`, `push-address.test.ts`) replace DNS and the HTTP client.
 
 ## Links from users
 

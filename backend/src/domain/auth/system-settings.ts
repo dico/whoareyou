@@ -92,8 +92,22 @@ export async function mailSettings(ctx: Ctx): Promise<MailSettings> {
 }
 
 /**
+ * A saved secret goes only to the server it was typed for. When the address changes, it must be
+ * typed again: otherwise the next message, or the test, would hand it to the new address.
+ */
+function requireSecretAgain(field: string, before: string, after: string, saved: string, sent: string | undefined): void {
+  if (!saved || before.trim().toLowerCase() === after.trim().toLowerCase()) return;
+  if (sent && sent !== MAIL_PASSWORD_MASK) return;
+  const message = 'Required again when the address changes';
+  throw new ValidationError(message, { [field]: message });
+}
+
+const setting = async (key: string) => ((await getSetting(key, '')) as string | null) ?? '';
+
+/**
  * PUT /api/system/smtp. An empty host clears SMTP; a host left out changes only the rest
- * (login_notify alone). The password is kept unless a new one is sent.
+ * (login_notify alone). The password is kept unless a new one is sent, and must be sent again
+ * with a new host.
  */
 export async function saveMailSettings(ctx: Ctx, input: MailSettingsInput): Promise<MailSaved> {
   await requireSystemAdmin(ctx);
@@ -103,6 +117,7 @@ export async function saveMailSettings(ctx: Ctx, input: MailSettingsInput): Prom
     return { configured: false, message: 'SMTP configuration cleared' };
   }
   if (input.host !== undefined) {
+    requireSecretAgain('pass', await setting('smtp_host'), input.host, await setting('smtp_pass'), input.pass);
     resetMailHealth();
     await setSetting('smtp_host', input.host);
     await setSetting('smtp_port', String(input.port ?? 587));
@@ -143,11 +158,14 @@ export async function pulseSettings(ctx: Ctx): Promise<PulseSettings> {
   };
 }
 
-/** PUT /api/system/pulse. Not while the server sets it (PULSE_EVENTS_URL / _KEY). */
+/** PUT /api/system/pulse. Not while the server sets it (PULSE_EVENTS_URL / _KEY). A new address needs the key again. */
 export async function savePulseSettings(ctx: Ctx, input: PulseSettingsInput): Promise<PulseSettings> {
   await requireSystemAdmin(ctx);
   const before = await pulseConfig();
   if (before?.from === 'env') throw new AppError('Pulse is set up by the server', 409);
+  if (input.url !== '') {
+    requireSecretAgain('key', await setting(PULSE_URL_SETTING), input.url, await setting(PULSE_KEY_SETTING), input.key);
+  }
   if (input.url === '' && before) await retireChecks(before, await checksNow());
   await setSetting(PULSE_URL_SETTING, input.url);
   if (input.url === '') await setSetting(PULSE_KEY_SETTING, '');

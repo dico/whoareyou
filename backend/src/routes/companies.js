@@ -9,6 +9,7 @@ import { filterVisibleContacts } from '../utils/visibility.js';
 import { filterSensitiveContacts } from '../utils/sensitive.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
+import { visibleContacts } from '../domain/contacts/access.ts';
 import { requirePermission } from '../domain/auth/permissions.ts';
 import { GroupFromLabel, GroupInput, GroupPatch, GroupPhotoInput, MemberInput, MemberPatch } from '../contracts.ts';
 import {
@@ -79,7 +80,6 @@ router.get('/', async (req, res, next) => {
         'companies.website', 'companies.phone', 'companies.email', 'companies.logo_path',
         'companies.type', 'companies.description', 'companies.parent_id',
         'companies.latitude', 'companies.longitude',
-        db.raw('(SELECT COUNT(*) FROM contact_companies cc WHERE cc.company_id = companies.id AND cc.end_date IS NULL) as employee_count'),
         db.raw('(SELECT p.name FROM companies p WHERE p.id = companies.parent_id) as parent_name'),
         db.raw('(SELECT p.uuid FROM companies p WHERE p.id = companies.parent_id) as parent_uuid')
       )
@@ -88,22 +88,26 @@ router.get('/', async (req, res, next) => {
     // Hierarchy info: subgroup count, members incl. subgroups, and the path
     // ("Åsly skole › 9. trinn") so search hits show where they belong.
     const tree = await loadGroupTree(req.tenantId);
+    // Only people the caller may see: a count must not tell of someone hidden from them
     const links = await db('contact_companies')
-      .where({ tenant_id: req.tenantId }).whereNull('end_date')
-      .select('company_id', 'contact_id');
+      .join('contacts', 'contacts.id', 'contact_companies.contact_id')
+      .where('contact_companies.tenant_id', req.tenantId).whereNull('contact_companies.end_date')
+      .modify(visibleContacts(ctxFromRequest(req)))
+      .select('contact_companies.company_id', 'contact_companies.contact_id');
     const contactsByGroup = new Map();
     for (const l of links) {
       if (!contactsByGroup.has(l.company_id)) contactsByGroup.set(l.company_id, new Set());
       contactsByGroup.get(l.company_id).add(l.contact_id);
     }
     for (const c of companies) {
+      c.employee_count = contactsByGroup.get(c.id)?.size ?? 0;
       c.subgroup_count = (tree.childrenOf.get(c.id) || []).length;
       if (c.subgroup_count) {
         const all = new Set();
         for (const id of descendantIds(tree, c.id)) for (const cid of contactsByGroup.get(id) || []) all.add(cid);
         c.total_member_count = all.size;
       } else {
-        c.total_member_count = Number(c.employee_count) || 0;
+        c.total_member_count = c.employee_count;
       }
       c.path = ancestorPath(tree, c.id).map(a => a.name);
     }

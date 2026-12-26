@@ -7,6 +7,7 @@ import { filterVisiblePosts } from '../utils/visibility.js';
 import { ctxFromRequest } from '../platform/ctx.ts';
 import { selfContactId, visibleOrders } from '../domain/gifts/access.ts';
 import { guestMaySeeProduct } from '../domain/gifts/queries.ts';
+import { guestSafePosts } from '../domain/posts/access.ts';
 
 const TABLE = {
   contacts: 'contacts',
@@ -70,8 +71,9 @@ export async function uploadsAccess(req, res, next) {
       if (!visible) return denied(res);
     }
     if (req.portal && type === 'posts') {
-      // Portal guests only ever see shared, non-sensitive, non-deleted posts
-      if (record.visibility !== 'shared' || record.is_sensitive || record.deleted_at) return denied(res);
+      // The same posts as in the portal's feed: shared, not deleted, nobody sensitive in them
+      const safe = await db('posts').where('posts.id', record.id).whereNull('posts.deleted_at').modify(guestSafePosts).first('posts.id');
+      if (!safe) return denied(res);
       const postContact = record.contact_id;
       const tagged = await db('post_contacts')
         .where({ post_id: record.id })

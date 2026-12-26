@@ -79,8 +79,8 @@ async function encryptionPassword(tenantId) {
 // In-memory job tracker (short-lived, cleaned up automatically)
 const exportJobs = new Map();
 
-// Cleanup old temp files (> 1 hour)
-function cleanupOldExports() {
+/** Removes export files older than an hour. Also a timed job (jobs.ts): the file holds everything. */
+export function cleanupOldExports() {
   const tempDir = path.join(config.uploads?.dir || '/app/uploads', 'temp');
   if (!fs.existsSync(tempDir)) return;
   const now = Date.now();

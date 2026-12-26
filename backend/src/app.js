@@ -94,7 +94,7 @@ import {
 } from './http/routes/photos.ts';
 import { extensionInfoRoute, extensionZipRoute } from './http/routes/extension.ts';
 import { EXTENSION_ZIP_NAME } from './platform/extension-package.ts';
-import { trustProxy } from './http/client-ip.ts';
+import { addressKey, trustProxy } from './http/client-ip.ts';
 import { limitKey, limitStatus, refusedHandler } from './http/rate-watch.ts';
 import { startSubscribers } from './events/subscribers/index.ts';
 import { v1Bridge } from './events/v1-bridge.ts';
@@ -129,7 +129,7 @@ app.use(express.json());
 
 // Who a limit refuses is written to the log and shows in GET /api/health/limits
 // (http/rate-watch.ts). The strict limits count by address.
-const byAddress = (req) => `ip:${req.ip}`;
+const byAddress = (req) => `ip:${addressKey(req.ip)}`;
 
 // Rate limiting on login/register only (strict)
 const loginLimiter = rateLimit({
@@ -137,6 +137,7 @@ const loginLimiter = rateLimit({
   max: 20,
   message: { error: 'Too many attempts, try again later' },
   validate: { xForwardedForHeader: false },
+  keyGenerator: byAddress,
   handler: refusedHandler('login', byAddress),
 });
 
@@ -165,6 +166,7 @@ const portalLimiter = rateLimit({
   max: 200,
   message: { error: 'Too many requests, try again later' },
   validate: { xForwardedForHeader: false },
+  keyGenerator: byAddress,
   handler: refusedHandler('portal', byAddress),
 });
 
@@ -327,8 +329,8 @@ app.use('/api/portal-admin', authenticate, tenantScope, portalAdminRoutes);
 // Signage rate limiters — public token-based endpoints, no auth. /feed is
 // polled infrequently; /media serves one request per image (pool of ~30
 // images per screen, plus rotation), so it needs a much higher budget.
-const signageFeedLimiter = rateLimit({ windowMs: 60 * 1000, max: 60 });
-const signageMediaLimiter = rateLimit({ windowMs: 60 * 1000, max: 600 });
+const signageFeedLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, keyGenerator: byAddress });
+const signageMediaLimiter = rateLimit({ windowMs: 60 * 1000, max: 600, keyGenerator: byAddress });
 const signageFeedPath = /^\/feed\/[^/]+$/;
 const signageMediaPath = /^\/media\/[^/]+$/;
 app.use('/api/signage', (req, res, next) => {
@@ -341,12 +343,12 @@ app.use('/api/signage', (req, res, next) => {
 }, signageRoutes);
 // Public wishlist share links — token-based, no auth. Image requests are one
 // per item, so the budget allows a full list plus a few reloads per minute.
-const publicWishlistLimiter = rateLimit({ windowMs: 60 * 1000, max: 120 });
+const publicWishlistLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, keyGenerator: byAddress });
 app.use('/api/public/wishlists', publicWishlistLimiter, publicWishlistRoutes);
 app.use('/api/import', authenticate, tenantScope, importRoutes);
 const exportLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, max: 10,
-  keyGenerator: (req) => `export-${req.user?.id || req.ip}`,
+  keyGenerator: (req) => `export-${addressKey(req.ip)}`,
   skip: (req) => !req.path.startsWith('/data') && !req.path.startsWith('/full') && !req.path.startsWith('/download'),
 });
 app.use('/api/export', exportLimiter, authenticate, tenantScope, exportRoutes);

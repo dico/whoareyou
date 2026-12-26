@@ -17,6 +17,7 @@ import { logAuditFromReq } from '../utils/audit.js';
 import {
   clearPortalCookies, cookieRequest, readPortalCookie, sameSite, setPortalCookies,
 } from '../http/refresh-cookie.ts';
+import { loginAccepted, loginKey, loginTry } from '../utils/login-guard.js';
 import { storedExtension } from '../utils/upload-types.js';
 import { parse } from '../http/parse.ts';
 import { ctxFromRequest } from '../platform/ctx.ts';
@@ -24,7 +25,7 @@ import {
   CommentInput, PortalLoginInput, PortalNotificationPrefsInput, PortalPostInput, PortalShareLinkInput,
   PortalTimelineQuery, PostPatch,
 } from '../contracts.ts';
-import { findGuestPost, requireGuest } from '../domain/posts/access.ts';
+import { findGuestPost, guestSafePosts, notBySensitive, requireGuest } from '../domain/posts/access.ts';
 import {
   addComment, addMedia, createPost, deletePost, removeComment, toggleReaction, updatePost,
 } from '../domain/posts/service.ts';
@@ -91,12 +92,25 @@ router.post('/auth/login', sameSite, async (req, res, next) => {
     const address = email.toLowerCase();
 
     const guest = await db('portal_guests').where({ email: address, is_active: true }).first();
+    const fail = (reason) => logAuditFromReq(req, {
+      action: 'portal.login_fail',
+      tenantId: guest?.tenant_id ?? null,
+      portalGuestId: guest?.id ?? null,
+      details: { email: address, ...(reason ? { reason } : {}) },
+    });
+    // Ten tries per guest, then a pause, as the app's own sign-in (utils/login-guard.js)
+    const guardKey = loginKey('guest', address, guest?.id);
+    if (!loginTry(guardKey)) {
+      fail('locked');
+      throw new AppError('Too many attempts, try again later', 429);
+    }
     // A guest made for a share link has no password, and cannot sign in with one.
     const valid = await bcrypt.compare(password, guest?.password_hash || NO_PASSWORD);
     if (!guest?.password_hash || !valid) {
-      logAuditFromReq(req, { action: 'portal.login_fail', tenantId: guest?.tenant_id ?? null, portalGuestId: guest?.id ?? null, details: { email: address } });
+      fail();
       throw new AppError('Invalid credentials', 401);
     }
+    loginAccepted(guardKey);
 
     const tenant = await db('tenants').where({ id: guest.tenant_id }).first();
     if (!tenant?.portal_enabled) throw new AppError('Portal is disabled', 403);
@@ -341,28 +355,6 @@ router.get('/contacts/:uuid/timeline', portalAuthenticate, async (req, res, next
 });
 
 /**
- * What a guest may ever see of a post: shared, not sensitive, and no sensitive person in it,
- * neither the one it is about nor anyone tagged. Sensitive content is for the family, and only
- * in sensitive mode; never in the portal (the owner, 2026-12-22).
- */
-function guestSafePosts(query) {
-  return query
-    .where('posts.visibility', 'shared')
-    .where('posts.is_sensitive', false)
-    .whereNotExists(
-      db('contacts as subj')
-        .whereRaw('subj.id = posts.contact_id')
-        .where('subj.is_sensitive', true),
-    )
-    .whereNotExists(
-      db('post_contacts')
-        .join('contacts as sc', 'post_contacts.contact_id', 'sc.id')
-        .whereRaw('post_contacts.post_id = posts.id')
-        .where('sc.is_sensitive', true),
-    );
-}
-
-/**
  * One page of the shared posts about any of `contactIds` (about them, or with them tagged),
  * newest first, each post once. Both timelines above use it, so their rules are one.
  */
@@ -401,6 +393,7 @@ async function timelinePage(req, contactIds, { limit, offset }) {
       .leftJoin('users', 'post_reactions.user_id', 'users.id')
       .leftJoin('contacts as rc', 'post_reactions.contact_id', 'rc.id')
       .leftJoin('portal_guests', 'post_reactions.portal_guest_id', 'portal_guests.id')
+      .modify(notBySensitive('rc'))
       .select('post_reactions.portal_guest_id',
         'rc.first_name as contact_first', 'rc.last_name as contact_last',
         'users.first_name as user_first', 'users.last_name as user_last',
@@ -411,7 +404,10 @@ async function timelinePage(req, contactIds, { limit, offset }) {
       return r.contact_first || r.guest_name || r.user_first;
     }).filter(Boolean);
 
-    const [comments] = await db('post_comments').where({ post_id: post.id }).count('id as count');
+    const [comments] = await db('post_comments').where({ post_id: post.id })
+      .leftJoin('contacts as cc', 'post_comments.contact_id', 'cc.id')
+      .modify(notBySensitive('cc'))
+      .count('post_comments.id as count');
     post.comment_count = comments.count;
 
     // About contact — only include if guest has access
@@ -429,6 +425,7 @@ async function timelinePage(req, contactIds, { limit, offset }) {
   const authorMap = new Map();
   if (authorContactIds.length) {
     const authors = await db('contacts').whereIn('contacts.id', authorContactIds)
+      .where('contacts.is_sensitive', false)
       .select('contacts.id', 'contacts.first_name', 'contacts.last_name');
     const authorAvatars = new Map();
     const photos = await db('contact_photos').whereIn('contact_id', authorContactIds)
@@ -545,36 +542,15 @@ router.post('/posts/:uuid/media', portalAuthenticate, portalUpload.array('media'
 // GET /api/portal/posts/:uuid/comments
 router.get('/posts/:uuid/comments', portalAuthenticate, async (req, res, next) => {
   try {
-    const post = await db('posts')
-      .where({ uuid: req.params.uuid, tenant_id: req.portal.tenantId, visibility: 'shared', is_sensitive: false })
-      .whereNull('deleted_at')
-      .first();
-    if (!post) throw new AppError('Post not found', 404);
-
-    // Verify post is about a contact this guest can see, and that contact
-    // (and any tagged contacts) aren't sensitive.
-    const isAbout = post.contact_id && req.portal.contactIds.includes(post.contact_id);
-    const isTagged = await db('post_contacts')
-      .where('post_id', post.id)
-      .whereIn('contact_id', req.portal.contactIds)
-      .first();
-    if (!isAbout && !isTagged) throw new AppError('Post not found', 404);
-    const sensitiveTag = await db('post_contacts')
-      .join('contacts', 'post_contacts.contact_id', 'contacts.id')
-      .where('post_contacts.post_id', post.id)
-      .where('contacts.is_sensitive', true)
-      .first();
-    if (sensitiveTag) throw new AppError('Post not found', 404);
-    if (post.contact_id) {
-      const subj = await db('contacts').where({ id: post.contact_id }).select('is_sensitive').first();
-      if (subj?.is_sensitive) throw new AppError('Post not found', 404);
-    }
+    // The same posts as may be commented on: about someone the guest was given, nothing sensitive
+    const post = await findGuestPost(requireGuest(ctxFromRequest(req)), req.params.uuid, 'comment');
 
     const comments = await db('post_comments')
       .where({ post_id: post.id })
       .leftJoin('users', 'post_comments.user_id', 'users.id')
       .leftJoin('contacts as cc', 'post_comments.contact_id', 'cc.id')
       .leftJoin('portal_guests', 'post_comments.portal_guest_id', 'portal_guests.id')
+      .modify(notBySensitive('cc'))
       .select(
         'post_comments.id', 'post_comments.body', 'post_comments.created_at',
         'post_comments.contact_id',
@@ -638,6 +614,7 @@ router.post('/posts/:uuid/reactions', portalAuthenticate, async (req, res, next)
       .leftJoin('users', 'post_reactions.user_id', 'users.id')
       .leftJoin('contacts as rc', 'post_reactions.contact_id', 'rc.id')
       .leftJoin('portal_guests', 'post_reactions.portal_guest_id', 'portal_guests.id')
+      .modify(notBySensitive('rc'))
       .select('rc.first_name as contact_first', 'rc.last_name as contact_last',
         'users.first_name as user_first', 'users.last_name as user_last',
         'portal_guests.display_name as guest_name');

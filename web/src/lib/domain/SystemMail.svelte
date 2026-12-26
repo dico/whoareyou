@@ -2,7 +2,7 @@
   Systemadministrasjon → E-post: the SMTP server the app sends from (invitations, new
   passwords, sign-in codes, notifications), a test e-mail to yourself, «Fjern oppsettet», and
   the e-mail a user gets on a new sign-in. The password is never sent to the page: empty
-  keeps the saved one.
+  keeps the saved one, except with a new server, which needs it typed again.
 -->
 <script lang="ts">
   import { createMutation, createQuery } from '@tanstack/svelte-query';
@@ -43,6 +43,7 @@
   let secure = $state(false);
   let loaded = $state(false);
   let hostError = $state('');
+  let passError = $state('');
   let failure = $state('');
   let tested = $state<{ ok: boolean; text: string } | null>(null);
 
@@ -69,12 +70,18 @@
         secure !== mail.data.secure)
   );
 
+  // The saved password goes only to the server it was typed for (the server refuses it too)
+  const passAgain = $derived(
+    !!mail.data?.pass && host.trim().toLowerCase() !== mail.data.host.toLowerCase()
+  );
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
     failure = '';
     tested = null;
     hostError = host.trim() ? '' : t('system.email.hostRequired');
-    if (hostError) return;
+    passError = passAgain && !pass ? t('system.email.passAgain') : '';
+    if (hostError || passError) return;
     save.mutate(
       {
         host: host.trim(),
@@ -174,7 +181,10 @@
           bind:value={pass}
           optional
           placeholder={mail.data.pass ? MAIL_PASSWORD_MASK : ''}
-          hint={mail.data.pass ? t('system.email.passKept') : undefined}
+          error={passError || undefined}
+          hint={mail.data.pass
+            ? t(passAgain ? 'system.email.passAgain' : 'system.email.passKept')
+            : undefined}
           autocomplete="new-password"
         />
       </FieldRow>

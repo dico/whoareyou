@@ -12,6 +12,7 @@
 //   down when someone is (a device in a loop, or someone guessing passwords).
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { addressKey } from './client-ip.ts';
 
 /** Refusals this long ago or older are over. */
 export const QUIET_MS = 2 * 60_000;
@@ -64,7 +65,7 @@ export function limitKey(secret: string) {
         // Expired or not ours: counted by address
       }
     }
-    return `ip:${req.ip ?? 'unknown'}`;
+    return `ip:${addressKey(req.ip)}`;
   };
 }
 

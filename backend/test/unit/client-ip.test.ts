@@ -5,7 +5,7 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { trustProxy } from '../../src/http/client-ip.ts';
+import { addressKey, trustProxy } from '../../src/http/client-ip.ts';
 
 function appWith(trustedProxies?: string) {
   const app = express();
@@ -67,5 +67,21 @@ describe('without TRUSTED_PROXIES', () => {
 describe('a bad TRUSTED_PROXIES', () => {
   it.each(['nonsense', '192.168.1.0/33', '10.0.0.0/8/1', 'fd00::/129'])('stops the server: %s', (bad) => {
     expect(() => trustProxy(bad)).toThrow(/TRUSTED_PROXIES/);
+  });
+});
+
+describe('addressKey, what the rate limits count by', () => {
+  it('is the address for IPv4, also written as IPv6', () => {
+    expect(addressKey('84.210.1.2')).toBe('84.210.1.2');
+    expect(addressKey('::ffff:84.210.1.2')).toBe('84.210.1.2');
+    expect(addressKey(undefined)).toBe('unknown');
+  });
+
+  it('is the /64 for IPv6, however the address is written', () => {
+    const key = addressKey('2001:db8:0:1::1');
+    expect(key).toBe('2001:db8:0:1::/64');
+    expect(addressKey('2001:0DB8:0000:0001:ffff:1:2:3')).toBe(key);
+    expect(addressKey('2001:db8:0:2::1')).not.toBe(key);
+    expect(addressKey('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
   });
 });

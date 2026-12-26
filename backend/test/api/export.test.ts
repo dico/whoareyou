@@ -3,6 +3,8 @@
 // it, and the ZIP holds the household's rows, the newer tables included, and no one else's.
 // Also: admins only, a password per household, and the log, read with strict contracts.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import AdmZip from 'adm-zip';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -11,8 +13,10 @@ import {
   ExportLog,
   ExportLogEntry
 } from '../../../shared/contracts/src/index.ts';
+import { config } from '../../src/config/index.js';
 import { columnsByTable, type Row } from '../../src/domain/export/backup.ts';
 import { BACKUP_TABLES, LEFT_OUT } from '../../src/domain/export/tables.ts';
+import { cleanupOldExports } from '../../src/routes/export.js';
 import { app, as, createFamily, db, type Member } from './helpers.ts';
 
 let ola: Member, kari: Member, per: Member;
@@ -206,5 +210,21 @@ describe('the export', () => {
 
     await as(ola).put('/api/export/encryption').send({ password: '' }).expect(200);
     expect(await status(ola)).toBe(false);
+  });
+});
+
+describe('downloads left behind', () => {
+  it('are removed when they are over an hour old, by the job, whether or not anyone exports again', () => {
+    const temp = path.join(config.uploads.dir, 'temp');
+    fs.mkdirSync(temp, { recursive: true });
+    const [old, fresh, other] = ['export-old.zip', 'export-new.zip', 'annet.zip'].map((f) => path.join(temp, f)) as [string, string, string];
+    for (const file of [old, fresh, other]) fs.writeFileSync(file, 'x');
+    const past = new Date(Date.now() - 2 * 3_600_000);
+    fs.utimesSync(old, past, past);
+    fs.utimesSync(other, past, past);
+    cleanupOldExports();
+    expect([old, fresh, other].map((f) => fs.existsSync(f))).toEqual([false, true, true]);
+    fs.rmSync(fresh);
+    fs.rmSync(other);
   });
 });

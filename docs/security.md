@@ -23,6 +23,7 @@ The index. Read only the file for what you touch. For reporting a vulnerability,
 Security events go to `audit_log` through `utils/audit.js`.
 
 - **Fire and forget.** The call is never awaited, so a failing audit write never breaks the user's action. Errors go to stderr.
+- **Database errors in the log** have the code, MySQL's message without the values, and where in the code, never the query (`platform/db-errors.ts`, hooked in `db.js`).
 - **Use the vocabulary.** Call `logAuditFromReq(req, { action, … })` where the event completes, and extend the names in `utils/audit.js` instead of inventing strings.
 - **Rows** have `tenant_id`, `user_id`, `portal_guest_id`, `action`, `entity_type`, `entity_id`, `details` (JSON), `ip_address` and `user_agent`. Events before login have null `tenant_id` and `user_id`.
 - **The history outlives what it is about.** Deleting a household or an account sets `tenant_id` and `user_id` to NULL (migration 132, no `ON DELETE CASCADE`); `deleteHousehold` first writes the account's e-mail and the household's name into `details` (`keepWhoInAudit`), so the row still says who. The app never deletes rows, and that note is the only change it makes to one.

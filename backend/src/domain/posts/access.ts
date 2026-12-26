@@ -160,6 +160,41 @@ export async function resolveAudience(
   return { visibility: 'circle', circle_id: circle.id };
 }
 
+// ── Nothing sensitive (the info screen, the portal) ─────────────────────────
+
+/**
+ * Posts that are not sensitive and have no sensitive person in them: neither the one they are
+ * about nor anyone tagged. For what is shown outside sensitive mode's reach.
+ */
+export function nothingSensitive(query: Knex.QueryBuilder): void {
+  query
+    .where('posts.is_sensitive', false)
+    .whereNotExists(
+      db('contacts as subj').whereRaw('subj.id = posts.contact_id').where('subj.is_sensitive', true)
+    )
+    .whereNotExists(
+      db('post_contacts')
+        .join('contacts as sc', 'post_contacts.contact_id', 'sc.id')
+        .whereRaw('post_contacts.post_id = posts.id')
+        .where('sc.is_sensitive', true)
+    );
+}
+
+/** Comments and hearts not made by a sensitive person; `table` is the joined contacts. */
+export function notBySensitive(table: string) {
+  return (query: Knex.QueryBuilder) => {
+    query.where((w) => w.whereNull(`${table}.id`).orWhere(`${table}.is_sensitive`, false));
+  };
+}
+
+/**
+ * What a guest may ever see of a post: shared, and nothing sensitive. Sensitive content is for
+ * the family, and only in sensitive mode; never in the portal (the owner, 2026-12-22).
+ */
+export function guestSafePosts(query: Knex.QueryBuilder): void {
+  query.where('posts.visibility', 'shared').modify(nothingSensitive);
+}
+
 // ── Portal guests ───────────────────────────────────────────────────────────
 
 /** A ctx acting for a portal guest. */
@@ -194,8 +229,8 @@ export async function guestContactIds(ctx: GuestCtx): Promise<number[]> {
  * A post as the portal may touch it, or 404 (v1's checks in routes/portal.js):
  * - 'own': the guest's own post, for changing or adding photos (`withDeleted`
  *   also finds it in the bin, as v1's media upload did).
- * - 'react': shared, about or tagging someone the guest was given.
- * - 'comment': the same, and neither the post nor anyone on it sensitive.
+ * - 'react' and 'comment': shared, about or tagging someone the guest was given, and neither
+ *   the post nor anyone on it sensitive.
  */
 export async function findGuestPost(
   ctx: GuestCtx,
@@ -210,8 +245,7 @@ export async function findGuestPost(
     if (!own) throw new NotFoundError(withDeleted ? 'Post not found' : 'Post not found or not yours');
     return own;
   }
-  base.where('visibility', 'shared');
-  if (mode === 'comment') base.where('is_sensitive', false);
+  base.modify(guestSafePosts);
   const post = (await base.first()) as PostRow | undefined;
   if (!post) throw new NotFoundError('Post not found');
 
@@ -222,20 +256,5 @@ export async function findGuestPost(
     .whereIn('contact_id', contactIds)
     .first('contact_id');
   if (!isAbout && !isTagged) throw new NotFoundError('Post not found');
-
-  if (mode === 'comment') {
-    const sensitiveTag = await db('post_contacts')
-      .join('contacts', 'post_contacts.contact_id', 'contacts.id')
-      .where('post_contacts.post_id', post.id)
-      .where('contacts.is_sensitive', true)
-      .first('contacts.id');
-    if (sensitiveTag) throw new NotFoundError('Post not found');
-    if (post.contact_id !== null) {
-      const subject = (await db('contacts').where({ id: post.contact_id }).first('is_sensitive')) as
-        | { is_sensitive: number | boolean }
-        | undefined;
-      if (subject?.is_sensitive) throw new NotFoundError('Post not found');
-    }
-  }
   return post;
 }

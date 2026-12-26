@@ -2,6 +2,7 @@ import { anniversaryText, anniversaryEventType, birthdayAge } from './notificati
 // web-push 4 is ESM with named exports only (no default export).
 import * as webpush from 'web-push';
 import { db } from '../db.js';
+import { postPublic } from '../platform/remote-image.ts';
 import { getSetting, setSetting } from '../utils/settings.js';
 
 let cachedKeys = null;
@@ -60,16 +61,21 @@ export async function sendPushToUser(userId, tenantId, payload) {
       keys: { p256dh: sub.p256dh, auth: sub.auth },
     };
     try {
-      await webpush.sendNotification(subscription, jsonPayload, { TTL: 86400 });
-      await db('push_subscriptions').where({ id: sub.id }).update({ last_used_at: db.fn.now() });
-      sent++;
-    } catch (err) {
-      // 404/410 = subscription no longer valid, drop it.
-      if (err.statusCode === 404 || err.statusCode === 410) {
+      // The address comes from the user's browser, so it is only called as any address a user
+      // gives: never into the local network, and with a time limit (platform/remote-image.ts).
+      const details = webpush.generateRequestDetails(subscription, jsonPayload, { TTL: 86400 });
+      const status = await postPublic(details.endpoint, details.headers, details.body);
+      if (status >= 200 && status < 300) {
+        await db('push_subscriptions').where({ id: sub.id }).update({ last_used_at: db.fn.now() });
+        sent++;
+      } else if (status === 404 || status === 410) {
+        // The subscription is no longer valid: drop it.
         await db('push_subscriptions').where({ id: sub.id }).del();
       } else {
-        console.error('Web push failed:', err.statusCode, err.body || err.message);
+        console.error('Web push failed: status', status);
       }
+    } catch (err) {
+      console.error('Web push failed:', err.message);
     }
   }
   return sent;

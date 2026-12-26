@@ -28,6 +28,7 @@ const GB = 1024 * MB;
 /** Names people read in Pulse. A job without one shows its key. */
 const JOB_NAMES: Record<string, string> = {
   'sessions.cleanup': 'Rydde utløpte innlogginger',
+  'exports.cleanup': 'Rydde gamle eksportfiler',
   notifications: 'Varsler og e-postsammendrag',
   'geoip.update': 'Hente landsdatabasen',
   'security.reads': 'Varsel om mange oppslag'

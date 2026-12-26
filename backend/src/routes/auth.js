@@ -16,7 +16,7 @@ import { isTrustedIp, hasTrustedIpConfig, getClientIp } from '../utils/ip.js';
 import { logAuditFromReq } from '../utils/audit.js';
 import { canUseEmailCode, startEmailCodeLogin, resendEmailCode, verifyEmailCode } from '../utils/email-login-code.js';
 import { totpAccepted, totpBackupUsed, totpLocked, totpWrong } from '../utils/totp-guard.js';
-import { loginAccepted, loginLocked, loginWrong } from '../utils/login-guard.js';
+import { loginAccepted, loginKey, loginTry } from '../utils/login-guard.js';
 import { countryCodeOf } from '../platform/geoip.ts';
 import {
   HouseholdInvite, HouseholdMemberPatch, HouseholdRename, HouseholdSecurityPatch, InvitationAccept, InvitationLookup,
@@ -189,32 +189,31 @@ router.post('/login', sameSite, async (req, res, next) => {
   try {
     validateRequired(['email', 'password'], req.body);
     const email = validateEmail(req.body.email);
-    const guardKey = email.toLowerCase();
+    const account = await db('users').where({ email }).first();
+    const user = account?.is_active ? account : null;
+    const guardKey = loginKey('user', email, account?.id);
 
-    if (loginLocked(guardKey)) {
+    // Counted before the password is checked, so tries at the same time all count.
+    if (!loginTry(guardKey)) {
       // With the account's id when there is one, so its owner sees the attempts (login history).
-      const owner = await db('users').where({ email }).first('id', 'tenant_id');
       logAuditFromReq(req, {
         action: 'login.fail',
-        userId: owner?.id ?? null,
-        tenantId: owner?.tenant_id ?? null,
+        userId: account?.id ?? null,
+        tenantId: account?.tenant_id ?? null,
         details: { email, reason: 'locked' },
       });
       throw new AppError('Too many attempts, try again later', 429);
     }
 
-    const user = await db('users').where({ email, is_active: true }).first();
     if (!user) {
       // Compare all the same, so an unknown address takes as long as a wrong password.
       await bcrypt.compare(String(req.body.password), await DUMMY_HASH);
-      loginWrong(guardKey);
       logAuditFromReq(req, { action: 'login.fail', details: { email, reason: 'no_user' } });
       throw new AppError('Invalid email or password', 401);
     }
 
-    const valid = await bcrypt.compare(req.body.password, user.password_hash);
+    const valid = await bcrypt.compare(String(req.body.password), user.password_hash);
     if (!valid) {
-      loginWrong(guardKey);
       logAuditFromReq(req, {
         action: 'login.fail',
         userId: user.id,
@@ -375,6 +374,23 @@ router.post('/logout', cookieRequest, async (req, res, next) => {
 
 // ── Two-Factor Authentication (TOTP) ──
 
+/**
+ * Uses up a backup code: true when the account had it. The row is locked, so the same code
+ * sent twice at once lets one in. The driver gives a JSON column as a list (MySQL) or as text.
+ */
+function useBackupCode(userId, codeHash) {
+  return db.transaction(async (trx) => {
+    const row = await trx('users').where({ id: userId }).forUpdate().first('totp_backup_codes');
+    const stored = row?.totp_backup_codes ?? [];
+    const codes = typeof stored === 'string' ? JSON.parse(stored || '[]') : stored;
+    if (!codes.includes(codeHash)) return false;
+    await trx('users')
+      .where({ id: userId })
+      .update({ totp_backup_codes: JSON.stringify(codes.filter((c) => c !== codeHash)) });
+    return true;
+  });
+}
+
 // POST /api/auth/2fa/verify — verify TOTP code during login (completes 2FA challenge)
 router.post('/2fa/verify', sameSite, async (req, res, next) => {
   try {
@@ -416,18 +432,12 @@ router.post('/2fa/verify', sameSite, async (req, res, next) => {
       }
     } else {
       // Try backup codes
-      let backupCodes = [];
-      try { backupCodes = JSON.parse(user.totp_backup_codes || '[]'); } catch {}
       const codeHash = crypto.createHash('sha256').update(String(code)).digest('hex');
-      const idx = backupCodes.indexOf(codeHash);
-      if (idx === -1) {
+      if (!(await useBackupCode(user.id, codeHash))) {
         failed(totpWrong(user.id) ? 'bad_totp_locked' : 'bad_totp');
         throw new AppError('Invalid code', 401);
       }
 
-      // Remove used backup code
-      backupCodes.splice(idx, 1);
-      await db('users').where({ id: user.id }).update({ totp_backup_codes: JSON.stringify(backupCodes) });
       totpBackupUsed(user.id);
       method = 'password+backup_code';
     }
@@ -708,23 +718,11 @@ router.delete('/passkeys/:id', authenticate, async (req, res, next) => {
 // POST /api/auth/passkey/login-options — start passkey authentication (no auth required)
 router.post('/passkey/login-options', async (req, res, next) => {
   try {
-    // If email provided, get user's passkeys for allowCredentials
-    let allowCredentials;
-    if (req.body.email) {
-      const user = await db('users').where({ email: req.body.email.toLowerCase().trim(), is_active: true }).first();
-      if (user) {
-        const passkeys = await db('passkeys').where({ user_id: user.id });
-        allowCredentials = passkeys.map(pk => ({
-          id: pk.credential_id,
-          transports: JSON.parse(pk.transports || '[]'),
-        }));
-      }
-    }
-
+    // The same for everyone: the browser offers the passkeys it has. An e-mail address is not
+    // read, since its passkeys in the answer would tell who has an account.
     const options = await generateAuthenticationOptions({
       rpID: config.webauthn.rpID,
       userVerification: 'preferred',
-      allowCredentials,
     });
 
     challengeStore.set(`auth_${options.challenge}`, options.challenge);

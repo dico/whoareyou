@@ -20,6 +20,7 @@ type AuditEntry = {
   tenantId?: number | null;
   userId?: number | null;
   entityId?: number | null;
+  portalGuestId?: number | null;
   details?: Record<string, unknown> | null;
   ip?: string | null;
 };
@@ -100,6 +101,15 @@ export async function alertFromAudit(e: AuditEntry): Promise<void> {
       return;
     case 'login.fail':
       await noteFailedLogin({ email: str(details.email), userId, tenantId, ip: e.ip ?? null });
+      return;
+    case 'portal.login_fail':
+      await noteFailedLogin({
+        email: str(details.email),
+        userId: null,
+        guestId: e.portalGuestId ?? null,
+        tenantId,
+        ip: e.ip ?? null
+      });
       return;
     default:
       return;
